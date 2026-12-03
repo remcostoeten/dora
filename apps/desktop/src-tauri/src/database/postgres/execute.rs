@@ -304,9 +304,8 @@ fn is_duplicate_prepared_statement(err: &tokio_postgres::Error) -> bool {
 mod tests {
     use std::{collections::HashSet, ops::Not, sync::Arc};
 
-    use pgtemp::PgTempDB;
-
     use super::execute_query;
+    use crate::database::postgres::test_db::start_temp_postgres;
     use crate::database::{postgres::parser::parse_statements, types::channel, QueryExecEvent};
 
     async fn run_query(
@@ -385,17 +384,7 @@ mod tests {
 
     #[tokio::test]
     async fn test_queries() -> anyhow::Result<()> {
-        let db = PgTempDB::async_new().await;
-
-        let (client, conn) = tokio_postgres::connect(&db.connection_uri(), tokio_postgres::NoTls)
-            .await
-            .unwrap();
-
-        tokio::task::spawn(async move {
-            if let Err(e) = conn.await {
-                eprintln!("Connection error: {}", e);
-            }
-        });
+        let (_db, client) = start_temp_postgres().await;
 
         let client = Arc::new(client);
         let affected_rows = run_modification_query(
