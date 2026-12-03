@@ -143,10 +143,6 @@ jobs:
               run: bun install
               working-directory: ./apps/desktop
 
-            - name: build frontend
-              run: bun run build
-              working-directory: ./apps/desktop
-
             - uses: tauri-apps/tauri-action@v0
               env:
                   GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -293,10 +289,6 @@ jobs:
               run: bun install
               working-directory: ./apps/desktop
 
-            - name: build frontend
-              run: bun run build
-              working-directory: ./apps/desktop
-
             - uses: tauri-apps/tauri-action@v0
               env:
                   VCPKG_ROOT: ${{ env.VCPKG_ROOT }}
@@ -345,10 +337,6 @@ jobs:
 
             - name: install frontend dependencies
               run: bun install
-              working-directory: ./apps/desktop
-
-            - name: build frontend
-              run: bun run build
               working-directory: ./apps/desktop
 
             - name: stage Apple signing and notarization credentials
