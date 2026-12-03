@@ -52,7 +52,11 @@ jobs:
                     librsvg2-dev \
                     libssl-dev \
                     libsoup-3.0-dev \
-                    libjavascriptcoregtk-4.1-dev
+                    libjavascriptcoregtk-4.1-dev \
+                    postgresql
+
+            - name: Add PostgreSQL tools to PATH
+              run: dirname "$(find /usr/lib/postgresql -type f -name initdb | head -n1)" >> "$GITHUB_PATH"
 
             - name: Setup Rust
               uses: dtolnay/rust-toolchain@stable
