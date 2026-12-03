@@ -129,8 +129,9 @@ Async work uses `#[tokio::test]`.
 
 **`cargo test` means default features only.** The crate's default feature set is
 empty. DuckDB's in-process backend and its tests require
-`cargo test --features duckdb-engine`; PR CI runs that command after the
-default suite. Any
+`cargo test --features duckdb-engine`. No code is gated on
+`not(feature = "duckdb-engine")`, so that run is a superset of the default suite
+and PR CI runs only it, plus `cargo check` for the default configuration. Any
 change under feature-gated DuckDB code is unverified until both configurations
 compile and the feature run passes.
 
@@ -163,11 +164,12 @@ and writes text, JSON and HTML under the generated .cache/coverage directory.
 There is no configured threshold and CI does not run it. Report coverage
 numbers as observations, not as a pass/fail contract.
 
-**PR CI has independent proofs and an ordered build.**
-`.github/workflows/ci.yml` runs TypeScript tests, default- and DuckDB-feature
-Rust tests, generated-binding drift verification, lint plus `skills:check`,
-both TypeScript typechecks, and the Playwright boot smoke. The desktop build
-waits for tests, Rust, lint and typecheck; the smoke
+**PR CI has independent proofs.**
+`.github/workflows/ci.yml` runs TypeScript tests, a default-feature `cargo check`,
+the DuckDB-feature Rust tests, generated-binding drift verification, lint plus
+`skills:check`, both TypeScript typechecks, and the Playwright boot smoke. The
+frontend build (`vite build`) runs in parallel because nothing consumes its
+output; the smoke
 waits for TypeScript tests, lint and typecheck. Do not fold independent failures
 into a script that can mask which gate failed.
 
