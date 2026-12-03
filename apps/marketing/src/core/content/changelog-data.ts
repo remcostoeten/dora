@@ -13,9 +13,76 @@ export type ChangelogRelease = {
 	groups: ChangelogReleaseGroup[]
 }
 
-export const CURRENT_VERSION = "0.45.0"
+export const CURRENT_VERSION = "0.46.1"
 
 export const CHANGELOG_RELEASES: ChangelogRelease[] = [
+	{
+		version: "0.46.1",
+		date: "2026-12-03",
+		tagUrl: "https://github.com/remcostoeten/dora/releases/tag/v0.46.1",
+		groups: [
+			{
+				name: "Bug Fixes",
+				items: [
+				"fix(web): make the browser studio look like the desktop app (#302) (#302)",
+				]
+			},
+			{
+				name: "Performance",
+				items: [
+				"perf: faster startup, grid scroll and view switches in WebKitGTK (#301) (#301)",
+				]
+			}
+		]
+	},
+	{
+		version: "0.46.0",
+		date: "2026-11-23",
+		tagUrl: "https://github.com/remcostoeten/dora/releases/tag/v0.46.0",
+		groups: [
+			{
+				name: "Bug Fixes",
+				items: [
+				"fix(release): publish Flatpak bundles as run artifacts, not release assets (#298) (#298)",
+				"fix(workspace): never land on a connection that no longer exists",
+				"fix(data-grid): make the selection action bar and row actions reachable from the keyboard",
+				"fix(docs): restore the Fumadocs layout classes in the Cloudflare build",
+				]
+			},
+			{
+				name: "CI/CD",
+				items: [
+				"ci(release): cut releases from Release Render instead of the dispatch workflow (#299) (#299)",
+				]
+			},
+			{
+				name: "Chores",
+				items: [
+				"chore(aur): update dora to 0.45.0",
+				]
+			},
+			{
+				name: "Documentation",
+				items: [
+				"docs: update connection guides for the new connection dialog and list Redis and Valkey support",
+				]
+			},
+			{
+				name: "Features",
+				items: [
+				"feat(updater): surface available updates app-wide",
+				"feat(performance): add a performance view and icon rail shortcuts",
+				"feat(mcp): add agent access through a local MCP server (#300) (#300)",
+				]
+			},
+			{
+				name: "Performance",
+				items: [
+				"perf(schema-map): cut canvas repaints and drop the duplicate table sidebar",
+				]
+			}
+		]
+	},
 	{
 		version: "0.45.0",
 		date: "2026-11-18",

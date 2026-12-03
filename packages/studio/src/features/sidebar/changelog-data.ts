@@ -11,9 +11,42 @@ export type ChangelogEntry = {
 	details?: string[]
 }
 
-export const CURRENT_VERSION = "0.45.0"
+export const CURRENT_VERSION = "0.46.1"
 
 export const CHANGELOG: ChangelogEntry[] = [
+	{
+		version: "0.46.1",
+		date: "2026-12-03",
+		commit: "v0.46.1",
+		title: "Fix(web): make the browser studio look like the desktop app (#302) (#302)",
+		description: "Fix(web): make the browser studio look like the desktop app (#302) (#302). Perf: faster startup, grid scroll and view switches in WebKitGTK (#301) (#301).",
+		type: "fix",
+		details: [
+			"fix(web): make the browser studio look like the desktop app (#302) (#302)",
+			"perf: faster startup, grid scroll and view switches in WebKitGTK (#301) (#301)",
+		]
+	},
+	{
+		version: "0.46.0",
+		date: "2026-11-23",
+		commit: "v0.46.0",
+		title: "Feat(updater): surface available updates app-wide",
+		description: "Feat(updater): surface available updates app-wide. Feat(mcp): add agent access through a local MCP server (#300) (#300).",
+		type: "feature",
+		details: [
+			"feat(updater): surface available updates app-wide",
+			"feat(performance): add a performance view and icon rail shortcuts",
+			"feat(mcp): add agent access through a local MCP server (#300) (#300)",
+			"fix(release): publish Flatpak bundles as run artifacts, not release assets (#298) (#298)",
+			"fix(workspace): never land on a connection that no longer exists",
+			"fix(data-grid): make the selection action bar and row actions reachable from the keyboard",
+			"fix(docs): restore the Fumadocs layout classes in the Cloudflare build",
+			"perf(schema-map): cut canvas repaints and drop the duplicate table sidebar",
+			"docs: update connection guides for the new connection dialog and list Redis and Valkey support",
+			"ci(release): cut releases from Release Render instead of the dispatch workflow (#299) (#299)",
+			"chore(aur): update dora to 0.45.0",
+		]
+	},
 	{
 		version: "0.45.0",
 		date: "2026-11-18",

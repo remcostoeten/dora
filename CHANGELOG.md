@@ -258,6 +258,66 @@ All notable changes to this project will be documented in this file.
 
 - feat(release): ship every channel and the arm64 builds (#285) (#285)
 
+
+## [v0.46.1] - 2026-12-03
+
+### Bug Fixes
+
+- fix(web): make the browser studio look like the desktop app (#302) (#302)
+
+
+
+### Performance
+
+- perf: faster startup, grid scroll and view switches in WebKitGTK (#301) (#301)
+
+
+## [v0.46.0] - 2026-11-23
+
+### Bug Fixes
+
+- fix(release): publish Flatpak bundles as run artifacts, not release assets (#298) (#298)
+
+- fix(workspace): never land on a connection that no longer exists
+
+- fix(data-grid): make the selection action bar and row actions reachable from the keyboard
+
+- fix(docs): restore the Fumadocs layout classes in the Cloudflare build
+
+
+
+### CI/CD
+
+- ci(release): cut releases from Release Render instead of the dispatch workflow (#299) (#299)
+
+
+
+### Chores
+
+- chore(aur): update dora to 0.45.0
+
+
+
+### Documentation
+
+- docs: update connection guides for the new connection dialog and list Redis and Valkey support
+
+
+
+### Features
+
+- feat(updater): surface available updates app-wide
+
+- feat(performance): add a performance view and icon rail shortcuts
+
+- feat(mcp): add agent access through a local MCP server (#300) (#300)
+
+
+
+### Performance
+
+- perf(schema-map): cut canvas repaints and drop the duplicate table sidebar
+
 ## [Unreleased]
 
 ## [v0.41.0] - 2026-08-27
