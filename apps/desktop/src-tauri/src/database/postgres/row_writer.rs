@@ -327,20 +327,14 @@ impl RowWriter {
 mod tests {
     use std::time::Instant;
 
-    use pgtemp::PgTempDB;
     use serde_json::Value;
 
     use crate::database::postgres::row_writer::RowWriter;
+    use crate::database::postgres::test_db::start_temp_postgres;
 
     #[tokio::test]
     async fn decodes_ecto_and_oban_column_types() {
-        let db = PgTempDB::async_new().await;
-        let (client, conn) = tokio_postgres::connect(&db.connection_uri(), tokio_postgres::NoTls)
-            .await
-            .unwrap();
-        tokio::task::spawn(async move {
-            let _ = conn.await;
-        });
+        let (_db, client) = start_temp_postgres().await;
         client
             .batch_execute(
                 "CREATE EXTENSION IF NOT EXISTS citext; \
@@ -399,13 +393,7 @@ mod tests {
 
     #[tokio::test]
     async fn decodes_text_search_range_and_composite_column_types() {
-        let db = PgTempDB::async_new().await;
-        let (client, conn) = tokio_postgres::connect(&db.connection_uri(), tokio_postgres::NoTls)
-            .await
-            .unwrap();
-        tokio::task::spawn(async move {
-            let _ = conn.await;
-        });
+        let (_db, client) = start_temp_postgres().await;
         client
             .batch_execute(
                 "CREATE TYPE pg_temp.geo_point AS (label text, lat float8, tags text[]);",
@@ -499,18 +487,8 @@ mod tests {
     #[tokio::test]
     async fn test_row_writer() {
         let now = Instant::now();
-        let db = PgTempDB::async_new().await;
+        let (_db, client) = start_temp_postgres().await;
         println!("Created DB in {:?}ms", now.elapsed().as_millis());
-
-        let (client, conn) = tokio_postgres::connect(&db.connection_uri(), tokio_postgres::NoTls)
-            .await
-            .unwrap();
-
-        tokio::task::spawn(async move {
-            if let Err(e) = conn.await {
-                eprintln!("Connection error: {}", e);
-            }
-        });
 
         client
             .batch_execute("CREATE TYPE pg_temp.mood AS ENUM ('sad','ok','happy');")

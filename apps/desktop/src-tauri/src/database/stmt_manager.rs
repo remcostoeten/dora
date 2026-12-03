@@ -1289,10 +1289,7 @@ mod tests {
     /// server instead of waiting out the sleep.
     #[tokio::test]
     async fn waiting_works_over_a_postgres_connection() -> anyhow::Result<()> {
-        let db = pgtemp::PgTempDB::async_new().await;
-        let (client, connection) =
-            tokio_postgres::connect(&db.connection_uri(), tokio_postgres::NoTls).await?;
-        tokio::task::spawn(connection);
+        let (_db, client) = crate::database::postgres::test_db::start_temp_postgres().await;
         client
             .batch_execute(
                 "CREATE TABLE users (id INT PRIMARY KEY, name TEXT);

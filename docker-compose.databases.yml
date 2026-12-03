@@ -91,7 +91,15 @@ services:
         volumes:
             - libsql-data:/var/lib/sqld
         healthcheck:
-            test: ['CMD-SHELL', 'curl -fsS http://127.0.0.1:8080/health || exit 1']
+            test:
+                - CMD
+                - bash
+                - -ec
+                - >-
+                    exec 3<>/dev/tcp/127.0.0.1/8080;
+                    printf 'GET /health HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3;
+                    read -r _ status _ <&3;
+                    test "$$status" = 200
             interval: 10s
             timeout: 5s
             retries: 10
