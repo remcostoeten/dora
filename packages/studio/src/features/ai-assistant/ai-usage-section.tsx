@@ -44,6 +44,8 @@ function formatProvider(provider: string): string {
 			return 'Qwen'
 		case 'openrouter':
 			return 'OpenRouter'
+		case 'custom':
+			return 'Custom'
 		case 'ollama':
 			return 'Ollama'
 		default:
@@ -150,7 +152,9 @@ export function AiUsageSection() {
 									{formatTokens(entry.total_tokens)}
 								</span>
 								<span className='text-right tabular-nums'>
-									{formatCost(entry.estimated_cost_usd)}
+									{entry.provider === 'custom'
+										? 'Unknown'
+										: formatCost(entry.estimated_cost_usd)}
 								</span>
 							</div>
 						)
@@ -178,7 +182,7 @@ export function AiUsageSection() {
 										<div className='shrink-0 tabular-nums text-muted-foreground'>
 											{entry.estimated_cost_usd != null
 												? formatCost(entry.estimated_cost_usd)
-												: '—'}
+												: 'Unknown'}
 										</div>
 									</div>
 									<div className='mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10px] text-muted-foreground'>

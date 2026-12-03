@@ -123,6 +123,13 @@ const PROVIDER_OPTIONS: ProviderOption[] = [
 		kind: 'cloud'
 	},
 	{
+		id: 'custom',
+		label: 'Custom (OpenAI-compatible)',
+		shortLabel: 'Custom',
+		defaultModel: '',
+		kind: 'cloud'
+	},
+	{
 		id: 'ollama',
 		label: 'Ollama (local)',
 		shortLabel: 'Ollama',
@@ -170,7 +177,8 @@ const TIER_LABELS: Record<string, string> = {
 const DEFAULT_CONFIG: AiServiceConfig = {
 	provider: 'groq',
 	model: 'llama-3.3-70b-versatile',
-	ollama_endpoint: DEFAULT_OLLAMA_ENDPOINT
+	ollama_endpoint: DEFAULT_OLLAMA_ENDPOINT,
+	custom_base_url: ''
 }
 
 const ENDPOINT_PATTERN = /^https?:\/\/[^\s/]+/
@@ -199,7 +207,9 @@ function isDirty(config: AiServiceConfig, saved: AiServiceConfig) {
 		config.provider !== saved.provider ||
 		config.model.trim() !== saved.model.trim() ||
 		(config.provider === 'ollama' &&
-			config.ollama_endpoint.trim() !== saved.ollama_endpoint.trim())
+			config.ollama_endpoint.trim() !== saved.ollama_endpoint.trim()) ||
+		(config.provider === 'custom' &&
+			config.custom_base_url.trim() !== saved.custom_base_url.trim())
 	)
 }
 
@@ -244,13 +254,25 @@ export function AiProviderScreen({ onNavigate }: Props) {
 		() => new Set(modelOptions.map((option) => option.id)),
 		[modelOptions]
 	)
+	const freeTextModel =
+		config.provider === 'custom' && !loadingModels && modelOptions.length === 0
 	const usingCustomModel =
-		config.provider !== 'mock' && !loadingModels && !knownModelIds.has(config.model)
+		config.provider !== 'mock' &&
+		!freeTextModel &&
+		!loadingModels &&
+		!knownModelIds.has(config.model)
 	const selectValue = usingCustomModel ? CUSTOM_MODEL_VALUE : config.model
 	const dirty = isDirty(config, saved)
 	const endpointValid = ENDPOINT_PATTERN.test(config.ollama_endpoint.trim())
-	const valid = config.model.trim().length > 0 && (config.provider !== 'ollama' || endpointValid)
+	const baseUrlValid = ENDPOINT_PATTERN.test(config.custom_base_url.trim())
+	const valid =
+		config.model.trim().length > 0 &&
+		(config.provider !== 'ollama' || endpointValid) &&
+		(config.provider !== 'custom' || baseUrlValid)
 	const hasKey = keyedProviders.has(config.provider)
+	const unsavedBaseUrl =
+		config.provider === 'custom' &&
+		config.custom_base_url.trim() !== saved.custom_base_url.trim()
 
 	const loadModels = useCallback(
 		async (providerId: string) => {
@@ -289,7 +311,8 @@ export function AiProviderScreen({ onNavigate }: Props) {
 				const next = {
 					provider: mock.active_provider,
 					model: mock.active_model,
-					ollama_endpoint: DEFAULT_OLLAMA_ENDPOINT
+					ollama_endpoint: DEFAULT_OLLAMA_ENDPOINT,
+					custom_base_url: ''
 				}
 				setConfig(next)
 				setSaved(next)
@@ -367,7 +390,8 @@ export function AiProviderScreen({ onNavigate }: Props) {
 			const result = await commands.aiSetConfig({
 				...config,
 				model: config.model.trim(),
-				ollama_endpoint: config.ollama_endpoint.trim()
+				ollama_endpoint: config.ollama_endpoint.trim(),
+				custom_base_url: config.custom_base_url.trim()
 			})
 			if (result.status === 'ok') {
 				setMessage('Saved')
@@ -454,7 +478,7 @@ export function AiProviderScreen({ onNavigate }: Props) {
 											<span className='block truncate font-mono text-[11px] text-muted-foreground'>
 												{checked
 													? config.model || 'custom model'
-													: option.defaultModel}
+													: option.defaultModel || 'your endpoint'}
 											</span>
 										</span>
 										<span className='flex flex-col items-end gap-0.5'>
@@ -494,13 +518,35 @@ export function AiProviderScreen({ onNavigate }: Props) {
 						focusId='ai-provider-model'
 						label='Model'
 						htmlFor='ai-provider-model-select'
-						help={`Remembered per provider. Default for ${provider.shortLabel} is ${provider.defaultModel}.`}
+						help={
+							provider.defaultModel
+								? `Remembered per provider. Default for ${provider.shortLabel} is ${provider.defaultModel}.`
+								: freeTextModel
+									? 'This endpoint did not return a model list. Type the model ID it serves.'
+									: 'Remembered per provider. Pick a model your endpoint serves.'
+						}
+						helpTone={freeTextModel && !config.model.trim() ? 'error' : 'default'}
 					>
 						{config.provider === 'mock' ? (
 							<Input
 								value={config.model}
 								disabled
 								className='h-7 w-56 font-mono text-xs'
+							/>
+						) : freeTextModel ? (
+							<Input
+								id='ai-provider-model-select'
+								value={config.model}
+								disabled={!isTauri}
+								onChange={(event) =>
+									setConfig((current) => ({
+										...current,
+										model: event.target.value
+									}))
+								}
+								placeholder='Model ID'
+								spellCheck={false}
+								className='h-7 w-64 font-mono text-xs'
 							/>
 						) : (
 							<Select
@@ -541,7 +587,7 @@ export function AiProviderScreen({ onNavigate }: Props) {
 							<Button
 								variant='secondary'
 								size='icon'
-								disabled={!isTauri || loadingModels}
+								disabled={!isTauri || loadingModels || unsavedBaseUrl}
 								onClick={() => void loadModels(config.provider)}
 								aria-label='Refresh models'
 								title='Refresh model list from provider'
@@ -573,6 +619,35 @@ export function AiProviderScreen({ onNavigate }: Props) {
 								}
 								options={modelOptions}
 								placeholder='Start typing a model id…'
+								className='h-7 w-64 font-mono text-xs'
+							/>
+						</SettingRow>
+					) : null}
+
+					{config.provider === 'custom' ? (
+						<SettingRow
+							focusId='ai-provider-base-url'
+							label='Base URL'
+							htmlFor='ai-provider-base-url-input'
+							help={
+								baseUrlValid
+									? 'The OpenAI-compatible API root. Dora calls /chat/completions and /models under it.'
+									: 'Use a full URL, for example http://127.0.0.1:8000/v1'
+							}
+							helpTone={baseUrlValid ? 'default' : 'error'}
+						>
+							<Input
+								id='ai-provider-base-url-input'
+								value={config.custom_base_url}
+								disabled={!isTauri}
+								onChange={(event) =>
+									setConfig((current) => ({
+										...current,
+										custom_base_url: event.target.value
+									}))
+								}
+								placeholder='http://127.0.0.1:8000/v1'
+								spellCheck={false}
 								className='h-7 w-64 font-mono text-xs'
 							/>
 						</SettingRow>
@@ -662,9 +737,11 @@ export function AiProviderScreen({ onNavigate }: Props) {
 							focusId='ai-provider-test'
 							label='Test connection'
 							help={
-								test.status === 'idle'
-									? 'Sends a one-line prompt with the stored key and checks the reply.'
-									: test.message
+								unsavedBaseUrl
+									? 'Save the base URL before testing it.'
+									: test.status === 'idle'
+										? 'Sends a one-line prompt with the stored key and checks the reply.'
+										: test.message
 							}
 							helpTone={
 								test.status === 'ok'
@@ -677,7 +754,12 @@ export function AiProviderScreen({ onNavigate }: Props) {
 							<Button
 								variant='secondary'
 								size='sm'
-								disabled={!isTauri || !hasKey || test.status === 'testing'}
+								disabled={
+									!isTauri ||
+									!hasKey ||
+									unsavedBaseUrl ||
+									test.status === 'testing'
+								}
 								onClick={() => void runTest()}
 								className='h-7 gap-1.5 text-xs'
 							>

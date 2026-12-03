@@ -61,6 +61,9 @@ pub fn estimate_cost_usd(
     if provider == "ollama" || provider == "mock" {
         return Some(0.0);
     }
+    if provider == "custom" {
+        return None;
+    }
 
     let pricing = pricing_for_model(model);
     let input = input_tokens.unwrap_or(0) as f64;

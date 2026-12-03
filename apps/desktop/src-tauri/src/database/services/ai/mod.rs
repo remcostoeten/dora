@@ -78,11 +78,12 @@ pub enum AIProvider {
     Glm,
     Qwen,
     Openrouter,
+    Custom,
     Mock,
 }
 
 impl AIProvider {
-    pub const ALL: [AIProvider; 11] = [
+    pub const ALL: [AIProvider; 12] = [
         Self::Groq,
         Self::Gemini,
         Self::Ollama,
@@ -93,6 +94,7 @@ impl AIProvider {
         Self::Glm,
         Self::Qwen,
         Self::Openrouter,
+        Self::Custom,
         Self::Mock,
     ];
 
@@ -108,6 +110,7 @@ impl AIProvider {
             Self::Glm => "glm",
             Self::Qwen => "qwen",
             Self::Openrouter => "openrouter",
+            Self::Custom => "custom",
             Self::Mock => "mock",
         }
     }
@@ -124,6 +127,7 @@ impl AIProvider {
             "glm" => Ok(Self::Glm),
             "qwen" => Ok(Self::Qwen),
             "openrouter" => Ok(Self::Openrouter),
+            "custom" => Ok(Self::Custom),
             "mock" => Ok(Self::Mock),
             _ => Err(Error::InvalidInput(format!("Invalid AI provider: {value}"))),
         }
@@ -141,6 +145,7 @@ impl AIProvider {
             Self::Glm => "glm-5.3-flash",
             Self::Qwen => "qwen-plus",
             Self::Openrouter => "openrouter/auto",
+            Self::Custom => "",
             Self::Mock => "mock",
         }
     }
@@ -157,6 +162,7 @@ impl AIProvider {
             Self::Glm => "GLM",
             Self::Qwen => "Qwen",
             Self::Openrouter => "OpenRouter",
+            Self::Custom => "Custom",
             Self::Mock => "Mock",
         }
     }
@@ -172,6 +178,7 @@ impl AIProvider {
             Self::Glm => Some("GLM"),
             Self::Qwen => Some("QWEN"),
             Self::Openrouter => Some("OPENROUTER"),
+            Self::Custom => Some("CUSTOM"),
             Self::Ollama | Self::Mock => None,
         }
     }
@@ -216,11 +223,21 @@ pub fn ollama_endpoint(storage: &Storage) -> String {
         .unwrap_or_else(|| "http://127.0.0.1:11434".to_string())
 }
 
+pub fn custom_base_url(storage: &Storage) -> String {
+    storage
+        .get_setting(compat::CUSTOM_BASE_URL_SETTING)
+        .ok()
+        .flatten()
+        .map(|value| value.trim().to_string())
+        .unwrap_or_default()
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
 pub struct AiServiceConfig {
     pub provider: String,
     pub model: String,
     pub ollama_endpoint: String,
+    pub custom_base_url: String,
 }
 
 #[derive(Debug, Clone, Serialize, specta::Type)]
@@ -345,23 +362,31 @@ impl<'a> AIService<'a> {
             provider: provider.as_str().to_string(),
             model: resolve_model(provider, self.storage)?,
             ollama_endpoint: ollama_endpoint(self.storage),
+            custom_base_url: custom_base_url(self.storage),
         })
     }
 
     pub fn set_config(&self, config: AiServiceConfig) -> Result<(), Error> {
         let provider = AIProvider::parse(&config.provider)?;
-        self.set_provider(provider)?;
-
         let model = config.model.trim();
         if model.is_empty() {
             return Err(Error::InvalidInput("Model cannot be empty".into()));
         }
+        let base_url = config.custom_base_url.trim();
+        if provider == AIProvider::Custom && base_url.is_empty() {
+            return Err(Error::InvalidInput("Base URL cannot be empty".into()));
+        }
+        self.set_provider(provider)?;
 
         self.storage
             .set_setting(&provider.model_setting_key(), model)?;
         if provider == AIProvider::Ollama {
             self.storage
                 .set_setting("ollama_endpoint", config.ollama_endpoint.trim())?;
+        }
+        if provider == AIProvider::Custom {
+            self.storage
+                .set_setting(compat::CUSTOM_BASE_URL_SETTING, base_url)?;
         }
 
         Ok(())
@@ -381,6 +406,7 @@ impl<'a> AIService<'a> {
             AIProvider::Glm => models::list_glm_models(self.storage).await,
             AIProvider::Qwen => models::list_qwen_models(self.storage).await,
             AIProvider::Openrouter => models::list_openrouter_models(self.storage).await,
+            AIProvider::Custom => models::list_custom_models(self.storage).await,
             AIProvider::Ollama => models::list_ollama_models(&ollama_endpoint(self.storage)).await,
             AIProvider::Mock => Ok(models::curated_only(&[(
                 "demo-assistant",
@@ -424,6 +450,28 @@ impl<'a> AIService<'a> {
         }
     }
 
+    fn custom_readiness(&self) -> AiProviderReadiness {
+        let mut readiness = self.key_provider_readiness(AIProvider::Custom);
+        if !readiness.ready {
+            return readiness;
+        }
+        let missing = if custom_base_url(self.storage).is_empty() {
+            Some("Set a base URL in Settings → AI Provider")
+        } else if resolve_model(AIProvider::Custom, self.storage)
+            .map(|model| model.is_empty())
+            .unwrap_or(true)
+        {
+            Some("Set a model in Settings → AI Provider")
+        } else {
+            None
+        };
+        if let Some(detail) = missing {
+            readiness.ready = false;
+            readiness.detail = Some(detail.into());
+        }
+        readiness
+    }
+
     async fn ollama_readiness(&self, endpoint: &str) -> AiProviderReadiness {
         let client = OllamaClient::new(endpoint.to_string(), String::new());
         match client.list_models().await {
@@ -462,6 +510,7 @@ impl<'a> AIService<'a> {
                     detail: Some("Web demo only".into()),
                     key_count: None,
                 },
+                AIProvider::Custom => self.custom_readiness(),
                 _ => self.key_provider_readiness(provider),
             });
         }

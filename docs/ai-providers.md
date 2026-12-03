@@ -15,6 +15,7 @@ recommended, rate-limit and cost notes, and how Dora stores your keys.
 | OpenAI    | Yes               | No            |
 | Anthropic | Yes               | No            |
 | Gemini    | Yes               | No            |
+| Custom    | Yes               | Either        |
 | Ollama    | No                | Yes           |
 | Mock      | No (web demo)     | n/a           |
 
@@ -45,6 +46,7 @@ You can provide a key in two ways:
 | OpenAI    | `OPENAI_API_KEY`     |
 | Anthropic | `ANTHROPIC_API_KEY`  |
 | Gemini    | `GEMINI_API_KEY`     |
+| Custom    | `CUSTOM_API_KEY`     |
 
 You can verify a key from **Sidebar → AI keys → Test** before using it.
 
@@ -102,6 +104,31 @@ You can verify a key from **Sidebar → AI keys → Test** before using it.
   as a plaintext app setting. On upgrade, Dora automatically migrates that
   legacy key into the encrypted key store (it appears as a key named
   "Migrated") and removes the old plaintext setting. No action is needed.
+
+### Custom (OpenAI-compatible)
+
+Point Dora at any endpoint that speaks the OpenAI chat-completions API: a
+self-hosted vLLM, llama.cpp, LM Studio or TGI server, Together, Fireworks,
+Cerebras, Azure OpenAI, or a corporate gateway. Dora sends the key as a bearer
+token. For Azure OpenAI, use the v1 API as the base URL
+(`https://<resource>.openai.azure.com/openai/v1`) and your deployment name as
+the model. The older `/openai/deployments/...?api-version=` URLs are not
+supported.
+
+1. **Add a key** under **Sidebar → AI keys → Custom (OpenAI-compatible)**, or set
+   `CUSTOM_API_KEY`. If your server does not check keys, any placeholder works.
+2. **Pick the provider** in **Settings → AI Provider → Custom (OpenAI-compatible)**.
+3. **Set the base URL**, the API root that holds `/chat/completions`, for
+   example `http://127.0.0.1:8000/v1`.
+4. **Set the model.** Dora reads `GET {base URL}/models` to fill the model list.
+   If the endpoint has no `/models`, the field becomes free text and you type
+   the model ID yourself.
+
+- **Test:** the **Test** button in AI Provider and AI keys sends a one-line
+  prompt to the saved endpoint and model with your saved key. Save a new base
+  URL before testing it or refreshing its model list.
+- **Cost:** Dora has no prices for a custom endpoint. Token counts are recorded
+  in the usage view, and cost shows as unknown.
 
 ### Ollama (local)
 
