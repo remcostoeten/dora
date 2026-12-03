@@ -404,6 +404,22 @@ pub async fn list_openrouter_models(storage: &Storage) -> Result<Vec<AiModelOpti
     .await
 }
 
+pub async fn list_custom_models(storage: &Storage) -> Result<Vec<AiModelOption>, Error> {
+    use super::compat::{custom_spec, OpenAiCompatClient};
+
+    let ids = match custom_spec(storage) {
+        Ok(spec) => OpenAiCompatClient::fetch_model_ids(&spec, storage).await,
+        Err(error) => Err(error),
+    };
+    match ids {
+        Ok(ids) => Ok(merge_models(&[], ids, |id| ("other", id.to_string()))),
+        Err(error) => {
+            tracing::debug!("Custom model list unavailable: {error}");
+            Ok(Vec::new())
+        }
+    }
+}
+
 pub async fn list_ollama_models(endpoint: &str) -> Result<Vec<AiModelOption>, Error> {
     use super::OllamaClient;
 

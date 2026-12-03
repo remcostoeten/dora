@@ -2,6 +2,7 @@
 //! a [`CompatSpec`] (URLs + sampling defaults), not a new module: OpenAI and
 //! Groq ship here today, and any future compatible endpoint is a spec entry.
 
+use std::borrow::Cow;
 use std::sync::atomic::AtomicBool;
 use std::sync::Arc;
 
@@ -14,63 +15,99 @@ use super::{AIProvider, AIRequest, AIResponse, AiStreamEvent, KeyPool};
 use crate::error::Error;
 use crate::storage::Storage;
 
+#[derive(Clone)]
 pub struct CompatSpec {
     pub provider: AIProvider,
-    pub chat_url: &'static str,
-    pub models_url: &'static str,
+    pub chat_url: Cow<'static, str>,
+    pub models_url: Cow<'static, str>,
     pub chat_temperature: f32,
 }
 
-pub const OPENAI_COMPAT: CompatSpec = CompatSpec {
+pub static OPENAI_COMPAT: CompatSpec = CompatSpec {
     provider: AIProvider::Openai,
-    chat_url: "https://api.openai.com/v1/chat/completions",
-    models_url: "https://api.openai.com/v1/models",
+    chat_url: Cow::Borrowed("https://api.openai.com/v1/chat/completions"),
+    models_url: Cow::Borrowed("https://api.openai.com/v1/models"),
     chat_temperature: 0.2,
 };
 
 // Groq chat replies read stiff at 0.2; SQL generation stays at 0.2 via the
 // JSON path, free-form chat gets a slightly warmer 0.35.
-pub const GROQ_COMPAT: CompatSpec = CompatSpec {
+pub static GROQ_COMPAT: CompatSpec = CompatSpec {
     provider: AIProvider::Groq,
-    chat_url: "https://api.groq.com/openai/v1/chat/completions",
-    models_url: "https://api.groq.com/openai/v1/models",
+    chat_url: Cow::Borrowed("https://api.groq.com/openai/v1/chat/completions"),
+    models_url: Cow::Borrowed("https://api.groq.com/openai/v1/models"),
     chat_temperature: 0.35,
 };
 
-pub const DEEPSEEK_COMPAT: CompatSpec = CompatSpec {
+pub static DEEPSEEK_COMPAT: CompatSpec = CompatSpec {
     provider: AIProvider::Deepseek,
-    chat_url: "https://api.deepseek.com/chat/completions",
-    models_url: "https://api.deepseek.com/models",
+    chat_url: Cow::Borrowed("https://api.deepseek.com/chat/completions"),
+    models_url: Cow::Borrowed("https://api.deepseek.com/models"),
     chat_temperature: 0.35,
 };
 
-pub const KIMI_COMPAT: CompatSpec = CompatSpec {
+pub static KIMI_COMPAT: CompatSpec = CompatSpec {
     provider: AIProvider::Kimi,
-    chat_url: "https://api.moonshot.ai/v1/chat/completions",
-    models_url: "https://api.moonshot.ai/v1/models",
+    chat_url: Cow::Borrowed("https://api.moonshot.ai/v1/chat/completions"),
+    models_url: Cow::Borrowed("https://api.moonshot.ai/v1/models"),
     chat_temperature: 0.35,
 };
 
-pub const GLM_COMPAT: CompatSpec = CompatSpec {
+pub static GLM_COMPAT: CompatSpec = CompatSpec {
     provider: AIProvider::Glm,
-    chat_url: "https://api.z.ai/api/paas/v4/chat/completions",
-    models_url: "https://api.z.ai/api/paas/v4/models",
+    chat_url: Cow::Borrowed("https://api.z.ai/api/paas/v4/chat/completions"),
+    models_url: Cow::Borrowed("https://api.z.ai/api/paas/v4/models"),
     chat_temperature: 0.35,
 };
 
-pub const QWEN_COMPAT: CompatSpec = CompatSpec {
+pub static QWEN_COMPAT: CompatSpec = CompatSpec {
     provider: AIProvider::Qwen,
-    chat_url: "https://dashscope-intl.aliyuncs.com/compatible-mode/v1/chat/completions",
-    models_url: "https://dashscope-intl.aliyuncs.com/compatible-mode/v1/models",
+    chat_url: Cow::Borrowed(
+        "https://dashscope-intl.aliyuncs.com/compatible-mode/v1/chat/completions",
+    ),
+    models_url: Cow::Borrowed("https://dashscope-intl.aliyuncs.com/compatible-mode/v1/models"),
     chat_temperature: 0.35,
 };
 
-pub const OPENROUTER_COMPAT: CompatSpec = CompatSpec {
+pub static OPENROUTER_COMPAT: CompatSpec = CompatSpec {
     provider: AIProvider::Openrouter,
-    chat_url: "https://openrouter.ai/api/v1/chat/completions",
-    models_url: "https://openrouter.ai/api/v1/models",
+    chat_url: Cow::Borrowed("https://openrouter.ai/api/v1/chat/completions"),
+    models_url: Cow::Borrowed("https://openrouter.ai/api/v1/models"),
     chat_temperature: 0.35,
 };
+
+pub const CUSTOM_BASE_URL_SETTING: &str = "ai_custom.base_url";
+pub const CUSTOM_MODELS_URL_SETTING: &str = "ai_custom.models_url";
+pub const CUSTOM_TEMPERATURE_SETTING: &str = "ai_custom.temperature";
+const CUSTOM_DEFAULT_TEMPERATURE: f32 = 0.35;
+
+pub fn custom_spec(storage: &Storage) -> Result<CompatSpec, Error> {
+    fn setting(storage: &Storage, key: &str) -> Result<Option<String>, Error> {
+        Ok(storage
+            .get_setting(key)?
+            .map(|value| value.trim().to_string())
+            .filter(|value| !value.is_empty()))
+    }
+
+    let base_url = setting(storage, CUSTOM_BASE_URL_SETTING)?.ok_or_else(|| {
+        Error::InvalidInput(
+            "Set a base URL for the custom provider in Settings → AI Provider.".into(),
+        )
+    })?;
+    let base_url = base_url.trim_end_matches('/');
+    let models_url = setting(storage, CUSTOM_MODELS_URL_SETTING)?
+        .unwrap_or_else(|| format!("{base_url}/models"));
+    let chat_temperature = setting(storage, CUSTOM_TEMPERATURE_SETTING)?
+        .and_then(|value| value.parse::<f32>().ok())
+        .unwrap_or(CUSTOM_DEFAULT_TEMPERATURE);
+
+    Ok(CompatSpec {
+        provider: AIProvider::Custom,
+        chat_url: Cow::Owned(format!("{base_url}/chat/completions")),
+        models_url: Cow::Owned(models_url),
+        chat_temperature,
+    })
+}
 
 const JSON_TEMPERATURE: f32 = 0.2;
 
@@ -139,7 +176,7 @@ struct StreamDelta {
 }
 
 pub struct OpenAiCompatClient {
-    spec: &'static CompatSpec,
+    spec: CompatSpec,
     pool: KeyPool,
     model: String,
     client: reqwest::Client,
@@ -147,13 +184,13 @@ pub struct OpenAiCompatClient {
 
 impl OpenAiCompatClient {
     pub fn from_env_and_storage(
-        spec: &'static CompatSpec,
+        spec: CompatSpec,
         storage: &Storage,
         model: String,
     ) -> Result<Self, Error> {
         Ok(Self {
-            spec,
             pool: KeyPool::from_env_and_storage(spec.provider, storage)?,
+            spec,
             model,
             client: client::http_client(60),
         })
@@ -164,7 +201,7 @@ impl OpenAiCompatClient {
     }
 
     pub async fn test_key(
-        spec: &'static CompatSpec,
+        spec: &CompatSpec,
         api_key: &str,
         model: Option<&str>,
         prompt: Option<&str>,
@@ -206,7 +243,9 @@ impl OpenAiCompatClient {
         let response =
             client::send_adaptive(&pool, spec.provider.label(), model, None, |key, legacy| {
                 let body = if legacy { &legacy_body } else { &body };
-                http.post(spec.chat_url).bearer_auth(key).json(body)
+                http.post(spec.chat_url.as_ref())
+                    .bearer_auth(key)
+                    .json(body)
             })
             .await?
             .ok_or(Error::Cancelled)?;
@@ -231,7 +270,7 @@ impl OpenAiCompatClient {
     }
 
     pub async fn fetch_model_ids(
-        spec: &'static CompatSpec,
+        spec: &CompatSpec,
         storage: &Storage,
     ) -> Result<Vec<String>, Error> {
         let label = spec.provider.label();
@@ -239,7 +278,7 @@ impl OpenAiCompatClient {
         let http = client::http_client(15);
 
         let response = http
-            .get(spec.models_url)
+            .get(spec.models_url.as_ref())
             .bearer_auth(pool.first())
             .send()
             .await
@@ -317,7 +356,7 @@ impl AiClient for OpenAiCompatClient {
             |key, legacy| {
                 let body = if legacy { &legacy_body } else { &body };
                 self.client
-                    .post(self.spec.chat_url)
+                    .post(self.spec.chat_url.as_ref())
                     .bearer_auth(key)
                     .json(body)
             },
@@ -364,7 +403,7 @@ impl AiClient for OpenAiCompatClient {
             |key, legacy| {
                 let body = if legacy { &legacy_body } else { &body };
                 self.client
-                    .post(self.spec.chat_url)
+                    .post(self.spec.chat_url.as_ref())
                     .bearer_auth(key)
                     .json(body)
             },

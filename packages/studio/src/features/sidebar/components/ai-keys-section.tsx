@@ -29,6 +29,7 @@ type KeyProvider =
 	| 'glm'
 	| 'qwen'
 	| 'openrouter'
+	| 'custom'
 
 type ProviderConfig = {
 	id: KeyProvider
@@ -111,6 +112,14 @@ const PROVIDERS: ProviderConfig[] = [
 		placeholder: 'sk-or-...',
 		hint: 'Hundreds of models behind one key, including stealth previews.',
 		defaultModel: 'openrouter/auto'
+	},
+	{
+		id: 'custom',
+		label: 'Custom (OpenAI-compatible)',
+		envVar: 'CUSTOM_API_KEY',
+		placeholder: 'API key',
+		hint: 'Your own OpenAI-compatible endpoint. Set its base URL under AI Provider.',
+		defaultModel: ''
 	}
 ]
 

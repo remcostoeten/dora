@@ -156,7 +156,8 @@ export function OllamaModelsSection() {
 		const result = await commands.aiSetConfig({
 			provider: 'ollama',
 			model,
-			ollama_endpoint: endpoint
+			ollama_endpoint: endpoint,
+			custom_base_url: ''
 		})
 
 		if (result.status === 'ok') {

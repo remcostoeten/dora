@@ -616,10 +616,17 @@ async fn test_ai_key_for_provider(
     api_key: &str,
     model: Option<String>,
     prompt: Option<String>,
+    storage: &crate::storage::Storage,
 ) -> Result<String, Error> {
     let provider = AIProvider::parse(provider)?;
-    crate::database::services::ai::test_key(provider, api_key, model.as_deref(), prompt.as_deref())
-        .await
+    crate::database::services::ai::test_key(
+        provider,
+        storage,
+        api_key,
+        model.as_deref(),
+        prompt.as_deref(),
+    )
+    .await
 }
 
 async fn test_configured_ai_key_for_provider(
@@ -676,6 +683,7 @@ pub async fn ai_keys_test(
         &plaintext,
         resolved_model.clone(),
         prompt.clone(),
+        &state.storage,
     )
     .await;
     let (ok, message) = match &result {
@@ -768,6 +776,7 @@ pub async fn ai_keys_test_raw(
         api_key.trim(),
         resolved_model.clone(),
         prompt.clone(),
+        &state.storage,
     )
     .await;
     let outcome = match result {

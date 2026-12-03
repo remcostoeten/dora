@@ -13,8 +13,8 @@ use tokio::sync::mpsc::UnboundedSender;
 
 use super::anthropic::AnthropicClient;
 use super::compat::{
-    CompatSpec, OpenAiCompatClient, DEEPSEEK_COMPAT, GLM_COMPAT, GROQ_COMPAT, KIMI_COMPAT,
-    OPENAI_COMPAT, OPENROUTER_COMPAT, QWEN_COMPAT,
+    custom_spec, CompatSpec, OpenAiCompatClient, DEEPSEEK_COMPAT, GLM_COMPAT, GROQ_COMPAT,
+    KIMI_COMPAT, OPENAI_COMPAT, OPENROUTER_COMPAT, QWEN_COMPAT,
 };
 use super::gemini::GeminiClient;
 use super::ollama::OllamaClient;
@@ -52,7 +52,21 @@ pub fn build_client(provider: AIProvider, storage: &Storage) -> Result<Box<dyn A
     let model = super::resolve_model(provider, storage)?;
     if let Some(spec) = compat_spec(provider) {
         return Ok(Box::new(OpenAiCompatClient::from_env_and_storage(
-            spec, storage, model,
+            spec.clone(),
+            storage,
+            model,
+        )?));
+    }
+    if provider == AIProvider::Custom {
+        if model.is_empty() {
+            return Err(Error::InvalidInput(
+                "Set a model for the custom provider in Settings → AI Provider.".into(),
+            ));
+        }
+        return Ok(Box::new(OpenAiCompatClient::from_env_and_storage(
+            custom_spec(storage)?,
+            storage,
+            model,
         )?));
     }
     Ok(match provider {
@@ -67,12 +81,22 @@ pub fn build_client(provider: AIProvider, storage: &Storage) -> Result<Box<dyn A
 /// Validate a single unsaved key against the provider's API.
 pub async fn test_key(
     provider: AIProvider,
+    storage: &Storage,
     api_key: &str,
     model: Option<&str>,
     prompt: Option<&str>,
 ) -> Result<String, Error> {
     if let Some(spec) = compat_spec(provider) {
         return OpenAiCompatClient::test_key(spec, api_key, model, prompt).await;
+    }
+    if provider == AIProvider::Custom {
+        if model.is_none_or(str::is_empty) {
+            return Err(Error::InvalidInput(
+                "Set a model for the custom provider before testing.".into(),
+            ));
+        }
+        let spec = custom_spec(storage)?;
+        return OpenAiCompatClient::test_key(&spec, api_key, model, prompt).await;
     }
     match provider {
         AIProvider::Anthropic => AnthropicClient::test_key(api_key, model, prompt).await,
@@ -98,7 +122,7 @@ pub async fn test_configured_key(
         )));
     }
     let pool = KeyPool::from_env_and_storage(provider, storage)?;
-    test_key(provider, pool.first(), model, prompt).await
+    test_key(provider, storage, pool.first(), model, prompt).await
 }
 
 pub struct MockClient;
