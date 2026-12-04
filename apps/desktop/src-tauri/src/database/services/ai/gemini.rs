@@ -179,7 +179,7 @@ impl GeminiClient {
     pub async fn fetch_model_ids(storage: &Storage) -> Result<Vec<String>, Error> {
         let pool = KeyPool::from_env_and_storage(AIProvider::Gemini, storage)?;
         let http = client::http_client(15);
-        let url = format!("{GEMINI_BASE_URL}?key={}", pool.first());
+        let url = format!("{GEMINI_BASE_URL}?pageSize=1000&key={}", pool.first());
         let response = http.get(&url).send().await.map_err(|error| {
             Error::Any(anyhow::anyhow!("Gemini models request failed: {error}"))
         })?;
