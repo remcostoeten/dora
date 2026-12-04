@@ -9,6 +9,7 @@ import {
 } from 'react'
 import { preloadView } from './preload-views'
 import { DoraLogo } from '@studio/components/dora-logo'
+import { WindowControls } from '@studio/components/window-controls'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@studio/shared/ui/tooltip'
 import { cn } from '@studio/shared/utils/cn'
 import { SidebarPanelToggle } from '@studio/features/sidebar/components/sidebar-panel-toggle'
@@ -186,6 +187,12 @@ function SidebarContent({
 			role='complementary'
 			aria-label='Main sidebar'
 		>
+			<div
+				className='flex justify-center pt-3 pb-1 empty:hidden'
+				data-tauri-drag-region='true'
+			>
+				<WindowControls placement='rail' />
+			</div>
 			<div className='flex flex-col items-center justify-center pt-2 gap-4'>
 				<HomeButton onSelect={handleSelect} />
 				<div

@@ -6,10 +6,25 @@ import { cn } from '@studio/shared/utils/cn'
 
 type Props = {
 	className?: string
+	placement?: 'header' | 'rail'
 }
 
-export function WindowControls({ className }: Props) {
+/**
+ * @name isMacOS
+ * @description Whether the app runs on macOS, where the native traffic lights stay in charge.
+ * @example
+ * if (isMacOS()) return null
+ */
+export function isMacOS(): boolean {
+	return typeof navigator !== 'undefined' && /mac/i.test(navigator.userAgent)
+}
+
+export function WindowControls({ className, placement = 'header' }: Props) {
 	const { settings } = useSettings()
+	const isMac = isMacOS()
+	const style = isMac ? 'custom' : settings.windowControlsStyle
+	const position = isMac ? 'right' : settings.windowControlsPosition
+	const isRail = placement === 'rail'
 	const [isMaximized, setIsMaximized] = useState(false)
 	const [isTauri, setIsTauri] = useState(false)
 
@@ -104,8 +119,9 @@ export function WindowControls({ className }: Props) {
 	)
 
 	if (!isTauri) return null
+	if ((position === 'left') !== isRail) return null
 
-	if (settings.windowControlsStyle === 'macos') {
+	if (style === 'macos') {
 		return (
 			<div
 				className={cn('group flex items-center gap-2 px-1', className)}
@@ -139,8 +155,13 @@ export function WindowControls({ className }: Props) {
 		)
 	}
 
+	const tooltipSide = isRail ? 'right' : 'bottom'
+
 	return (
-		<div className={cn('flex items-center gap-1', className)} data-tauri-drag-region='false'>
+		<div
+			className={cn('flex items-center gap-1', isRail && 'flex-col', className)}
+			data-tauri-drag-region='false'
+		>
 			<Tooltip>
 				<TooltipTrigger asChild>
 					<button
@@ -152,7 +173,7 @@ export function WindowControls({ className }: Props) {
 						<Minus className='h-4 w-4' />
 					</button>
 				</TooltipTrigger>
-				<TooltipContent side='bottom'>Minimize</TooltipContent>
+				<TooltipContent side={tooltipSide}>Minimize</TooltipContent>
 			</Tooltip>
 
 			<Tooltip>
@@ -166,7 +187,7 @@ export function WindowControls({ className }: Props) {
 						<Square className='h-3.5 w-3.5' />
 					</button>
 				</TooltipTrigger>
-				<TooltipContent side='bottom'>
+				<TooltipContent side={tooltipSide}>
 					{isMaximized ? 'Restore' : 'Maximize'}
 				</TooltipContent>
 			</Tooltip>
@@ -182,7 +203,7 @@ export function WindowControls({ className }: Props) {
 						<X className='h-4 w-4' />
 					</button>
 				</TooltipTrigger>
-				<TooltipContent side='bottom'>Close</TooltipContent>
+				<TooltipContent side={tooltipSide}>Close</TooltipContent>
 			</Tooltip>
 		</div>
 	)
