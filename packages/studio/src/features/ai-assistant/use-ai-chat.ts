@@ -3,7 +3,7 @@ import { startTransition, useCallback, useRef, useState } from 'react'
 import { useIsTauri } from '@studio/core/data-provider'
 import { commands } from '@studio/lib/bindings'
 import type { AiStreamEvent } from '@studio/lib/bindings'
-import { buildChatPrompt } from './build-prompt'
+import { buildChatMessages } from './build-prompt'
 import { buildMockChatResponse, streamMockText } from './mock-ai'
 import { createStreamBatcher } from './stream-batch'
 import { buildThreadKey, useAiAssistantStore } from './store'
@@ -102,7 +102,7 @@ export function useAiChat(connectionId: string | null): UseAiChatResult {
 				}
 			)
 
-			const packed = buildChatPrompt(currentMessages, {
+			const requestMessages = buildChatMessages(currentMessages, {
 				...context,
 				activeConnectionId
 			})
@@ -132,7 +132,7 @@ export function useAiChat(connectionId: string | null): UseAiChatResult {
 			if (!isTauri) {
 				try {
 					await streamMockText({
-						text: buildMockChatResponse(packed, activeConnectionId),
+						text: buildMockChatResponse(text, activeConnectionId),
 						onToken(token) {
 							accumulated += token
 							batcher.push(token)
@@ -190,7 +190,7 @@ export function useAiChat(connectionId: string | null): UseAiChatResult {
 			try {
 				const result = await commands.aiCompleteStream(
 					requestId,
-					packed,
+					requestMessages,
 					activeConnectionId ?? null,
 					2048,
 					'chat',

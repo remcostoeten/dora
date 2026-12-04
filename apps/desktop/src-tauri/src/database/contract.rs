@@ -402,12 +402,12 @@ pub fn get_command_contract() -> Vec<CommandDefinition> {
         // AI Commands
         CommandDefinition {
             name: "ai_complete",
-            description: "Send prompt to AI provider for SQL assistance.",
+            description: "Send a conversation to the AI provider for SQL assistance.",
             arguments: vec![
                 CommandArgument {
-                    name: "prompt",
-                    arg_type: "String",
-                    description: "User query or request",
+                    name: "messages",
+                    arg_type: "Vec<AiMessage>",
+                    description: "Conversation turns with system, user or assistant roles",
                     optional: false,
                 },
                 CommandArgument {

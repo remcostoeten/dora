@@ -173,7 +173,7 @@ export function AiCmdK({ open, onClose, onApplySql, activeConnectionId, isTauri 
 			try {
 				const result = await commands.aiCompleteStream(
 					requestId,
-					prompt,
+					[{ role: 'user', content: prompt }],
 					activeConnectionId ?? null,
 					null,
 					null,

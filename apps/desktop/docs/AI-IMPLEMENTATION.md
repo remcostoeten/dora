@@ -9,8 +9,8 @@ How the AI-powered SQL assistant works in Dora desktop, from database introspect
 ```
 User types a question (right-side AI sidebar)
   → useAiChat hook (src/features/ai-assistant/use-ai-chat.ts)
-    → packs conversation history into a single prompt string
-      → commands.aiCompleteStream(requestId, prompt, connectionId, max, 'chat', channel)
+    → builds a messages array (UI context as a system message, then user/assistant turns)
+      → commands.aiCompleteStream(requestId, messages, connectionId, max, 'chat', channel)
         → Tauri IPC → ai_complete_stream Rust command
           → AIService::complete_stream → GroqClient::complete_stream
             → Groq API (default: llama-3.1-70b-versatile via env/keyring)
@@ -54,7 +54,7 @@ let context = state.schemas.get(&conn_id).map(|schema| {
 
 `SchemaContext` includes `engine` (`postgres` / `mysql` / `sqlite` / `libsql`), and `Vec<TableContext>` with columns, primary keys, foreign keys, and row estimates.
 
-This context is attached to `AIRequest` along with the user prompt and the new `prompt_mode` selector.
+This context is attached to `AIRequest` along with the `messages` array and the new `prompt_mode` selector.
 
 **Key files:**
 - `src-tauri/src/database/commands/ai.rs`
@@ -81,7 +81,6 @@ The schema dump (DDL-like listing with PK/FK/NOT NULL annotations) is shared bet
 - Wrap SQL in ```sql blocks so the UI can render Run/Copy/Editor buttons
 - Concise, dialect-aware
 - Warning comments above destructive statements
-- Recognise the `USER:` / `ASSISTANT:` packed-conversation shape produced by the client and respond only to the trailing user turn
 
 ### API key resolution
 
@@ -112,7 +111,7 @@ The schema dump (DDL-like listing with PK/FK/NOT NULL annotations) is shared bet
 `useAiChat` (`src/features/ai-assistant/use-ai-chat.ts`) drives the loop:
 
 1. Append user message + placeholder assistant message to the Zustand thread
-2. Pack history into a single string via `buildChatPrompt`
+2. Build the messages array via `buildChatMessages`
 3. Open a `Channel<AiStreamEvent>` and call `commands.aiCompleteStream(..., 'chat', channel)`
 4. On each `{ type: 'token', text }` event, accumulate and call `updateMessage`; Zustand re-renders the bubble
 5. On `final` / completion, mark `streaming: false`
@@ -185,7 +184,7 @@ The Vercel AI SDK is **not** used. Tauri handles streaming end-to-end.
 | `src-tauri/src/database/services/ai/prompts.rs` | Mode-dispatched system-prompt builder + shared schema dump |
 | `src/features/ai-assistant/ai-assistant-panel.tsx` | Sidebar shell |
 | `src/features/ai-assistant/use-ai-chat.ts` | Streaming chat hook |
-| `src/features/ai-assistant/build-prompt.ts` | Packs history into one `USER:`/`ASSISTANT:` string |
+| `src/features/ai-assistant/build-prompt.ts` | Builds the messages array sent to the provider |
 | `src/features/ai-assistant/message-content.tsx` | Markdown + code-block plumbing |
 | `src/features/ai-assistant/code-block.tsx` | Run/Copy/Editor actions on SQL fences |
 | `src/features/ai-assistant/suggestions.ts` | Schema-aware suggestion generation |
@@ -202,7 +201,7 @@ The Vercel AI SDK is **not** used. Tauri handles streaming end-to-end.
 | API key storage | localStorage override + `GROQ_API_KEY` env | OS keyring via `aiKeysAdd` + env fallback |
 | Schema fetch | `POST /api/schema` (introspects PG/MySQL) | Existing `get_database_schema` Tauri command |
 | Chat hook | `useChat` from `@ai-sdk/react` | Custom `useAiChat` driving a Tauri `Channel` |
-| Conversation shape | `messages: UIMessage[]` sent in body | Single packed prompt with `USER:`/`ASSISTANT:` turns |
+| Conversation shape | `messages: UIMessage[]` sent in body | `messages: AiMessage[]` with system, user and assistant roles |
 | Abort | `req.signal` | Shared `AtomicBool` flag keyed by `request_id` |
 | Result rendering | `react-markdown` + custom renderers | Same (re-used) |
 

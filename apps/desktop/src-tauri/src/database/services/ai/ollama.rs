@@ -423,17 +423,16 @@ impl OllamaClient {
     }
 
     fn build_messages(&self, request: &AIRequest) -> Vec<OllamaChatMessage> {
-        let (system, user) = super::prompts::build(request);
-        vec![
-            OllamaChatMessage {
-                role: "system".into(),
-                content: system,
-            },
-            OllamaChatMessage {
-                role: "user".into(),
-                content: user,
-            },
-        ]
+        let (system, turns) = super::prompts::build(request);
+        std::iter::once(OllamaChatMessage {
+            role: "system".into(),
+            content: system,
+        })
+        .chain(turns.into_iter().map(|message| OllamaChatMessage {
+            role: message.role.as_str().into(),
+            content: message.content,
+        }))
+        .collect()
     }
 
     pub async fn complete(&self, request: AIRequest) -> Result<AIResponse, Error> {

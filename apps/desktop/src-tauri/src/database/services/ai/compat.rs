@@ -311,7 +311,7 @@ impl OpenAiCompatClient {
     }
 
     fn build_request(&self, request: &AIRequest, stream: bool, legacy: bool) -> ChatRequest {
-        let (system, user) = super::prompts::build(request);
+        let (system, turns) = super::prompts::build(request);
         let use_json_format = request.prompt_mode.as_deref() != Some("chat");
         let temperature = if use_json_format {
             JSON_TEMPERATURE
@@ -321,16 +321,15 @@ impl OpenAiCompatClient {
 
         ChatRequest {
             model: self.model.clone(),
-            messages: vec![
-                ChatMessage {
-                    role: "system".into(),
-                    content: system,
-                },
-                ChatMessage {
-                    role: "user".into(),
-                    content: user,
-                },
-            ],
+            messages: std::iter::once(ChatMessage {
+                role: "system".into(),
+                content: system,
+            })
+            .chain(turns.into_iter().map(|message| ChatMessage {
+                role: message.role.as_str().into(),
+                content: message.content,
+            }))
+            .collect(),
             max_tokens: request.max_tokens.filter(|_| legacy),
             max_completion_tokens: request.max_tokens.filter(|_| !legacy),
             stream,
