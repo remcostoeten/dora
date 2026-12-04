@@ -1,3 +1,4 @@
+import { isMacOS } from '@studio/components/window-controls'
 import { useSettings, type SettingsState } from '@studio/core/settings'
 import {
 	Select,
@@ -158,26 +159,44 @@ export function InterfaceScreen() {
 				</SettingCard>
 			</SettingGroup>
 
-			<SettingGroup label='Window'>
-				<SettingCard>
-					<SettingRow
-						focusId='interface-window-controls'
-						label='Window controls'
-						labelId='interface-window-label'
-						help='Choose between the custom buttons and macOS-style traffic lights (desktop app only)'
-					>
-						<SegmentedControl
+			{isMacOS() ? null : (
+				<SettingGroup label='Window'>
+					<SettingCard>
+						<SettingRow
+							focusId='interface-window-controls'
 							label='Window controls'
-							value={settings.windowControlsStyle || 'custom'}
-							options={[
-								{ value: 'custom', label: 'Custom' },
-								{ value: 'macos', label: 'macOS' }
-							]}
-							onChange={(value) => updateSetting('windowControlsStyle', value)}
-						/>
-					</SettingRow>
-				</SettingCard>
-			</SettingGroup>
+							labelId='interface-window-label'
+							help='Choose between the custom buttons and macOS-style traffic lights (desktop app only)'
+						>
+							<SegmentedControl
+								label='Window controls'
+								value={settings.windowControlsStyle || 'custom'}
+								options={[
+									{ value: 'custom', label: 'Custom' },
+									{ value: 'macos', label: 'macOS' }
+								]}
+								onChange={(value) => updateSetting('windowControlsStyle', value)}
+							/>
+						</SettingRow>
+						<SettingRow
+							focusId='interface-window-controls-position'
+							label='Position'
+							labelId='interface-window-position-label'
+							help='Show the window controls on the left or right side of the window'
+						>
+							<SegmentedControl
+								label='Window controls position'
+								value={settings.windowControlsPosition || 'right'}
+								options={[
+									{ value: 'left', label: 'Left' },
+									{ value: 'right', label: 'Right' }
+								]}
+								onChange={(value) => updateSetting('windowControlsPosition', value)}
+							/>
+						</SettingRow>
+					</SettingCard>
+				</SettingGroup>
+			)}
 
 			<SettingGroup label='Notifications'>
 				<SettingCard>

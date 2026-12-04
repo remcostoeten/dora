@@ -345,7 +345,7 @@ export const ConnectionTabBar = memo(function ConnectionTabBar({
 			</ContextMenu>
 			{rightSlot ? (
 				<div
-					className='flex h-full shrink-0 items-center border-l border-border px-1'
+					className='flex h-full shrink-0 items-center border-l border-border px-1 empty:hidden'
 					data-tauri-drag-region='false'
 				>
 					{rightSlot}

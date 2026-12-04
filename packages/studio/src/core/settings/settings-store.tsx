@@ -34,6 +34,7 @@ export type SettingsState = {
 	selectionBarStyle: 'floating' | 'static'
 	showToasts: boolean
 	windowControlsStyle: 'custom' | 'macos'
+	windowControlsPosition: 'left' | 'right'
 }
 
 export const DEFAULT_SETTINGS: SettingsState = {
@@ -52,7 +53,8 @@ export const DEFAULT_SETTINGS: SettingsState = {
 	lastRowPK: null,
 	selectionBarStyle: 'static',
 	showToasts: true,
-	windowControlsStyle: 'custom'
+	windowControlsStyle: 'custom',
+	windowControlsPosition: 'right'
 }
 
 const STORAGE_KEY = 'ui_settings'
@@ -153,7 +155,11 @@ export function sanitizeSettings(value: unknown): SettingsState {
 		windowControlsStyle:
 			value.windowControlsStyle === 'macos' || value.windowControlsStyle === 'custom'
 				? value.windowControlsStyle
-				: DEFAULT_SETTINGS.windowControlsStyle
+				: DEFAULT_SETTINGS.windowControlsStyle,
+		windowControlsPosition:
+			value.windowControlsPosition === 'left' || value.windowControlsPosition === 'right'
+				? value.windowControlsPosition
+				: DEFAULT_SETTINGS.windowControlsPosition
 	}
 }
 
