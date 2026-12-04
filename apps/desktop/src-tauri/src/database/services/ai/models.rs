@@ -111,8 +111,20 @@ pub fn merge_models<F>(
 where
     F: Fn(&str) -> (&'static str, String),
 {
+    let live: HashSet<&str> = fetched_ids
+        .iter()
+        .map(String::as_str)
+        .filter(|id| !id.is_empty())
+        .collect();
+    if live.is_empty() {
+        return curated_only(curated);
+    }
+
     let mut seen = HashSet::new();
-    let mut out = curated_only(curated);
+    let mut out: Vec<AiModelOption> = curated_only(curated)
+        .into_iter()
+        .filter(|option| live.contains(option.id.as_str()))
+        .collect();
     for option in &out {
         seen.insert(option.id.clone());
     }

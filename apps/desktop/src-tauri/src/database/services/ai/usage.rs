@@ -65,7 +65,7 @@ pub fn estimate_cost_usd(
         return None;
     }
 
-    let pricing = pricing_for_model(model);
+    let pricing = pricing_for_model(model)?;
     let input = input_tokens.unwrap_or(0) as f64;
     let output = output_tokens.unwrap_or(0) as f64;
     if input == 0.0 && output == 0.0 {
@@ -78,116 +78,113 @@ pub fn estimate_cost_usd(
     )
 }
 
-fn pricing_for_model(model: &str) -> ModelPricing {
+fn pricing_for_model(model: &str) -> Option<ModelPricing> {
     let lower = model.to_lowercase();
 
     if lower.contains("gpt-5.5-pro") {
-        return ModelPricing {
+        return Some(ModelPricing {
             input_per_million: 30.0,
             output_per_million: 180.0,
-        };
+        });
     }
     if lower.contains("gpt-5.5") {
-        return ModelPricing {
+        return Some(ModelPricing {
             input_per_million: 5.0,
             output_per_million: 30.0,
-        };
+        });
     }
     if lower.contains("gpt-5.4-mini") || lower.contains("gpt-5.4-nano") {
-        return ModelPricing {
+        return Some(ModelPricing {
             input_per_million: 0.5,
             output_per_million: 2.0,
-        };
+        });
     }
     if lower.contains("gpt-5") || lower.contains("gpt-4.1") || lower.contains("gpt-4o") {
-        return ModelPricing {
+        return Some(ModelPricing {
             input_per_million: 2.0,
             output_per_million: 8.0,
-        };
+        });
     }
     if lower.contains("claude-opus-4") {
-        return ModelPricing {
+        return Some(ModelPricing {
             input_per_million: 5.0,
             output_per_million: 25.0,
-        };
+        });
     }
     if lower.contains("claude-sonnet-4") || lower.contains("claude-3-7-sonnet") {
-        return ModelPricing {
+        return Some(ModelPricing {
             input_per_million: 3.0,
             output_per_million: 15.0,
-        };
+        });
     }
     if lower.contains("haiku") {
-        return ModelPricing {
+        return Some(ModelPricing {
             input_per_million: 0.8,
             output_per_million: 4.0,
-        };
+        });
     }
     if lower.contains("gemini-2.5-pro") {
-        return ModelPricing {
+        return Some(ModelPricing {
             input_per_million: 1.25,
             output_per_million: 10.0,
-        };
+        });
     }
     if lower.contains("gemini") {
-        return ModelPricing {
+        return Some(ModelPricing {
             input_per_million: 0.35,
             output_per_million: 1.05,
-        };
+        });
     }
     if lower.contains("gpt-oss-120b") {
-        return ModelPricing {
+        return Some(ModelPricing {
             input_per_million: 0.15,
             output_per_million: 0.6,
-        };
+        });
     }
     if lower.contains("gpt-oss") {
-        return ModelPricing {
+        return Some(ModelPricing {
             input_per_million: 0.075,
             output_per_million: 0.3,
-        };
+        });
     }
     if lower.contains("llama") || lower.contains("mixtral") || lower.contains("groq") {
-        return ModelPricing {
+        return Some(ModelPricing {
             input_per_million: 0.2,
             output_per_million: 0.2,
-        };
+        });
     }
     if lower.contains("deepseek") {
-        return ModelPricing {
+        return Some(ModelPricing {
             input_per_million: 0.3,
             output_per_million: 1.1,
-        };
+        });
     }
     if lower.contains("kimi") || lower.contains("moonshot") {
-        return ModelPricing {
+        return Some(ModelPricing {
             input_per_million: 0.6,
             output_per_million: 2.5,
-        };
+        });
     }
     if lower.contains("glm-5.3-flash") {
-        return ModelPricing {
+        return Some(ModelPricing {
             input_per_million: 0.15,
             output_per_million: 0.6,
-        };
+        });
     }
     if lower.contains("glm") {
-        return ModelPricing {
+        return Some(ModelPricing {
             input_per_million: 0.6,
             output_per_million: 2.2,
-        };
+        });
     }
     if lower.contains("qwen") {
-        return ModelPricing {
+        return Some(ModelPricing {
             input_per_million: 0.4,
             output_per_million: 1.2,
-        };
+        });
     }
 
-    ModelPricing {
-        input_per_million: 1.0,
-        output_per_million: 3.0,
-    }
+    None
 }
 
 impl AiUsageCapture {

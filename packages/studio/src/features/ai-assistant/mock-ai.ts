@@ -301,6 +301,7 @@ export function buildMockAiUsageSummary(): import('@studio/lib/bindings').AiUsag
 		output_tokens: 6_250,
 		total_tokens: 24_650,
 		estimated_cost_usd: 0.42,
+		unpriced_requests: 0,
 		providers: [
 			{
 				provider: 'anthropic',
@@ -308,7 +309,8 @@ export function buildMockAiUsageSummary(): import('@studio/lib/bindings').AiUsag
 				input_tokens: 10_200,
 				output_tokens: 3_800,
 				total_tokens: 14_000,
-				estimated_cost_usd: 0.28
+				estimated_cost_usd: 0.28,
+				unpriced_requests: 0
 			},
 			{
 				provider: 'openai',
@@ -316,7 +318,8 @@ export function buildMockAiUsageSummary(): import('@studio/lib/bindings').AiUsag
 				input_tokens: 6_900,
 				output_tokens: 1_950,
 				total_tokens: 8_850,
-				estimated_cost_usd: 0.12
+				estimated_cost_usd: 0.12,
+				unpriced_requests: 0
 			},
 			{
 				provider: 'groq',
@@ -324,7 +327,8 @@ export function buildMockAiUsageSummary(): import('@studio/lib/bindings').AiUsag
 				input_tokens: 1_300,
 				output_tokens: 500,
 				total_tokens: 1_800,
-				estimated_cost_usd: 0.02
+				estimated_cost_usd: 0.02,
+				unpriced_requests: 0
 			}
 		],
 		recent: [

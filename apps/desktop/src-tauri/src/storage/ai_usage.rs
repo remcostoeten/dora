@@ -39,6 +39,7 @@ pub struct AiUsageProviderTotals {
     pub output_tokens: u64,
     pub total_tokens: u64,
     pub estimated_cost_usd: f64,
+    pub unpriced_requests: u64,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -48,6 +49,7 @@ pub struct AiUsageTotals {
     pub output_tokens: u64,
     pub total_tokens: u64,
     pub estimated_cost_usd: f64,
+    pub unpriced_requests: u64,
 }
 
 impl super::Storage {
@@ -109,7 +111,8 @@ impl super::Storage {
                 COALESCE(SUM(input_tokens), 0),
                 COALESCE(SUM(output_tokens), 0),
                 COALESCE(SUM(total_tokens), 0),
-                COALESCE(SUM(estimated_cost_usd), 0.0)
+                COALESCE(SUM(estimated_cost_usd), 0.0),
+                COUNT(*) - COUNT(estimated_cost_usd)
              FROM ai_usage",
                 [],
                 |row| {
@@ -119,6 +122,7 @@ impl super::Storage {
                         output_tokens: row.get(2)?,
                         total_tokens: row.get(3)?,
                         estimated_cost_usd: row.get(4)?,
+                        unpriced_requests: row.get(5)?,
                     })
                 },
             )
@@ -135,7 +139,8 @@ impl super::Storage {
                     COALESCE(SUM(input_tokens), 0),
                     COALESCE(SUM(output_tokens), 0),
                     COALESCE(SUM(total_tokens), 0),
-                    COALESCE(SUM(estimated_cost_usd), 0.0)
+                    COALESCE(SUM(estimated_cost_usd), 0.0),
+                    COUNT(*) - COUNT(estimated_cost_usd)
                  FROM ai_usage
                  GROUP BY provider
                  ORDER BY estimated_cost_usd DESC, total_tokens DESC, provider ASC",
@@ -151,6 +156,7 @@ impl super::Storage {
                     output_tokens: row.get(3)?,
                     total_tokens: row.get(4)?,
                     estimated_cost_usd: row.get(5)?,
+                    unpriced_requests: row.get(6)?,
                 })
             })
             .context("Failed to query ai_usage totals by provider")?
