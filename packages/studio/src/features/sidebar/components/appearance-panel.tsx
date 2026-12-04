@@ -29,7 +29,7 @@ type FontConfig = {
 	description: string
 }
 
-const THEME_OPTIONS: ThemeConfig[] = [
+export const THEME_OPTIONS: ThemeConfig[] = [
 	{ value: 'dark', name: 'Classic Dark', variant: 'dark', accentColor: '#e5e5e5' },
 	{ value: 'light', name: 'Light', variant: 'light', accentColor: '#171717' },
 	{ value: 'midnight', name: 'Midnight', variant: 'dark', accentColor: '#818cf8' },
