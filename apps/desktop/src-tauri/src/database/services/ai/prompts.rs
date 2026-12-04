@@ -1,19 +1,31 @@
-use super::AIRequest;
+use super::{AIRequest, AiMessage, AiMessageRole};
 
 const MAX_TABLES_IN_PROMPT: usize = 60;
 const MAX_COLUMNS_PER_TABLE: usize = 40;
 const MAX_INDEXES_PER_TABLE: usize = 20;
 
-/// Build (system_prompt, user_prompt) pair. Dispatches on `request.prompt_mode`:
+/// Build the system prompt and the conversation turns. Dispatches on `request.prompt_mode`:
 /// - `Some("chat")` → free-form markdown assistant (used by the chat sidebar).
 /// - Anything else → legacy JSON-only SQL generation (used by ⌘K SQL flow).
-pub fn build(request: &AIRequest) -> (String, String) {
-    let system = match request.prompt_mode.as_deref() {
+pub fn build(request: &AIRequest) -> (String, Vec<AiMessage>) {
+    let mut system = match request.prompt_mode.as_deref() {
         Some("chat") => build_chat_system_prompt(request),
         _ => build_system_prompt(request),
     };
-    let user = request.prompt.clone();
-    (system, user)
+    let mut turns = Vec::new();
+    for message in &request.messages {
+        if message.content.trim().is_empty() {
+            continue;
+        }
+        match message.role {
+            AiMessageRole::System => {
+                system.push_str("\n\n");
+                system.push_str(&message.content);
+            }
+            AiMessageRole::User | AiMessageRole::Assistant => turns.push(message.clone()),
+        }
+    }
+    (system, turns)
 }
 
 fn build_chat_system_prompt(request: &AIRequest) -> String {
@@ -48,8 +60,7 @@ fn build_chat_system_prompt(request: &AIRequest) -> String {
     );
     s.push_str("- For fuzzy text matching, explain that plain `LIKE`/`ILIKE` does not return a match percentage. For PostgreSQL, mention `pg_trgm` (`similarity`, `%`, GIN indexes) or full-text search when substring search is the bottleneck.\n");
     s.push_str("- For destructive statements (DELETE/UPDATE without WHERE, DROP, TRUNCATE) add a one-line warning comment above the SQL.\n");
-    s.push_str("- If the user prompt includes `Current Dora UI context`, use it for references like \"this table\" or \"selected table\".\n");
-    s.push_str("- The user's message may contain prior turns formatted as `USER:` / `ASSISTANT:`. Treat them as conversation history and answer only the final user turn.\n\n");
+    s.push_str("- If the system prompt includes `Current Dora UI context`, use it for references like \"this table\" or \"selected table\".\n\n");
 
     append_schema_block(&mut s, request);
 
@@ -225,7 +236,10 @@ mod tests {
     #[test]
     fn chat_prompt_includes_indexes_and_review_guidance() {
         let request = AIRequest {
-            prompt: "Is my schema efficient?".into(),
+            messages: vec![AiMessage {
+                role: AiMessageRole::User,
+                content: "Is my schema efficient?".into(),
+            }],
             context: Some(SchemaContext {
                 engine: "postgres".into(),
                 tables: vec![TableContext {

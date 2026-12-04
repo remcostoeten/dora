@@ -1,4 +1,4 @@
-use super::AIResponse;
+use super::{AIResponse, AiMessage};
 use crate::error::Error;
 use crate::storage::{AiUsageInsert, Storage};
 
@@ -221,6 +221,21 @@ impl AiUsageCapture {
             total_tokens: Some(total_tokens),
             estimated: true,
         }
+    }
+
+    pub fn estimated_from_messages(
+        provider: &str,
+        model: &str,
+        source: &str,
+        messages: &[AiMessage],
+        output_text: &str,
+    ) -> Self {
+        let input_text = messages
+            .iter()
+            .map(|message| message.content.as_str())
+            .collect::<Vec<_>>()
+            .join("\n\n");
+        Self::estimated_from_text(provider, model, source, &input_text, output_text)
     }
 }
 

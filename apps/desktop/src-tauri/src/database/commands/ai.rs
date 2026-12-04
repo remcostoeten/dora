@@ -8,10 +8,10 @@ use crate::{
     database::{
         services::ai::{
             record_usage, resolve_model, usage_source, AIProvider, AIRequest, AIResponse,
-            AIService, AiModelOption, AiServiceConfig, AiStatus, AiStreamEvent, AiUsageCapture,
-            AiUsageEntry, AiUsageProviderSummary, AiUsageSummary, ColumnContext, ForeignKeyContext,
-            GroqStatus, IndexContext, KeyPool, OllamaCatalogEntry, OllamaClient, OllamaPullEvent,
-            OllamaStatus, SchemaContext, TableContext,
+            AIService, AiMessage, AiModelOption, AiServiceConfig, AiStatus, AiStreamEvent,
+            AiUsageCapture, AiUsageEntry, AiUsageProviderSummary, AiUsageSummary, ColumnContext,
+            ForeignKeyContext, GroqStatus, IndexContext, KeyPool, OllamaCatalogEntry, OllamaClient,
+            OllamaPullEvent, OllamaStatus, SchemaContext, TableContext,
         },
         types::DatabaseSchema,
     },
@@ -116,7 +116,7 @@ fn engine_for_connection(state: &AppState, conn_id: Uuid) -> String {
 #[tauri::command]
 #[specta::specta]
 pub async fn ai_complete(
-    prompt: String,
+    messages: Vec<AiMessage>,
     connection_id: Option<Uuid>,
     max_tokens: Option<u32>,
     state: State<'_, AppState>,
@@ -131,7 +131,7 @@ pub async fn ai_complete(
     };
 
     let request = AIRequest {
-        prompt,
+        messages,
         context,
         connection_id,
         max_tokens,
@@ -162,7 +162,7 @@ pub async fn ai_complete(
 #[specta::specta]
 pub async fn ai_complete_stream(
     request_id: String,
-    prompt: String,
+    messages: Vec<AiMessage>,
     connection_id: Option<Uuid>,
     max_tokens: Option<u32>,
     prompt_mode: Option<String>,
@@ -179,7 +179,7 @@ pub async fn ai_complete_stream(
     };
 
     let request = AIRequest {
-        prompt: prompt.clone(),
+        messages: messages.clone(),
         context,
         connection_id,
         max_tokens,
@@ -222,8 +222,9 @@ pub async fn ai_complete_stream(
 
     if result.is_ok() {
         if let Some(content) = final_content {
-            let capture =
-                AiUsageCapture::estimated_from_text(&provider, &model, &source, &prompt, &content);
+            let capture = AiUsageCapture::estimated_from_messages(
+                &provider, &model, &source, &messages, &content,
+            );
             let _ = record_usage(&state.storage, capture);
         }
     } else if let Err(ref error) = result {

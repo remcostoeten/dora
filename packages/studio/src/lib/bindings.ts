@@ -1483,17 +1483,17 @@ async exportSchemaDrizzle(connectionId: string, dialect: string) : Promise<Resul
     else return { status: "error", error: e  as any };
 }
 },
-async aiComplete(prompt: string, connectionId: string | null, maxTokens: number | null) : Promise<Result<AIResponse, { kind: string; detail: string }>> {
+async aiComplete(messages: AiMessage[], connectionId: string | null, maxTokens: number | null) : Promise<Result<AIResponse, { kind: string; detail: string }>> {
     try {
-    return { status: "ok", data: await TAURI_INVOKE("ai_complete", { prompt, connectionId, maxTokens }) };
+    return { status: "ok", data: await TAURI_INVOKE("ai_complete", { messages, connectionId, maxTokens }) };
 } catch (e) {
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
 }
 },
-async aiCompleteStream(requestId: string, prompt: string, connectionId: string | null, maxTokens: number | null, promptMode: string | null, onEvent: TAURI_CHANNEL<AiStreamEvent>) : Promise<Result<null, { kind: string; detail: string }>> {
+async aiCompleteStream(requestId: string, messages: AiMessage[], connectionId: string | null, maxTokens: number | null, promptMode: string | null, onEvent: TAURI_CHANNEL<AiStreamEvent>) : Promise<Result<null, { kind: string; detail: string }>> {
     try {
-    return { status: "ok", data: await TAURI_INVOKE("ai_complete_stream", { requestId, prompt, connectionId, maxTokens, promptMode, onEvent }) };
+    return { status: "ok", data: await TAURI_INVOKE("ai_complete_stream", { requestId, messages, connectionId, maxTokens, promptMode, onEvent }) };
 } catch (e) {
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
@@ -1834,6 +1834,8 @@ export type AgentSettings = { enabled: boolean; privacy_mode: boolean }
 export type AgentSetupInfo = { command: string; args: string[]; claude_code: string; cursor_json: string }
 export type AiApiKeyRecord = { id: number; provider: string; label: string; is_active: boolean; last_tested: number | null; last_status: string | null; created_at: number; updated_at: number }
 export type AiKeyTestResult = { ok: boolean; message: string }
+export type AiMessage = { role: AiMessageRole; content: string }
+export type AiMessageRole = "system" | "user" | "assistant"
 export type AiModelOption = { id: string; label: string; tier: string }
 export type AiProviderReadiness = { provider: string; ready: boolean; detail: string | null; key_count: number | null }
 export type AiServiceConfig = { provider: string; model: string; ollama_endpoint: string; custom_base_url: string }

@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 use tokio::sync::mpsc::UnboundedSender;
 
 use super::client::{self, AiClient, SseOutcome};
-use super::{AIProvider, AIRequest, AIResponse, AiStreamEvent, KeyPool};
+use super::{AIProvider, AIRequest, AIResponse, AiMessage, AiMessageRole, AiStreamEvent, KeyPool};
 use crate::error::Error;
 use crate::storage::Storage;
 
@@ -14,6 +14,8 @@ const GEMINI_BASE_URL: &str = "https://generativelanguage.googleapis.com/v1beta/
 
 #[derive(Debug, Serialize)]
 struct GeminiRequest {
+    #[serde(rename = "systemInstruction")]
+    system_instruction: GeminiContent,
     contents: Vec<GeminiContent>,
     #[serde(rename = "generationConfig", skip_serializing_if = "Option::is_none")]
     generation_config: Option<GenerationConfig>,
@@ -21,6 +23,8 @@ struct GeminiRequest {
 
 #[derive(Debug, Serialize)]
 struct GeminiContent {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    role: Option<&'static str>,
     parts: Vec<GeminiPart>,
 }
 
@@ -98,11 +102,6 @@ impl GeminiClient {
         })
     }
 
-    fn build_prompt(&self, request: &AIRequest) -> String {
-        let (system, user) = super::prompts::build(request);
-        format!("{system}\n\n## User request\n{user}")
-    }
-
     fn generate_url(&self, stream: bool) -> String {
         let action = if stream {
             "streamGenerateContent"
@@ -112,11 +111,28 @@ impl GeminiClient {
         format!("{GEMINI_BASE_URL}/{}:{action}", self.model)
     }
 
-    fn build_request(prompt: String, max_tokens: Option<u32>) -> GeminiRequest {
+    fn build_request(
+        system: String,
+        turns: Vec<AiMessage>,
+        max_tokens: Option<u32>,
+    ) -> GeminiRequest {
         GeminiRequest {
-            contents: vec![GeminiContent {
-                parts: vec![GeminiPart { text: prompt }],
-            }],
+            system_instruction: GeminiContent {
+                role: None,
+                parts: vec![GeminiPart { text: system }],
+            },
+            contents: turns
+                .into_iter()
+                .map(|message| GeminiContent {
+                    role: Some(match message.role {
+                        AiMessageRole::Assistant => "model",
+                        AiMessageRole::System | AiMessageRole::User => "user",
+                    }),
+                    parts: vec![GeminiPart {
+                        text: message.content,
+                    }],
+                })
+                .collect(),
             generation_config: max_tokens.map(|max| GenerationConfig {
                 max_output_tokens: Some(max),
             }),
@@ -143,7 +159,14 @@ impl GeminiClient {
             ),
         };
 
-        let body = Self::build_request(format!("{system}\n\n{user}"), Some(max_tokens));
+        let body = Self::build_request(
+            system,
+            vec![AiMessage {
+                role: AiMessageRole::User,
+                content: user,
+            }],
+            Some(max_tokens),
+        );
         let http = client::http_client(if user_prompt.is_some() { 30 } else { 15 });
 
         let url = format!("{GEMINI_BASE_URL}/{model}:generateContent?key={api_key}");
@@ -225,7 +248,8 @@ impl GeminiClient {
 #[async_trait]
 impl AiClient for GeminiClient {
     async fn complete(&self, request: AIRequest) -> Result<AIResponse, Error> {
-        let body = Self::build_request(self.build_prompt(&request), request.max_tokens);
+        let (system, turns) = super::prompts::build(&request);
+        let body = Self::build_request(system, turns, request.max_tokens);
         let url = self.generate_url(false);
 
         let response = client::send_with_rotation(&self.pool, "Gemini", &self.model, None, |key| {
@@ -254,7 +278,8 @@ impl AiClient for GeminiClient {
         sender: UnboundedSender<AiStreamEvent>,
         cancel: Arc<AtomicBool>,
     ) -> Result<(), Error> {
-        let body = Self::build_request(self.build_prompt(&request), request.max_tokens);
+        let (system, turns) = super::prompts::build(&request);
+        let body = Self::build_request(system, turns, request.max_tokens);
         let url = self.generate_url(true);
 
         let Some(response) =

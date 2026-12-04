@@ -182,15 +182,18 @@ impl AnthropicClient {
     }
 
     fn build_request(&self, request: &AIRequest, stream: bool, legacy: bool) -> AnthropicRequest {
-        let (system, user) = super::prompts::build(request);
+        let (system, turns) = super::prompts::build(request);
         AnthropicRequest {
             model: self.model.clone(),
             max_tokens: request.max_tokens.unwrap_or(2048),
             system,
-            messages: vec![AnthropicMessage {
-                role: "user".into(),
-                content: user,
-            }],
+            messages: turns
+                .into_iter()
+                .map(|message| AnthropicMessage {
+                    role: message.role.as_str().into(),
+                    content: message.content,
+                })
+                .collect(),
             stream: stream.then_some(true),
             temperature: legacy.then_some(0.2),
         }

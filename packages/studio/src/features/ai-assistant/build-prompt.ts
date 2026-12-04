@@ -1,3 +1,4 @@
+import type { AiMessage } from '@studio/lib/bindings'
 import type { AiAssistantContext, ChatMessage } from './types'
 
 const MAX_EDITOR_CONTEXT_CHARS = 6000
@@ -74,30 +75,23 @@ function buildContextBlock(context: AiAssistantContext | undefined): string {
 }
 
 /**
- * Pack the conversation history into a single user prompt string so we can
- * reuse the existing `ai_complete_stream` command (which takes a single
- * `prompt`). The Rust chat-mode system prompt is aware of this `USER:` /
- * `ASSISTANT:` shape and will only respond to the trailing user turn.
+ * @name buildChatMessages
+ * @description Turns the chat history into the messages array sent to the AI provider. The UI context block becomes a system message and every non-empty chat message stays its own user or assistant turn.
+ * @example buildChatMessages([{ id: '1', role: 'user', content: 'Count users', createdAt: 0 }], { activeView: 'sql-console' })
  */
-export function buildChatPrompt(messages: ChatMessage[], context?: AiAssistantContext): string {
-	const trimmed = messages.filter(function (m) {
-		return m.content.trim().length > 0
-	})
+export function buildChatMessages(
+	messages: ChatMessage[],
+	context?: AiAssistantContext
+): AiMessage[] {
+	const turns: AiMessage[] = messages
+		.filter(function (m) {
+			return m.content.trim().length > 0
+		})
+		.map(function (m) {
+			return { role: m.role, content: m.content.trim() }
+		})
 
-	if (trimmed.length === 0) return ''
+	if (turns.length === 0) return []
 	const contextBlock = buildContextBlock(context)
-	if (trimmed.length === 1 && trimmed[0].role === 'user') {
-		const userPrompt = trimmed[0].content.trim()
-		return contextBlock ? `${contextBlock}\n\nUser request:\n${userPrompt}` : userPrompt
-	}
-
-	const parts: string[] = []
-	if (contextBlock) {
-		parts.push(contextBlock)
-	}
-	for (const message of trimmed) {
-		const tag = message.role === 'user' ? 'USER' : 'ASSISTANT'
-		parts.push(`${tag}: ${message.content.trim()}`)
-	}
-	return parts.join('\n\n')
+	return contextBlock ? [{ role: 'system', content: contextBlock }, ...turns] : turns
 }

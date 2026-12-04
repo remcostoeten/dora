@@ -307,9 +307,33 @@ pub struct ForeignKeyContext {
     pub referenced_schema: String,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
+#[serde(rename_all = "lowercase")]
+pub enum AiMessageRole {
+    System,
+    User,
+    Assistant,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
+pub struct AiMessage {
+    pub role: AiMessageRole,
+    pub content: String,
+}
+
+impl AiMessageRole {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::System => "system",
+            Self::User => "user",
+            Self::Assistant => "assistant",
+        }
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
 pub struct AIRequest {
-    pub prompt: String,
+    pub messages: Vec<AiMessage>,
     pub context: Option<SchemaContext>,
     pub connection_id: Option<Uuid>,
     pub max_tokens: Option<u32>,
