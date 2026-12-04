@@ -342,6 +342,7 @@ pub async fn ai_get_usage_summary(
         output_tokens: totals.output_tokens,
         total_tokens: totals.total_tokens,
         estimated_cost_usd: totals.estimated_cost_usd,
+        unpriced_requests: totals.unpriced_requests,
         providers: providers
             .into_iter()
             .map(|entry| AiUsageProviderSummary {
@@ -351,6 +352,7 @@ pub async fn ai_get_usage_summary(
                 output_tokens: entry.output_tokens,
                 total_tokens: entry.total_tokens,
                 estimated_cost_usd: entry.estimated_cost_usd,
+                unpriced_requests: entry.unpriced_requests,
             })
             .collect(),
         recent,

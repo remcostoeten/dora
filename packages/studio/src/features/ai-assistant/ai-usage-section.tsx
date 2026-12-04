@@ -24,6 +24,12 @@ function formatCost(value: number): string {
 	return `$${value.toFixed(2)}`
 }
 
+function formatCostWithUnknown(value: number, requests: number, unpriced: number): string {
+	if (unpriced > 0 && unpriced >= requests) return 'Unknown'
+	if (unpriced > 0) return `${formatCost(value)} + unknown`
+	return formatCost(value)
+}
+
 function formatProvider(provider: string): string {
 	switch (provider) {
 		case 'openai':
@@ -125,7 +131,14 @@ export function AiUsageSection() {
 					label='Input / output'
 					value={`${formatTokens(summary.input_tokens)} / ${formatTokens(summary.output_tokens)}`}
 				/>
-				<UsageStat label='Est. cost' value={formatCost(summary.estimated_cost_usd)} />
+				<UsageStat
+					label='Est. cost'
+					value={formatCostWithUnknown(
+						summary.estimated_cost_usd,
+						summary.total_requests,
+						summary.unpriced_requests
+					)}
+				/>
 			</div>
 
 			{summary.providers.length > 0 ? (
@@ -152,9 +165,11 @@ export function AiUsageSection() {
 									{formatTokens(entry.total_tokens)}
 								</span>
 								<span className='text-right tabular-nums'>
-									{entry.provider === 'custom'
-										? 'Unknown'
-										: formatCost(entry.estimated_cost_usd)}
+									{formatCostWithUnknown(
+										entry.estimated_cost_usd,
+										entry.request_count,
+										entry.unpriced_requests
+									)}
 								</span>
 							</div>
 						)

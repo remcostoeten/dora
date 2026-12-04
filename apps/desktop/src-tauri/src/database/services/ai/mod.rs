@@ -52,6 +52,7 @@ pub struct AiUsageProviderSummary {
     pub output_tokens: u64,
     pub total_tokens: u64,
     pub estimated_cost_usd: f64,
+    pub unpriced_requests: u64,
 }
 
 #[derive(Debug, Clone, Serialize, specta::Type)]
@@ -61,6 +62,7 @@ pub struct AiUsageSummary {
     pub output_tokens: u64,
     pub total_tokens: u64,
     pub estimated_cost_usd: f64,
+    pub unpriced_requests: u64,
     pub providers: Vec<AiUsageProviderSummary>,
     pub recent: Vec<AiUsageEntry>,
 }

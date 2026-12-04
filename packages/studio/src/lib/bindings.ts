@@ -1840,8 +1840,8 @@ export type AiServiceConfig = { provider: string; model: string; ollama_endpoint
 export type AiStatus = { active_provider: string; active_model: string; ready: boolean; providers: AiProviderReadiness[] }
 export type AiStreamEvent = { type: "token"; text: string } | { type: "final"; content: string } | { type: "error"; message: string }
 export type AiUsageEntry = { id: number; provider: string; model: string; source: string; input_tokens: number | null; output_tokens: number | null; total_tokens: number | null; estimated_cost_usd: number | null; estimated: boolean; created_at: number }
-export type AiUsageProviderSummary = { provider: string; request_count: number; input_tokens: number; output_tokens: number; total_tokens: number; estimated_cost_usd: number }
-export type AiUsageSummary = { total_requests: number; input_tokens: number; output_tokens: number; total_tokens: number; estimated_cost_usd: number; providers: AiUsageProviderSummary[]; recent: AiUsageEntry[] }
+export type AiUsageProviderSummary = { provider: string; request_count: number; input_tokens: number; output_tokens: number; total_tokens: number; estimated_cost_usd: number; unpriced_requests: number }
+export type AiUsageSummary = { total_requests: number; input_tokens: number; output_tokens: number; total_tokens: number; estimated_cost_usd: number; unpriced_requests: number; providers: AiUsageProviderSummary[]; recent: AiUsageEntry[] }
 /**
  * Everything the renderer needs before it can dismiss the boot screen, in one
  * IPC round-trip. Each field used to be its own command, which made the first
