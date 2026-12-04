@@ -1,6 +1,6 @@
 import type { Connection as FrontendConnection } from '@studio/features/connections/types'
 import { ConnectionInfo as BackendConnection, DatabaseInfo, JsonValue } from '@studio/lib/bindings'
-import { hasPostgresPoolerMode, setPostgresPoolerMode } from './providers'
+import { buildConnectionString, hasPostgresPoolerMode, setPostgresPoolerMode } from './providers'
 
 function backendToFrontendSshConfig(
 	sshConfig: {
@@ -33,7 +33,8 @@ export function frontendToBackendSshConfig(conn: FrontendConnection) {
 		(conn.type !== 'postgres' &&
 			conn.type !== 'cockroach' &&
 			conn.type !== 'mysql' &&
-			conn.type !== 'mariadb') ||
+			conn.type !== 'mariadb' &&
+			conn.type !== 'mssql') ||
 		!conn.sshConfig?.enabled
 	) {
 		return null
@@ -60,7 +61,8 @@ export function backendToFrontendConnection(conn: BackendConnection): FrontendCo
 		| 'duckdb'
 		| 'libsql'
 		| 'd1'
-		| 'posthog' = 'sqlite'
+		| 'posthog'
+		| 'mssql' = 'sqlite'
 	let host, port, user, database, url, authToken, sshConfig, poolerMode
 	let fileSources: string[] | undefined
 
@@ -144,6 +146,21 @@ export function backendToFrontendConnection(conn: BackendConnection): FrontendCo
 	} else if ('Posthog' in conn.database_type) {
 		type = 'posthog'
 		url = conn.database_type.Posthog.url
+	} else if ('Mssql' in conn.database_type) {
+		type = 'mssql'
+		const connString = conn.database_type.Mssql.connection_string
+		sshConfig = backendToFrontendSshConfig(conn.database_type.Mssql.ssh_config)
+		try {
+			const urlObj = new URL(connString)
+			host = urlObj.hostname
+			port = urlObj.port ? parseInt(urlObj.port) : 1433
+			user = decodeURIComponent(urlObj.username)
+			database = decodeURIComponent(urlObj.pathname.slice(1))
+		} catch {
+			host = 'localhost'
+			port = 1433
+		}
+		url = connString
 	}
 
 	return {
@@ -241,6 +258,23 @@ export function frontendToBackendDatabaseInfo(conn: FrontendConnection): Databas
 		return { D1: { url: conn.url || '' } }
 	} else if (conn.type === 'posthog') {
 		return { Posthog: { url: conn.url || '' } }
+	} else if (conn.type === 'mssql') {
+		return {
+			Mssql: {
+				connection_string:
+					conn.url ||
+					buildConnectionString({
+						type: 'mssql',
+						host: conn.host,
+						port: conn.port,
+						user: conn.user,
+						password: conn.password,
+						database: conn.database,
+						ssl: conn.ssl
+					}),
+				ssh_config: frontendToBackendSshConfig(conn)
+			}
+		}
 	}
 	throw new Error(`Unsupported database type: ${conn.type}`)
 }

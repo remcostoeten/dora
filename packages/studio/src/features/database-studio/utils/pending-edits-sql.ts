@@ -15,7 +15,8 @@ const TABLE_DIALECTS: readonly TableDialect[] = [
 	'duckdb',
 	'libsql',
 	'd1',
-	'posthog'
+	'posthog',
+	'mssql'
 ]
 
 /**

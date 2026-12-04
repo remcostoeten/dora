@@ -13,6 +13,7 @@ pub(super) const DB_TYPE_MARIADB: i32 = 6;
 pub(super) const DB_TYPE_DUCKDB: i32 = 7;
 pub(super) const DB_TYPE_D1: i32 = 8;
 pub(super) const DB_TYPE_POSTHOG: i32 = 9;
+pub(super) const DB_TYPE_MSSQL: i32 = 10;
 
 #[derive(Debug, Serialize, Deserialize)]
 struct StoredPostgresConnection {
@@ -124,6 +125,17 @@ pub(super) fn serialize_connection_data(database_type: &DatabaseInfo) -> Result<
         // lives in the encrypted PostHog integration setting, not on the
         // connection.
         DatabaseInfo::Posthog { url } => Ok((DB_TYPE_POSTHOG, url.clone())),
+        DatabaseInfo::Mssql {
+            connection_string,
+            ssh_config,
+        } => Ok((
+            DB_TYPE_MSSQL,
+            serde_json::to_string(&StoredPostgresLikeConnection {
+                connection_string: connection_string.clone(),
+                ssh_config: ssh_config.clone(),
+            })
+            .context("Failed to serialize SQL Server connection data")?,
+        )),
     }
 }
 
@@ -140,6 +152,7 @@ fn db_type_name_from_id(db_type_id: i32) -> Option<&'static str> {
         DB_TYPE_DUCKDB => Some("duckdb"),
         DB_TYPE_D1 => Some("d1"),
         DB_TYPE_POSTHOG => Some("posthog"),
+        DB_TYPE_MSSQL => Some("mssql"),
         _ => None,
     }
 }
@@ -246,6 +259,21 @@ pub(super) fn deserialize_database_info(
                 }
             } else {
                 DatabaseInfo::MariaDB {
+                    connection_string: connection_data,
+                    ssh_config: None,
+                }
+            }
+        }
+        "mssql" => {
+            if let Ok(stored) =
+                serde_json::from_str::<StoredPostgresLikeConnection>(&connection_data)
+            {
+                DatabaseInfo::Mssql {
+                    connection_string: stored.connection_string,
+                    ssh_config: stored.ssh_config,
+                }
+            } else {
+                DatabaseInfo::Mssql {
                     connection_string: connection_data,
                     ssh_config: None,
                 }

@@ -25,6 +25,7 @@ impl Migrator {
                 include_str!("../../migrations/014.sql"),
                 include_str!("../../migrations/015.sql"),
                 include_str!("../../migrations/016.sql"),
+                include_str!("../../migrations/017.sql"),
             ],
         }
     }

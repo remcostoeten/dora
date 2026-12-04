@@ -6,9 +6,10 @@
 //! quote character itself (legal in every supported engine) must round-trip,
 //! and a malicious name must never break out of its quoted position.
 //!
-//! Two styles cover all supported engines:
+//! Three styles cover all supported engines:
 //! - ANSI double quotes: Postgres, CockroachDB, SQLite, libSQL, D1, DuckDB.
 //! - Backticks: MySQL, MariaDB.
+//! - Square brackets: Microsoft SQL Server.
 
 /// Quotes an identifier with ANSI double quotes, doubling embedded quotes.
 pub fn quote_ansi(identifier: &str) -> String {
@@ -18,6 +19,21 @@ pub fn quote_ansi(identifier: &str) -> String {
 /// Quotes an identifier with MySQL backticks, doubling embedded backticks.
 pub fn quote_mysql(identifier: &str) -> String {
     format!("`{}`", identifier.replace('`', "``"))
+}
+
+/// Quotes an identifier with SQL Server brackets, doubling embedded `]`.
+pub fn quote_mssql(identifier: &str) -> String {
+    format!("[{}]", identifier.replace(']', "]]"))
+}
+
+/// `[schema].[table]` (or just `[table]`) in SQL Server style.
+pub fn qualified_mssql(schema: Option<&str>, table: &str) -> String {
+    match schema {
+        Some(schema) if !schema.is_empty() => {
+            format!("{}.{}", quote_mssql(schema), quote_mssql(table))
+        }
+        _ => quote_mssql(table),
+    }
 }
 
 /// `"schema"."table"` (or just `"table"`) in ANSI style.
@@ -92,6 +108,23 @@ mod tests {
             qualified_ansi(Some("we\"ird"), "ta\"ble"),
             "\"we\"\"ird\".\"ta\"\"ble\""
         );
+    }
+
+    #[test]
+    fn mssql_doubles_closing_bracket() {
+        assert_eq!(quote_mssql("users"), "[users]");
+        assert_eq!(quote_mssql("we]ird"), "[we]]ird]");
+        assert_eq!(
+            quote_mssql("x];DROP TABLE users;--"),
+            "[x]];DROP TABLE users;--]"
+        );
+    }
+
+    #[test]
+    fn qualified_mssql_with_and_without_schema() {
+        assert_eq!(qualified_mssql(Some("dbo"), "users"), "[dbo].[users]");
+        assert_eq!(qualified_mssql(None, "users"), "[users]");
+        assert_eq!(qualified_mssql(Some(""), "users"), "[users]");
     }
 
     #[test]

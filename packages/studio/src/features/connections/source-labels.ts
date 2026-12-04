@@ -51,6 +51,8 @@ export function resolveProviderLabel(meta: SourceMeta): string {
 			return 'MariaDB'
 		case 'mysql':
 			return 'MySQL'
+		case 'mssql':
+			return 'SQL Server'
 		case 'postgres':
 			return 'PostgreSQL'
 		case 'sqlite':
@@ -76,6 +78,8 @@ export function resolveProviderLabel(meta: SourceMeta): string {
 			return 'DuckDB'
 		case 'libsql':
 			return 'Turso'
+		case 'mssql':
+			return 'SQL Server'
 		default:
 			return meta.engine
 	}

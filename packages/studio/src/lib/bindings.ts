@@ -1941,7 +1941,7 @@ auth_token: string | null } } |
  * key is loaded from the encrypted PostHog integration setting at connect
  * time, so it is never persisted on the connection itself.
  */
-{ Posthog: { url: string } }
+{ Posthog: { url: string } } | { Mssql: { connection_string: string; ssh_config: SshConfig | null } }
 /**
  * Database-level metadata information
  */

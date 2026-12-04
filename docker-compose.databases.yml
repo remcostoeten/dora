@@ -105,6 +105,29 @@ services:
             retries: 10
             start_period: 20s
 
+    mssql:
+        image: mcr.microsoft.com/mssql/server:2022-latest
+        container_name: dora-mssql
+        restart: unless-stopped
+        environment:
+            ACCEPT_EULA: 'Y'
+            MSSQL_SA_PASSWORD: 'Str0ng!Pass'
+            MSSQL_PID: Developer
+        ports:
+            - '127.0.0.1:1433:1433'
+        volumes:
+            - mssql-data:/var/opt/mssql
+        healthcheck:
+            test:
+                [
+                    'CMD-SHELL',
+                    "/opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P 'Str0ng!Pass' -Q 'SELECT 1'"
+                ]
+            interval: 10s
+            timeout: 5s
+            retries: 12
+            start_period: 30s
+
     redis:
         image: redis:7-alpine
         container_name: dora-redis
@@ -199,5 +222,6 @@ volumes:
     mariadb-data:
     cockroach-data:
     libsql-data:
+    mssql-data:
     redis-data:
     valkey-data:

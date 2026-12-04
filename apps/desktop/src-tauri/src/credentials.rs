@@ -56,6 +56,9 @@ pub fn extract_sensitive_data(
         }
         | DatabaseInfo::MySQL {
             connection_string, ..
+        }
+        | DatabaseInfo::Mssql {
+            connection_string, ..
         } => {
             let mut url =
                 Url::parse(connection_string).context("Failed to parse connection string")?;

@@ -16,7 +16,8 @@ use rusqlite::types::ValueRef;
 #[cfg(feature = "duckdb-engine")]
 use super::read::DuckDbAdapter;
 use super::read::{
-    D1Adapter, LibSqlAdapter, MySqlAdapter, PostgresAdapter, PosthogAdapter, SqliteAdapter,
+    D1Adapter, LibSqlAdapter, MssqlAdapter, MySqlAdapter, PostgresAdapter, PosthogAdapter,
+    SqliteAdapter,
 };
 use crate::{database::postgres::row_writer::RowWriter as PostgresRowWriter, Error};
 
@@ -98,6 +99,13 @@ impl WatchAdapter for PosthogAdapter {
     async fn poll_table_hash(&self, _table: &str, _schema: Option<&str>) -> Result<u64, Error> {
         // Backend capability validation rejects PostHog before the watch factory.
         Err(Error::NotImplemented("table watch for PostHog"))
+    }
+}
+
+#[async_trait]
+impl WatchAdapter for MssqlAdapter {
+    async fn poll_table_hash(&self, _table: &str, _schema: Option<&str>) -> Result<u64, Error> {
+        Err(Error::NotImplemented("table watch for SQL Server"))
     }
 }
 
@@ -226,6 +234,9 @@ pub fn watch_adapter_from_client(
         }
         crate::database::types::DatabaseClient::Posthog { http } => {
             Box::new(PosthogAdapter::new(http.clone()))
+        }
+        crate::database::types::DatabaseClient::Mssql { client } => {
+            Box::new(MssqlAdapter::new(client.clone()))
         }
     }
 }

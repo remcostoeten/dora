@@ -55,6 +55,7 @@ tokio = { version = "1.0", features = [
 	"process",
 	"io-util",
 	"io-std",
+	"net",
 	"sync"
 ] }
 uuid = { version = "1.0", features = ["v4", "serde"] }
@@ -107,6 +108,8 @@ libsql = { version = "0.9", default-features = false, features = [
 ] }
 russh = "0.61"
 mysql_async = "0.36"
+tiberius = { version = "0.12", default-features = false, features = ["tds73", "rustls", "chrono"] }
+tokio-util = { version = "0.7", features = ["compat"] }
 duckdb = { version = "1", features = ["bundled"], optional = true }
 sqlparser = { version = "0.52", features = ["serde", "visitor"] }
 rmcp = { version = "3.11", features = ["transport-io"] }

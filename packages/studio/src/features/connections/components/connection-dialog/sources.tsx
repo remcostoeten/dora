@@ -91,6 +91,7 @@ export const SOURCES: readonly Source[] = [
 	engine('mysql', 'server', 'server', '193 55% 52%', 'tidb'),
 	engine('cockroach', 'server', 'server', '32 58% 54%', 'crdb'),
 	engine('mariadb', 'server', 'server', '158 42% 50%', 'maria'),
+	engine('mssql', 'server', 'server', '354 70% 58%', 'sql server mssql tsql azure'),
 	engine('libsql', 'server', 'libsql', '169 62% 45%', 'sqld turso edge'),
 	engine('sqlite', 'local', 'file', '218 28% 58%', 'db file local'),
 	engine('duckdb', 'local', 'file', '48 72% 52%', 'analytics olap'),

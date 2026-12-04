@@ -46,6 +46,12 @@ export const ServerForm = memo(function ServerForm() {
 						hint='For PgBouncer, Supavisor or Neon poolers in transaction mode. Turns off prepared statements.'
 					/>
 				) : null}
+				{source === 'mssql' ? (
+					<Note tone='info'>
+						Signs in with a SQL Server login over an encrypted connection. Windows and
+						Microsoft Entra ID sign-in are not supported yet.
+					</Note>
+				) : null}
 				<SshSection />
 				{isEdit ? (
 					<CheckRow
@@ -102,7 +108,11 @@ function FieldsMode({ source }: ModeProps) {
 				<span className='mb-1.5 block text-xs font-medium text-foreground/80'>
 					Security
 				</span>
-				<SwitchRow name='ssl' title='Require SSL' why={sslWhy} />
+				{source === 'mssql' ? (
+					<SwitchRow name='ssl' title='Trust server certificate' why={sslWhy} />
+				) : (
+					<SwitchRow name='ssl' title='Require SSL' why={sslWhy} />
+				)}
 			</div>
 			<FlyNote className='col-span-6' />
 		</div>
@@ -110,7 +120,12 @@ function FieldsMode({ source }: ModeProps) {
 }
 
 function StringMode({ source }: ModeProps) {
-	const scheme = source === 'mysql' || source === 'mariadb' ? 'mysql' : 'postgresql'
+	const scheme =
+		source === 'mssql'
+			? 'sqlserver'
+			: source === 'mysql' || source === 'mariadb'
+				? 'mysql'
+				: 'postgresql'
 	const defaults = PROVIDER_CONFIGS[source]
 
 	return (

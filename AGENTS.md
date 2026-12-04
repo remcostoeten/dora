@@ -29,6 +29,7 @@ Port map (note the swap: **MySQL is NOT on its default port**):
 | mariadb (11.4) | 3306 | `mysql://root:rootpass@127.0.0.1:3306/dora` |
 | cockroach (v25.1) | 26257 | `postgres://root@127.0.0.1:26257/defaultdb?sslmode=disable` |
 | libsql (sqld) | 8081 | `http://127.0.0.1:8081` |
+| mssql (SQL Server 2022) | 1433 | `sqlserver://sa:Str0ng!Pass@127.0.0.1:1433/master?trustServerCertificate=true` |
 | redis (7) | 6379 | `redis://127.0.0.1:6379` |
 | valkey (8) | **6380** | `redis://127.0.0.1:6380` |
 | redis-tls (7, self-signed) | 6390 | `rediss://:rootpass@127.0.0.1:6390` (needs skip TLS verify) |

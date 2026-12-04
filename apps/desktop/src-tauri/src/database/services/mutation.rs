@@ -394,6 +394,22 @@ impl<'a> MutationService<'a> {
                     "posthog",
                 )
             }
+            DatabaseClient::Mssql { .. } => {
+                let top_clause = limit.map(|l| format!("TOP ({}) ", l)).unwrap_or_default();
+                (
+                    format!(
+                        "SELECT {}* FROM {}{}{}",
+                        top_clause,
+                        crate::database::ident::qualified_mssql(
+                            schema_name.as_deref(),
+                            &table_name
+                        ),
+                        where_sql,
+                        order_sql
+                    ),
+                    "mssql",
+                )
+            }
         };
 
         let (columns, rows) = match db_type {
@@ -404,6 +420,7 @@ impl<'a> MutationService<'a> {
             "mysql" => fetch_mysql_data(&client, &query).await?,
             "d1" => fetch_d1_data(&client, &query).await?,
             "posthog" => fetch_posthog_data(&client, &query).await?,
+            "mssql" => fetch_mssql_data(&client, &query).await?,
             _ => unreachable!(),
         };
 
@@ -423,8 +440,11 @@ impl<'a> MutationService<'a> {
             }
             ExportFormat::SqlInsert => {
                 let is_mysql = db_type == "mysql";
+                let is_mssql = db_type == "mssql";
                 let table_name_sql = if is_mysql {
                     crate::database::ident::qualified_mysql(schema_name.as_deref(), &table_name)
+                } else if is_mssql {
+                    crate::database::ident::qualified_mssql(schema_name.as_deref(), &table_name)
                 } else {
                     crate::database::ident::qualified_ansi(schema_name.as_deref(), &table_name)
                 };
@@ -434,6 +454,12 @@ impl<'a> MutationService<'a> {
                         .map(|c| mysql_quote_identifier(c))
                         .collect::<Vec<_>>()
                         .join(", ")
+                } else if is_mssql {
+                    columns
+                        .iter()
+                        .map(|c| crate::database::ident::quote_mssql(c))
+                        .collect::<Vec<_>>()
+                        .join(", ")
                 } else {
                     columns
                         .iter()
@@ -441,10 +467,15 @@ impl<'a> MutationService<'a> {
                         .collect::<Vec<_>>()
                         .join(", ")
                 };
+                let literal: fn(&serde_json::Value) -> String = if is_mssql {
+                    mssql_sql_literal
+                } else {
+                    json_to_sql_literal
+                };
 
                 rows.iter()
                     .map(|row| {
-                        let values: Vec<String> = row.iter().map(json_to_sql_literal).collect();
+                        let values: Vec<String> = row.iter().map(literal).collect();
                         format!(
                             "INSERT INTO {} ({}) VALUES ({});",
                             table_name_sql,
@@ -852,6 +883,25 @@ async fn fetch_libsql_data(
         Ok((columns, data))
     } else {
         Err(Error::Any(anyhow!("Expected LibSQL client")))
+    }
+}
+
+fn mssql_sql_literal(value: &serde_json::Value) -> String {
+    match value {
+        serde_json::Value::Bool(b) => if *b { "1" } else { "0" }.to_string(),
+        serde_json::Value::String(s) => format!("N'{}'", s.replace('\'', "''")),
+        other => json_to_sql_literal(other),
+    }
+}
+
+async fn fetch_mssql_data(
+    client: &DatabaseClient,
+    query: &str,
+) -> Result<(Vec<String>, Vec<Vec<serde_json::Value>>), Error> {
+    if let DatabaseClient::Mssql { client } = client {
+        crate::database::mssql::execute::query_all(client, query).await
+    } else {
+        Err(Error::Any(anyhow!("Expected SQL Server client")))
     }
 }
 

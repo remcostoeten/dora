@@ -18,6 +18,7 @@
 		"google-cloud-sql",
 		"yugabyte",
 		"cockroachdb",
+		"sql-server",
 		"tidb",
 		"planetscale",
 		"xata",

@@ -73,8 +73,19 @@ export const mariadbConnectionStringSchema = baseConnectionSchema.extend({
 		.refine((val) => val.startsWith('mysql://'), 'Invalid connection string format')
 })
 
+export const mssqlConnectionStringSchema = baseConnectionSchema.extend({
+	type: z.literal('mssql'),
+	url: z
+		.string()
+		.min(1, 'Connection string is required')
+		.refine(
+			(val) => val.startsWith('sqlserver://') || val.startsWith('mssql://'),
+			'Invalid connection string format'
+		)
+})
+
 export const connectionFieldsSchema = baseConnectionSchema.extend({
-	type: z.enum(['postgres', 'cockroach', 'mysql', 'mariadb']),
+	type: z.enum(['postgres', 'cockroach', 'mysql', 'mariadb', 'mssql']),
 	host: z.string().min(1, 'Host is required'),
 	port: z
 		.number()
@@ -156,10 +167,13 @@ export function validateConnection(
 			type === 'postgres' ||
 			type === 'cockroach' ||
 			type === 'mysql' ||
-			type === 'mariadb'
+			type === 'mariadb' ||
+			type === 'mssql'
 		) {
 			if (useConnectionString) {
-				if (type === 'postgres') {
+				if (type === 'mssql') {
+					mssqlConnectionStringSchema.parse(formData)
+				} else if (type === 'postgres') {
 					postgresConnectionStringSchema.parse(formData)
 				} else if (type === 'cockroach') {
 					cockroachConnectionStringSchema.parse(formData)

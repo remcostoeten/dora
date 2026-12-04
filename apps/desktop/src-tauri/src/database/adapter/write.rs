@@ -250,7 +250,8 @@ pub fn write_adapter_from_client(
     client: &crate::database::types::DatabaseClient,
 ) -> BoxedWriteAdapter {
     use super::read::{
-        D1Adapter, LibSqlAdapter, MySqlAdapter, PostgresAdapter, PosthogAdapter, SqliteAdapter,
+        D1Adapter, LibSqlAdapter, MssqlAdapter, MySqlAdapter, PostgresAdapter, PosthogAdapter,
+        SqliteAdapter,
     };
 
     match client {
@@ -281,6 +282,9 @@ pub fn write_adapter_from_client(
         }
         crate::database::types::DatabaseClient::Posthog { http } => {
             Box::new(PosthogAdapter::new(http.clone()))
+        }
+        crate::database::types::DatabaseClient::Mssql { client } => {
+            Box::new(MssqlAdapter::new(client.clone()))
         }
     }
 }

@@ -13,6 +13,7 @@ use crate::{
             import_files::ImportFilesIntoDuckDbResult,
             save_session::{self, SaveDataFileSessionResult},
         },
+        mssql::connect as mssql_connect,
         postgres::{connect::connect, connection_string::clean_postgres_connection_string},
         types::{
             ConnectionInfo, Database, DatabaseConnectResult, DatabaseConnection, DatabaseInfo,
@@ -297,6 +298,17 @@ impl<'a> ConnectionService<'a> {
                             auth_token: new_token,
                         },
                     ) => old_url != new_url || old_token != new_token,
+                    (
+                        Database::Mssql {
+                            connection_string: old,
+                            ssh_config: old_ssh,
+                            ..
+                        },
+                        DatabaseInfo::Mssql {
+                            connection_string: new,
+                            ssh_config: new_ssh,
+                        },
+                    ) => old != new || old_ssh != new_ssh,
                     _ => true,
                 };
 
@@ -327,6 +339,10 @@ impl<'a> ConnectionService<'a> {
                     Database::Posthog {
                         connection: conn, ..
                     } => *conn = None,
+                    Database::Mssql { client, tunnel, .. } => {
+                        *client = None;
+                        *tunnel = None;
+                    }
                 }
                 connection.connected = false;
                 connection.database = match database_info {
@@ -400,6 +416,15 @@ impl<'a> ConnectionService<'a> {
                         url,
                         connection: None,
                     },
+                    DatabaseInfo::Mssql {
+                        connection_string,
+                        ssh_config,
+                    } => Database::Mssql {
+                        connection_string,
+                        ssh_config,
+                        client: None,
+                        tunnel: None,
+                    },
                 };
             } else {
                 match (&mut connection.database, database_info) {
@@ -472,6 +497,20 @@ impl<'a> ConnectionService<'a> {
                     ) => {
                         *url = new_url;
                         *auth_token = new_auth_token;
+                    }
+                    (
+                        Database::Mssql {
+                            connection_string,
+                            ssh_config,
+                            ..
+                        },
+                        DatabaseInfo::Mssql {
+                            connection_string: new_connection_string,
+                            ssh_config: new_ssh_config,
+                        },
+                    ) => {
+                        *connection_string = new_connection_string;
+                        *ssh_config = new_ssh_config;
                     }
                     _ => {}
                 }
@@ -1048,6 +1087,40 @@ impl<'a> ConnectionService<'a> {
                     }
                 }
             }
+            Database::Mssql {
+                connection_string,
+                ssh_config,
+                client,
+                tunnel,
+            } => {
+                let mut params = mssql_connect::parse_connection_string(connection_string)?;
+                if params.password.is_none() {
+                    params.password = credentials::get_password(&connection_id)?;
+                }
+                if let Some(ssh_conf) = ssh_config {
+                    let tun = mssql_connect::start_tunnel(&mut params, ssh_conf)?;
+                    *tunnel = Some(Arc::new(tun));
+                }
+
+                match mssql_connect::connect(&params).await {
+                    Ok((mssql_client, version)) => {
+                        log::info!(
+                            "Connected to SQL Server: {}",
+                            version.lines().next().unwrap_or_default()
+                        );
+                        *client = Some(Arc::new(tokio::sync::Mutex::new(mssql_client)));
+                        connection.connected = true;
+                        Ok(connect_result(true))
+                    }
+                    Err(e) => {
+                        log::error!("Failed to connect to SQL Server: {}", e);
+                        *tunnel = None;
+                        *client = None;
+                        connection.connected = false;
+                        Ok(connect_failed(&e))
+                    }
+                }
+            }
         }
     }
 
@@ -1288,6 +1361,10 @@ impl<'a> ConnectionService<'a> {
                 connection: posthog_conn,
                 ..
             } => *posthog_conn = None,
+            Database::Mssql { client, tunnel, .. } => {
+                *client = None;
+                *tunnel = None;
+            }
         }
         connection.connected = false;
         Ok(())
@@ -1701,6 +1778,31 @@ impl ConnectionService<'_> {
                 // `posthog://region/project` URL shape; the live query probe runs
                 // in `connect_to_database`.
                 crate::database::posthog::parse_posthog_url(&url)?;
+                Ok(true)
+            }
+            DatabaseInfo::Mssql {
+                connection_string,
+                ssh_config,
+            } => {
+                let mut params = mssql_connect::parse_connection_string(&connection_string)?;
+                if params.password.is_none() {
+                    if let Some(ref id) = connection_id {
+                        params.password = credentials::get_password(id)?;
+                    }
+                }
+                let temp_tunnel = match ssh_config {
+                    Some(conf) => Some(mssql_connect::start_tunnel(&mut params, &conf)?),
+                    None => None,
+                };
+
+                log::info!(
+                    "Testing SQL Server connection to {}:{}",
+                    params.host,
+                    params.port
+                );
+                let (client, _version) = mssql_connect::connect(&params).await?;
+                drop(client);
+                drop(temp_tunnel);
                 Ok(true)
             }
         }

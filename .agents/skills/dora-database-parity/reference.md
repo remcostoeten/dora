@@ -7,8 +7,8 @@ here in the same change that creates a new difference.
 
 | List | Where | Members |
 | --- | --- | --- |
-| Contract, nine | `DatabaseInfo` in `apps/desktop/src-tauri/src/database/types.rs`; `DatabaseType` in `packages/studio/src/features/connections/types.ts`; the `DB_TYPE_*` ids in `apps/desktop/src-tauri/src/storage/serialize.rs` | Postgres, CockroachDB, MySQL, MariaDB, SQLite, DuckDB, libSQL, Cloudflare D1, PostHog |
-| Driver, seven | `DatabaseClient` in `apps/desktop/src-tauri/src/database/types.rs`; `DatabaseType` in `apps/desktop/src-tauri/src/database/adapter/read.rs` | Postgres-wire, MySQL-wire, SQLite, DuckDB, libSQL, D1, PostHog |
+| Contract, ten | `DatabaseInfo` in `apps/desktop/src-tauri/src/database/types.rs`; `DatabaseType` in `packages/studio/src/features/connections/types.ts`; the `DB_TYPE_*` ids in `apps/desktop/src-tauri/src/storage/serialize.rs` | Postgres, CockroachDB, MySQL, MariaDB, SQLite, DuckDB, libSQL, Cloudflare D1, PostHog, SQL Server |
+| Driver, eight | `DatabaseClient` in `apps/desktop/src-tauri/src/database/types.rs`; `DatabaseType` in `apps/desktop/src-tauri/src/database/adapter/read.rs` | Postgres-wire, MySQL-wire, SQLite, DuckDB, libSQL, D1, PostHog, SQL Server (TDS) |
 
 CockroachDB is `PgDialect::CockroachDb` on the Postgres driver; MariaDB is
 `MySqlDialect::MariaDb` on the MySQL driver. Both are detected at connect time,
@@ -20,16 +20,16 @@ From the `WriteAdapter` impls in `apps/desktop/src-tauri/src/database/adapter`.
 "no" means the method returns `Error::NotImplemented` or, for PostHog, the
 read-only sentence.
 
-| Method | Postgres | MySQL | SQLite | DuckDB | libSQL | D1 | PostHog |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| `insert_row`, `update_cell`, `delete_rows`, `duplicate_row` | yes | yes | yes | yes | yes | yes | read-only |
-| `truncate_table` | yes | yes | yes | yes | yes | yes, as an unfiltered `DELETE` | read-only |
-| `truncate_database` | yes | no | no | no | no | no | read-only |
-| `soft_delete_rows` | yes | yes | yes | no | yes | no | read-only |
-| `undo_soft_delete` | yes | no | no | no | no | no | read-only |
-| `dump_database` | yes | yes | yes | yes, `EXPORT DATABASE` into a directory | yes | no | read-only |
-| `execute_batch` | yes | yes | yes | yes | yes | yes | read-only |
-| `get_blob_bytes` | yes | no, trait default | yes | yes, via `DuckDbConnAdapter` | yes | no, trait default | no, trait default |
+| Method | Postgres | MySQL | SQLite | DuckDB | libSQL | D1 | PostHog | SQL Server |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `insert_row`, `update_cell`, `delete_rows`, `duplicate_row` | yes | yes | yes | yes | yes | yes | read-only | yes |
+| `truncate_table` | yes | yes | yes | yes | yes | yes, as an unfiltered `DELETE` | read-only | yes |
+| `truncate_database` | yes | no | no | no | no | no | read-only | no |
+| `soft_delete_rows` | yes | yes | yes | no | yes | no | read-only | no |
+| `undo_soft_delete` | yes | no | no | no | no | no | read-only | no |
+| `dump_database` | yes | yes | yes | yes, `EXPORT DATABASE` into a directory | yes | no | read-only | no |
+| `execute_batch` | yes | yes | yes | yes | yes | yes | read-only | yes |
+| `get_blob_bytes` | yes | no, trait default | yes | yes, via `DuckDbConnAdapter` | yes | no, trait default | no, trait default | yes |
 
 A DuckDB data-file session refuses every one of these regardless of the column
 above: `get_client` sets `read_only` when `file_sources` is non-empty and each
@@ -43,15 +43,15 @@ populated for Postgres, MySQL, SQLite and libSQL.
 
 | Behaviour | How it differs |
 | --- | --- |
-| Live monitoring | `SourceCaps.supports_live_monitor` is the backend admission gate. Postgres, CockroachDB, MySQL, MariaDB and SQLite are enabled; DuckDB, libSQL, D1 and PostHog are rejected before a monitor task starts, matching the Studio capability table. Push via `LISTEN`/`NOTIFY` is used only where `supports_listen_notify` is true (vanilla Postgres); the other enabled engines poll. |
+| Live monitoring | `SourceCaps.supports_live_monitor` is the backend admission gate. Postgres, CockroachDB, MySQL, MariaDB and SQLite are enabled; DuckDB, libSQL, D1, PostHog and SQL Server are rejected before a monitor task starts, matching the Studio capability table. Push via `LISTEN`/`NOTIFY` is used only where `supports_listen_notify` is true (vanilla Postgres); the other enabled engines poll. |
 | Value-constraint dropdowns | `ColumnInfo.allowed_values` is populated only by `apps/desktop/src-tauri/src/database/postgres/schema.rs` (enum labels and `CHECK (col IN (...))`) and `apps/desktop/src-tauri/src/database/mysql/schema.rs` (`ENUM` column type). Every other engine returns `None`, so the grid renders a free-text editor. |
 | Row-count estimates | Every engine populates `row_count_estimate` except the DuckDB and PostHog fallback paths, which leave it `None`. Postgres additionally re-counts tables whose estimate came back zero. |
-| Identifier quoting | ANSI double quotes for Postgres, CockroachDB, SQLite, libSQL, D1 and DuckDB; backticks for MySQL and MariaDB. `apps/desktop/src-tauri/src/database/ident.rs` on the Rust side, `packages/studio/src/shared/utils/table-ref.ts` on the studio side. |
-| Schema qualification | The studio's `dialectUsesSchemas` treats only Postgres, CockroachDB, MySQL, MariaDB and DuckDB as schema-qualified; SQLite, libSQL, D1 and PostHog get a bare table name. |
+| Identifier quoting | ANSI double quotes for Postgres, CockroachDB, SQLite, libSQL, D1 and DuckDB; backticks for MySQL and MariaDB; square brackets for SQL Server. `apps/desktop/src-tauri/src/database/ident.rs` on the Rust side, `packages/studio/src/shared/utils/table-ref.ts` on the studio side. |
+| Schema qualification | The studio's `dialectUsesSchemas` treats only Postgres, CockroachDB, MySQL, MariaDB, DuckDB and SQL Server as schema-qualified; SQLite, libSQL, D1 and PostHog get a bare table name. |
 | `DROP COLUMN` | `buildDropColumnSql` deliberately omits `IF EXISTS` because Postgres supports it and MySQL and SQLite do not — the intersection is emitted so a missing column fails loudly instead of silently succeeding on one engine. |
-| Statement parsing | One `sqlparser` dialect per engine in the per-engine `parser.rs`: `PostgreSqlDialect`, `MySqlDialect`, `SQLiteDialect`, `DuckDbDialect`. libSQL delegates to the SQLite parser; D1 and PostHog are routed to it by `ConnectionRepository::parse_statements`. Only the SQLite path has a keyword-heuristic fallback for statements `sqlparser` rejects, so `VACUUM`, `DETACH DATABASE` and some `PRAGMA` forms parse there and would fail elsewhere. |
+| Statement parsing | One `sqlparser` dialect per engine in the per-engine `parser.rs`: `PostgreSqlDialect`, `MySqlDialect`, `SQLiteDialect`, `DuckDbDialect`, `MsSqlDialect`. SQL Server first splits on `GO` lines and runs a batch that uses variables or control flow as one unit. libSQL delegates to the SQLite parser; D1 and PostHog are routed to it by `ConnectionRepository::parse_statements`. Only the SQLite path has a keyword-heuristic fallback for statements `sqlparser` rejects, so `VACUUM`, `DETACH DATABASE` and some `PRAGMA` forms parse there and would fail elsewhere. |
 | Schema introspection | Postgres and MySQL resolve their queries through `PgIntrospection` / `MySqlIntrospection` in `apps/desktop/src-tauri/src/database/dialect.rs`; CockroachDB and MariaDB override only the constants that differ. The other engines have a single introspection implementation each. |
-| Export | `MutationService::export_table` in `apps/desktop/src-tauri/src/database/services/mutation.rs` has a per-engine query match and a second dispatch to a `fetch_*_data` helper; every driver has one, and the `SqlInsert` format branches on MySQL for quoting. |
+| Export | `MutationService::export_table` in `apps/desktop/src-tauri/src/database/services/mutation.rs` has a per-engine query match and a second dispatch to a `fetch_*_data` helper; every driver has one, and the `SqlInsert` format branches on MySQL and SQL Server for quoting; SQL Server pages with `TOP (n)` and writes booleans as `1`/`0`. |
 | Seeding | `apps/desktop/src-tauri/src/database/services/seeding.rs` matches on `DatabaseClient` and inserts through each driver; PostHog is the refused arm. |
 | Metadata | `apps/desktop/src-tauri/src/database/metadata.rs` has a `get_*_metadata` per engine; DuckDB has only `get_duckdb_counts`. |
 | Server-side cancel | Reaches the database for SQLite and the Postgres family only. The mechanism and its consequences belong to `dora-query-pipeline`; treat it here as one more row that is not uniform. |

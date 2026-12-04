@@ -62,3 +62,14 @@ describe('buildWhereClauseFromGroup', () => {
 		).toBe(`"status" = 'active'`)
 	})
 })
+
+describe('SQL Server filters', () => {
+	it('uses LIKE for ilike, which SQL Server lacks', () => {
+		expect(
+			buildFilterCondition({ column: 'name', operator: 'ilike', value: 'ann' }, 'mssql')
+		).toBe(`"name" LIKE '%ann%'`)
+		expect(buildFilterCondition({ column: 'name', operator: 'ilike', value: 'ann' })).toBe(
+			`"name" ILIKE '%ann%'`
+		)
+	})
+})

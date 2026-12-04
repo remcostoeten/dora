@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest'
 
 import {
+	buildConnectionString,
 	detectProviderName,
 	isFlyPublicHost,
-	parseConnectionUrl
+	parseConnectionUrl,
+	sanitizeConnectionUrl,
+	sqlServerUrlFromKeyValueString
 } from '@studio/features/connections/utils/providers'
 
 describe('isFlyPublicHost', function () {
@@ -313,5 +316,69 @@ describe('CockroachDB Cloud cluster option preservation', function () {
 		expect(options).toBe('--cluster=my-cluster-123')
 		// A URL roundtrip (as performed by pooler/ssl helpers) must not strip it.
 		expect(new URL(url).toString()).toContain('options=--cluster')
+	})
+})
+
+describe('SQL Server connection strings', function () {
+	it('reads sqlserver:// and mssql:// URLs as SQL Server', function () {
+		expect(parseConnectionUrl('sqlserver://sa:pw@localhost:1433/master')?.type).toBe('mssql')
+		expect(parseConnectionUrl('mssql://sa:pw@localhost:1433/master')?.type).toBe('mssql')
+	})
+
+	it('recognizes Azure SQL hosts', function () {
+		expect(
+			parseConnectionUrl('sqlserver://app:pw@shop.database.windows.net:1433/shop')?.type
+		).toBe('mssql')
+	})
+
+	it('converts an ADO.NET string to a URL', function () {
+		expect(
+			sqlServerUrlFromKeyValueString(
+				'Server=tcp:db.example.com,14330;Initial Catalog=shop;User ID=app;Password=p@ss;TrustServerCertificate=True'
+			)
+		).toBe('sqlserver://app:p%40ss@db.example.com:14330/shop?trustServerCertificate=true')
+	})
+
+	it('converts a JDBC string to a URL', function () {
+		expect(
+			sqlServerUrlFromKeyValueString(
+				'jdbc:sqlserver://localhost:1433;databaseName=master;user=sa;password=pw;encrypt=false'
+			)
+		).toBe('sqlserver://sa:pw@localhost:1433/master?encrypt=false')
+	})
+
+	it('keeps semicolons inside quoted and braced values', function () {
+		expect(
+			sqlServerUrlFromKeyValueString('Server=db;Database=shop;User Id=sa;Password="a;b""c";')
+		).toBe('sqlserver://sa:a%3Bb%22c@db:1433/shop')
+		expect(
+			sqlServerUrlFromKeyValueString(
+				'jdbc:sqlserver://db:1433;databaseName=shop;user=sa;password={a;b}}c}'
+			)
+		).toBe('sqlserver://sa:a%3Bb%7Dc@db:1433/shop')
+	})
+
+	it('leaves other strings alone', function () {
+		expect(sqlServerUrlFromKeyValueString('postgresql://u@h/db')).toBeNull()
+	})
+
+	it('runs ADO.NET strings through the sanitizer', function () {
+		expect(
+			sanitizeConnectionUrl('Server=localhost;Database=master;User Id=sa;Password=pw')
+		).toBe('sqlserver://sa:pw@localhost:1433/master')
+	})
+
+	it('builds a URL with the trust server certificate flag', function () {
+		expect(
+			buildConnectionString({
+				type: 'mssql',
+				host: 'localhost',
+				port: 1433,
+				user: 'sa',
+				password: 'pw',
+				database: 'master',
+				ssl: true
+			})
+		).toBe('sqlserver://sa:pw@localhost:1433/master?trustServerCertificate=true')
 	})
 })

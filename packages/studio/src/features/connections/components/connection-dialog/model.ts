@@ -10,7 +10,7 @@ export type IntegrationKey =
 	| 'vercel'
 	| 'posthog'
 
-export type ServerEngine = 'postgres' | 'mysql' | 'mariadb' | 'cockroach'
+export type ServerEngine = 'postgres' | 'mysql' | 'mariadb' | 'cockroach' | 'mssql'
 
 export type SourceId = DatabaseType | IntegrationKey
 
@@ -57,7 +57,13 @@ export type TestPhase =
 	| { name: 'error'; message: string }
 	| { name: 'desktop-only' }
 
-export const SERVER_ENGINES: readonly ServerEngine[] = ['postgres', 'mysql', 'mariadb', 'cockroach']
+export const SERVER_ENGINES: readonly ServerEngine[] = [
+	'postgres',
+	'mysql',
+	'mariadb',
+	'cockroach',
+	'mssql'
+]
 
 export const SSH_ERROR_KEYS: readonly FormKey[] = [
 	'sshHost',

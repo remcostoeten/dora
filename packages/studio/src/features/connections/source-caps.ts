@@ -148,6 +148,20 @@ const ENGINE_CAPS: Record<DbEngine, SourceCaps> = {
 		supportsSshTunnel: false,
 		supportsLiveMonitor: false,
 		isReadonly: true
+	},
+	mssql: {
+		canRunSql: true,
+		canInspectSchema: true,
+		canEditRows: true,
+		canImportFile: false,
+		canExportFile: true,
+		canQueryFiles: false,
+		canAttachFiles: false,
+		supportsLocalFile: false,
+		supportsRemoteUrl: true,
+		supportsSshTunnel: true,
+		supportsLiveMonitor: false,
+		isReadonly: false
 	}
 }
 

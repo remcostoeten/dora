@@ -83,6 +83,18 @@ function sslFrom(
 	return { ssl: false, sslWhy: '' }
 }
 
+function trustFrom(params: URLSearchParams): { ssl: boolean; sslWhy: string } {
+	for (const [key, value] of params) {
+		if (key.toLowerCase() === 'trustservercertificate') {
+			return {
+				ssl: ['true', 'yes', '1'].includes(value.toLowerCase()),
+				sslWhy: `from ${key}=${value}`
+			}
+		}
+	}
+	return { ssl: false, sslWhy: '' }
+}
+
 function detectUrl(value: string, scheme: string): Detection {
 	const parsed = parseConnectionUrl(value)
 	if (!parsed?.type) {
@@ -110,7 +122,10 @@ function detectUrl(value: string, scheme: string): Detection {
 	const provider = matched ? matched.displayName.replace(/ DB$/, '') : null
 	const host = url.hostname.toLowerCase()
 	const account = ACCOUNT_HOSTS.find((entry) => entry.host.test(host))?.account ?? null
-	const { ssl, sslWhy } = sslFrom(url.searchParams, matched?.requiresSsl ? provider : null)
+	const { ssl, sslWhy } =
+		engine === 'mssql'
+			? trustFrom(url.searchParams)
+			: sslFrom(url.searchParams, matched?.requiresSsl ? provider : null)
 	const canonical = PROVIDER_CONFIGS[engine].protocols[0]
 	const typo = PROVIDER_CONFIGS[engine].protocols.includes(scheme.toLowerCase())
 		? null

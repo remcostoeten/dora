@@ -143,6 +143,14 @@ pub fn profile_for_connection(info: &ConnectionInfo) -> AgentProfile {
             atomic_batches: false,
             unavailable_reason: None,
         },
+        DatabaseInfo::Mssql { .. } => AgentProfile {
+            engine: "mssql",
+            family: None,
+            read_enforcement: ReadEnforcement::PolicyOnly,
+            can_write: false,
+            atomic_batches: false,
+            unavailable_reason: Some("Not available yet".to_string()),
+        },
         DatabaseInfo::Posthog { .. } => AgentProfile {
             engine: "posthog",
             family: Some(SqlFamily::HogQl),

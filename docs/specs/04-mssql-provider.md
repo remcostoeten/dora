@@ -1,6 +1,6 @@
 # Spec 04: SQL Server (MSSQL) Provider
 
-Status: `[ ]`
+Status: `[~]` beta shipped, follow-ups open
 
 ## Why
 

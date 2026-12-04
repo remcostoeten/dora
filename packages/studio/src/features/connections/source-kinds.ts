@@ -18,6 +18,7 @@ export type DbPreset =
 	| 'turso'
 	| 'd1'
 	| 'posthog'
+	| 'mssql'
 	| 'railway'
 	| 'fly'
 	| 'aiven'
