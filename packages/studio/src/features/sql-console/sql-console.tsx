@@ -22,6 +22,7 @@ import type { SavedQuery } from '@studio/lib/bindings'
 
 import { DEFAULT_QUERY } from '../../features/drizzle-runner/data'
 import { isBlankEditorContent, resolveSeedQueries } from './lib/seed-query'
+import { buildDefaultSqlQuery } from '@studio/shared/utils/default-query-table'
 import { drizzleQueryToSql } from '../../features/drizzle-runner/utils/drizzle-query'
 import { AiCmdK } from './components/ai-cmd-k'
 import { ConsoleHeader, EditorActionBar } from './components/console-toolbar'
@@ -330,7 +331,10 @@ function SqlConsoleInner({ activeConnectionId, getConnectionName }: Props) {
 				selectedTableName:
 					workspaceTab?.connectionId === activeConnectionId
 						? workspaceTab.tableName
-						: null
+						: null,
+				connectionType: connections?.find(function (c) {
+					return c.id === activeConnectionId
+				})?.type
 			})
 			if (seed.sql && isBlankEditorContent(activeTab.sqlContent, DEFAULT_SQL)) {
 				setCurrentSqlQuery(seed.sql)
@@ -357,10 +361,13 @@ function SqlConsoleInner({ activeConnectionId, getConnectionName }: Props) {
 			function onOpenTable(event: Event) {
 				const { tableName } = (event as CustomEvent<{ tableName: string }>).detail
 				tabStore.setTabMode(activeTab.id, 'sql')
+				const connectionType = connections?.find(function (c) {
+					return c.id === activeConnectionId
+				})?.type
 				tabStore.updateTabContent(
 					activeTab.id,
 					'sqlContent',
-					`SELECT * FROM ${tableName} LIMIT 100;`
+					buildDefaultSqlQuery(tableName, connectionType)
 				)
 			}
 
@@ -369,7 +376,7 @@ function SqlConsoleInner({ activeConnectionId, getConnectionName }: Props) {
 				window.removeEventListener('dora-open-table-in-sql', onOpenTable as EventListener)
 			}
 		},
-		[activeTab.id, tabStore]
+		[activeTab.id, tabStore, connections, activeConnectionId]
 	)
 
 	// Seed the active tab with arbitrary SQL handed off from another feature

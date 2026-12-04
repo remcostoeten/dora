@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  A native database workbench for PostgreSQL, MySQL, MariaDB, CockroachDB,<br />
+  A native database workbench for PostgreSQL, MySQL, MariaDB, CockroachDB, SQL Server,<br />
   SQLite, libSQL/Turso, Cloudflare D1, DuckDB, Redis, Valkey, and CSV/JSON/Parquet files.<br />
   Rust and Tauri, so the installer is tens of megabytes, not hundreds.<br />
   Free and open source: no paid edition, no subscription, no feature gate.<br />
@@ -22,7 +22,7 @@
   <img src="https://shieldcn.dev/badge/license-GPLv3-black.svg?font=jetbrains-mono" alt="license GPLv3" />
   <img src="https://shieldcn.dev/badge/core-Rust-black.svg?font=jetbrains-mono&logo=rust" alt="core Rust" />
   <img src="https://shieldcn.dev/badge/shell-Tauri-black.svg?font=jetbrains-mono&logo=tauri" alt="shell Tauri" />
-  <img src="https://shieldcn.dev/badge/engines-10-black.svg?font=jetbrains-mono" alt="10 engines" />
+  <img src="https://shieldcn.dev/badge/engines-11-black.svg?font=jetbrains-mono" alt="11 engines" />
 </p>
 
 <p align="center">
@@ -60,6 +60,7 @@ Every feature is documented in full at
   <img src="https://shieldcn.dev/badge/db-MySQL-black.svg?font=jetbrains-mono&logo=mysql" alt="MySQL" />
   <img src="https://shieldcn.dev/badge/db-MariaDB-black.svg?font=jetbrains-mono&logo=mariadb" alt="MariaDB" />
   <img src="https://shieldcn.dev/badge/db-CockroachDB-black.svg?font=jetbrains-mono&logo=cockroachlabs" alt="CockroachDB" />
+  <img src="https://shieldcn.dev/badge/db-SQL%20Server-black.svg?font=jetbrains-mono&logo=microsoftsqlserver" alt="SQL Server" />
   <img src="https://shieldcn.dev/badge/db-SQLite-black.svg?font=jetbrains-mono&logo=sqlite" alt="SQLite" />
   <img src="https://shieldcn.dev/badge/db-libSQL-black.svg?font=jetbrains-mono&logo=turso" alt="libSQL and Turso" />
   <img src="https://shieldcn.dev/badge/db-D1-black.svg?font=jetbrains-mono&logo=cloudflare" alt="Cloudflare D1" />
@@ -75,6 +76,7 @@ the parts that differ handled per dialect rather than lowest-common-denominator.
 | MySQL | SSH tunneling, live updates by polling |
 | MariaDB | MariaDB-aware dialect, native `UUID` / `INET4` / `INET6` types |
 | CockroachDB | CockroachDB-aware introspection, live monitor auto-tuned |
+| SQL Server (beta) | SQL logins over TLS with a trust-server-certificate toggle, every schema in the database, `GO` batches, SSH tunneling. No live monitor or dump yet |
 | SQLite | Native file picker, no server needed |
 | libSQL / Turso | Local files and remote databases alike |
 | Cloudflare D1 | Over Cloudflare's HTTP query API, no local file |

@@ -93,7 +93,8 @@ pub async fn apply_read_only(
         }
         DatabaseClient::DuckDB { .. }
         | DatabaseClient::D1 { .. }
-        | DatabaseClient::Posthog { .. } => Err("This engine has no read-only session".to_string()),
+        | DatabaseClient::Posthog { .. }
+        | DatabaseClient::Mssql { .. } => Err("This engine has no read-only session".to_string()),
     }
 }
 

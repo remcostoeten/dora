@@ -139,6 +139,10 @@ impl ConnectionMonitor {
                 connection: posthog_conn,
                 ..
             } => *posthog_conn = None,
+            crate::database::types::Database::Mssql { client, tunnel, .. } => {
+                *client = None;
+                *tunnel = None;
+            }
         }
     }
 

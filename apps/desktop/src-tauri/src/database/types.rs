@@ -230,6 +230,10 @@ pub enum DatabaseInfo {
     Posthog {
         url: String,
     },
+    Mssql {
+        connection_string: String,
+        ssh_config: Option<SshConfig>,
+    },
 }
 
 #[derive(Debug)]
@@ -292,6 +296,9 @@ pub enum DatabaseClient {
     Posthog {
         http: Arc<crate::database::posthog::PosthogHttp>,
     },
+    Mssql {
+        client: crate::database::mssql::SharedMssqlClient,
+    },
 }
 
 #[derive(Debug)]
@@ -349,6 +356,12 @@ pub enum Database {
     Posthog {
         url: String,
         connection: Option<Arc<crate::database::posthog::PosthogHttp>>,
+    },
+    Mssql {
+        connection_string: String,
+        ssh_config: Option<SshConfig>,
+        client: Option<crate::database::mssql::SharedMssqlClient>,
+        tunnel: Option<Arc<SshTunnel>>,
     },
 }
 
@@ -416,6 +429,14 @@ impl DatabaseConnection {
                 },
                 Database::D1 { url, .. } => DatabaseInfo::D1 { url: url.clone() },
                 Database::Posthog { url, .. } => DatabaseInfo::Posthog { url: url.clone() },
+                Database::Mssql {
+                    connection_string,
+                    ssh_config,
+                    ..
+                } => DatabaseInfo::Mssql {
+                    connection_string: connection_string.clone(),
+                    ssh_config: ssh_config.clone(),
+                },
             },
             last_connected_at: None,
             created_at: Some(self.created_at),
@@ -496,6 +517,15 @@ impl DatabaseConnection {
             DatabaseInfo::Posthog { url } => Database::Posthog {
                 url,
                 connection: None,
+            },
+            DatabaseInfo::Mssql {
+                connection_string,
+                ssh_config,
+            } => Database::Mssql {
+                connection_string,
+                ssh_config,
+                client: None,
+                tunnel: None,
             },
         };
 
@@ -581,6 +611,15 @@ impl DatabaseConnection {
                 url,
                 connection: None,
             },
+            DatabaseInfo::Mssql {
+                connection_string,
+                ssh_config,
+            } => Database::Mssql {
+                connection_string,
+                ssh_config,
+                client: None,
+                tunnel: None,
+            },
         };
 
         Self {
@@ -616,7 +655,8 @@ impl DatabaseConnection {
             Database::DuckDB { .. }
             | Database::LibSQL { .. }
             | Database::D1 { .. }
-            | Database::Posthog { .. } => SourceCaps {
+            | Database::Posthog { .. }
+            | Database::Mssql { .. } => SourceCaps {
                 supports_listen_notify: false,
                 supports_live_monitor: false,
             },
@@ -632,6 +672,7 @@ impl DatabaseConnection {
             Database::LibSQL { connection, .. } => connection.is_some(),
             Database::D1 { connection, .. } => connection.is_some(),
             Database::Posthog { connection, .. } => connection.is_some(),
+            Database::Mssql { client, .. } => client.is_some(),
         }
     }
 
@@ -726,6 +767,17 @@ impl DatabaseConnection {
                 connection: None, ..
             } => {
                 return Err(Error::Any(anyhow::anyhow!("PostHog connection not active")));
+            }
+            Database::Mssql {
+                client: Some(client),
+                ..
+            } => DatabaseClient::Mssql {
+                client: client.clone(),
+            },
+            Database::Mssql { client: None, .. } => {
+                return Err(Error::Any(anyhow::anyhow!(
+                    "SQL Server connection not active"
+                )));
             }
         };
 

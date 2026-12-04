@@ -13,6 +13,7 @@ export type TableDialect =
 	| 'libsql'
 	| 'd1'
 	| 'posthog'
+	| 'mssql'
 
 export type TableRefParts = {
 	schemaName: string | null
@@ -25,24 +26,26 @@ function dialectUsesSchemas(dialect?: TableDialect): boolean {
 		dialect === 'cockroach' ||
 		dialect === 'mysql' ||
 		dialect === 'mariadb' ||
-		dialect === 'duckdb'
+		dialect === 'duckdb' ||
+		dialect === 'mssql'
 	)
 }
 
 // Index of the schema/table separator, skipping over quoted spans so a dot
 // inside `"weird.schema"` is not mistaken for the separator. Doubled quotes
-// ("" / ``) are escapes and do not close the span.
+// ("" / `` / ]]) are escapes and do not close the span.
 function findSeparatorIndex(value: string): number {
 	let index = 0
 
 	while (index < value.length) {
 		const char = value[index]
 
-		if (char === '"' || char === '`') {
+		if (char === '"' || char === '`' || char === '[') {
+			const close = char === '[' ? ']' : char
 			index++
 			while (index < value.length) {
-				if (value[index] === char) {
-					if (value[index + 1] === char) {
+				if (value[index] === close) {
+					if (value[index + 1] === close) {
 						index += 2
 						continue
 					}
@@ -72,6 +75,16 @@ function quoteIdentifier(value: string, quote: '"' | '`'): string {
 	}
 
 	return `${quote}${trimmed.split(quote).join(quote + quote)}${quote}`
+}
+
+function quoteBracketIdentifier(value: string): string {
+	const trimmed = value.trim()
+
+	if (trimmed.length >= 2 && trimmed.startsWith('[') && trimmed.endsWith(']')) {
+		return trimmed
+	}
+
+	return `[${trimmed.split(']').join(']]')}]`
 }
 
 export function getTableRefParts(value: string): TableRefParts {
@@ -117,6 +130,14 @@ export function getTableSqlIdentifier(
 		return quoteIdentifier(parts.tableName, '`')
 	}
 
+	if (dialect === 'mssql') {
+		if (parts.schemaName) {
+			return `${quoteBracketIdentifier(parts.schemaName)}.${quoteBracketIdentifier(parts.tableName)}`
+		}
+
+		return quoteBracketIdentifier(parts.tableName)
+	}
+
 	if (parts.schemaName && (dialect === undefined || dialectUsesSchemas(dialect))) {
 		return `${quoteIdentifier(parts.schemaName, '"')}.${quoteIdentifier(parts.tableName, '"')}`
 	}
@@ -131,6 +152,10 @@ export function getTableSqlIdentifier(
 export function getColumnSqlIdentifier(column: string, dialect?: TableDialect): string {
 	if (dialect === 'mysql' || dialect === 'mariadb') {
 		return quoteIdentifier(column, '`')
+	}
+
+	if (dialect === 'mssql') {
+		return quoteBracketIdentifier(column)
 	}
 
 	return quoteIdentifier(column, '"')

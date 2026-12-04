@@ -7,6 +7,7 @@ pub mod duckdb_backend;
 pub mod duckdb_ipc;
 pub mod ident;
 pub mod libsql;
+pub mod mssql;
 pub mod mysql;
 pub mod postgres;
 pub mod posthog;

@@ -48,4 +48,10 @@ describe('default-query-table', function () {
 		expect(buildDefaultSqlQuery('messages')).toBe('SELECT * FROM messages LIMIT 100;')
 		expect(buildDefaultDrizzleQuery('messages')).toBe('db.select().from(messages).limit(100);')
 	})
+
+	it('uses TOP for SQL Server starter queries', function () {
+		expect(buildDefaultSqlQuery('[dbo].[messages]', 'mssql')).toBe(
+			'SELECT TOP (100) * FROM [dbo].[messages];'
+		)
+	})
 })

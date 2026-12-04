@@ -108,5 +108,8 @@ fn parse_from_map(
             // PostHog reuses the SQLite parser for statement splitting.
             crate::database::sqlite::parser::parse_statements(query).map_err(Into::into)
         }
+        Database::Mssql { .. } => {
+            crate::database::mssql::parser::parse_statements(query).map_err(Into::into)
+        }
     }
 }

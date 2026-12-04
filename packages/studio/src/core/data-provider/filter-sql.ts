@@ -8,7 +8,8 @@ import type {
 import { isFilterGroup } from '@studio/features/database-studio/types'
 
 /** Maps a filter operator to its SQL representation. */
-export function operatorToSql(op: FilterOperator | string): string {
+export function operatorToSql(op: FilterOperator | string, dialect?: string): string {
+	if (op === 'ilike' && dialect === 'mssql') return 'LIKE'
 	const map: Record<string, string> = {
 		eq: '=',
 		neq: '!=',
@@ -23,8 +24,8 @@ export function operatorToSql(op: FilterOperator | string): string {
 }
 
 /** Builds the SQL condition for a single filter, with the value escaped. */
-export function buildFilterCondition(filter: FilterDescriptor): string {
-	const sqlOp = operatorToSql(filter.operator)
+export function buildFilterCondition(filter: FilterDescriptor, dialect?: string): string {
+	const sqlOp = operatorToSql(filter.operator, dialect)
 	const escapedValue = String(filter.value).replace(/'/g, "''")
 	if (filter.operator === 'contains' || filter.operator === 'ilike') {
 		return `"${filter.column}" ${sqlOp} '%${escapedValue}%'`
@@ -39,10 +40,15 @@ export function buildFilterCondition(filter: FilterDescriptor): string {
  */
 export function buildWhereClause(
 	filters: FilterDescriptor[] | undefined,
-	conjunction: FilterConjunction = 'AND'
+	conjunction: FilterConjunction = 'AND',
+	dialect?: string
 ): string {
 	if (!filters || filters.length === 0) return ''
-	return filters.map(buildFilterCondition).join(` ${conjunction} `)
+	return filters
+		.map(function (filter) {
+			return buildFilterCondition(filter, dialect)
+		})
+		.join(` ${conjunction} `)
 }
 
 /** Returns true when a leaf condition is complete enough to emit SQL. */
@@ -57,15 +63,18 @@ function isUsableCondition(node: FilterCondition): boolean {
  * {@link buildFilterCondition}, exactly mirroring the flat-list path, so no new
  * (less safe) escaping is introduced.
  */
-export function buildWhereClauseFromGroup(group: FilterGroup | undefined): string {
+export function buildWhereClauseFromGroup(
+	group: FilterGroup | undefined,
+	dialect?: string
+): string {
 	if (!group) return ''
 	const parts: string[] = []
 	for (const node of group.conditions) {
 		if (isFilterGroup(node)) {
-			const nested = buildWhereClauseFromGroup(node)
+			const nested = buildWhereClauseFromGroup(node, dialect)
 			if (nested) parts.push(`(${nested})`)
 		} else if (isUsableCondition(node)) {
-			parts.push(buildFilterCondition(node))
+			parts.push(buildFilterCondition(node, dialect))
 		}
 	}
 	return parts.join(` ${group.logic} `)
@@ -79,10 +88,11 @@ export function buildWhereClauseFromGroup(group: FilterGroup | undefined): strin
 export function buildWhereClauseFrom(
 	group: FilterGroup | undefined,
 	filters: FilterDescriptor[] | undefined,
-	conjunction: FilterConjunction = 'AND'
+	conjunction: FilterConjunction = 'AND',
+	dialect?: string
 ): string {
-	if (group && group.conditions.length > 0) return buildWhereClauseFromGroup(group)
-	return buildWhereClause(filters, conjunction)
+	if (group && group.conditions.length > 0) return buildWhereClauseFromGroup(group, dialect)
+	return buildWhereClause(filters, conjunction, dialect)
 }
 
 /**

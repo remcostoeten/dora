@@ -3,8 +3,8 @@ title: Connection basics
 description: How Dora connects to a database, from connection strings to automatic engine and SSL detection, account integrations, and SSH tunnels.
 ---
 
-Dora connects to any **PostgreSQL, MySQL, MariaDB, CockroachDB, SQLite, DuckDB,
-libSQL, or Cloudflare D1** database, and to **Redis and Valkey** through the
+Dora connects to any **PostgreSQL, MySQL, MariaDB, CockroachDB, SQL Server,
+SQLite, DuckDB, libSQL, or Cloudflare D1** database, and to **Redis and Valkey** through the
 [key-value studio](/docs/guides/key-value-studio). Almost every hosted provider gives you a standard
 connection string, and Dora handles the rest.
 
@@ -20,6 +20,7 @@ and host to figure out the rest:
 | `postgresql://` / `postgres://` | PostgreSQL (or CockroachDB / Yugabyte by host) |
 | `ecto://`                       | PostgreSQL, as written by Elixir's Ecto        |
 | `mysql://`                      | MySQL or MariaDB                               |
+| `sqlserver://` / `mssql://`     | [SQL Server](/docs/connect/sql-server)         |
 | `libsql://`                     | libSQL (Turso)                                 |
 | `sqlite://`                     | SQLite                                         |
 | `duckdb://`                     | DuckDB                                         |
@@ -57,7 +58,7 @@ dialog. The provider-specific pages note where this is available.
 
 ## SSH tunnels
 
-To reach a PostgreSQL, CockroachDB, MySQL, or MariaDB database on a private
+To reach a PostgreSQL, CockroachDB, MySQL, MariaDB, or SQL Server database on a private
 network, enable **SSH tunnel** in the connection dialog and provide:
 
 - SSH host, port (default `22`), and username,

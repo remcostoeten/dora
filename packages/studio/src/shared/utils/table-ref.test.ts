@@ -93,3 +93,25 @@ describe('buildDropColumnSql', function () {
 		)
 	})
 })
+
+describe('SQL Server identifiers', function () {
+	it('brackets schema and table and doubles a closing bracket', function () {
+		expect(getTableSqlIdentifier('dbo.users', 'mssql')).toBe('[dbo].[users]')
+		expect(getTableSqlIdentifier('sales.order]s', 'mssql')).toBe('[sales].[order]]s]')
+	})
+
+	it('keeps a dot inside a bracketed name', function () {
+		expect(getTableRefParts('[weird.schema].[t]')).toEqual({
+			schemaName: '[weird.schema]',
+			tableName: '[t]'
+		})
+		expect(getTableSqlIdentifier('[weird.schema].[t]', 'mssql')).toBe('[weird.schema].[t]')
+	})
+
+	it('brackets columns', function () {
+		expect(getColumnSqlIdentifier('first name', 'mssql')).toBe('[first name]')
+		expect(buildDropColumnSql('dbo.users', 'a]b', 'mssql')).toBe(
+			'ALTER TABLE [dbo].[users] DROP COLUMN [a]]b]'
+		)
+	})
+})

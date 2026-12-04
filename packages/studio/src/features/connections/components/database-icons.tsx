@@ -7,6 +7,7 @@ import {
 	Feather,
 	FileStack,
 	HardDrive,
+	Layers,
 	Network,
 	Server
 } from 'lucide-react'
@@ -59,6 +60,7 @@ type DatabaseType =
 	| 'libsql'
 	| 'd1'
 	| 'posthog'
+	| 'mssql'
 
 type DatabaseIconProps = {
 	type: DatabaseType
@@ -94,6 +96,8 @@ export function DatabaseIcon({ type, className }: DatabaseIconProps) {
 			return <CloudflareD1Icon className={className} />
 		case 'posthog':
 			return <DatabaseGlyph icon={BarChart3} className={className} />
+		case 'mssql':
+			return <DatabaseGlyph icon={Layers} className={className} />
 		default:
 			return <DatabaseGlyph icon={FileStack} className={className} />
 	}
@@ -135,5 +139,9 @@ export const DATABASE_META: Record<DatabaseType, { name: string; description: st
 	posthog: {
 		name: 'PostHog',
 		description: 'Product analytics, queried with HogQL'
+	},
+	mssql: {
+		name: 'SQL Server',
+		description: 'Microsoft SQL Server and Azure SQL'
 	}
 }

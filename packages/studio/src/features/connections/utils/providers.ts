@@ -115,6 +115,14 @@ export const PROVIDER_CONFIGS: Record<DatabaseType, ProviderConfig> = {
 		defaultDatabase: '',
 		protocols: ['posthog'],
 		supportsSSL: false
+	},
+	mssql: {
+		name: 'SQL Server',
+		defaultPort: 1433,
+		defaultUser: 'sa',
+		defaultDatabase: 'master',
+		protocols: ['sqlserver', 'mssql'],
+		supportsSSL: true
 	}
 }
 
@@ -174,6 +182,7 @@ export const PROVIDER_PATTERNS: ProviderPattern[] = [
 		requiresSsl: true
 	},
 	{ pattern: 'aivencloud.com', displayName: 'Aiven DB', requiresSsl: true },
+	{ pattern: 'database.windows.net', displayName: 'Azure SQL', type: 'mssql' },
 	// Azure split by engine (must precede any generic azure match).
 	{
 		pattern: 'postgres.database.azure.com',
@@ -323,6 +332,10 @@ export function buildConnectionString(params: ConnectionParams): string {
 	}
 
 	url += `@${host}:${port}/${encodeURIComponent(database)}`
+
+	if (params.type === 'mssql') {
+		return params.ssl ? `${url}?trustServerCertificate=true` : url
+	}
 
 	// Add SSL parameter if enabled
 	if (params.ssl && config.supportsSSL) {
@@ -656,6 +669,128 @@ function stripTrailingShellComment(s: string): string {
 	return s
 }
 
+const SQL_SERVER_HOST_KEYS = ['server', 'data source', 'address', 'addr', 'network address']
+const SQL_SERVER_DATABASE_KEYS = ['database', 'initial catalog', 'databasename']
+const SQL_SERVER_USER_KEYS = ['user id', 'uid', 'user', 'username', 'user name']
+const SQL_SERVER_PASSWORD_KEYS = ['password', 'pwd']
+
+function sqlServerFlag(value: string | undefined): boolean | undefined {
+	if (value === undefined) return undefined
+	return ['true', 'yes', '1', 'mandatory', 'strict', 'on'].includes(value.toLowerCase())
+}
+
+function readEscapedValue(input: string, start: number, close: string): [string, number] {
+	let value = ''
+	let index = start
+	while (index < input.length) {
+		if (input[index] === close) {
+			if (input[index + 1] === close) {
+				value += close
+				index += 2
+				continue
+			}
+			return [value, index + 1]
+		}
+		value += input[index]
+		index++
+	}
+	return [value, index]
+}
+
+function splitKeyValuePairs(input: string): [string, string][] {
+	const pairs: [string, string][] = []
+	let index = 0
+
+	while (index < input.length) {
+		const separator = input.indexOf('=', index)
+		if (separator === -1) break
+		const key = input
+			.slice(index, separator)
+			.replace(/^[\s;]+/, '')
+			.trim()
+			.toLowerCase()
+		let cursor = separator + 1
+		while (input[cursor] === ' ') cursor++
+
+		let raw: string
+		const opener = input[cursor]
+		if (opener === '"' || opener === "'" || opener === '{') {
+			const read = readEscapedValue(input, cursor + 1, opener === '{' ? '}' : opener)
+			raw = read[0]
+			cursor = read[1]
+			const end = input.indexOf(';', cursor)
+			cursor = end === -1 ? input.length : end + 1
+		} else {
+			const end = input.indexOf(';', cursor)
+			raw = input.slice(cursor, end === -1 ? input.length : end).trim()
+			cursor = end === -1 ? input.length : end + 1
+		}
+
+		pairs.push([key, raw])
+		index = cursor
+	}
+
+	return pairs
+}
+
+/**
+ * @name sqlServerUrlFromKeyValueString
+ * @description Converts an ADO.NET (`Server=host,1433;Database=db;...`) or JDBC
+ * (`jdbc:sqlserver://host:1433;databaseName=db;...`) SQL Server connection
+ * string into the `sqlserver://` URL Dora stores. Returns null for anything
+ * else.
+ *
+ * @example
+ * sqlServerUrlFromKeyValueString('Server=db,1433;Database=shop;User Id=sa;Password=pw')
+ */
+export function sqlServerUrlFromKeyValueString(input: string): string | null {
+	let value = stripQuotes(input.trim())
+	const pairs = new Map<string, string>()
+
+	const jdbc = value.match(/^jdbc:sqlserver:\/\/([^;]*)(.*)$/i)
+	if (jdbc) {
+		pairs.set('server', jdbc[1].replace(/:(\d+)$/, ',$1'))
+		value = jdbc[2]
+	} else if (!/^\s*(server|data source|address|addr|network address)\s*=/i.test(value)) {
+		return null
+	}
+
+	for (const [key, raw] of splitKeyValuePairs(value)) {
+		if (key) pairs.set(key, raw)
+	}
+
+	function pick(keys: string[]): string | undefined {
+		for (const key of keys) {
+			const found = pairs.get(key)
+			if (found !== undefined && found !== '') return found
+		}
+		return undefined
+	}
+
+	const server = pick(SQL_SERVER_HOST_KEYS)
+	if (!server) return null
+	const [hostPart, portPart] = server.replace(/^tcp:/i, '').split(',')
+	const host = hostPart.split('\\')[0].trim()
+	const port = portPart?.trim() || '1433'
+	if (!host) return null
+
+	const user = pick(SQL_SERVER_USER_KEYS) ?? ''
+	const password = pick(SQL_SERVER_PASSWORD_KEYS) ?? ''
+	const database = pick(SQL_SERVER_DATABASE_KEYS) ?? ''
+	const auth = user
+		? `${encodeURIComponent(user)}${password ? `:${encodeURIComponent(password)}` : ''}@`
+		: ''
+
+	const query = new URLSearchParams()
+	if (sqlServerFlag(pairs.get('encrypt')) === false) query.set('encrypt', 'false')
+	if (sqlServerFlag(pairs.get('trustservercertificate'))) {
+		query.set('trustServerCertificate', 'true')
+	}
+	const search = query.toString()
+
+	return `sqlserver://${auth}${host}:${port}/${encodeURIComponent(database)}${search ? `?${search}` : ''}`
+}
+
 function normalizeConnectionField(value?: string): string {
 	return stripTrailingShellComment(value?.trim() || '')
 }
@@ -865,6 +1000,11 @@ export function sanitizeConnectionUrl(input: string): string {
 	// Bail early if empty or multiline (not supported)
 	if (!value || value.includes('\n')) {
 		return value
+	}
+
+	const sqlServerUrl = sqlServerUrlFromKeyValueString(value)
+	if (sqlServerUrl) {
+		return sqlServerUrl
 	}
 
 	// Step 1: Strip single environment variable assignment prefix

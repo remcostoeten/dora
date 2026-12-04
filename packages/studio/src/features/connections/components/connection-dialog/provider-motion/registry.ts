@@ -39,6 +39,23 @@ export const PROVIDER_ICONS = {
 		parts: [CYLINDER_BODY, CYLINDER_LID],
 		tracks: cylinderStretch
 	},
+	mssql: {
+		parts: [
+			CYLINDER_BODY,
+			{ id: 'bandTop', d: 'M3 10a9 3 0 0 0 18 0' },
+			{ id: 'bandBottom', d: 'M3 15a9 3 0 0 0 18 0' },
+			CYLINDER_LID
+		],
+		tracks: [
+			...cylinderStretch,
+			track(
+				['bandTop', 'bandBottom'],
+				[12, 12],
+				[{ at: 0 }, { at: 0.2, y: 0.6 }, { at: 0.5, y: -0.7 }, { at: 1 }],
+				STRETCH
+			)
+		]
+	},
 	cockroach: {
 		parts: [
 			{

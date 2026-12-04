@@ -142,6 +142,10 @@ impl<'a> SeedingService<'a> {
                         "PostHog is a read-only data source and cannot be seeded."
                     )));
                 }
+                crate::database::types::DatabaseClient::Mssql { client } => {
+                    crate::database::mssql::execute::run_counted(&mut *client.lock().await, &sql)
+                        .await?;
+                }
             }
             inserted += chunk.len() as u32;
         }
@@ -229,6 +233,7 @@ fn seed_target_for_client(
 ) -> (fn(&str) -> String, String) {
     let quote: fn(&str) -> String = match client {
         crate::database::types::DatabaseClient::MySQL { .. } => crate::database::ident::quote_mysql,
+        crate::database::types::DatabaseClient::Mssql { .. } => crate::database::ident::quote_mssql,
         _ => crate::database::ident::quote_ansi,
     };
 
@@ -244,6 +249,7 @@ fn seed_target_for_client(
         })
         .or_else(|| match client {
             crate::database::types::DatabaseClient::Postgres { .. } => Some("public".to_string()),
+            crate::database::types::DatabaseClient::Mssql { .. } => Some("dbo".to_string()),
             _ => None,
         });
 

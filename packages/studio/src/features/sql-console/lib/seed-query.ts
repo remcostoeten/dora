@@ -15,6 +15,7 @@ type Args = {
 	connectionId: string
 	tables: { name: string }[]
 	selectedTableName?: string | null
+	connectionType?: string
 }
 
 type SeedQueries = {
@@ -57,7 +58,8 @@ export function resolveSeedQueries({
 	history,
 	connectionId,
 	tables,
-	selectedTableName
+	selectedTableName,
+	connectionType
 }: Args): SeedQueries {
 	const selected = selectedTableName
 		? tables.find(function (table) {
@@ -69,7 +71,7 @@ export function resolveSeedQueries({
 	return {
 		sql:
 			latestQuery(history, connectionId, false) ??
-			(table ? buildDefaultSqlQuery(table.name) : null),
+			(table ? buildDefaultSqlQuery(table.name, connectionType) : null),
 		drizzle:
 			latestQuery(history, connectionId, true) ??
 			(table ? buildDefaultDrizzleQuery(table.name) : null)

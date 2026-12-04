@@ -36,6 +36,7 @@ enum IntrospectTarget {
         pool: Arc<mysql_async::Pool>,
         dialect: MySqlDialect,
     },
+    Mssql(crate::database::mssql::SharedMssqlClient),
 }
 
 impl<'a> MetadataService<'a> {
@@ -114,6 +115,13 @@ impl<'a> MetadataService<'a> {
             Database::MySQL { pool: None, .. } => {
                 Err(Error::Any(anyhow!("MySQL connection not active")))
             }
+            Database::Mssql {
+                client: Some(client),
+                ..
+            } => Ok(IntrospectTarget::Mssql(Arc::clone(client))),
+            Database::Mssql { client: None, .. } => {
+                Err(Error::Any(anyhow!("SQL Server connection not active")))
+            }
         }
     }
 
@@ -155,6 +163,9 @@ impl<'a> MetadataService<'a> {
             }
             IntrospectTarget::MySql { pool, dialect } => {
                 crate::database::mysql::schema::get_database_schema(pool, dialect).await?
+            }
+            IntrospectTarget::Mssql(client) => {
+                crate::database::mssql::schema::get_database_schema(&client).await?
             }
         };
 
@@ -245,6 +256,14 @@ impl<'a> MetadataService<'a> {
             } => metadata::get_mysql_metadata(pool, connection_string).await,
             Database::MySQL { pool: None, .. } => {
                 Err(Error::Any(anyhow!("MySQL connection not active")))
+            }
+            Database::Mssql {
+                connection_string,
+                client: Some(client),
+                ..
+            } => crate::database::mssql::schema::get_metadata(client, connection_string).await,
+            Database::Mssql { client: None, .. } => {
+                Err(Error::Any(anyhow!("SQL Server connection not active")))
             }
         }
     }

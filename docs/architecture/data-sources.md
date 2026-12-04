@@ -68,6 +68,9 @@ frontend keeps only presentation (labels/icons/presets).
 **Update (2026-06-20):** Cloudflare **D1** shipped (#150) as the first genuinely new engine
 since this doc was locked. It connects over Cloudflare's HTTP query API rather than a wire
 protocol, so it lands as its own adapter engine id rather than a Postgres/SQLite dialect.
+**Update (2026-12-04):** Microsoft **SQL Server** shipped at beta level (#129) as its own adapter
+engine id (`Mssql`). It speaks TDS through `tiberius`, a wire protocol no existing driver can
+execute, so it is an engine and not a dialect of an existing one.
 
 `Database` (connection state): remove the dialect peer-variants, dialect becomes a field:
 

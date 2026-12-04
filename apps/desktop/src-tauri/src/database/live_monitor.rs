@@ -677,6 +677,9 @@ async fn fetch_table_snapshot(
             Err(Error::NotImplemented("live monitoring for Cloudflare D1"))
         }
         DatabaseClient::Posthog { .. } => Err(Error::NotImplemented("live monitoring for PostHog")),
+        DatabaseClient::Mssql { .. } => {
+            Err(Error::NotImplemented("live monitoring for SQL Server"))
+        }
     }
 }
 

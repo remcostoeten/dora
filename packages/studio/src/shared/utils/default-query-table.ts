@@ -16,7 +16,8 @@ export function pickDefaultQueryTable<T extends { name: string }>(tables: T[]): 
 	return preferred ?? tables[0]
 }
 
-export function buildDefaultSqlQuery(tableName: string): string {
+export function buildDefaultSqlQuery(tableName: string, connectionType?: string): string {
+	if (connectionType === 'mssql') return `SELECT TOP (100) * FROM ${tableName};`
 	return `SELECT * FROM ${tableName} LIMIT 100;`
 }
 

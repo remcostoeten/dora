@@ -355,6 +355,7 @@ impl StatementManager {
                 DatabaseClient::MySQL { .. } => mysql::parser::parse_statements,
                 DatabaseClient::D1 { .. } => sqlite::parser::parse_statements,
                 DatabaseClient::Posthog { .. } => sqlite::parser::parse_statements,
+                DatabaseClient::Mssql { .. } => crate::database::mssql::parser::parse_statements,
             };
 
         let statements = parse_statements(query)?;
@@ -625,6 +626,19 @@ impl StatementManager {
                     let adapter = crate::database::posthog::PosthogAdapter::new(http);
                     let result = adapter.run_statement(stmt, &sender).await;
                     report_query_exec_outcome("PostHog", result, &sender);
+                });
+                self.execution_handles.insert(id, handle);
+            }
+            DatabaseClient::Mssql { client } => {
+                let worker_storage = exec_storage.clone();
+                let handle = spawn(async move {
+                    if !wait_for_batch_turn(start_gate, &worker_storage, &sender).await {
+                        return;
+                    }
+                    let result =
+                        crate::database::mssql::execute::execute_query(&client, stmt, &sender)
+                            .await;
+                    report_query_exec_outcome("SQL Server", result, &sender);
                 });
                 self.execution_handles.insert(id, handle);
             }

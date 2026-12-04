@@ -119,8 +119,10 @@ Bugs and debt first, then features. Items within each tier are ordered by impact
 - CockroachDB: Postgres-wire protocol, should work with Postgres driver + dialect flag
 
 ### 3-2. MSSQL (SQL Server) support
-**Requires:** New Rust driver (`tiberius` crate). New adapter impl in `database/adapter/`.  
-**Estimate:** ~3 days backend + 1 day frontend after WriteAdapter (Phase 5b) lands.
+**Status:** Beta shipped (#129): connect, schema browser across schemas, T-SQL console with `GO`
+batches, inline edits, export, SSH tunnel.  
+**Follow-ups:** Windows and Microsoft Entra ID authentication, live monitoring, database dump,
+soft delete, stored procedure browser.
 
 ### 3-3. Live monitor per-driver trait (Phase 5c)
 **What:** Extract SQLite-specific polling from `live_monitor.rs` into `WatchAdapter` trait, implement per driver so live monitoring works for Postgres, MySQL, LibSQL.
@@ -165,5 +167,5 @@ Bugs and debt first, then features. Items within each tier are ordered by impact
 | Mock adapter | Keep | `/demo` route uses mock adapter for web preview without Tauri |
 | MySQL | Enabled in backend, disabled in UI | Re-enable after Phase 5b WriteAdapter ports |
 | Telemetry | Undecided | Must resolve before public release announcement |
-| MSSQL | Planned | After MySQL reaches full parity |
+| MSSQL | Beta | Shipped in #129 via `tiberius`; Entra ID auth is a follow-up |
 | File-as-database (CSV/Parquet/JSON) | Shipped | Spec 02. Flat files open as read-only DuckDB views; drag-and-drop or "Open data file". Follow-up: dedicated "Materialize to database" action |

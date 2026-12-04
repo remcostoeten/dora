@@ -8,6 +8,7 @@ export type DatabaseType =
 	| 'libsql'
 	| 'd1'
 	| 'posthog'
+	| 'mssql'
 
 export type SshAuthMethod = 'password' | 'keyfile'
 
@@ -68,5 +69,6 @@ export const DEFAULT_PORTS: Record<DatabaseType, number> = {
 	duckdb: 0,
 	libsql: 0,
 	d1: 0,
-	posthog: 0
+	posthog: 0,
+	mssql: 1433
 }

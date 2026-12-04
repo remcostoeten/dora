@@ -24,6 +24,7 @@ import { formatBackendError } from '@studio/shared/utils/backend-error'
 import { noop } from '@studio/shared/utils/noop'
 import {
 	buildDropColumnSql,
+	getColumnSqlIdentifier,
 	getTableRefParts,
 	getTableSqlIdentifier,
 	type TableDialect
@@ -48,6 +49,7 @@ function databaseInfoToDialect(databaseType: DatabaseInfo): TableDialect {
 	if ('MariaDB' in databaseType) return 'mariadb'
 	if ('DuckDB' in databaseType) return 'duckdb'
 	if ('LibSQL' in databaseType) return 'libsql'
+	if ('Mssql' in databaseType) return 'mssql'
 	return 'sqlite'
 }
 
@@ -468,20 +470,27 @@ export function createTauriAdapter(): DataAdapter {
 			const dialect = await resolveConnectionDialect(connectionId)
 			let query = `SELECT * FROM ${getTableSqlIdentifier(tableName, dialect)}`
 
-			const whereClause = buildWhereClauseFrom(filterGroup, filters, conjunction)
+			const whereClause = buildWhereClauseFrom(filterGroup, filters, conjunction, dialect)
 			if (whereClause) {
 				query += ' WHERE ' + whereClause
 			}
 
-			if (sort) {
-				query += ` ORDER BY "${sort.column}" ${sort.direction.toUpperCase()}`
-			}
+			if (dialect === 'mssql') {
+				query += sort
+					? ` ORDER BY ${getColumnSqlIdentifier(sort.column, dialect)} ${sort.direction.toUpperCase()}`
+					: ' ORDER BY (SELECT NULL)'
+				query += ` OFFSET ${page * pageSize} ROWS FETCH NEXT ${pageSize} ROWS ONLY`
+			} else {
+				if (sort) {
+					query += ` ORDER BY "${sort.column}" ${sort.direction.toUpperCase()}`
+				}
 
-			query += ` LIMIT ${pageSize}`
-			// PostHog's HogQL Query API rejects OFFSET for personal API keys, so
-			// posthog browsing is limited to the first page rather than paged offsets.
-			if (dialect !== 'posthog' && page > 0) {
-				query += ` OFFSET ${page * pageSize}`
+				query += ` LIMIT ${pageSize}`
+				// PostHog's HogQL Query API rejects OFFSET for personal API keys, so
+				// posthog browsing is limited to the first page rather than paged offsets.
+				if (dialect !== 'posthog' && page > 0) {
+					query += ` OFFSET ${page * pageSize}`
+				}
 			}
 
 			const runResult = await commands.runQuery(connectionId, query, QUERY_POLL_TIMEOUT_MS)

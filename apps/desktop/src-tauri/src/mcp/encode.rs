@@ -218,6 +218,10 @@ pub fn sql_secrets(info: &ConnectionInfo) -> Vec<String> {
         | DatabaseInfo::MariaDB {
             connection_string,
             ssh_config,
+        }
+        | DatabaseInfo::Mssql {
+            connection_string,
+            ssh_config,
         } => {
             add_url_secrets(&mut secrets, connection_string);
             add_ssh_secrets(&mut secrets, ssh_config.as_ref());

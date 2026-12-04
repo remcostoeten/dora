@@ -67,6 +67,7 @@ pub enum DatabaseType {
     LibSQL,
     D1,
     Posthog,
+    Mssql,
 }
 
 impl std::fmt::Display for DatabaseType {
@@ -79,6 +80,7 @@ impl std::fmt::Display for DatabaseType {
             DatabaseType::LibSQL => write!(f, "libSQL"),
             DatabaseType::D1 => write!(f, "Cloudflare D1"),
             DatabaseType::Posthog => write!(f, "PostHog"),
+            DatabaseType::Mssql => write!(f, "SQL Server"),
         }
     }
 }
@@ -339,6 +341,43 @@ impl DatabaseAdapter for MySqlAdapter {
     }
 }
 
+pub struct MssqlAdapter {
+    client: crate::database::mssql::SharedMssqlClient,
+}
+
+impl MssqlAdapter {
+    pub fn new(client: crate::database::mssql::SharedMssqlClient) -> Self {
+        Self { client }
+    }
+
+    pub fn client(&self) -> &crate::database::mssql::SharedMssqlClient {
+        &self.client
+    }
+}
+
+#[async_trait]
+impl DatabaseAdapter for MssqlAdapter {
+    fn parse_statements(&self, query: &str) -> Result<Vec<ParsedStatement>, Error> {
+        crate::database::mssql::parser::parse_statements(query).map_err(Into::into)
+    }
+
+    async fn execute_query(&self, stmt: ParsedStatement, sender: &ExecSender) -> Result<(), Error> {
+        crate::database::mssql::execute::execute_query(&self.client, stmt, sender).await
+    }
+
+    async fn get_schema(&self) -> Result<DatabaseSchema, Error> {
+        crate::database::mssql::schema::get_database_schema(&self.client).await
+    }
+
+    fn is_connected(&self) -> bool {
+        true
+    }
+
+    fn database_type(&self) -> DatabaseType {
+        DatabaseType::Mssql
+    }
+}
+
 /// Cloudflare D1 adapter. D1 is the SQLite dialect over an HTTP transport, so it
 /// reuses the SQLite statement parser; execution and schema introspection go
 /// through `D1Http` (REST) rather than a local connection.
@@ -428,6 +467,9 @@ pub fn adapter_from_client(client: &crate::database::types::DatabaseClient) -> B
         crate::database::types::DatabaseClient::Posthog { http } => {
             Box::new(PosthogAdapter::new(http.clone()))
         }
+        crate::database::types::DatabaseClient::Mssql { client } => {
+            Box::new(MssqlAdapter::new(client.clone()))
+        }
     }
 }
 
@@ -442,6 +484,7 @@ mod tests {
         assert_eq!(DatabaseType::SQLite.to_string(), "SQLite");
         assert_eq!(DatabaseType::DuckDB.to_string(), "DuckDB");
         assert_eq!(DatabaseType::LibSQL.to_string(), "libSQL");
+        assert_eq!(DatabaseType::Mssql.to_string(), "SQL Server");
     }
 
     #[tokio::test]

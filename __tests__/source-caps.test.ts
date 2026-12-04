@@ -90,6 +90,20 @@ describe('source capabilities', function () {
 		expect(resolvePresetToEngine(meta.preset)).toBe('postgres')
 	})
 
+	it('lets SQL Server edit rows and tunnel over SSH without live monitoring', function () {
+		const conn = connection({ type: 'mssql', host: 'localhost' })
+		const meta = describeConnectionSource(conn)
+		const caps = getSourceCaps(conn)
+
+		expect(meta.engine).toBe('mssql')
+		expect(resolvePresetToEngine(meta.preset)).toBe('mssql')
+		expect(caps.canEditRows).toBe(true)
+		expect(caps.canExportFile).toBe(true)
+		expect(caps.supportsSshTunnel).toBe(true)
+		expect(caps.supportsLiveMonitor).toBe(false)
+		expect(caps.canImportFile).toBe(false)
+	})
+
 	it('treats CSV, JSON, and Parquet as DuckDB data-file sessions', function () {
 		for (const path of ['/tmp/sales.csv', '/tmp/events.json', '/tmp/metrics.parquet']) {
 			const conn = connection(buildConnectionFromDataFiles([path]))
