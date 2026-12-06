@@ -1,4 +1,5 @@
-import { createContext, useContext, type KeyboardEvent, type ReactNode } from 'react'
+import { ChevronDown } from 'lucide-react'
+import { createContext, useContext, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { cn } from '@studio/shared/utils/cn'
 
 type SettingsFilter = {
@@ -33,7 +34,7 @@ type GroupProps = {
 
 export function SettingGroup({ label, help, action, children }: GroupProps) {
 	return (
-		<section className='settings-group [&+&]:mt-4'>
+		<section className='settings-group [&+&]:mt-5'>
 			{label || action ? (
 				<div className='mb-1.5 flex items-baseline gap-2.5 px-0.5'>
 					{label ? <h4 className='settings-eyebrow'>{label}</h4> : null}
@@ -50,9 +51,69 @@ export function SettingCard({ children, className }: { children: ReactNode; clas
 	return <div className={cn('settings-card', className)}>{children}</div>
 }
 
+type FoldedProps = {
+	title: string
+	description?: string
+	badge?: string
+	defaultOpen?: boolean
+	focusId?: string
+	children: ReactNode
+}
+
+export function FoldedSettingsSection({
+	title,
+	description,
+	badge,
+	defaultOpen = false,
+	focusId,
+	children
+}: FoldedProps) {
+	const [open, setOpen] = useState(defaultOpen)
+	const filter = useSettingsFilter()
+	const forceOpen = filter.rows !== null && (focusId ? filter.rows.has(focusId) : false)
+	const expanded = open || forceOpen
+
+	return (
+		<div
+			tabIndex={-1}
+			data-settings-focus={focusId}
+			className='settings-card outline-none [&+&]:mt-4'
+		>
+			<button
+				type='button'
+				aria-expanded={expanded}
+				onClick={() => setOpen((current) => !current)}
+				className='flex w-full items-center gap-3 px-3.5 py-2.5 text-left transition-colors hover:bg-foreground/[0.03] focus-visible:bg-foreground/[0.05] focus-visible:outline-none'
+			>
+				<div className='min-w-0 flex-1'>
+					<div className='flex items-center gap-2'>
+						<span className='text-[12.5px] font-medium text-foreground'>{title}</span>
+						{badge ? (
+							<span className='rounded bg-secondary px-1.5 py-px font-mono text-[10px] font-medium text-muted-foreground'>
+								{badge}
+							</span>
+						) : null}
+					</div>
+					{description ? (
+						<p className='mt-0.5 text-[11.5px] text-muted-foreground'>{description}</p>
+					) : null}
+				</div>
+				<ChevronDown
+					className={cn(
+						'h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform duration-150',
+						expanded && 'rotate-180'
+					)}
+				/>
+			</button>
+			{expanded ? <div className='border-t border-border/70 p-3.5'>{children}</div> : null}
+		</div>
+	)
+}
+
 type RowProps = {
 	focusId: string
 	label: ReactNode
+	badge?: string
 	help?: ReactNode
 	helpTone?: 'default' | 'error' | 'ok'
 	htmlFor?: string
@@ -75,6 +136,7 @@ function Searchable({ value, query }: { value: ReactNode; query: string }) {
 export function SettingRow({
 	focusId,
 	label,
+	badge,
 	help,
 	helpTone = 'default',
 	htmlFor,
@@ -98,12 +160,17 @@ export function SettingRow({
 			)}
 		>
 			<div className='min-w-0'>
-				<div className='text-[12.5px] font-medium leading-snug text-foreground'>
+				<div className='flex items-center gap-2 text-[12.5px] font-medium leading-snug text-foreground'>
 					{htmlFor ? (
 						<label htmlFor={htmlFor}>{text}</label>
 					) : (
 						<span id={labelId}>{text}</span>
 					)}
+					{badge ? (
+						<span className='rounded bg-secondary px-1.5 py-px font-mono text-[10px] font-medium text-muted-foreground'>
+							{badge}
+						</span>
+					) : null}
 				</div>
 				{help ? (
 					<div

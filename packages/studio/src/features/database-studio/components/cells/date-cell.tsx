@@ -1,5 +1,6 @@
-import { format, formatDistanceToNow, isPast, isFuture, isValid, parseISO } from 'date-fns'
+import { format, formatDistanceToNow, isPast, isValid, parseISO } from 'date-fns'
 import React from 'react'
+import { useOptionalSettings } from '@studio/core/settings'
 import { cn } from '@studio/shared/utils/cn'
 
 type Props = {
@@ -8,6 +9,9 @@ type Props = {
 }
 
 export function DateCell({ value, columnName }: Props) {
+	const settingsContext = useOptionalSettings()
+	const dateFormat = settingsContext?.settings.gridDateFormat ?? 'iso'
+
 	if (!value) return <span className='text-muted-foreground italic'>NULL</span>
 
 	const dateStr = String(value)
@@ -22,6 +26,22 @@ export function DateCell({ value, columnName }: Props) {
 	const relativeTime = formatDistanceToNow(date, { addSuffix: true })
 	const fullDate = format(date, 'yyyy-MM-dd')
 	const time = format(date, 'HH:mm:ss')
+	const primaryText =
+		dateFormat === 'relative'
+			? relativeTime
+			: dateFormat === 'local'
+				? date.toLocaleDateString()
+				: fullDate
+	const secondaryText =
+		dateFormat === 'relative'
+			? fullDate
+			: dateFormat === 'local'
+				? date.toLocaleTimeString([], {
+						hour: '2-digit',
+						minute: '2-digit',
+						second: '2-digit'
+					})
+				: time
 
 	return (
 		<div
@@ -45,10 +65,10 @@ export function DateCell({ value, columnName }: Props) {
 							'text-muted-foreground line-through decoration-muted-foreground/50'
 					)}
 				>
-					{fullDate}
+					{primaryText}
 				</span>
 				<span className='text-muted-foreground/50 text-[10px] group-hover:text-muted-foreground transition-colors'>
-					{time}
+					{secondaryText}
 				</span>
 			</div>
 		</div>

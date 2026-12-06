@@ -1,4 +1,10 @@
-import type { SettingsState } from '@studio/core/settings'
+import {
+	resolveEditorTheme,
+	type EditorTabSize,
+	type MonacoTheme,
+	type SettingsState
+} from '@studio/core/settings'
+import type { Theme } from '@studio/shared/lib/appearance-store'
 import { cn } from '@studio/shared/utils/cn'
 
 type EditorPalette = {
@@ -19,9 +25,7 @@ type Line = [Token, string][]
 
 type EditorTheme = SettingsState['editorTheme']
 
-type PaletteKey = Exclude<EditorTheme, 'auto'>
-
-const PALETTES: Record<PaletteKey, EditorPalette> = {
+const PALETTES: Record<MonacoTheme, EditorPalette> = {
 	'vs-dark': {
 		background: '#1e1e1e',
 		foreground: '#d4d4d4',
@@ -102,7 +106,7 @@ const PALETTES: Record<PaletteKey, EditorPalette> = {
 }
 
 const THEME_LABELS: Record<EditorTheme, string> = {
-	auto: 'Auto (System)',
+	auto: 'Auto',
 	vs: 'Light (Default)',
 	'vs-dark': 'Dark (Default)',
 	dracula: 'Dracula',
@@ -114,77 +118,84 @@ const THEME_LABELS: Record<EditorTheme, string> = {
 
 const CURRENT_LINE = 4
 
-const SQL: Line[] = [
-	[['c', '-- Revenue per region, last 30 days']],
-	[
-		['k', 'SELECT'],
-		['t', ' r.name '],
-		['k', 'AS'],
-		['t', ' region,']
-	],
-	[
-		['t', '       '],
-		['f', 'count'],
-		['p', '('],
-		['t', 'o.id'],
-		['p', ')'],
-		['t', ' '],
-		['k', 'AS'],
-		['t', ' orders,']
-	],
-	[
-		['t', '       '],
-		['f', 'round'],
-		['p', '('],
-		['f', 'sum'],
-		['p', '('],
-		['t', 'o.total_cents'],
-		['p', ')'],
-		['t', ' / '],
-		['n', '100.0'],
-		['t', ', '],
-		['n', '2'],
-		['p', ')'],
-		['t', ' '],
-		['k', 'AS'],
-		['t', ' revenue']
-	],
-	[
-		['k', 'FROM'],
-		['t', ' orders o']
-	],
-	[
-		['k', 'JOIN'],
-		['t', ' regions r '],
-		['k', 'ON'],
-		['t', ' r.id = o.region_id']
-	],
-	[
-		['k', 'WHERE'],
-		['t', ' o.created_at >= '],
-		['f', 'now'],
-		['p', '()'],
-		['t', ' - '],
-		['k', 'interval'],
-		['t', ' '],
-		['s', "'30 days'"]
-	],
-	[
-		['k', 'GROUP BY'],
-		['t', ' r.name']
-	],
-	[
-		['k', 'ORDER BY'],
-		['t', ' revenue '],
-		['k', 'DESC']
-	],
-	[
-		['k', 'LIMIT'],
-		['t', ' '],
-		['n', '10'],
-		['t', ';']
+function buildSqlLines(tabSize: EditorTabSize): Line[] {
+	const indent = ' '.repeat(tabSize)
+	return [
+		[['c', '-- Revenue per region, last 30 days']],
+		[
+			['k', 'SELECT'],
+			['t', ' r.name '],
+			['k', 'AS'],
+			['t', ' region,']
+		],
+		[
+			['t', indent],
+			['f', 'count'],
+			['p', '('],
+			['t', 'o.id'],
+			['p', ')'],
+			['t', ' '],
+			['k', 'AS'],
+			['t', ' orders,']
+		],
+		[
+			['t', indent],
+			['f', 'round'],
+			['p', '('],
+			['f', 'sum'],
+			['p', '('],
+			['t', 'o.total_cents'],
+			['p', ')'],
+			['t', ' / '],
+			['n', '100.0'],
+			['t', ', '],
+			['n', '2'],
+			['p', ')'],
+			['t', ' '],
+			['k', 'AS'],
+			['t', ' revenue']
+		],
+		[
+			['k', 'FROM'],
+			['t', ' orders o']
+		],
+		[
+			['k', 'JOIN'],
+			['t', ' regions r '],
+			['k', 'ON'],
+			['t', ' r.id = o.region_id']
+		],
+		[
+			['k', 'WHERE'],
+			['t', ' o.created_at >= '],
+			['f', 'now'],
+			['p', '()'],
+			['t', ' - '],
+			['k', 'interval'],
+			['t', ' '],
+			['s', "'30 days'"],
+			['t', ' '],
+			['k', 'AND'],
+			['t', ' o.status != '],
+			['s', "'cancelled'"]
+		],
+		[
+			['k', 'GROUP BY'],
+			['t', ' r.name']
+		],
+		[
+			['k', 'ORDER BY'],
+			['t', ' revenue '],
+			['k', 'DESC']
+		],
+		[
+			['k', 'LIMIT'],
+			['t', ' '],
+			['n', '10'],
+			['t', ';']
+		]
 	]
-]
+}
 
 function colorOf(token: Token, palette: EditorPalette) {
 	switch (token) {
@@ -207,12 +218,27 @@ type Props = {
 	fontSize: number
 	theme: EditorTheme
 	vim: boolean
-	appIsLight: boolean
+	appTheme: Theme
+	tabSize: EditorTabSize
+	lineNumbers: boolean
+	wordWrap: boolean
+	fontLigatures: boolean
 }
 
-export function EditorPreview({ fontSize, theme, vim, appIsLight }: Props) {
-	const resolved: PaletteKey = theme === 'auto' ? (appIsLight ? 'vs' : 'vs-dark') : theme
+export function EditorPreview({
+	fontSize,
+	theme,
+	vim,
+	appTheme,
+	tabSize,
+	lineNumbers,
+	wordWrap,
+	fontLigatures
+}: Props) {
+	const resolved = resolveEditorTheme(theme, appTheme)
 	const palette = PALETTES[resolved]
+	const lines = buildSqlLines(tabSize)
+	const themeLabel = theme === 'auto' ? `Auto (${THEME_LABELS[resolved]})` : THEME_LABELS[theme]
 
 	return (
 		<div
@@ -228,26 +254,39 @@ export function EditorPreview({ fontSize, theme, vim, appIsLight }: Props) {
 			</div>
 			<div
 				className='overflow-x-auto py-2.5 font-mono transition-[font-size] duration-150'
-				style={{ fontSize, lineHeight: 1.6 }}
+				style={{
+					fontSize,
+					lineHeight: 1.6,
+					fontVariantLigatures: fontLigatures ? 'normal' : 'none'
+				}}
 			>
-				{SQL.map((line, index) => (
+				{lines.map((line, index) => (
 					<div
 						key={index}
-						className='grid grid-cols-[4ch_minmax(0,1fr)] gap-x-3.5 pr-4'
+						className={cn(
+							'pr-4',
+							lineNumbers ? 'grid grid-cols-[4ch_minmax(0,1fr)] gap-x-3.5' : 'pl-3.5'
+						)}
 						style={
 							index === CURRENT_LINE
 								? { backgroundColor: palette.current }
 								: undefined
 						}
 					>
+						{lineNumbers ? (
+							<span
+								className='select-none text-right'
+								style={{ color: palette.gutter }}
+								aria-hidden='true'
+							>
+								{index + 1}
+							</span>
+						) : null}
 						<span
-							className='select-none text-right'
-							style={{ color: palette.gutter }}
-							aria-hidden='true'
+							className={
+								wordWrap ? 'whitespace-pre-wrap break-words' : 'whitespace-pre'
+							}
 						>
-							{index + 1}
-						</span>
-						<span className='whitespace-pre'>
 							{line.map(([token, text], tokenIndex) => (
 								<span
 									key={tokenIndex}
@@ -289,7 +328,8 @@ export function EditorPreview({ fontSize, theme, vim, appIsLight }: Props) {
 					</span>
 				) : null}
 				<span>Ln 5, Col 12</span>
-				<span className='ml-auto'>{THEME_LABELS[theme]}</span>
+				<span>Spaces: {tabSize}</span>
+				<span className='ml-auto'>{themeLabel}</span>
 				<span>{fontSize}px</span>
 				<span>UTF-8</span>
 			</div>

@@ -19,15 +19,37 @@ type SectionReset = {
 type SettingKey = keyof SettingsState
 
 const SECTION_SETTING_KEYS: Partial<Record<SettingsSectionId, SettingKey[]>> = {
-	general: ['showToasts', 'hideAi'],
+	general: ['showToasts', 'reduceMotion', 'hideAi'],
 	appearance: ['windowControlsStyle', 'windowControlsPosition'],
-	editor: ['editorFontSize', 'editorTheme', 'enableVimMode'],
-	'data-grid': ['selectionBarStyle'],
+	editor: [
+		'editorFontSize',
+		'editorTheme',
+		'editorTabSize',
+		'editorWordWrap',
+		'editorLineNumbers',
+		'editorMinimap',
+		'editorFontLigatures',
+		'enableVimMode'
+	],
+	'data-grid': [
+		'selectionBarStyle',
+		'gridDefaultPageSize',
+		'gridDefaultDryEditMode',
+		'gridDateFormat'
+	],
 	connections: ['startupConnectionMode', 'restoreTabsOnLaunch', 'confirmBeforeDelete'],
 	privacy: ['privacyMaskData', 'persistTableSnapshots']
 }
 
-const APPEARANCE_KEYS: (keyof AppearanceSettings)[] = ['theme', 'fontPair', 'hueShift']
+const APPEARANCE_KEYS: (keyof AppearanceSettings)[] = [
+	'theme',
+	'fontPair',
+	'hueShift',
+	'density',
+	'followSystem',
+	'lightTheme',
+	'darkTheme'
+]
 
 const DEFAULT_ZOOM = 1
 

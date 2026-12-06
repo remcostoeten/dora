@@ -82,6 +82,14 @@ export function QueryHistoryProvider({ children }: Props) {
 	useEffect(function loadHistory() {
 		const loaded = loadHistoryFromStorage()
 		setHistory(loaded)
+
+		function handleExternalClear() {
+			setHistory(loadHistoryFromStorage())
+		}
+		window.addEventListener('dora-query-history-cleared', handleExternalClear)
+		return function () {
+			window.removeEventListener('dora-query-history-cleared', handleExternalClear)
+		}
 	}, [])
 
 	const addToHistory = useCallback(function (

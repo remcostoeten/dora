@@ -45,15 +45,29 @@ type ConnectionEditState = StagedState & {
 const connectionEditStates = new Map<string, ConnectionEditState>()
 const connectionEditListeners = new Map<string, Set<() => void>>()
 
-const EMPTY_EDIT_STATE: ConnectionEditState = {
-	isDryEditMode: false,
-	pendingEdits: new Map(),
-	undoStack: [],
-	redoStack: []
+let defaultDryEditMode = false
+
+export function setDefaultDryEditMode(enabled: boolean): void {
+	if (defaultDryEditMode === enabled) return
+	defaultDryEditMode = enabled
+	connectionEditListeners.forEach((listeners, connectionId) => {
+		if (!connectionEditStates.has(connectionId)) {
+			listeners.forEach((listener) => listener())
+		}
+	})
+}
+
+function createEmptyEditState(): ConnectionEditState {
+	return {
+		isDryEditMode: defaultDryEditMode,
+		pendingEdits: new Map(),
+		undoStack: [],
+		redoStack: []
+	}
 }
 
 function getConnectionEditState(connectionId: string): ConnectionEditState {
-	return connectionEditStates.get(connectionId) ?? EMPTY_EDIT_STATE
+	return connectionEditStates.get(connectionId) ?? createEmptyEditState()
 }
 
 function updateConnectionEditState(

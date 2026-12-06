@@ -2,7 +2,12 @@ import type * as Monaco from 'monaco-editor'
 import { useRef, useEffect, useState } from 'react'
 import { PersistentEditor, type EditorMount } from '@studio/core/editor-host'
 import { useSetting } from '@studio/core/settings'
-import { loadTheme, isBuiltinTheme, MonacoTheme } from '@studio/core/settings/editor-themes'
+import {
+	loadTheme,
+	isBuiltinTheme,
+	resolveAutoEditorTheme,
+	MonacoTheme
+} from '@studio/core/settings/editor-themes'
 import { remeasureMonacoFonts } from '@studio/shared/lib/font-loader'
 import { toast } from '@studio/shared/ui/notifier'
 import type { TableInfo } from '../types'
@@ -156,6 +161,11 @@ export function SqlEditor({
 }: Props) {
 	const [editorFontSize] = useSetting('editorFontSize')
 	const [editorThemeSetting] = useSetting('editorTheme')
+	const [editorTabSize] = useSetting('editorTabSize')
+	const [editorWordWrap] = useSetting('editorWordWrap')
+	const [editorLineNumbers] = useSetting('editorLineNumbers')
+	const [editorMinimap] = useSetting('editorMinimap')
+	const [editorFontLigatures] = useSetting('editorFontLigatures')
 	const [enableVimMode] = useSetting('enableVimMode')
 	const [isEditorReady, setIsEditorReady] = useState(false)
 	const editorRef = useRef<EditorRef | null>(null)
@@ -183,20 +193,22 @@ export function SqlEditor({
 	function getThemeFromDocument(): MonacoTheme {
 		if (typeof document !== 'undefined') {
 			const classList = document.documentElement.classList
-
-			// Map custom app themes to included Monaco themes
-			if (classList.contains('midnight')) return 'dracula'
-			if (classList.contains('bloom')) return 'dracula'
-			if (classList.contains('forest')) return 'nord'
-			if (classList.contains('monokai')) return 'monokai'
-			if (classList.contains('github-dark')) return 'github-dark'
-
-			// Handle variants
-			if (classList.contains('claude-dark')) return 'vs-dark'
-			if (classList.contains('claude')) return 'vs' // Light mode
-
-			// Fallback to standard light/dark check
-			return classList.contains('light') ? 'vs' : 'vs-dark'
+			for (const themeName of [
+				'midnight',
+				'bloom',
+				'forest',
+				'monokai',
+				'github-dark',
+				'claude-dark',
+				'claude',
+				'light',
+				'night',
+				'dark'
+			]) {
+				if (classList.contains(themeName)) {
+					return resolveAutoEditorTheme(themeName)
+				}
+			}
 		}
 		return 'vs-dark'
 	}
@@ -679,13 +691,15 @@ export function SqlEditor({
 				onMount={handleEditorDidMount}
 				theme={editorTheme}
 				options={{
-					minimap: { enabled: false },
+					minimap: { enabled: editorMinimap },
 					fontSize: editorFontSize,
-					lineNumbers: 'on',
+					fontLigatures: editorFontLigatures,
+					lineNumbers: editorLineNumbers ? 'on' : 'off',
+					wordWrap: editorWordWrap ? 'on' : 'off',
 					glyphMargin: true,
 					scrollBeyondLastLine: false,
 					automaticLayout: true,
-					tabSize: 2,
+					tabSize: editorTabSize,
 					wordBasedSuggestions: 'off',
 					readOnly: isExecuting,
 					padding: { top: 10, bottom: 10 },

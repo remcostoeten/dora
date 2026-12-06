@@ -1,5 +1,7 @@
-import { ArrowUpRight } from 'lucide-react'
+import { ArrowUpRight, Check, Copy } from 'lucide-react'
+import { useState } from 'react'
 import { siteConfig } from '@studio/config/site'
+import { isTauriRuntime } from '@studio/core/platform'
 import { replayTour } from '@studio/features/onboarding'
 import { CURRENT_VERSION } from '@studio/features/sidebar/changelog-data'
 import { Button } from '@studio/shared/ui/button'
@@ -20,6 +22,28 @@ function ExternalLink({ href, children }: { href: string; children: string }) {
 }
 
 export function AboutScreen() {
+	const [copied, setCopied] = useState(false)
+	const desktop = isTauriRuntime()
+
+	async function handleCopyVersionInfo() {
+		const runtime = desktop ? 'Desktop (Tauri)' : 'Web'
+		const platform = typeof navigator !== 'undefined' ? navigator.platform : 'unknown'
+		const ua = typeof navigator !== 'undefined' ? navigator.userAgent : 'unknown'
+		const info = [
+			`Dora v${CURRENT_VERSION}`,
+			`Runtime: ${runtime}`,
+			`Platform: ${platform}`,
+			`User-Agent: ${ua}`
+		].join('\n')
+		try {
+			await navigator.clipboard.writeText(info)
+			setCopied(true)
+			window.setTimeout(() => setCopied(false), 1800)
+		} catch {
+			// Ignore clipboard failures
+		}
+	}
+
 	return (
 		<>
 			<SettingGroup label='App'>
@@ -27,11 +51,30 @@ export function AboutScreen() {
 					<SettingRow
 						focusId='about-version'
 						label='Version'
+						badge={desktop ? 'Desktop' : 'Web'}
 						help='The installed Dora version.'
 					>
 						<span className='font-mono text-xs tabular-nums text-foreground'>
 							v{CURRENT_VERSION}
 						</span>
+						<Button
+							variant='outline'
+							size='sm'
+							onClick={handleCopyVersionInfo}
+							className='h-7 gap-1.5 px-2.5 text-xs'
+						>
+							{copied ? (
+								<>
+									<Check className='h-3.5 w-3.5' />
+									Copied
+								</>
+							) : (
+								<>
+									<Copy className='h-3.5 w-3.5' />
+									Copy info
+								</>
+							)}
+						</Button>
 					</SettingRow>
 					<SettingRow
 						focusId='about-changelog'

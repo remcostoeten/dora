@@ -1,4 +1,5 @@
-import { useSettings, type SettingsState } from '@studio/core/settings'
+import { useSettings, type EditorTabSize, type SettingsState } from '@studio/core/settings'
+import { resolveEffectiveTheme } from '@studio/shared/lib/appearance-store'
 import {
 	Select,
 	SelectContent,
@@ -11,6 +12,7 @@ import { Slider } from '@studio/shared/ui/slider'
 import { Switch } from '@studio/shared/ui/switch'
 import { EditorPreview } from '../components/editor-preview'
 import {
+	SegmentedControl,
 	SettingCard,
 	SettingGroup,
 	SettingRow,
@@ -23,10 +25,11 @@ const FONT_SIZE_LIMITS = { min: 10, max: 24 }
 export function EditorScreen() {
 	const { settings, updateSetting } = useSettings()
 	const { settings: appearance } = useAppearanceSettings()
+	const effectiveAppTheme = resolveEffectiveTheme(appearance)
 
 	return (
 		<>
-			<SettingGroup label='Text'>
+			<SettingGroup label='Text & syntax'>
 				<SettingCard>
 					<SettingRow
 						focusId='editor-font-size'
@@ -54,7 +57,7 @@ export function EditorScreen() {
 						focusId='editor-syntax-theme'
 						label='Syntax theme'
 						htmlFor='editor-syntax-theme-select'
-						help='Colors used for SQL highlighting. Auto follows the app theme.'
+						help='Colors used for SQL highlighting. Auto follows the active app theme.'
 					>
 						<Select
 							value={settings.editorTheme}
@@ -69,7 +72,7 @@ export function EditorScreen() {
 								<SelectValue placeholder='Select theme' />
 							</SelectTrigger>
 							<SelectContent>
-								<SelectItem value='auto'>Auto (System)</SelectItem>
+								<SelectItem value='auto'>Auto (Follow app theme)</SelectItem>
 								<SelectItem value='vs'>Light (Default)</SelectItem>
 								<SelectItem value='vs-dark'>Dark (Default)</SelectItem>
 								<SelectSeparator />
@@ -80,6 +83,85 @@ export function EditorScreen() {
 								<SelectItem value='github-light'>GitHub Light</SelectItem>
 							</SelectContent>
 						</Select>
+					</SettingRow>
+
+					<SettingRow
+						focusId='editor-font-ligatures'
+						label='Font ligatures'
+						labelId='editor-ligatures-label'
+						help='Combine multi-character operators like !=, >=, and -> when supported by the monospace font.'
+					>
+						<Switch
+							aria-labelledby='editor-ligatures-label'
+							checked={settings.editorFontLigatures}
+							onCheckedChange={(checked) =>
+								updateSetting('editorFontLigatures', checked)
+							}
+						/>
+					</SettingRow>
+				</SettingCard>
+			</SettingGroup>
+
+			<SettingGroup label='Formatting & display'>
+				<SettingCard>
+					<SettingRow
+						focusId='editor-tab-size'
+						label='Tab size'
+						labelId='editor-tab-size-label'
+						help='Number of spaces inserted for each indentation level.'
+					>
+						<SegmentedControl
+							label='Tab size'
+							value={String(settings.editorTabSize)}
+							options={[
+								{ value: '2', label: '2 spaces' },
+								{ value: '4', label: '4 spaces' }
+							]}
+							onChange={(value) =>
+								updateSetting('editorTabSize', Number(value) as EditorTabSize)
+							}
+						/>
+					</SettingRow>
+
+					<SettingRow
+						focusId='editor-word-wrap'
+						label='Word wrap'
+						labelId='editor-word-wrap-label'
+						help='Wrap long SQL statements at the editor viewport edge.'
+					>
+						<Switch
+							aria-labelledby='editor-word-wrap-label'
+							checked={settings.editorWordWrap}
+							onCheckedChange={(checked) => updateSetting('editorWordWrap', checked)}
+						/>
+					</SettingRow>
+
+					<SettingRow
+						focusId='editor-line-numbers'
+						label='Line numbers'
+						labelId='editor-line-numbers-label'
+						help='Show line numbers in the left gutter.'
+					>
+						<Switch
+							aria-labelledby='editor-line-numbers-label'
+							checked={settings.editorLineNumbers}
+							onCheckedChange={(checked) =>
+								updateSetting('editorLineNumbers', checked)
+							}
+						/>
+					</SettingRow>
+
+					<SettingRow
+						focusId='editor-minimap'
+						label='Minimap'
+						labelId='editor-minimap-label'
+						help='Show a scaled code overview along the right scrollbar.'
+					>
+						<Switch
+							aria-labelledby='editor-minimap-label'
+							checked={settings.editorMinimap}
+							onCheckedChange={(checked) => updateSetting('editorMinimap', checked)}
+						/>
 					</SettingRow>
 				</SettingCard>
 			</SettingGroup>
@@ -107,7 +189,11 @@ export function EditorScreen() {
 						fontSize={settings.editorFontSize}
 						theme={settings.editorTheme}
 						vim={settings.enableVimMode}
-						appIsLight={appearance.theme === 'light'}
+						appTheme={effectiveAppTheme}
+						tabSize={settings.editorTabSize}
+						wordWrap={settings.editorWordWrap}
+						lineNumbers={settings.editorLineNumbers}
+						fontLigatures={settings.editorFontLigatures}
 					/>
 				</SettingGroup>
 			</UnfilteredOnly>

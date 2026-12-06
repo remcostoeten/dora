@@ -4,7 +4,6 @@ import { CheckSquare, ExternalLink, RefreshCw, Square, Trash2 } from 'lucide-rea
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Button } from '@studio/shared/ui/button'
 import { Spinner } from '@studio/shared/ui/spinner'
-import { SidebarSection } from './sidebar-panel'
 
 type BuildCacheEntry = {
 	name: string
@@ -170,144 +169,142 @@ export function BuildCacheSection() {
 	const allSelected = removableEntries.length > 0 && selected.size === removableEntries.length
 
 	return (
-		<SidebarSection title='Build cache'>
-			<div className='space-y-3'>
-				<div className='flex items-center justify-between gap-3'>
-					<div>
-						<div className='text-sm text-sidebar-foreground'>
-							{formatBytes(stats?.total_bytes ?? 0)}
-						</div>
-						<div className='text-xs text-muted-foreground'>Cargo target data</div>
+		<div className='space-y-3'>
+			<div className='flex items-center justify-between gap-3'>
+				<div>
+					<div className='text-sm text-foreground'>
+						{formatBytes(stats?.total_bytes ?? 0)}
 					</div>
-					<div className='flex gap-1'>
-						<Button
-							variant='ghost'
-							size='icon'
-							className='h-7 w-7'
-							disabled={loading}
-							onClick={function () {
-								void load()
-							}}
-							title='Refresh build cache'
-						>
-							{loading ? (
-								<Spinner className='h-3.5 w-3.5' />
-							) : (
-								<RefreshCw className='h-3.5 w-3.5' />
-							)}
-						</Button>
-						<Button
-							variant='ghost'
-							size='icon'
-							className='h-7 w-7'
-							disabled={!stats?.exists}
-							onClick={function () {
-								void handleOpenTarget()
-							}}
-							title='Open target folder'
-						>
-							<ExternalLink className='h-3.5 w-3.5' />
-						</Button>
-					</div>
+					<div className='text-xs text-muted-foreground'>Cargo target data</div>
 				</div>
-
-				{stats?.target_path ? (
-					<div className='rounded-sm bg-sidebar-accent/30 px-2 py-1 font-mono text-xs text-sidebar-foreground break-all'>
-						{stats.target_path}
-					</div>
-				) : null}
-
-				{stats && !stats.exists ? (
-					<div className='text-xs text-muted-foreground'>No target directory found.</div>
-				) : null}
-
-				{stats && stats.entries.length > 0 ? (
-					<div className='space-y-1'>
-						<div className='flex items-center justify-between'>
-							<div className='text-xs text-muted-foreground'>Entries</div>
-							<Button
-								variant='ghost'
-								size='sm'
-								className='h-6 px-2 text-xs'
-								onClick={toggleAll}
-							>
-								{allSelected ? (
-									<CheckSquare className='mr-1 h-3 w-3' />
-								) : (
-									<Square className='mr-1 h-3 w-3' />
-								)}
-								{allSelected ? 'Clear' : 'All'}
-							</Button>
-						</div>
-						{stats.entries.map(function (entry) {
-							const isSelected = selected.has(entry.name)
-							return (
-								<button
-									key={entry.name}
-									type='button'
-									className='flex w-full items-center gap-2 rounded-sm px-1 py-1 text-left hover:bg-sidebar-accent/30'
-									onClick={function () {
-										toggleEntry(entry.name)
-									}}
-								>
-									{isSelected ? (
-										<CheckSquare className='h-3.5 w-3.5 shrink-0 text-sidebar-foreground' />
-									) : (
-										<Square className='h-3.5 w-3.5 shrink-0 text-muted-foreground' />
-									)}
-									<div className='min-w-0 flex-1'>
-										<div className='truncate text-sm text-sidebar-foreground'>
-											{entry.name}
-										</div>
-										<div className='truncate text-xs text-muted-foreground'>
-											{entry.path}
-										</div>
-									</div>
-									<div className='shrink-0 text-xs text-muted-foreground'>
-										{formatBytes(entry.bytes)}
-									</div>
-								</button>
-							)
-						})}
-					</div>
-				) : null}
-
-				{message ? <div className='text-xs text-green-500'>{message}</div> : null}
-				{error ? <div className='break-all text-xs text-destructive'>{error}</div> : null}
-
-				<div className='border-t border-sidebar-border pt-2'>
+				<div className='flex gap-1'>
 					<Button
 						variant='ghost'
-						size='sm'
-						className='h-7 w-full text-xs text-destructive hover:bg-destructive/10 hover:text-destructive'
-						disabled={selected.size === 0 || cleaning || !isTauriRuntime()}
+						size='icon'
+						className='h-7 w-7'
+						disabled={loading}
 						onClick={function () {
-							void handleClean()
+							void load()
 						}}
+						title='Refresh build cache'
 					>
-						{cleaning ? (
-							<Spinner className='mr-1 h-3 w-3' />
+						{loading ? (
+							<Spinner className='h-3.5 w-3.5' />
 						) : (
-							<Trash2 className='mr-1 h-3 w-3' />
+							<RefreshCw className='h-3.5 w-3.5' />
 						)}
-						{confirmClean
-							? `Confirm clean ${formatBytes(selectedBytes)}`
-							: `Clean selected ${selected.size ? `(${formatBytes(selectedBytes)})` : ''}`}
 					</Button>
-					{confirmClean && !cleaning ? (
+					<Button
+						variant='ghost'
+						size='icon'
+						className='h-7 w-7'
+						disabled={!stats?.exists}
+						onClick={function () {
+							void handleOpenTarget()
+						}}
+						title='Open target folder'
+					>
+						<ExternalLink className='h-3.5 w-3.5' />
+					</Button>
+				</div>
+			</div>
+
+			{stats?.target_path ? (
+				<div className='rounded-sm bg-sidebar-accent/30 px-2 py-1 font-mono text-xs text-sidebar-foreground break-all'>
+					{stats.target_path}
+				</div>
+			) : null}
+
+			{stats && !stats.exists ? (
+				<div className='text-xs text-muted-foreground'>No target directory found.</div>
+			) : null}
+
+			{stats && stats.entries.length > 0 ? (
+				<div className='space-y-1'>
+					<div className='flex items-center justify-between'>
+						<div className='text-xs text-muted-foreground'>Entries</div>
 						<Button
 							variant='ghost'
 							size='sm'
-							className='mt-1 h-7 w-full text-xs'
-							onClick={function () {
-								setConfirmClean(false)
-							}}
+							className='h-6 px-2 text-xs'
+							onClick={toggleAll}
 						>
-							Cancel
+							{allSelected ? (
+								<CheckSquare className='mr-1 h-3 w-3' />
+							) : (
+								<Square className='mr-1 h-3 w-3' />
+							)}
+							{allSelected ? 'Clear' : 'All'}
 						</Button>
-					) : null}
+					</div>
+					{stats.entries.map(function (entry) {
+						const isSelected = selected.has(entry.name)
+						return (
+							<button
+								key={entry.name}
+								type='button'
+								className='flex w-full items-center gap-2 rounded-sm px-1 py-1 text-left hover:bg-sidebar-accent/30'
+								onClick={function () {
+									toggleEntry(entry.name)
+								}}
+							>
+								{isSelected ? (
+									<CheckSquare className='h-3.5 w-3.5 shrink-0 text-sidebar-foreground' />
+								) : (
+									<Square className='h-3.5 w-3.5 shrink-0 text-muted-foreground' />
+								)}
+								<div className='min-w-0 flex-1'>
+									<div className='truncate text-sm text-sidebar-foreground'>
+										{entry.name}
+									</div>
+									<div className='truncate text-xs text-muted-foreground'>
+										{entry.path}
+									</div>
+								</div>
+								<div className='shrink-0 text-xs text-muted-foreground'>
+									{formatBytes(entry.bytes)}
+								</div>
+							</button>
+						)
+					})}
 				</div>
+			) : null}
+
+			{message ? <div className='text-xs text-green-500'>{message}</div> : null}
+			{error ? <div className='break-all text-xs text-destructive'>{error}</div> : null}
+
+			<div className='border-t border-sidebar-border pt-2'>
+				<Button
+					variant='ghost'
+					size='sm'
+					className='h-7 w-full text-xs text-destructive hover:bg-destructive/10 hover:text-destructive'
+					disabled={selected.size === 0 || cleaning || !isTauriRuntime()}
+					onClick={function () {
+						void handleClean()
+					}}
+				>
+					{cleaning ? (
+						<Spinner className='mr-1 h-3 w-3' />
+					) : (
+						<Trash2 className='mr-1 h-3 w-3' />
+					)}
+					{confirmClean
+						? `Confirm clean ${formatBytes(selectedBytes)}`
+						: `Clean selected ${selected.size ? `(${formatBytes(selectedBytes)})` : ''}`}
+				</Button>
+				{confirmClean && !cleaning ? (
+					<Button
+						variant='ghost'
+						size='sm'
+						className='mt-1 h-7 w-full text-xs'
+						onClick={function () {
+							setConfirmClean(false)
+						}}
+					>
+						Cancel
+					</Button>
+				) : null}
 			</div>
-		</SidebarSection>
+		</div>
 	)
 }

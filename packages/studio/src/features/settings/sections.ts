@@ -49,30 +49,63 @@ export const SETTINGS_SECTIONS: Record<SettingsSectionId, SettingsSection> = {
 	general: {
 		id: 'general',
 		title: 'General',
-		description: 'Notifications and the AI assistant.',
+		description: 'Notifications, reduced motion and the AI assistant.',
 		icon: SlidersHorizontal,
-		keywords: ['toast', 'notifications', 'assistant']
+		keywords: ['toast', 'notifications', 'assistant', 'motion', 'animation', 'accessibility']
 	},
 	appearance: {
 		id: 'appearance',
 		title: 'Appearance',
-		description: 'Theme, color shift, typography, zoom and window controls.',
+		description:
+			'Theme, system sync, color shift, typography, density, zoom and window controls.',
 		icon: Palette,
-		keywords: ['theme', 'typography', 'colors', 'font', 'hue', 'zoom', 'scale', 'window']
+		keywords: [
+			'theme',
+			'system',
+			'typography',
+			'colors',
+			'font',
+			'hue',
+			'density',
+			'compact',
+			'zoom',
+			'scale',
+			'window'
+		]
 	},
 	editor: {
 		id: 'editor',
 		title: 'Editor',
-		description: 'Font size, syntax theme and Vim mode in the SQL editor.',
+		description: 'Font size, syntax theme, indentation, display options and Vim mode.',
 		icon: Code2,
-		keywords: ['font', 'theme', 'vim', 'code', 'sql']
+		keywords: [
+			'font',
+			'theme',
+			'vim',
+			'code',
+			'sql',
+			'tab',
+			'wrap',
+			'minimap',
+			'ligatures',
+			'line numbers'
+		]
 	},
 	'data-grid': {
 		id: 'data-grid',
 		title: 'Data grid',
-		description: 'How rows and selections look in tables and query results.',
+		description: 'Pagination, selection bar, dry-edit mode and date formatting.',
 		icon: Table2,
-		keywords: ['table', 'rows', 'selection', 'grid']
+		keywords: [
+			'table',
+			'rows',
+			'selection',
+			'grid',
+			'page size',
+			'dry-edit',
+			'date',
+			'timestamp'
+		]
 	},
 	keybindings: {
 		id: 'keybindings',
@@ -155,7 +188,7 @@ export const SETTINGS_SECTIONS: Record<SettingsSectionId, SettingsSection> = {
 	maintenance: {
 		id: 'maintenance',
 		title: 'Maintenance',
-		description: 'Updates and where Dora keeps its data.',
+		description: 'Updates, local storage, cache cleanup, settings backup and diagnostics.',
 		icon: Wrench,
 		keywords: [
 			'update',
@@ -166,7 +199,13 @@ export const SETTINGS_SECTIONS: Record<SettingsSectionId, SettingsSection> = {
 			'database',
 			'location',
 			'cargo',
-			'build cache'
+			'build cache',
+			'backup',
+			'export',
+			'import',
+			'history',
+			'diagnostics',
+			'performance'
 		]
 	},
 	about: {
