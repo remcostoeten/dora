@@ -52,6 +52,8 @@ async function applyZoom(factor: number): Promise<void> {
 	document.documentElement.style.zoom = String(factor)
 }
 
+let pendingZoom: Promise<void> = Promise.resolve()
+
 /** Persist and apply a zoom factor, clamped to the supported range. */
 export async function setZoom(factor: number): Promise<number> {
 	const clamped = clampZoom(factor)
@@ -60,7 +62,8 @@ export async function setZoom(factor: number): Promise<number> {
 	} catch (error) {
 		console.warn('Failed to persist UI zoom:', error)
 	}
-	await applyZoom(clamped)
+	pendingZoom = pendingZoom.then(() => applyZoom(clamped))
+	await pendingZoom
 	window.dispatchEvent(new CustomEvent(ZOOM_CHANGE_EVENT, { detail: clamped }))
 	return clamped
 }
