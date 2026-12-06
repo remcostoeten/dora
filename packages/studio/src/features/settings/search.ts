@@ -5,6 +5,7 @@ import {
 	type ShortcutDefinition,
 	type ShortcutName
 } from '@studio/core/shortcuts'
+import { isMacOS } from '@studio/components/window-controls'
 import { SETTINGS_SECTIONS, type SettingsSectionId } from './sections'
 
 export type SettingsSearchResult = {
@@ -170,6 +171,13 @@ const SETTING_ENTRIES: SettingEntry[] = [
 	},
 	{
 		sectionId: 'interface',
+		title: 'Window controls position',
+		description: 'Show the window controls on the left or right',
+		focusId: 'interface-window-controls-position',
+		keywords: ['titlebar', 'traffic lights', 'left', 'right', 'buttons']
+	},
+	{
+		sectionId: 'interface',
 		title: 'Show toasts',
 		description: 'Enable or disable toast notifications',
 		focusId: 'interface-show-toasts',
@@ -224,8 +232,16 @@ function sectionResults(): SettingsSearchResult[] {
 	}))
 }
 
+const MACOS_HIDDEN_FOCUS_IDS = new Set([
+	'interface-window-controls',
+	'interface-window-controls-position'
+])
+
 function settingResults(): SettingsSearchResult[] {
-	return SETTING_ENTRIES.map((entry) => ({
+	const entries = isMacOS()
+		? SETTING_ENTRIES.filter((entry) => !MACOS_HIDDEN_FOCUS_IDS.has(entry.focusId))
+		: SETTING_ENTRIES
+	return entries.map((entry) => ({
 		...entry,
 		id: `setting-${entry.focusId}`,
 		kind: 'setting'
