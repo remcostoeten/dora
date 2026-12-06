@@ -23,25 +23,18 @@ type SettingEntry = Omit<SettingsSearchResult, 'id' | 'kind'>
 
 const SETTING_ENTRIES: SettingEntry[] = [
 	{
-		sectionId: 'editor',
-		title: 'Font size',
-		description: 'Size of text in the SQL editor',
-		focusId: 'editor-font-size',
-		keywords: ['typography', 'code', 'text size', 'zoom']
+		sectionId: 'general',
+		title: 'Show toasts',
+		description: 'Short messages in the corner after saves, copies and exports',
+		focusId: 'general-show-toasts',
+		keywords: ['notifications', 'toast', 'alerts']
 	},
 	{
-		sectionId: 'editor',
-		title: 'Syntax theme',
-		description: 'Colors used for SQL highlighting',
-		focusId: 'editor-syntax-theme',
-		keywords: ['theme', 'highlighting', 'colors', 'dracula', 'nord', 'monokai', 'github']
-	},
-	{
-		sectionId: 'editor',
-		title: 'Vim keybindings',
-		description: 'Use Vim-style keyboard shortcuts',
-		focusId: 'editor-vim-keybindings',
-		keywords: ['vim', 'keyboard', 'mode', 'modal']
+		sectionId: 'general',
+		title: 'Hide AI',
+		description: 'Remove every AI entry point from the app',
+		focusId: 'general-hide-ai',
+		keywords: ['ai', 'assistant', 'disable ai']
 	},
 	{
 		sectionId: 'appearance',
@@ -65,39 +58,137 @@ const SETTING_ENTRIES: SettingEntry[] = [
 		keywords: ['font', 'typeface', 'serif', 'mono', 'inter', 'plex', 'nunito']
 	},
 	{
-		sectionId: 'ai-provider',
-		title: 'Active provider',
-		description: 'Which AI service answers questions and writes SQL',
-		focusId: 'ai-provider-provider',
-		keywords: ['openai', 'anthropic', 'gemini', 'groq', 'deepseek', 'ollama', 'openrouter']
+		sectionId: 'appearance',
+		title: 'Interface zoom',
+		description: 'Scale of the whole interface',
+		focusId: 'appearance-zoom',
+		keywords: ['zoom', 'scale', 'size', 'bigger', 'smaller']
 	},
 	{
-		sectionId: 'ai-provider',
-		title: 'Model',
-		description: 'Model used for the assistant and SQL generation',
-		focusId: 'ai-provider-model',
-		keywords: ['llm', 'gpt', 'claude', 'llama', 'custom model']
+		sectionId: 'appearance',
+		title: 'Window controls',
+		description: 'Custom buttons or macOS-style traffic lights',
+		focusId: 'appearance-window-controls',
+		keywords: ['titlebar', 'traffic lights', 'macos', 'buttons']
 	},
 	{
-		sectionId: 'ai-provider',
-		title: 'Ollama endpoint',
-		description: 'Address of the local Ollama server',
-		focusId: 'ai-provider-endpoint',
-		keywords: ['url', 'host', 'port', 'local', '11434']
+		sectionId: 'appearance',
+		title: 'Window controls position',
+		description: 'Show the window controls on the left or right',
+		focusId: 'appearance-window-controls-position',
+		keywords: ['titlebar', 'traffic lights', 'left', 'right', 'buttons']
 	},
 	{
-		sectionId: 'ai-provider',
-		title: 'API key status',
-		description: 'Whether a key is stored for this provider',
-		focusId: 'ai-provider-key',
-		keywords: ['token', 'secret']
+		sectionId: 'editor',
+		title: 'Font size',
+		description: 'Size of text in the SQL editor',
+		focusId: 'editor-font-size',
+		keywords: ['typography', 'code', 'text size']
 	},
 	{
-		sectionId: 'ai-provider',
-		title: 'Test connection',
-		description: 'Check that the provider responds',
-		focusId: 'ai-provider-test',
-		keywords: ['ping', 'latency']
+		sectionId: 'editor',
+		title: 'Syntax theme',
+		description: 'Colors used for SQL highlighting',
+		focusId: 'editor-syntax-theme',
+		keywords: ['theme', 'highlighting', 'colors', 'dracula', 'nord', 'monokai', 'github']
+	},
+	{
+		sectionId: 'editor',
+		title: 'Vim keybindings',
+		description: 'Modal editing with Vim motions in the SQL editor',
+		focusId: 'editor-vim-keybindings',
+		keywords: ['vim', 'keyboard', 'mode', 'modal']
+	},
+	{
+		sectionId: 'data-grid',
+		title: 'Selection bar',
+		description: 'Style of the bar that appears when rows are selected',
+		focusId: 'data-grid-selection-bar',
+		keywords: ['rows', 'selection', 'layout', 'floating']
+	},
+	{
+		sectionId: 'keybindings',
+		title: 'Reset all shortcuts',
+		description: 'Drop every custom shortcut',
+		focusId: 'keybindings-reset-all',
+		keywords: ['reset', 'default', 'shortcuts']
+	},
+	{
+		sectionId: 'connections',
+		title: 'On launch',
+		description: 'Reconnect to the last database or start empty',
+		focusId: 'connections-startup',
+		keywords: ['startup', 'launch', 'restore', 'database', 'auto-connect']
+	},
+	{
+		sectionId: 'connections',
+		title: 'Restore tabs on launch',
+		description: 'Reopen tabs from the last session',
+		focusId: 'connections-restore-tabs',
+		keywords: ['tabs', 'session', 'launch']
+	},
+	{
+		sectionId: 'connections',
+		title: 'Confirm before delete',
+		description: 'Ask before deleting rows, tables and other destructive changes',
+		focusId: 'connections-confirm-delete',
+		keywords: ['delete', 'destructive', 'danger', 'confirm']
+	},
+	{
+		sectionId: 'integrations',
+		title: 'Neon',
+		description: 'Neon account token',
+		focusId: 'integrations-neon',
+		keywords: ['token', 'disconnect', 'account']
+	},
+	{
+		sectionId: 'integrations',
+		title: 'Vercel',
+		description: 'Vercel account token',
+		focusId: 'integrations-vercel',
+		keywords: ['token', 'disconnect', 'account']
+	},
+	{
+		sectionId: 'integrations',
+		title: 'Turso',
+		description: 'Turso account token',
+		focusId: 'integrations-turso',
+		keywords: ['token', 'disconnect', 'account']
+	},
+	{
+		sectionId: 'integrations',
+		title: 'PlanetScale',
+		description: 'PlanetScale account token',
+		focusId: 'integrations-planetscale',
+		keywords: ['token', 'disconnect', 'account']
+	},
+	{
+		sectionId: 'integrations',
+		title: 'Supabase',
+		description: 'Supabase account token',
+		focusId: 'integrations-supabase',
+		keywords: ['token', 'disconnect', 'account']
+	},
+	{
+		sectionId: 'integrations',
+		title: 'Cloudflare',
+		description: 'Cloudflare account token',
+		focusId: 'integrations-cloudflare',
+		keywords: ['token', 'disconnect', 'account', 'd1']
+	},
+	{
+		sectionId: 'integrations',
+		title: 'Xata',
+		description: 'Xata account token',
+		focusId: 'integrations-xata',
+		keywords: ['token', 'disconnect', 'account']
+	},
+	{
+		sectionId: 'integrations',
+		title: 'PostHog',
+		description: 'PostHog account token',
+		focusId: 'integrations-posthog',
+		keywords: ['token', 'disconnect', 'account']
 	},
 	{
 		sectionId: 'agent-access',
@@ -114,81 +205,137 @@ const SETTING_ENTRIES: SettingEntry[] = [
 		keywords: ['read', 'write', 'propose', 'grant']
 	},
 	{
-		sectionId: 'safety',
-		title: 'Confirm before delete',
-		description: 'Show confirmation for destructive actions',
-		focusId: 'safety-confirm-before-delete',
-		keywords: ['delete', 'destructive', 'danger']
+		sectionId: 'ai-providers',
+		title: 'Active provider',
+		description: 'Which AI service answers questions and writes SQL',
+		focusId: 'ai-provider-provider',
+		keywords: ['openai', 'anthropic', 'gemini', 'groq', 'deepseek', 'ollama', 'openrouter']
 	},
 	{
-		sectionId: 'safety',
+		sectionId: 'ai-providers',
+		title: 'Model',
+		description: 'Model used for the assistant and SQL generation',
+		focusId: 'ai-provider-model',
+		keywords: ['llm', 'gpt', 'claude', 'llama', 'custom model']
+	},
+	{
+		sectionId: 'ai-providers',
+		title: 'Ollama endpoint',
+		description: 'Address of the local Ollama server',
+		focusId: 'ai-provider-endpoint',
+		keywords: ['url', 'host', 'port', 'local', '11434']
+	},
+	{
+		sectionId: 'ai-providers',
+		title: 'API key status',
+		description: 'Whether a key is stored for this provider',
+		focusId: 'ai-provider-key',
+		keywords: ['token', 'secret']
+	},
+	{
+		sectionId: 'ai-providers',
+		title: 'Test connection',
+		description: 'Check that the provider responds',
+		focusId: 'ai-provider-test',
+		keywords: ['ping', 'latency']
+	},
+	{
+		sectionId: 'ai-providers',
+		title: 'API keys',
+		description: 'Encrypted API keys per provider',
+		focusId: 'ai-keys',
+		keywords: ['api key', 'secret', 'token', 'credentials']
+	},
+	{
+		sectionId: 'ai-models',
+		title: 'Local models',
+		description: 'Ollama status, pulls and installed models',
+		focusId: 'ai-local-models',
+		keywords: ['ollama', 'download', 'install', 'pull']
+	},
+	{
+		sectionId: 'ai-models',
+		title: 'Usage',
+		description: 'Token totals, estimated cost and recent requests',
+		focusId: 'ai-usage',
+		keywords: ['usage', 'tokens', 'cost', 'requests']
+	},
+	{
+		sectionId: 'privacy',
 		title: 'Privacy mode',
 		description: 'Hide all cell values in tables and query results',
-		focusId: 'safety-privacy-mask',
+		focusId: 'privacy-mask',
 		keywords: ['privacy', 'mask', 'hide', 'redact', 'blur', 'sensitive', 'screenshot']
 	},
 	{
-		sectionId: 'safety',
+		sectionId: 'privacy',
 		title: 'Remember table contents',
 		description: 'Cache the last viewed page of each table on this device',
-		focusId: 'safety-persist-snapshots',
-		keywords: ['cache', 'snapshot', 'restart', 'privacy']
+		focusId: 'privacy-persist-snapshots',
+		keywords: ['cache', 'snapshot', 'restart']
 	},
 	{
-		sectionId: 'safety',
-		title: 'Hide AI',
-		description: 'Remove every AI entry point from the app',
-		focusId: 'safety-hide-ai',
-		keywords: ['ai', 'assistant', 'disable ai']
+		sectionId: 'privacy',
+		title: 'Share anonymous usage data',
+		description: 'Send anonymous product events that show which features get used',
+		focusId: 'privacy-analytics',
+		keywords: ['analytics', 'telemetry', 'tracking', 'opt out']
 	},
 	{
-		sectionId: 'startup',
-		title: 'Connection behavior',
-		description: 'Auto-connect to the last database or start empty',
-		focusId: 'startup-connection-behavior',
-		keywords: ['startup', 'launch', 'restore', 'database']
+		sectionId: 'maintenance',
+		title: 'Updates',
+		description: 'Check for, install and snooze app updates',
+		focusId: 'maintenance-updates',
+		keywords: ['update', 'upgrade', 'version', 'release', 'check automatically']
 	},
 	{
-		sectionId: 'startup',
-		title: 'Restore tabs on launch',
-		description: 'Reopen tabs from the last session',
-		focusId: 'startup-restore-tabs',
-		keywords: ['tabs', 'session', 'launch']
+		sectionId: 'maintenance',
+		title: 'Storage',
+		description: 'Database file Dora keeps its data in, and switching between them',
+		focusId: 'maintenance-storage',
+		keywords: ['database', 'location', 'switch', 'file', 'path']
 	},
 	{
-		sectionId: 'interface',
-		title: 'Selection bar',
-		description: 'Choose the style of the row selection bar',
-		focusId: 'interface-selection-bar',
-		keywords: ['rows', 'selection', 'layout', 'floating']
-	},
-	{
-		sectionId: 'interface',
-		title: 'Window controls',
-		description: 'Custom buttons or macOS-style traffic lights',
-		focusId: 'interface-window-controls',
-		keywords: ['titlebar', 'traffic lights', 'macos', 'buttons']
-	},
-	{
-		sectionId: 'interface',
-		title: 'Window controls position',
-		description: 'Show the window controls on the left or right',
-		focusId: 'interface-window-controls-position',
-		keywords: ['titlebar', 'traffic lights', 'left', 'right', 'buttons']
-	},
-	{
-		sectionId: 'interface',
-		title: 'Show toasts',
-		description: 'Enable or disable toast notifications',
-		focusId: 'interface-show-toasts',
-		keywords: ['notifications', 'toast', 'alerts']
-	},
-	{
-		sectionId: 'build-cache',
-		title: 'Clean build artifacts',
+		sectionId: 'maintenance',
+		title: 'Build cache',
 		description: 'Inspect and clean Cargo target artifacts',
-		focusId: 'build-cache-clean',
+		focusId: 'maintenance-build-cache',
 		keywords: ['cargo', 'target', 'bundle', 'cache', 'clean', 'size']
+	},
+	{
+		sectionId: 'about',
+		title: 'Version',
+		description: 'The installed Dora version',
+		focusId: 'about-version',
+		keywords: ['version', 'release']
+	},
+	{
+		sectionId: 'about',
+		title: 'Changelog',
+		description: 'What changed in each release',
+		focusId: 'about-changelog',
+		keywords: ['changelog', 'release notes']
+	},
+	{
+		sectionId: 'about',
+		title: 'Source code',
+		description: 'Dora on GitHub, GPL-3.0 licence',
+		focusId: 'about-source',
+		keywords: ['github', 'license', 'licence', 'gpl', 'open source']
+	},
+	{
+		sectionId: 'about',
+		title: 'Report a problem',
+		description: 'Open an issue on GitHub',
+		focusId: 'about-issues',
+		keywords: ['bug', 'issue', 'feedback', 'support']
+	},
+	{
+		sectionId: 'about',
+		title: 'Welcome tour',
+		description: 'Show the onboarding tour again',
+		focusId: 'about-tour',
+		keywords: ['tour', 'onboarding', 'welcome', 'intro']
 	}
 ]
 
@@ -207,7 +354,7 @@ function shortcutResults(
 			: definition.combo
 		return {
 			id: `shortcut-${name}`,
-			sectionId: 'shortcuts',
+			sectionId: 'keybindings',
 			title: definition.description,
 			description: [formatShortcutList(definition.combo), definition.scope, category]
 				.filter(Boolean)
@@ -233,8 +380,8 @@ function sectionResults(): SettingsSearchResult[] {
 }
 
 const MACOS_HIDDEN_FOCUS_IDS = new Set([
-	'interface-window-controls',
-	'interface-window-controls-position'
+	'appearance-window-controls',
+	'appearance-window-controls-position'
 ])
 
 function settingResults(): SettingsSearchResult[] {

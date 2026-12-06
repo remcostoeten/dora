@@ -41,7 +41,6 @@ import {
 	SettingRow,
 	UnfilteredOnly
 } from '../components/setting-primitives'
-import type { SettingsSectionId } from '../sections'
 
 type ProviderKind = 'cloud' | 'local' | 'demo'
 
@@ -59,7 +58,7 @@ type TestState = {
 }
 
 type Props = {
-	onNavigate: (section: SettingsSectionId) => void
+	onShowKeys: () => void
 }
 
 const CUSTOM_MODEL_VALUE = '__custom__'
@@ -235,7 +234,7 @@ function KeyBadge({ kind, hasKey }: { kind: ProviderKind; hasKey: boolean }) {
 	)
 }
 
-export function AiProviderScreen({ onNavigate }: Props) {
+export function AiProviderScreen({ onShowKeys }: Props) {
 	const isTauri = useIsTauri()
 	const [config, setConfig] = useState<AiServiceConfig>(DEFAULT_CONFIG)
 	const [saved, setSaved] = useState<AiServiceConfig>(DEFAULT_CONFIG)
@@ -717,10 +716,10 @@ export function AiProviderScreen({ onNavigate }: Props) {
 								<Button
 									variant='ghost'
 									size='sm'
-									onClick={() => onNavigate('ai-keys')}
+									onClick={onShowKeys}
 									className='h-7 gap-1.5 text-xs'
 								>
-									{hasKey ? 'Manage in AI Keys' : 'Add in AI Keys'}
+									{hasKey ? 'Manage key' : 'Add key'}
 									<ArrowRight className='h-3 w-3 text-muted-foreground' />
 								</Button>
 							</>

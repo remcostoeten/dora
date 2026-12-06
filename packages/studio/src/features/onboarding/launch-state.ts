@@ -44,3 +44,18 @@ export function shouldShowTour(launchCount: number, storage?: Storage): boolean 
 	if (isTourCompleted(storage)) return false
 	return launchCount >= 1 && launchCount <= TOUR_OFFER_LAUNCH_LIMIT
 }
+
+export const TOUR_REPLAY_EVENT = 'dora-onboarding-tour-replay'
+
+/**
+ * @name replayTour
+ * @description Clears the completed flag and asks the mounted onboarding tour to start
+ * again from its first step.
+ *
+ * @example
+ * replayTour()
+ */
+export function replayTour(storage?: Storage): void {
+	safeStorage(storage)?.removeItem(TOUR_COMPLETED_KEY)
+	window.dispatchEvent(new CustomEvent(TOUR_REPLAY_EVENT))
+}

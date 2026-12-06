@@ -1,15 +1,20 @@
-import { Check, RotateCcw } from 'lucide-react'
-import { DEFAULT_SETTINGS, type FontPair, type Theme } from '@studio/shared/lib/appearance-store'
+import { Check } from 'lucide-react'
+import { isMacOS } from '@studio/components/window-controls'
+import { isTauriRuntime } from '@studio/core/platform/runtime'
+import { useSettings } from '@studio/core/settings'
+import { useUiZoom } from '@studio/shared/hooks/use-ui-zoom'
+import { type FontPair, type Theme } from '@studio/shared/lib/appearance-store'
+import { ZOOM_LIMITS } from '@studio/shared/lib/ui-zoom'
 import { loadFontPair } from '@studio/shared/lib/font-loader'
 import { Button } from '@studio/shared/ui/button'
 import { Slider } from '@studio/shared/ui/slider'
 import { cn } from '@studio/shared/utils/cn'
 import {
 	RadioGrid,
+	SegmentedControl,
 	SettingCard,
 	SettingGroup,
-	SettingRow,
-	UnfilteredOnly
+	SettingRow
 } from '../components/setting-primitives'
 import { useAppearanceSettings } from '../use-appearance'
 
@@ -232,19 +237,13 @@ function ThemeSwatch({
 export function AppearanceScreen() {
 	const { settings, update } = useAppearanceSettings()
 	const current = THEME_OPTIONS.find((option) => option.value === settings.theme)
-	const isDefault =
-		settings.theme === DEFAULT_SETTINGS.theme &&
-		settings.fontPair === DEFAULT_SETTINGS.fontPair &&
-		settings.hueShift === DEFAULT_SETTINGS.hueShift
+	const { settings: appSettings, updateSetting } = useSettings()
+	const { zoom, setZoom } = useUiZoom()
+	const desktop = isTauriRuntime()
 
 	async function changeFont(fontPair: FontPair) {
 		await loadFontPair(fontPair)
 		update({ fontPair })
-	}
-
-	async function resetAppearance() {
-		await loadFontPair(DEFAULT_SETTINGS.fontPair)
-		update(DEFAULT_SETTINGS)
 	}
 
 	function shiftHelp() {
@@ -389,20 +388,81 @@ export function AppearanceScreen() {
 				</SettingCard>
 			</SettingGroup>
 
-			<UnfilteredOnly>
-				<div className='mt-2 flex justify-end'>
-					<Button
-						variant='ghost'
-						size='sm'
-						disabled={isDefault}
-						onClick={() => void resetAppearance()}
-						className='h-6 gap-1.5 px-2 text-[11.5px] text-muted-foreground hover:text-foreground'
+			<SettingGroup label='Interface'>
+				<SettingCard>
+					<SettingRow
+						focusId='appearance-zoom'
+						label='Interface zoom'
+						labelId='appearance-zoom-label'
+						help='Scales the whole interface. Ctrl and + or -, or Ctrl and the scroll wheel, change it too.'
 					>
-						<RotateCcw className='h-3 w-3' />
-						Reset appearance
-					</Button>
-				</div>
-			</UnfilteredOnly>
+						<Slider
+							aria-labelledby='appearance-zoom-label'
+							className='w-40'
+							value={[Math.round(zoom * 100)]}
+							min={ZOOM_LIMITS.min * 100}
+							max={ZOOM_LIMITS.max * 100}
+							step={ZOOM_LIMITS.step * 100}
+							onValueChange={([percent]) => setZoom(percent / 100)}
+						/>
+						<output className='min-w-11 text-right font-mono text-xs tabular-nums text-foreground'>
+							{Math.round(zoom * 100)}%
+						</output>
+					</SettingRow>
+					{isMacOS() ? null : (
+						<>
+							<SettingRow
+								focusId='appearance-window-controls'
+								label='Window controls'
+								labelId='appearance-window-label'
+								help={
+									desktop
+										? 'Custom minimise, maximise and close buttons, or macOS-style traffic lights.'
+										: 'Only available in the desktop app.'
+								}
+							>
+								<fieldset disabled={!desktop} className='contents'>
+									<SegmentedControl
+										label='Window controls'
+										value={appSettings.windowControlsStyle || 'custom'}
+										options={[
+											{ value: 'custom', label: 'Custom' },
+											{ value: 'macos', label: 'macOS' }
+										]}
+										onChange={(value) =>
+											updateSetting('windowControlsStyle', value)
+										}
+									/>
+								</fieldset>
+							</SettingRow>
+							<SettingRow
+								focusId='appearance-window-controls-position'
+								label='Window controls position'
+								labelId='appearance-window-position-label'
+								help={
+									desktop
+										? 'Shows the window controls on the left or right side of the window.'
+										: 'Only available in the desktop app.'
+								}
+							>
+								<fieldset disabled={!desktop} className='contents'>
+									<SegmentedControl
+										label='Window controls position'
+										value={appSettings.windowControlsPosition || 'right'}
+										options={[
+											{ value: 'left', label: 'Left' },
+											{ value: 'right', label: 'Right' }
+										]}
+										onChange={(value) =>
+											updateSetting('windowControlsPosition', value)
+										}
+									/>
+								</fieldset>
+							</SettingRow>
+						</>
+					)}
+				</SettingCard>
+			</SettingGroup>
 		</>
 	)
 }

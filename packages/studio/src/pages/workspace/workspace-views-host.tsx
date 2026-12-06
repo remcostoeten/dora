@@ -210,7 +210,7 @@ const StartScreenHost = memo(function StartScreenHost({
 })
 
 function openStartupSettings() {
-	openSettingsView(null, 'startup')
+	openSettingsView(null, 'connections')
 }
 
 const DatabaseStudioHost = memo(function DatabaseStudioHost({ actions }: ViewProps) {

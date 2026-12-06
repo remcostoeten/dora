@@ -6,9 +6,15 @@ import { UpdateSection } from '@studio/features/updater/update-section'
 import { AiKeysSection } from '@studio/features/sidebar/components/ai-keys-section'
 import { BuildCacheSection } from '@studio/features/sidebar/components/build-cache-section'
 import { StorageSection } from '@studio/features/sidebar/components/storage-section'
-import { SettingCard, isRowVisible, useSettingsFilter } from '../components/setting-primitives'
+import {
+	SettingCard,
+	SettingGroup,
+	isRowVisible,
+	useSettingsFilter
+} from '../components/setting-primitives'
+import { AiProviderScreen } from './ai-provider-screen'
 
-function Embedded({ children, focusId }: { children: ReactNode; focusId?: string }) {
+function Embedded({ children, focusId }: { children: ReactNode; focusId: string }) {
 	const filter = useSettingsFilter()
 	if (!isRowVisible(filter, focusId)) return null
 	return (
@@ -20,51 +26,62 @@ function Embedded({ children, focusId }: { children: ReactNode; focusId?: string
 	)
 }
 
-export function OllamaModelsScreen() {
-	return (
-		<Embedded>
-			<OllamaModelsSection />
-		</Embedded>
-	)
+function showKeys() {
+	const node = document.querySelector<HTMLElement>('[data-settings-focus="ai-keys"]')
+	if (!node) return
+	node.scrollIntoView({ block: 'start', behavior: 'smooth' })
+	node.focus({ preventScroll: true })
 }
 
-export function AiKeysScreen() {
+export function AiProvidersScreen() {
 	const selection = useAiSelection()
 	return (
-		<Embedded>
-			<AiKeysSection activeProvider={selection.provider} />
-		</Embedded>
+		<>
+			<AiProviderScreen onShowKeys={showKeys} />
+			<SettingGroup>
+				<Embedded focusId='ai-keys'>
+					<AiKeysSection activeProvider={selection.provider} />
+				</Embedded>
+			</SettingGroup>
+		</>
 	)
 }
 
-export function AiUsageScreen() {
+export function AiModelsScreen() {
 	return (
-		<Embedded>
-			<AiUsageSection />
-		</Embedded>
+		<>
+			<SettingGroup label='Local models'>
+				<Embedded focusId='ai-local-models'>
+					<OllamaModelsSection />
+				</Embedded>
+			</SettingGroup>
+			<SettingGroup label='Usage'>
+				<Embedded focusId='ai-usage'>
+					<AiUsageSection />
+				</Embedded>
+			</SettingGroup>
+		</>
 	)
 }
 
-export function StorageScreen() {
+export function MaintenanceScreen() {
 	return (
-		<Embedded>
-			<StorageSection />
-		</Embedded>
-	)
-}
-
-export function BuildCacheScreen() {
-	return (
-		<Embedded focusId='build-cache-clean'>
-			<BuildCacheSection />
-		</Embedded>
-	)
-}
-
-export function UpdatesScreen() {
-	return (
-		<Embedded>
-			<UpdateSection />
-		</Embedded>
+		<>
+			<SettingGroup label='Updates'>
+				<Embedded focusId='maintenance-updates'>
+					<UpdateSection />
+				</Embedded>
+			</SettingGroup>
+			<SettingGroup>
+				<Embedded focusId='maintenance-storage'>
+					<StorageSection />
+				</Embedded>
+			</SettingGroup>
+			<SettingGroup>
+				<Embedded focusId='maintenance-build-cache'>
+					<BuildCacheSection />
+				</Embedded>
+			</SettingGroup>
+		</>
 	)
 }

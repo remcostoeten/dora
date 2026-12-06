@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Button } from '@studio/shared/ui/button'
 import { usePresence } from '@studio/shared/hooks/use-presence'
 import { cn } from '@studio/shared/utils/cn'
-import { markTourCompleted, recordLaunch, shouldShowTour } from './launch-state'
+import { TOUR_REPLAY_EVENT, markTourCompleted, recordLaunch, shouldShowTour } from './launch-state'
 
 type TourStep = {
 	title: string
@@ -107,6 +107,17 @@ export function OnboardingTour() {
 	const anchor = step?.anchor
 
 	const { present, state } = usePresence(open, 200)
+
+	useEffect(function listenForReplay() {
+		function replay() {
+			setStepIndex(0)
+			setOpen(true)
+		}
+		window.addEventListener(TOUR_REPLAY_EVENT, replay)
+		return function () {
+			window.removeEventListener(TOUR_REPLAY_EVENT, replay)
+		}
+	}, [])
 
 	useEffect(
 		function trackAnchorPosition() {

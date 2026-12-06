@@ -76,7 +76,7 @@ function WhatsNewCard() {
 					variant='outline'
 					onClick={() => {
 						dismiss()
-						openSettingsView('updates', 'updates')
+						openSettingsView('maintenance', 'maintenance')
 					}}
 				>
 					Update settings

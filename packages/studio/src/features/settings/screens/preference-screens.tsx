@@ -1,4 +1,3 @@
-import { isMacOS } from '@studio/components/window-controls'
 import { useSettings, type SettingsState } from '@studio/core/settings'
 import {
 	Select,
@@ -14,56 +13,24 @@ import {
 	SettingGroup,
 	SettingRow
 } from '../components/setting-primitives'
+import { useAnalyticsSharing } from '../use-analytics-sharing'
 
-export function SafetyScreen() {
+export function GeneralScreen() {
 	const { settings, updateSetting } = useSettings()
 	return (
 		<>
-			<SettingGroup label='Confirmations'>
+			<SettingGroup label='Notifications'>
 				<SettingCard>
 					<SettingRow
-						focusId='safety-confirm-before-delete'
-						label='Confirm before delete'
-						labelId='safety-confirm-label'
-						help='Show confirmation for destructive actions'
+						focusId='general-show-toasts'
+						label='Show toasts'
+						labelId='general-toasts-label'
+						help='Short messages in the corner after saves, copies, exports and errors.'
 					>
 						<Switch
-							aria-labelledby='safety-confirm-label'
-							checked={settings.confirmBeforeDelete}
-							onCheckedChange={(checked) =>
-								updateSetting('confirmBeforeDelete', checked)
-							}
-						/>
-					</SettingRow>
-				</SettingCard>
-			</SettingGroup>
-
-			<SettingGroup label='Privacy'>
-				<SettingCard>
-					<SettingRow
-						focusId='safety-privacy-mask'
-						label='Privacy mode'
-						labelId='safety-privacy-label'
-						help="Hide all cell values in tables and query results with ••••••. Tables, columns, and queries stay visible; data becomes read-only and can't be copied or exported."
-					>
-						<Switch
-							aria-labelledby='safety-privacy-label'
-							checked={settings.privacyMaskData}
-							onCheckedChange={(checked) => updateSetting('privacyMaskData', checked)}
-						/>
-					</SettingRow>
-					<SettingRow
-						focusId='safety-persist-snapshots'
-						label='Remember table contents'
-						labelId='safety-snapshots-label'
-						help='Cache the last viewed page of each table on this device so tables reappear instantly after a restart. Row values are stored in plain text; turning this off (or enabling Privacy mode) removes the cache.'
-					>
-						<Switch
-							aria-labelledby='safety-snapshots-label'
-							checked={settings.persistTableSnapshots}
-							onCheckedChange={(checked) =>
-								updateSetting('persistTableSnapshots', checked)
-							}
+							aria-labelledby='general-toasts-label'
+							checked={settings.showToasts !== false}
+							onCheckedChange={(checked) => updateSetting('showToasts', checked)}
 						/>
 					</SettingRow>
 				</SettingCard>
@@ -72,13 +39,13 @@ export function SafetyScreen() {
 			<SettingGroup label='Assistant'>
 				<SettingCard>
 					<SettingRow
-						focusId='safety-hide-ai'
+						focusId='general-hide-ai'
 						label='Hide AI'
-						labelId='safety-hide-ai-label'
-						help='Remove every AI entry point: the assistant panel and its corner button, Cmd+K generation in the SQL console, AI-powered explain and fix actions, and the AI sections in these settings.'
+						labelId='general-hide-ai-label'
+						help='Removes every AI entry point: the assistant panel and its corner button, Cmd+K generation in the SQL console, AI explain and fix actions, and the AI sections in these settings.'
 					>
 						<Switch
-							aria-labelledby='safety-hide-ai-label'
+							aria-labelledby='general-hide-ai-label'
 							checked={settings.hideAi}
 							onCheckedChange={(checked) => updateSetting('hideAi', checked)}
 						/>
@@ -89,44 +56,25 @@ export function SafetyScreen() {
 	)
 }
 
-export function StartupScreen() {
+export function DataGridScreen() {
 	const { settings, updateSetting } = useSettings()
 	return (
-		<SettingGroup label='Launch'>
+		<SettingGroup label='Selection'>
 			<SettingCard>
 				<SettingRow
-					focusId='startup-connection-behavior'
-					label='Connection behavior'
-					htmlFor='startup-connection-select'
-					help='Auto-connect to the last used database, or start on an empty view'
+					focusId='data-grid-selection-bar'
+					label='Selection bar'
+					labelId='data-grid-selection-label'
+					help='Style of the bar with row actions that appears when you select rows.'
 				>
-					<Select
-						value={settings.startupConnectionMode || 'auto'}
-						onValueChange={(value) => {
-							const mode = value as SettingsState['startupConnectionMode']
-							updateSetting('startupConnectionMode', mode)
-							updateSetting('restoreLastConnection', mode === 'auto')
-						}}
-					>
-						<SelectTrigger id='startup-connection-select' className='h-7 w-48 text-xs'>
-							<SelectValue placeholder='Select startup mode' />
-						</SelectTrigger>
-						<SelectContent>
-							<SelectItem value='auto'>Auto-connect</SelectItem>
-							<SelectItem value='empty'>Start empty</SelectItem>
-						</SelectContent>
-					</Select>
-				</SettingRow>
-				<SettingRow
-					focusId='startup-restore-tabs'
-					label='Restore tabs on launch'
-					labelId='startup-tabs-label'
-					help='Reopen your tabs from the last session. Pinned tabs always restore.'
-				>
-					<Switch
-						aria-labelledby='startup-tabs-label'
-						checked={settings.restoreTabsOnLaunch}
-						onCheckedChange={(checked) => updateSetting('restoreTabsOnLaunch', checked)}
+					<SegmentedControl
+						label='Selection bar'
+						value={settings.selectionBarStyle || 'static'}
+						options={[
+							{ value: 'floating', label: 'Floating pill' },
+							{ value: 'static', label: 'Static bar' }
+						]}
+						onChange={(value) => updateSetting('selectionBarStyle', value)}
 					/>
 				</SettingRow>
 			</SettingCard>
@@ -134,82 +82,132 @@ export function StartupScreen() {
 	)
 }
 
-export function InterfaceScreen() {
-	const { settings, updateSetting } = useSettings()
+export function ConnectionsScreen() {
+	const { settings, updateSetting, updateSettings } = useSettings()
 	return (
 		<>
-			<SettingGroup label='Data grid'>
+			<SettingGroup label='Startup'>
 				<SettingCard>
 					<SettingRow
-						focusId='interface-selection-bar'
-						label='Selection bar'
-						labelId='interface-selection-label'
-						help='Choose the style of the row selection bar'
+						focusId='connections-startup'
+						label='On launch'
+						htmlFor='connections-startup-select'
+						help='Reconnect to the database you used last, or start on an empty view.'
 					>
-						<SegmentedControl
-							label='Selection bar'
-							value={settings.selectionBarStyle || 'static'}
-							options={[
-								{ value: 'floating', label: 'Floating pill' },
-								{ value: 'static', label: 'Static bar' }
-							]}
-							onChange={(value) => updateSetting('selectionBarStyle', value)}
+						<Select
+							value={settings.startupConnectionMode || 'auto'}
+							onValueChange={(value) => {
+								const mode = value as SettingsState['startupConnectionMode']
+								updateSettings({
+									startupConnectionMode: mode,
+									restoreLastConnection: mode === 'auto'
+								})
+							}}
+						>
+							<SelectTrigger
+								id='connections-startup-select'
+								className='h-7 w-48 text-xs'
+							>
+								<SelectValue placeholder='Select startup mode' />
+							</SelectTrigger>
+							<SelectContent>
+								<SelectItem value='auto'>Last used connection</SelectItem>
+								<SelectItem value='empty'>Start empty</SelectItem>
+							</SelectContent>
+						</Select>
+					</SettingRow>
+					<SettingRow
+						focusId='connections-restore-tabs'
+						label='Restore tabs on launch'
+						labelId='connections-tabs-label'
+						help='Reopens the tables and query tabs from your last session. Pinned tabs always restore.'
+					>
+						<Switch
+							aria-labelledby='connections-tabs-label'
+							checked={settings.restoreTabsOnLaunch}
+							onCheckedChange={(checked) =>
+								updateSetting('restoreTabsOnLaunch', checked)
+							}
 						/>
 					</SettingRow>
 				</SettingCard>
 			</SettingGroup>
 
-			{isMacOS() ? null : (
-				<SettingGroup label='Window'>
-					<SettingCard>
-						<SettingRow
-							focusId='interface-window-controls'
-							label='Window controls'
-							labelId='interface-window-label'
-							help='Choose between the custom buttons and macOS-style traffic lights (desktop app only)'
-						>
-							<SegmentedControl
-								label='Window controls'
-								value={settings.windowControlsStyle || 'custom'}
-								options={[
-									{ value: 'custom', label: 'Custom' },
-									{ value: 'macos', label: 'macOS' }
-								]}
-								onChange={(value) => updateSetting('windowControlsStyle', value)}
-							/>
-						</SettingRow>
-						<SettingRow
-							focusId='interface-window-controls-position'
-							label='Position'
-							labelId='interface-window-position-label'
-							help='Show the window controls on the left or right side of the window'
-						>
-							<SegmentedControl
-								label='Window controls position'
-								value={settings.windowControlsPosition || 'right'}
-								options={[
-									{ value: 'left', label: 'Left' },
-									{ value: 'right', label: 'Right' }
-								]}
-								onChange={(value) => updateSetting('windowControlsPosition', value)}
-							/>
-						</SettingRow>
-					</SettingCard>
-				</SettingGroup>
-			)}
-
-			<SettingGroup label='Notifications'>
+			<SettingGroup label='Confirmations'>
 				<SettingCard>
 					<SettingRow
-						focusId='interface-show-toasts'
-						label='Show toasts'
-						labelId='interface-toasts-label'
-						help='Enable or disable toast notifications'
+						focusId='connections-confirm-delete'
+						label='Confirm before delete'
+						labelId='connections-confirm-label'
+						help='Asks before deleting rows in the data grid and in SQL console results.'
 					>
 						<Switch
-							aria-labelledby='interface-toasts-label'
-							checked={settings.showToasts !== false}
-							onCheckedChange={(checked) => updateSetting('showToasts', checked)}
+							aria-labelledby='connections-confirm-label'
+							checked={settings.confirmBeforeDelete}
+							onCheckedChange={(checked) =>
+								updateSetting('confirmBeforeDelete', checked)
+							}
+						/>
+					</SettingRow>
+				</SettingCard>
+			</SettingGroup>
+		</>
+	)
+}
+
+export function PrivacyScreen() {
+	const { settings, updateSetting } = useSettings()
+	const { sharing, setSharing } = useAnalyticsSharing()
+	return (
+		<>
+			<SettingGroup label='Data on screen'>
+				<SettingCard>
+					<SettingRow
+						focusId='privacy-mask'
+						label='Privacy mode'
+						labelId='privacy-mask-label'
+						help="Hides every cell value in tables and query results behind ••••••. Tables, columns and queries stay visible; data becomes read-only and can't be copied or exported."
+					>
+						<Switch
+							aria-labelledby='privacy-mask-label'
+							checked={settings.privacyMaskData}
+							onCheckedChange={(checked) => updateSetting('privacyMaskData', checked)}
+						/>
+					</SettingRow>
+				</SettingCard>
+			</SettingGroup>
+
+			<SettingGroup label='Stored on this device'>
+				<SettingCard>
+					<SettingRow
+						focusId='privacy-persist-snapshots'
+						label='Remember table contents'
+						labelId='privacy-snapshots-label'
+						help='Caches the last viewed page of each table so it reappears instantly after a restart. Row values are stored in plain text; turning this off, or turning on Privacy mode, removes the cache.'
+					>
+						<Switch
+							aria-labelledby='privacy-snapshots-label'
+							checked={settings.persistTableSnapshots}
+							onCheckedChange={(checked) =>
+								updateSetting('persistTableSnapshots', checked)
+							}
+						/>
+					</SettingRow>
+				</SettingCard>
+			</SettingGroup>
+
+			<SettingGroup label='Reporting'>
+				<SettingCard>
+					<SettingRow
+						focusId='privacy-analytics'
+						label='Share anonymous usage data'
+						labelId='privacy-analytics-label'
+						help='Sends anonymous page views and app events to help prioritise work. Turning this off stops them on this device.'
+					>
+						<Switch
+							aria-labelledby='privacy-analytics-label'
+							checked={sharing}
+							onCheckedChange={setSharing}
 						/>
 					</SettingRow>
 				</SettingCard>

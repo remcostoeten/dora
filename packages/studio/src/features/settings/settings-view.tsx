@@ -6,13 +6,11 @@ import {
 	useRef,
 	useState,
 	type KeyboardEvent,
-	type ReactNode,
-	type RefObject
+	type ReactNode
 } from 'react'
-import { SearchX } from 'lucide-react'
+import { RotateCcw, SearchX } from 'lucide-react'
 import { useSettings } from '@studio/core/settings'
 import { useEffectiveShortcuts } from '@studio/core/shortcuts'
-import { useAiSelection } from '@studio/features/ai-assistant/ai-selection-store'
 import { Highlight, SettingsFilterProvider } from './components/setting-primitives'
 import { SettingsNav } from './components/settings-nav'
 import { buildSearchFilter, searchSettings } from './search'
@@ -23,19 +21,19 @@ import {
 	groupLabelOf,
 	type SettingsSectionId
 } from './sections'
-import { AiProviderScreen } from './screens/ai-provider-screen'
+import { AboutScreen } from './screens/about-screen'
 import { AppearanceScreen } from './screens/appearance-screen'
 import { EditorScreen } from './screens/editor-screen'
+import { AiModelsScreen, AiProvidersScreen, MaintenanceScreen } from './screens/embedded-screens'
+import { IntegrationsScreen } from './screens/integrations-screen'
+import { KeybindingsScreen } from './screens/keybindings-screen'
 import {
-	AiKeysScreen,
-	AiUsageScreen,
-	BuildCacheScreen,
-	OllamaModelsScreen,
-	StorageScreen,
-	UpdatesScreen
-} from './screens/embedded-screens'
-import { InterfaceScreen, SafetyScreen, StartupScreen } from './screens/preference-screens'
-import { ShortcutsScreen } from './screens/shortcuts-screen'
+	ConnectionsScreen,
+	DataGridScreen,
+	GeneralScreen,
+	PrivacyScreen
+} from './screens/preference-screens'
+import { useSectionReset } from './use-section-reset'
 import './settings.css'
 
 type Props = {
@@ -44,19 +42,18 @@ type Props = {
 	highlightSection?: SettingsSectionId
 }
 
-type ScrollRequest = {
-	id: SettingsSectionId
-	highlight: boolean
-}
-
 const FOCUSABLE =
 	'button:not([disabled]), input:not([disabled]), [role="slider"], [role="switch"], [role="radio"][aria-checked="true"]'
 
 const ALL_SECTION_IDS = SETTINGS_GROUPS.flatMap((group) => group.items)
 
-const DEFERRED_SECTIONS: ReadonlySet<SettingsSectionId> = new Set(['updates', 'build-cache'])
+const DEFAULT_SECTION: SettingsSectionId = 'general'
 
 const SPY_OFFSET = 32
+
+function knownSection(id: string | undefined) {
+	return ALL_SECTION_IDS.find((sectionId) => sectionId === id)
+}
 
 function isTypingTarget(target: EventTarget | null) {
 	if (!(target instanceof HTMLElement)) return false
@@ -77,67 +74,84 @@ function sectionNode(body: HTMLElement | null, id: SettingsSectionId) {
 	return body?.querySelector<HTMLElement>(`[data-settings-section="${id}"]`) ?? null
 }
 
-function DeferredMount({
-	force,
-	rootRef,
-	children
-}: {
-	force: boolean
-	rootRef: RefObject<HTMLDivElement>
-	children: ReactNode
-}) {
-	const [seen, setSeen] = useState(false)
-	const placeholderRef = useRef<HTMLDivElement>(null)
-	const shown = force || seen
-
-	useEffect(() => {
-		if (shown) return
-		const node = placeholderRef.current
-		if (!node) return
-		const observer = new IntersectionObserver(
-			(entries) => {
-				if (entries.some((entry) => entry.isIntersecting)) setSeen(true)
-			},
-			{ root: rootRef.current, rootMargin: '240px 0px' }
-		)
-		observer.observe(node)
-		return () => observer.disconnect()
-	}, [shown, rootRef])
-
-	if (shown) return <>{children}</>
-	return <div ref={placeholderRef} className='settings-card h-24' />
+function renderScreen(id: SettingsSectionId) {
+	switch (id) {
+		case 'general':
+			return <GeneralScreen />
+		case 'appearance':
+			return <AppearanceScreen />
+		case 'editor':
+			return <EditorScreen />
+		case 'data-grid':
+			return <DataGridScreen />
+		case 'keybindings':
+			return <KeybindingsScreen />
+		case 'connections':
+			return <ConnectionsScreen />
+		case 'integrations':
+			return <IntegrationsScreen />
+		case 'agent-access':
+			return <AgentAccessScreen />
+		case 'ai-providers':
+			return <AiProvidersScreen />
+		case 'ai-models':
+			return <AiModelsScreen />
+		case 'privacy':
+			return <PrivacyScreen />
+		case 'maintenance':
+			return <MaintenanceScreen />
+		case 'about':
+			return <AboutScreen />
+	}
 }
 
-export function SettingsView({ windowControls, initialSection, highlightSection }: Props = {}) {
+function SectionReset({ section }: { section: SettingsSectionId }) {
+	const reset = useSectionReset(section)
+	if (!reset) return null
+	const { changed } = reset
+	return (
+		<div className='flex shrink-0 items-center gap-2.5' data-tauri-drag-region='false'>
+			{changed > 0 ? (
+				<span className='inline-flex items-center gap-1.5 text-[11.5px] text-muted-foreground'>
+					<span className='h-1.5 w-1.5 rounded-full bg-foreground/70' />
+					{changed} changed
+				</span>
+			) : null}
+			<button
+				type='button'
+				disabled={changed === 0}
+				onClick={reset.reset}
+				className='settings-button inline-flex items-center gap-1.5 disabled:opacity-50'
+			>
+				<RotateCcw className='h-3 w-3' />
+				Restore defaults
+			</button>
+		</div>
+	)
+}
+
+export function SettingsView({
+	windowControls,
+	initialSection: requestedSection,
+	highlightSection: requestedHighlight
+}: Props = {}) {
+	const initialSection = knownSection(requestedSection)
+	const highlightSection = knownSection(requestedHighlight)
 	const { settings } = useSettings()
 	const shortcuts = useEffectiveShortcuts()
-	const aiSelection = useAiSelection()
 	const [activeSection, setActiveSection] = useState<SettingsSectionId>(
-		initialSection ?? 'editor'
+		highlightSection ?? initialSection ?? DEFAULT_SECTION
 	)
 	const [query, setQuery] = useState('')
-	const [forcedUpTo, setForcedUpTo] = useState(-1)
-	const [scrollRequest, setScrollRequest] = useState<ScrollRequest | null>(
-		initialSection ? { id: initialSection, highlight: false } : null
-	)
 	const searchRef = useRef<HTMLInputElement>(null)
 	const bodyRef = useRef<HTMLDivElement>(null)
 	const quietUntil = useRef(0)
 
 	const searching = query.trim().length > 0
-	const showLocalModels =
-		aiSelection.provider === 'ollama' ||
-		initialSection === 'ollama-models' ||
-		highlightSection === 'ollama-models'
 
 	const sections = useMemo(
-		() =>
-			ALL_SECTION_IDS.filter((id) => {
-				if (settings.hideAi && AI_SECTION_IDS.has(id)) return false
-				if (id === 'ollama-models') return showLocalModels
-				return true
-			}),
-		[settings.hideAi, showLocalModels]
+		() => ALL_SECTION_IDS.filter((id) => !(settings.hideAi && AI_SECTION_IDS.has(id))),
+		[settings.hideAi]
 	)
 
 	const filter = useMemo(() => {
@@ -156,24 +170,16 @@ export function SettingsView({ windowControls, initialSection, highlightSection 
 		return counts
 	}, [filter])
 
-	const rendered = filter ? sections.filter((id) => filter.sections.has(id)) : sections
+	const rendered = filter
+		? sections.filter((id) => filter.sections.has(id))
+		: sections.filter((id) => id === activeSection)
 
-	const scrollToSection = useCallback((id: SettingsSectionId) => {
-		const body = bodyRef.current
-		const node = sectionNode(body, id)
-		if (!body || !node) return null
-		quietUntil.current = performance.now() + 120
-		const offset = node.getBoundingClientRect().top - body.getBoundingClientRect().top
-		body.scrollTo({ top: body.scrollTop + offset })
-		return node
-	}, [])
-
-	const updateActive = useCallback(() => {
+	const updateActiveFromScroll = useCallback(() => {
 		if (performance.now() < quietUntil.current) return
 		const body = bodyRef.current
 		if (!body) return
 		const nodes = Array.from(body.querySelectorAll<HTMLElement>('[data-settings-section]'))
-		if (nodes.length === 0) return
+		if (nodes.length < 2) return
 		const threshold = body.getBoundingClientRect().top + SPY_OFFSET
 		let current = nodes[0]
 		for (const node of nodes) {
@@ -188,51 +194,48 @@ export function SettingsView({ windowControls, initialSection, highlightSection 
 
 	useEffect(() => {
 		const body = bodyRef.current
-		if (!body) return
+		if (!body || !searching) return
 		let frame = 0
 		function onScroll() {
 			window.cancelAnimationFrame(frame)
-			frame = window.requestAnimationFrame(updateActive)
+			frame = window.requestAnimationFrame(updateActiveFromScroll)
 		}
 		body.addEventListener('scroll', onScroll, { passive: true })
 		return () => {
 			body.removeEventListener('scroll', onScroll)
 			window.cancelAnimationFrame(frame)
 		}
-	}, [updateActive])
+	}, [searching, updateActiveFromScroll])
 
 	useEffect(() => {
-		if (!scrollRequest) return
+		if (initialSection) setActiveSection(initialSection)
+	}, [initialSection])
+
+	useEffect(() => {
+		if (!highlightSection) return
+		setQuery('')
+		setActiveSection(highlightSection)
 		const frame = window.requestAnimationFrame(() => {
-			const node = scrollToSection(scrollRequest.id)
-			if (node && scrollRequest.highlight) flash(node, 'settings-section-highlight', 2400)
+			const node = sectionNode(bodyRef.current, highlightSection)
+			if (node) flash(node, 'settings-section-highlight', 2400)
 		})
 		return () => window.cancelAnimationFrame(frame)
-	}, [scrollRequest, scrollToSection])
-
-	const requestSection = useCallback((id: SettingsSectionId, highlight: boolean) => {
-		setForcedUpTo((current) => Math.max(current, ALL_SECTION_IDS.indexOf(id)))
-		setActiveSection(id)
-		setScrollRequest({ id, highlight })
-	}, [])
+	}, [highlightSection])
 
 	useEffect(() => {
-		if (initialSection) requestSection(initialSection, false)
-	}, [initialSection, requestSection])
-
-	useEffect(() => {
-		if (highlightSection) requestSection(highlightSection, true)
-	}, [highlightSection, requestSection])
+		if (searching) return
+		bodyRef.current?.scrollTo({ top: 0 })
+	}, [activeSection, searching])
 
 	useEffect(() => {
 		if (!searching) return
 		bodyRef.current?.scrollTo({ top: 0 })
-		const frame = window.requestAnimationFrame(updateActive)
+		const frame = window.requestAnimationFrame(updateActiveFromScroll)
 		return () => window.cancelAnimationFrame(frame)
-	}, [query, searching, updateActive])
+	}, [query, searching, updateActiveFromScroll])
 
 	useEffect(() => {
-		if (!sections.includes(activeSection)) setActiveSection(sections[0] ?? 'editor')
+		if (!sections.includes(activeSection)) setActiveSection(sections[0] ?? DEFAULT_SECTION)
 	}, [activeSection, sections])
 
 	useEffect(() => {
@@ -255,14 +258,16 @@ export function SettingsView({ windowControls, initialSection, highlightSection 
 
 	const goToSection = useCallback(
 		(id: SettingsSectionId) => {
-			if (!searching) {
-				requestSection(id, false)
-				return
-			}
 			setActiveSection(id)
-			scrollToSection(id)
+			if (!searching) return
+			const body = bodyRef.current
+			const node = sectionNode(body, id)
+			if (!body || !node) return
+			quietUntil.current = performance.now() + 120
+			const offset = node.getBoundingClientRect().top - body.getBoundingClientRect().top
+			body.scrollTo({ top: body.scrollTop + offset })
 		},
-		[requestSection, scrollToSection, searching]
+		[searching]
 	)
 
 	function jumpToFirstMatch() {
@@ -287,71 +292,28 @@ export function SettingsView({ windowControls, initialSection, highlightSection 
 		}
 	}
 
-	function renderScreen(id: SettingsSectionId) {
-		switch (id) {
-			case 'editor':
-				return <EditorScreen />
-			case 'appearance':
-				return <AppearanceScreen />
-			case 'shortcuts':
-				return <ShortcutsScreen />
-			case 'interface':
-				return <InterfaceScreen />
-			case 'ai-provider':
-				return <AiProviderScreen onNavigate={goToSection} />
-			case 'ollama-models':
-				return <OllamaModelsScreen />
-			case 'ai-keys':
-				return <AiKeysScreen />
-			case 'ai-usage':
-				return <AiUsageScreen />
-			case 'startup':
-				return <StartupScreen />
-			case 'safety':
-				return <SafetyScreen />
-			case 'agent-access':
-				return <AgentAccessScreen />
-			case 'storage':
-				return <StorageScreen />
-			case 'updates':
-				return <UpdatesScreen />
-			case 'build-cache':
-				return <BuildCacheScreen />
-		}
-	}
-
 	function renderSection(id: SettingsSectionId) {
 		const section = SETTINGS_SECTIONS[id]
 		const rows = filter ? (filter.rows.get(id) ?? null) : null
-		const screen = renderScreen(id)
-		const number = String(sections.indexOf(id) + 1).padStart(2, '0')
 		return (
 			<section key={id} data-settings-section={id} className='settings-section'>
-				<header className='flex items-end gap-3 pb-3.5'>
-					<div className='min-w-0 flex-1'>
+				<header className='pb-4'>
+					{searching ? (
 						<span className='settings-eyebrow mb-1.5 block'>{groupLabelOf(id)}</span>
-						<h3 className='text-sm font-semibold tracking-tight text-foreground'>
-							<Highlight text={section.title} query={query} />
-						</h3>
-						<p className='mt-0.5 text-xs text-muted-foreground'>
-							{section.description}
-						</p>
-					</div>
-					<span className='pb-[3px] font-mono text-[11px] text-muted-foreground/60'>
-						{number}
-					</span>
+					) : null}
+					<h2
+						className={
+							searching
+								? 'text-sm font-semibold tracking-tight text-foreground'
+								: 'text-[17px] font-semibold tracking-tight text-foreground'
+						}
+					>
+						<Highlight text={section.title} query={query} />
+					</h2>
+					<p className='mt-1 text-xs text-muted-foreground'>{section.description}</p>
 				</header>
 				<SettingsFilterProvider value={{ query, rows }}>
-					{DEFERRED_SECTIONS.has(id) ? (
-						<DeferredMount
-							force={forcedUpTo >= ALL_SECTION_IDS.indexOf(id)}
-							rootRef={bodyRef}
-						>
-							{screen}
-						</DeferredMount>
-					) : (
-						screen
-					)}
+					{renderScreen(id)}
 				</SettingsFilterProvider>
 			</section>
 		)
@@ -374,24 +336,20 @@ export function SettingsView({ windowControls, initialSection, highlightSection 
 			/>
 
 			<main className='flex min-h-0 min-w-0 flex-1 flex-col'>
-				<header className='settings-topbar' data-tauri-drag-region='true'>
-					<div className='flex min-w-0 items-center gap-1.5 truncate text-xs text-muted-foreground'>
+				<header className='settings-topbar gap-3' data-tauri-drag-region='true'>
+					<nav
+						aria-label='Settings breadcrumb'
+						className='flex min-w-0 flex-1 items-center gap-1.5 truncate text-xs text-muted-foreground'
+					>
 						<span>Settings</span>
 						<span className='text-muted-foreground/50'>/</span>
-						{searching ? (
-							<span className='font-medium text-foreground'>Search</span>
-						) : (
-							<>
-								<span>{groupLabelOf(activeSection)}</span>
-								<span className='text-muted-foreground/50'>/</span>
-								<span className='font-medium text-foreground'>
-									{crumbSection.title}
-								</span>
-							</>
-						)}
-					</div>
+						<span className='font-medium text-foreground'>
+							{searching ? 'Search' : crumbSection.title}
+						</span>
+					</nav>
+					{searching ? null : <SectionReset section={activeSection} />}
 					{windowControls ? (
-						<div className='ml-auto shrink-0' data-tauri-drag-region='false'>
+						<div className='shrink-0' data-tauri-drag-region='false'>
 							{windowControls}
 						</div>
 					) : null}
@@ -402,23 +360,12 @@ export function SettingsView({ windowControls, initialSection, highlightSection 
 					data-settings-searching={searching ? 'true' : undefined}
 					className='settings-body @container min-h-0 flex-1 overflow-y-auto'
 				>
-					<div className='w-full max-w-[860px] px-8 pb-28 pt-5'>
-						{searching ? (
-							<p className='text-xs text-muted-foreground'>
-								{filter && filter.total > 0
-									? `${filter.total} ${filter.total === 1 ? 'match' : 'matches'} for “${query.trim()}”`
-									: null}
+					<div className='mx-auto w-full max-w-[760px] px-8 pb-28 pt-7'>
+						{searching && filter && filter.total > 0 ? (
+							<p className='mb-4 text-xs text-muted-foreground'>
+								{`${filter.total} ${filter.total === 1 ? 'match' : 'matches'} for “${query.trim()}”`}
 							</p>
-						) : (
-							<div>
-								<h2 className='text-[15px] font-semibold tracking-tight text-foreground'>
-									Application settings
-								</h2>
-								<p className='mt-0.5 text-xs text-muted-foreground'>
-									Editor behavior, appearance, shortcuts, AI, storage and updates.
-								</p>
-							</div>
-						)}
+						) : null}
 
 						{rendered.length === 0 ? (
 							<div className='flex flex-col items-center py-16 text-center'>

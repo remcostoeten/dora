@@ -5,6 +5,7 @@ import {
 	type ShortcutName
 } from '@studio/core/shortcuts'
 import { ShortcutRecorder } from '@studio/features/sidebar/components/shortcut-recorder'
+import { Button } from '@studio/shared/ui/button'
 import {
 	SettingCard,
 	SettingGroup,
@@ -13,8 +14,9 @@ import {
 	useSettingsFilter
 } from '../components/setting-primitives'
 
-export function ShortcutsScreen() {
-	const { setShortcut, resetShortcut, overrides } = useShortcutStore()
+export function KeybindingsScreen() {
+	const { setShortcut, resetShortcut, resetAll, overrides } = useShortcutStore()
+	const customized = Object.keys(overrides).length
 	const shortcuts = useEffectiveShortcuts()
 	const filter = useSettingsFilter()
 
@@ -49,6 +51,30 @@ export function ShortcutsScreen() {
 
 	return (
 		<>
+			<SettingGroup label='Overrides'>
+				<SettingCard>
+					<SettingRow
+						focusId='keybindings-reset-all'
+						label='Reset all shortcuts'
+						help={
+							customized === 0
+								? 'Every shortcut uses its default.'
+								: `${customized} ${customized === 1 ? 'shortcut is' : 'shortcuts are'} customized. Resetting restores every default.`
+						}
+					>
+						<Button
+							variant='outline'
+							size='sm'
+							disabled={customized === 0}
+							onClick={resetAll}
+							className='h-7 text-xs'
+						>
+							Reset all
+						</Button>
+					</SettingRow>
+				</SettingCard>
+			</SettingGroup>
+
 			{categories.map(({ category, names }) => (
 				<SettingGroup key={category} label={category}>
 					<SettingCard>{names.map(renderRow)}</SettingCard>
