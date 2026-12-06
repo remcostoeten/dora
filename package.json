@@ -29,6 +29,8 @@
 		"web:dev": "bun --cwd apps/desktop run dev",
 		"desktop:dev": "bun run --cwd apps/desktop tauri dev",
 		"desktop:build": "bun run --cwd apps/desktop tauri build",
+		"desktop:run": "DORA_RENDERER=wayland ./apps/desktop/src-tauri/target/release/dora",
+		"desktop:build:run": "bun run desktop:build && bun run desktop:run",
 		"desktop:build:linux": "bun run --cwd apps/desktop tauri build --bundles appimage,deb,rpm",
 		"desktop:build:win": "bun run --cwd apps/desktop tauri build --bundles nsis,msi",
 		"desktop:build:mac": "bun run --cwd apps/desktop tauri build --bundles dmg",
