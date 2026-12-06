@@ -22,10 +22,12 @@ import {
 	AlertDialogHeader,
 	AlertDialogTitle
 } from '@studio/shared/ui/alert-dialog'
-import { lazy, Suspense, useState, useRef, useEffect, useMemo, useCallback } from 'react'
+import { lazy, memo, Suspense, useState, useRef, useEffect, useMemo, useCallback } from 'react'
+import type React from 'react'
 import { useVirtualizer } from '@tanstack/react-virtual'
 import { useDataMutation } from '@studio/core/data-provider'
 import { useSettings } from '@studio/core/settings'
+import { useStableCallback } from '@studio/shared/hooks/use-stable-callback'
 import { MASK_TOKEN, maskRowsForJson } from '@studio/core/privacy/mask'
 import { Button } from '@studio/shared/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@studio/shared/ui/tooltip'
@@ -57,6 +59,11 @@ import type { ResultChartConfig } from '@studio/features/result-charts/types'
 import { formatCellValue as renderCellValue } from '@studio/features/database-studio/components/data-grid/cell-value'
 import type { ColumnDefinition } from '@studio/features/database-studio/types'
 import { inferColumnDefinitions } from '../lib/infer-column-definitions'
+import {
+	RESULT_WINDOW_MARGIN,
+	getMissingRowBlock,
+	mergeLoadedRows
+} from '../lib/result-window'
 import { resolveMutationPrimaryKey } from '../mutation-primary-key'
 import { SqlQueryResult, ResultViewMode, TableInfo } from '../types'
 import { EmptyState } from '@studio/shared/ui/empty-state'
@@ -84,7 +91,115 @@ type EditingCell = {
 	value: string
 }
 
-export function SqlResults({
+function formatCellTitle(value: unknown): string {
+	if (value === null || value === undefined) {
+		return 'NULL'
+	}
+	if (typeof value === 'boolean') {
+		return value ? 'TRUE' : 'FALSE'
+	}
+	if (typeof value === 'object') {
+		return JSON.stringify(value)
+	}
+	return String(value)
+}
+
+type ResultRowProps = {
+	row: Record<string, unknown>
+	rowIndex: number
+	columns: string[]
+	columnDefinitions: ColumnDefinition[]
+	isMutable: boolean
+	masked: boolean
+	editingColumn: string | null
+	editingValue: string
+	inputRef: React.RefObject<HTMLInputElement>
+	onArmContextMenu: (row: Record<string, unknown>) => void
+	onStartEdit: (row: Record<string, unknown>, column: string, value: unknown) => void
+	onEditValueChange: (value: string) => void
+	onSaveEdit: () => void
+	onCancelEdit: () => void
+}
+
+const ResultRow = memo(function ResultRow({
+	row,
+	rowIndex,
+	columns,
+	columnDefinitions,
+	isMutable,
+	masked,
+	editingColumn,
+	editingValue,
+	inputRef,
+	onArmContextMenu,
+	onStartEdit,
+	onEditValueChange,
+	onSaveEdit,
+	onCancelEdit
+}: ResultRowProps) {
+	return (
+		<tr
+			className='hover:bg-sidebar-accent/50 transition-colors group'
+			onContextMenu={() => onArmContextMenu(row)}
+		>
+			<td className='px-2 py-1.5 text-center text-xs text-muted-foreground border-b border-r border-sidebar-border group-hover:bg-sidebar-accent'>
+				{rowIndex + 1}
+			</td>
+			{columns.map((col, colIndex) => {
+				const isEditing = editingColumn === col
+				const cellValue = row[col]
+
+				return (
+					<td
+						key={col}
+						className={cn(
+							'px-3 py-1.5 text-sidebar-foreground border-b border-r border-sidebar-border last:border-r-0 font-mono whitespace-nowrap relative min-h-[30px]',
+							isMutable && !masked ? 'cursor-cell' : 'cursor-default'
+						)}
+						onDoubleClick={() => {
+							if (!isMutable || masked) return
+							onStartEdit(row, col, cellValue)
+						}}
+					>
+						{isEditing ? (
+							<Input
+								ref={inputRef}
+								className='h-6 w-full min-w-[100px] px-1 py-0 text-sm font-mono bg-background border-primary absolute inset-0 rounded-none z-20'
+								value={editingValue}
+								onChange={(e) => onEditValueChange(e.target.value)}
+								onBlur={() => onSaveEdit()}
+								onKeyDown={(e) => {
+									if (e.key === 'Enter') {
+										e.preventDefault()
+										e.stopPropagation()
+										onSaveEdit()
+									} else if (e.key === 'Escape') {
+										onCancelEdit()
+									}
+								}}
+							/>
+						) : masked ? (
+							<div className='truncate max-w-[300px]'>
+								<span className='select-none tracking-widest text-muted-foreground'>
+									{MASK_TOKEN}
+								</span>
+							</div>
+						) : (
+							<div
+								className='truncate max-w-[300px]'
+								title={formatCellTitle(cellValue)}
+							>
+								{renderCellValue(cellValue, columnDefinitions[colIndex])}
+							</div>
+						)}
+					</td>
+				)
+			})}
+		</tr>
+	)
+})
+
+export const SqlResults = memo(function SqlResults({
 	result,
 	viewMode,
 	onViewModeChange,
@@ -111,6 +226,8 @@ export function SqlResults({
 	const [filterText, setFilterText] = useState('')
 	const [rowToDelete, setRowToDelete] = useState<Record<string, unknown> | null>(null)
 	const [loadedRows, setLoadedRows] = useState<Map<number, Record<string, unknown>>>(new Map())
+	const [menuRow, setMenuRow] = useState<Record<string, unknown> | null>(null)
+	const armedRowRef = useRef<Record<string, unknown> | null>(null)
 	const inputRef = useRef<HTMLInputElement>(null)
 	const isSavingEditRef = useRef(false)
 
@@ -174,18 +291,18 @@ export function SqlResults({
 		return inferColumnDefinitions(result.columns, result.rows, result.columnDefinitions)
 	}, [result])
 
-	function formatCellValue(value: unknown): string {
-		if (value === null || value === undefined) {
-			return 'NULL'
-		}
-		if (typeof value === 'boolean') {
-			return value ? 'TRUE' : 'FALSE'
-		}
-		if (typeof value === 'object') {
-			return JSON.stringify(value)
-		}
-		return String(value)
-	}
+	const rowColumnDefinitions = useMemo(() => {
+		if (!result) return []
+		return result.columns.map(
+			(col): ColumnDefinition =>
+				cellColumns.get(col) ?? {
+					name: col,
+					type: 'text',
+					nullable: true,
+					primaryKey: false
+				}
+		)
+	}, [result, cellColumns])
 
 	function normalizeCellValue(columnName: string, value: string): unknown {
 		const column = result?.columnDefinitions?.find(function (definition) {
@@ -380,7 +497,9 @@ export function SqlResults({
 	}
 
 	const { filteredRows, filterTime } = useMemo(() => {
-		if (!result) return { filteredRows: [], filterTime: 0 }
+		if (!result || (result.rowSource && !filterText)) {
+			return { filteredRows: [] as Record<string, unknown>[], filterTime: 0 }
+		}
 		const start = performance.now()
 		const rows = Array.from(loadedRows.values()).filter((row) => {
 			if (!filterText) return true
@@ -425,44 +544,84 @@ export function SqlResults({
 	const windowStart = virtualRows?.[0]?.index ?? 0
 	const windowEnd = virtualRows?.[virtualRows.length - 1]?.index ?? -1
 
-	const requestedWindowRef = useRef<string | null>(null)
+	const requestedBlockRef = useRef<string | null>(null)
+	const latestResultRef = useRef(result)
+	latestResultRef.current = result
+	const windowStartRef = useRef(windowStart)
+	windowStartRef.current = windowStart
+	const windowEndRef = useRef(windowEnd)
+	windowEndRef.current = windowEnd
 
 	useEffect(() => {
-		requestedWindowRef.current = null
+		requestedBlockRef.current = null
 	}, [result])
 
 	useEffect(() => {
 		if (!result?.rowSource || filterText || windowEnd < windowStart) return
-		let hasWindow = true
-		for (let index = windowStart; index <= windowEnd; index++) {
-			if (!loadedRows.has(index)) {
-				hasWindow = false
-				break
-			}
-		}
-		if (hasWindow) return
+		const block = getMissingRowBlock(loadedRows, windowStart, windowEnd, result.rowCount)
+		if (!block) return
 
-		const start = windowStart
-		const end = windowEnd + 1
-		const windowKey = `${start}:${end}`
-		if (requestedWindowRef.current === windowKey) return
-		requestedWindowRef.current = windowKey
+		const blockKey = `${block.start}:${block.end}`
+		if (requestedBlockRef.current === blockKey) return
+		requestedBlockRef.current = blockKey
 
-		let active = true
-		result.rowSource.rows({ start, end }).then((rows) => {
-			if (!active) return
-			setLoadedRows(() => {
-				const next = new Map<number, Record<string, unknown>>()
-				for (let index = 0; index < rows.length; index++)
-					next.set(start + index, rows[index])
-				return next
+		result.rowSource
+			.rows(block)
+			.then((rows) => {
+				if (latestResultRef.current !== result) return
+				if (rows.length === 0) return
+				const isFullBlock = rows.length === block.end - block.start
+				if (isFullBlock && requestedBlockRef.current === blockKey) {
+					requestedBlockRef.current = null
+				}
+				const currentWindowEnd = windowEndRef.current
+				const currentWindowStart = windowStartRef.current
+				if (currentWindowEnd >= currentWindowStart) {
+					const activeStart = Math.max(0, currentWindowStart - RESULT_WINDOW_MARGIN)
+					const activeEnd = currentWindowEnd + RESULT_WINDOW_MARGIN + 1
+					if (block.end <= activeStart || block.start >= activeEnd) {
+						if (requestedBlockRef.current === blockKey) {
+							requestedBlockRef.current = null
+						}
+						return
+					}
+				}
+				setLoadedRows((current) =>
+					mergeLoadedRows(current, block.start, rows, currentWindowStart)
+				)
 			})
-		})
-
-		return () => {
-			active = false
-		}
+			.catch(() => {
+				if (requestedBlockRef.current === blockKey) {
+					requestedBlockRef.current = null
+				}
+			})
 	}, [result, filterText, loadedRows, windowStart, windowEnd])
+
+	const startCellEdit = useStableCallback(handleCellDoubleClick)
+	const saveCellEdit = useStableCallback(handleSaveCell)
+
+	const changeEditValue = useCallback((value: string) => {
+		setEditingCell((current) => (current ? { ...current, value } : current))
+	}, [])
+
+	const cancelCellEdit = useCallback(() => {
+		isSavingEditRef.current = false
+		setEditingCell(null)
+	}, [])
+
+	const armRowMenu = useCallback((row: Record<string, unknown>) => {
+		armedRowRef.current = row
+	}, [])
+
+	function handleTriggerContextMenu(event: React.MouseEvent) {
+		const armed = armedRowRef.current
+		armedRowRef.current = null
+		if (!armed) {
+			event.preventDefault()
+			return
+		}
+		setMenuRow(armed)
+	}
 
 	// Reset filter if hidden
 	useEffect(() => {
@@ -670,177 +829,108 @@ export function SqlResults({
 							</div>
 						)}
 						<ScrollArea ref={scrollAreaRef} className='flex-1'>
-							<table data-query-results className='w-full text-sm'>
-								<thead className='sticky top-0 bg-sidebar-accent z-10'>
-									<tr>
-										<th className='w-8 px-2 py-1.5 text-center text-muted-foreground border-b border-r border-sidebar-border'>
-											#
-										</th>
-										{result.columns.map((col) => (
-											<th
-												key={col}
-												className='px-3 py-1.5 text-left font-medium text-sidebar-foreground border-b border-r border-sidebar-border last:border-r-0 whitespace-nowrap'
-											>
-												{col}
-											</th>
-										))}
-									</tr>
-								</thead>
-								<tbody>
-									{topPad > 0 && (
-										<tr style={{ height: topPad }}>
-											<td colSpan={result.columns.length + 1} />
-										</tr>
-									)}
-									{rowIndexesToRender.map((rowIndex) => {
-										const row =
-											result.rowSource && !filterText
-												? loadedRows.get(rowIndex)
-												: filteredRows[rowIndex]
-										if (!row) {
-											return (
-												<tr key={rowIndex} className='h-[34px]'>
+							<ContextMenu>
+								<ContextMenuTrigger
+									asChild
+									onContextMenu={handleTriggerContextMenu}
+								>
+									<table data-query-results className='w-full text-sm'>
+										<thead className='sticky top-0 bg-sidebar-accent z-10'>
+											<tr>
+												<th className='w-8 px-2 py-1.5 text-center text-muted-foreground border-b border-r border-sidebar-border'>
+													#
+												</th>
+												{result.columns.map((col) => (
+													<th
+														key={col}
+														className='px-3 py-1.5 text-left font-medium text-sidebar-foreground border-b border-r border-sidebar-border last:border-r-0 whitespace-nowrap'
+													>
+														{col}
+													</th>
+												))}
+											</tr>
+										</thead>
+										<tbody>
+											{topPad > 0 && (
+												<tr style={{ height: topPad }}>
 													<td colSpan={result.columns.length + 1} />
 												</tr>
-											)
-										}
-										return (
-											<ContextMenu key={rowIndex}>
-												<ContextMenuTrigger asChild>
-													<tr className='hover:bg-sidebar-accent/50 transition-colors group'>
-														<td className='px-2 py-1.5 text-center text-xs text-muted-foreground border-b border-r border-sidebar-border group-hover:bg-sidebar-accent'>
-															{rowIndex + 1}
-														</td>
-														{result.columns.map((col) => {
-															const isEditing =
-																editingCell?.rowData === row &&
-																editingCell?.column === col
-															const cellValue = row[col]
-
-															return (
-																<td
-																	key={col}
-																	className={cn(
-																		'px-3 py-1.5 text-sidebar-foreground border-b border-r border-sidebar-border last:border-r-0 font-mono whitespace-nowrap relative min-h-[30px]',
-																		mutationContext && !masked
-																			? 'cursor-cell'
-																			: 'cursor-default'
-																	)}
-																	onDoubleClick={() => {
-																		if (
-																			!mutationContext ||
-																			masked
-																		)
-																			return
-																		handleCellDoubleClick(
-																			row,
-																			col,
-																			cellValue
-																		)
-																	}}
-																>
-																	{isEditing ? (
-																		<Input
-																			ref={inputRef}
-																			className='h-6 w-full min-w-[100px] px-1 py-0 text-sm font-mono bg-background border-primary absolute inset-0 rounded-none z-20'
-																			value={
-																				editingCell.value
-																			}
-																			onChange={(e) =>
-																				setEditingCell({
-																					...editingCell,
-																					value: e.target
-																						.value
-																				})
-																			}
-																			onBlur={async () => {
-																				await handleSaveCell()
-																			}}
-																			onKeyDown={async (
-																				e
-																			) => {
-																				if (
-																					e.key ===
-																					'Enter'
-																				) {
-																					e.preventDefault()
-																					e.stopPropagation()
-																					await handleSaveCell()
-																				} else if (
-																					e.key ===
-																					'Escape'
-																				) {
-																					isSavingEditRef.current = false
-																					setEditingCell(
-																						null
-																					)
-																				}
-																			}}
-																		/>
-																	) : masked ? (
-																		<div className='truncate max-w-[300px]'>
-																			<span className='select-none tracking-widest text-muted-foreground'>
-																				{MASK_TOKEN}
-																			</span>
-																		</div>
-																	) : (
-																		<div
-																			className='truncate max-w-[300px]'
-																			title={formatCellValue(
-																				cellValue
-																			)}
-																		>
-																			{renderCellValue(
-																				cellValue,
-																				cellColumns.get(
-																					col
-																				) ?? {
-																					name: col,
-																					type: 'text',
-																					nullable: true,
-																					primaryKey: false
-																				}
-																			)}
-																		</div>
-																	)}
-																</td>
-															)
-														})}
-													</tr>
-												</ContextMenuTrigger>
-												<ContextMenuContent>
-													<ContextMenuItem
-														disabled={masked}
-														onClick={() => {
-															if (masked) return
-															navigator.clipboard.writeText(
-																JSON.stringify(row, null, 2)
-															)
-														}}
-													>
-														<Copy />
-														Copy Row JSON
-													</ContextMenuItem>
-													<ContextMenuSeparator />
-													<ContextMenuItem
-														disabled={!mutationContext || masked}
-														variant='destructive'
-														onClick={() => handleDeleteRow(row)}
-													>
-														<Trash2 />
-														Delete Row
-													</ContextMenuItem>
-												</ContextMenuContent>
-											</ContextMenu>
-										)
-									})}
-									{bottomPad > 0 && (
-										<tr style={{ height: bottomPad }}>
-											<td colSpan={result.columns.length + 1} />
-										</tr>
-									)}
-								</tbody>
-							</table>
+											)}
+											{rowIndexesToRender.map((rowIndex) => {
+												const row =
+													result.rowSource && !filterText
+														? loadedRows.get(rowIndex)
+														: filteredRows[rowIndex]
+												if (!row) {
+													return (
+														<tr key={rowIndex} className='h-[34px]'>
+															<td
+																colSpan={result.columns.length + 1}
+															/>
+														</tr>
+													)
+												}
+												const isEditingRow = editingCell?.rowData === row
+												return (
+													<ResultRow
+														key={rowIndex}
+														row={row}
+														rowIndex={rowIndex}
+														columns={result.columns}
+														columnDefinitions={rowColumnDefinitions}
+														isMutable={mutationContext !== null}
+														masked={masked}
+														editingColumn={
+															isEditingRow ? editingCell.column : null
+														}
+														editingValue={
+															isEditingRow ? editingCell.value : ''
+														}
+														inputRef={inputRef}
+														onArmContextMenu={armRowMenu}
+														onStartEdit={startCellEdit}
+														onEditValueChange={changeEditValue}
+														onSaveEdit={saveCellEdit}
+														onCancelEdit={cancelCellEdit}
+													/>
+												)
+											})}
+											{bottomPad > 0 && (
+												<tr style={{ height: bottomPad }}>
+													<td colSpan={result.columns.length + 1} />
+												</tr>
+											)}
+										</tbody>
+									</table>
+								</ContextMenuTrigger>
+								<ContextMenuContent>
+									{menuRow ? (
+										<>
+											<ContextMenuItem
+												disabled={masked}
+												onClick={() => {
+													if (masked) return
+													navigator.clipboard.writeText(
+														JSON.stringify(menuRow, null, 2)
+													)
+												}}
+											>
+												<Copy />
+												Copy Row JSON
+											</ContextMenuItem>
+											<ContextMenuSeparator />
+											<ContextMenuItem
+												disabled={!mutationContext || masked}
+												variant='destructive'
+												onClick={() => handleDeleteRow(menuRow)}
+											>
+												<Trash2 />
+												Delete Row
+											</ContextMenuItem>
+										</>
+									) : null}
+								</ContextMenuContent>
+							</ContextMenu>
 						</ScrollArea>
 					</div>
 				)}
@@ -851,7 +941,8 @@ export function SqlResults({
 					<div className='flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1 text-muted-foreground'>
 						<span>
 							{successMessage}{' '}
-							{filteredRows.length !== result.rowCount
+							{(filterText || !result.rowSource) &&
+							filteredRows.length !== result.rowCount
 								? `${filteredRows.length} / `
 								: ''}
 							{result.rowCount} row{result.rowCount !== 1 ? 's' : ''} •{' '}
@@ -915,4 +1006,4 @@ export function SqlResults({
 			</AlertDialog>
 		</div>
 	)
-}
+})

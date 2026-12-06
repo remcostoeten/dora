@@ -17,6 +17,8 @@ import { DEFAULT_SQL } from '../data'
 
 const STORAGE_KEY_PREFIX = 'dora-query-tabs'
 const MAX_TABS = 20
+const PERSIST_DEBOUNCE_MS = 400
+const NON_PERSISTED_TAB_FIELDS = new Set(['result', 'isExecuting'])
 
 function generateTabId(): string {
 	return `tab-${Date.now()}-${Math.random().toString(36).substring(2, 8)}`
@@ -360,6 +362,28 @@ function saveTabsToStorage(connectionId: string | null, state: TabState): void {
 	}
 }
 
+function isPersistedTabEqual(a: QueryTab, b: QueryTab): boolean {
+	if (a === b) return true
+	const aEntries = Object.entries(a)
+	const bFields = new Map(Object.entries(b))
+	if (aEntries.length !== bFields.size) return false
+	return aEntries.every(([field, value]) => {
+		return NON_PERSISTED_TAB_FIELDS.has(field) || bFields.get(field) === value
+	})
+}
+
+function hasPersistedChange(previous: TabState, next: TabState): boolean {
+	if (previous === next) return false
+	if (previous.activeTabId !== next.activeTabId) return true
+	if (previous.tabs.length !== next.tabs.length) return true
+	return next.tabs.some((tab, index) => !isPersistedTabEqual(previous.tabs[index], tab))
+}
+
+type PersistSnapshot = {
+	connectionId: string | null
+	state: TabState
+}
+
 // ─── Provider ─────────────────────────────────────────────────────────────────
 
 type TProps = {
@@ -384,13 +408,59 @@ export function QueryTabProvider({ children, connectionId }: TProps) {
 	// connection's key, destroying its saved queries before the load effect runs.
 	const loadedConnectionIdRef = useRef(connectionId)
 
-	// Persist whenever state changes
+	const pendingPersistRef = useRef<PersistSnapshot | null>(null)
+	const lastScheduledPersistRef = useRef<PersistSnapshot | null>(null)
+	const persistTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+
+	const flushPersist = useCallback(function () {
+		if (persistTimerRef.current !== null) {
+			clearTimeout(persistTimerRef.current)
+			persistTimerRef.current = null
+		}
+		const pending = pendingPersistRef.current
+		if (!pending) return
+		pendingPersistRef.current = null
+		saveTabsToStorage(pending.connectionId, pending.state)
+	}, [])
+
 	useEffect(
-		function () {
-			if (loadedConnectionIdRef.current !== connectionId) return
-			saveTabsToStorage(connectionId, state)
+		function flushOnConnectionChangeOrUnmount() {
+			return flushPersist
 		},
-		[state, connectionId]
+		[connectionId, flushPersist]
+	)
+
+	useEffect(
+		function flushBeforePageUnload() {
+			window.addEventListener('pagehide', flushPersist)
+			window.addEventListener('beforeunload', flushPersist)
+			return function () {
+				window.removeEventListener('pagehide', flushPersist)
+				window.removeEventListener('beforeunload', flushPersist)
+			}
+		},
+		[flushPersist]
+	)
+
+	useEffect(
+		function schedulePersist() {
+			if (loadedConnectionIdRef.current !== connectionId) return
+			const previous = lastScheduledPersistRef.current
+			if (
+				previous &&
+				previous.connectionId === connectionId &&
+				!hasPersistedChange(previous.state, state)
+			) {
+				return
+			}
+
+			const snapshot = { connectionId, state }
+			lastScheduledPersistRef.current = snapshot
+			pendingPersistRef.current = snapshot
+			if (persistTimerRef.current !== null) clearTimeout(persistTimerRef.current)
+			persistTimerRef.current = setTimeout(flushPersist, PERSIST_DEBOUNCE_MS)
+		},
+		[state, connectionId, flushPersist]
 	)
 
 	// When connectionId changes, load or create fresh tabs

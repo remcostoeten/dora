@@ -1,5 +1,5 @@
 import type * as Monaco from 'monaco-editor'
-import { useRef, useEffect, useState } from 'react'
+import { useRef, useEffect, useMemo, useState } from 'react'
 import { PersistentEditor, type EditorMount } from '@studio/core/editor-host'
 import { useSetting } from '@studio/core/settings'
 import {
@@ -21,6 +21,23 @@ type Props = {
 	onModeChange?: (mode: 'sql' | 'drizzle') => void
 	isExecuting: boolean
 	tables: TableInfo[]
+}
+
+const RUN_GLYPH_MARGIN_STYLE = {
+	__html: `
+                .run-glyph-margin {
+                    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%2310b981' stroke='none' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolygon points='5 3 19 12 5 21 5 3'/%3E%3C/svg%3E");
+                    background-size: 12px 12px;
+                    background-repeat: no-repeat;
+                    background-position: center;
+                    cursor: pointer;
+                    opacity: 0.5;
+                    transition: opacity 0.2s;
+                }
+                .run-glyph-margin:hover {
+                    opacity: 1;
+                }
+             `
 }
 
 const SQL_KEYWORDS = [
@@ -659,27 +676,37 @@ export function SqlEditor({
 		}
 	}
 
+	const editorOptions = useMemo<Monaco.editor.IStandaloneEditorConstructionOptions>(
+		() => ({
+			minimap: { enabled: editorMinimap },
+			fontSize: editorFontSize,
+			fontLigatures: editorFontLigatures,
+			lineNumbers: editorLineNumbers ? 'on' : 'off',
+			wordWrap: editorWordWrap ? 'on' : 'off',
+			glyphMargin: true,
+			scrollBeyondLastLine: false,
+			automaticLayout: true,
+			tabSize: editorTabSize,
+			wordBasedSuggestions: 'off',
+			readOnly: isExecuting,
+			padding: { top: 10, bottom: 10 },
+			renderLineHighlight: 'all',
+			fontFamily: "'JetBrains Mono', 'Fira Code', monospace"
+		}),
+		[
+			editorMinimap,
+			editorFontSize,
+			editorFontLigatures,
+			editorLineNumbers,
+			editorWordWrap,
+			editorTabSize,
+			isExecuting
+		]
+	)
+
 	return (
 		<div className='h-full w-full overflow-hidden pt-2'>
-			{/* Inject global styles for the glyph margin icon */}
-			<style
-				dangerouslySetInnerHTML={{
-					__html: `
-                .run-glyph-margin {
-                    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%2310b981' stroke='none' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolygon points='5 3 19 12 5 21 5 3'/%3E%3C/svg%3E");
-                    background-size: 12px 12px;
-                    background-repeat: no-repeat;
-                    background-position: center;
-                    cursor: pointer;
-                    opacity: 0.5;
-                    transition: opacity 0.2s;
-                }
-                .run-glyph-margin:hover {
-                    opacity: 1;
-                }
-             `
-				}}
-			/>
+			<style dangerouslySetInnerHTML={RUN_GLYPH_MARGIN_STYLE} />
 
 			<PersistentEditor
 				family='sql'
@@ -690,22 +717,7 @@ export function SqlEditor({
 				onChange={onChange}
 				onMount={handleEditorDidMount}
 				theme={editorTheme}
-				options={{
-					minimap: { enabled: editorMinimap },
-					fontSize: editorFontSize,
-					fontLigatures: editorFontLigatures,
-					lineNumbers: editorLineNumbers ? 'on' : 'off',
-					wordWrap: editorWordWrap ? 'on' : 'off',
-					glyphMargin: true,
-					scrollBeyondLastLine: false,
-					automaticLayout: true,
-					tabSize: editorTabSize,
-					wordBasedSuggestions: 'off',
-					readOnly: isExecuting,
-					padding: { top: 10, bottom: 10 },
-					renderLineHighlight: 'all',
-					fontFamily: "'JetBrains Mono', 'Fira Code', monospace"
-				}}
+				options={editorOptions}
 			/>
 			{enableVimMode && (
 				<div

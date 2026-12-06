@@ -26,7 +26,7 @@ import { ColumnDefinition, SortDescriptor, FilterDescriptor } from '../types'
 import { NoColumnsState } from './data-grid/empty-states'
 import { GoToCellPrompt } from './data-grid/go-to-cell-prompt'
 import { GridCheatSheetDialog } from './data-grid/grid-cheat-sheet-dialog'
-import { GridBody } from './data-grid/grid-body'
+import { VirtualizedGridBody, type GridBodyHandle } from './data-grid/grid-body'
 import {
 	GridContextMenu,
 	useGridContextMenu,
@@ -60,7 +60,7 @@ import {
 import { BlobAction } from './cell-context-menu'
 import { RowAction } from './row-context-menu'
 import { ScrollHint } from './scroll-hint'
-import { ROW_HEIGHT, useRowVirtualizer } from './data-grid/use-row-virtualizer'
+import { ROW_HEIGHT } from './data-grid/use-row-virtualizer'
 import { readWorkspaceState, writeWorkspaceState } from '@studio/core/workspace-state'
 
 export type { ContextMenuState }
@@ -128,6 +128,7 @@ type Props = {
 }
 
 const HEADER_HEIGHT = 36
+const VIRTUALIZE_THRESHOLD = 100
 
 export const DataGrid = memo(function DataGrid({
 	columns,
@@ -209,13 +210,43 @@ export const DataGrid = memo(function DataGrid({
 	const scrollContainerRef = useRef<HTMLDivElement>(null)
 	const scrollStateKey = `${workspaceStateKey}:scroll-position`
 
+	const pendingScrollRef = useRef<{ key: string; top: number; left: number } | null>(null)
+	const scrollFrameRef = useRef(0)
+
+	const flushScrollPosition = useCallback(() => {
+		scrollFrameRef.current = 0
+		const pending = pendingScrollRef.current
+		if (!pending) return
+		pendingScrollRef.current = null
+		writeWorkspaceState(pending.key, { top: pending.top, left: pending.left })
+	}, [])
+
+	const handleScroll = useCallback(
+		(event: React.UIEvent<HTMLDivElement>) => {
+			pendingScrollRef.current = {
+				key: scrollStateKey,
+				top: event.currentTarget.scrollTop,
+				left: event.currentTarget.scrollLeft
+			}
+			if (!scrollFrameRef.current) {
+				scrollFrameRef.current = window.requestAnimationFrame(flushScrollPosition)
+			}
+		},
+		[scrollStateKey, flushScrollPosition]
+	)
+
 	useLayoutEffect(() => {
 		const container = scrollContainerRef.current
-		if (!container) return
-		const position = readWorkspaceState(scrollStateKey, { top: 0, left: 0 })
-		container.scrollTop = position.top
-		container.scrollLeft = position.left
-	}, [scrollStateKey])
+		if (container) {
+			const position = readWorkspaceState(scrollStateKey, { top: 0, left: 0 })
+			container.scrollTop = position.top
+			container.scrollLeft = position.left
+		}
+		return () => {
+			if (scrollFrameRef.current) window.cancelAnimationFrame(scrollFrameRef.current)
+			flushScrollPosition()
+		}
+	}, [scrollStateKey, flushScrollPosition])
 
 	const { selectedCellsSet, selectedCellsByRow, updateCellSelection } = useCellSelection(
 		externalSelectedCells,
@@ -236,13 +267,7 @@ export const DataGrid = memo(function DataGrid({
 	const { hasRightDraggedRef, isRightDragging, handleRightDragStart } =
 		useRightDragScroll(scrollContainerRef)
 
-	// Virtualize when we have > 100 rows — zero overhead for small datasets
-	const VIRTUALIZE_THRESHOLD = 100
-	const { virtualizer, measureElement, virtualRows, totalSize } = useRowVirtualizer({
-		scrollContainerRef,
-		rowCount: rows.length,
-		enabled: rows.length > VIRTUALIZE_THRESHOLD
-	})
+	const bodyHandleRef = useRef<GridBodyHandle>(null)
 
 	const shortcuts = useEffectiveShortcuts()
 	const {
@@ -320,7 +345,7 @@ export const DataGrid = memo(function DataGrid({
 				return
 			}
 			if (rows.length > VIRTUALIZE_THRESHOLD) {
-				virtualizer.scrollToIndex(focusedCell.row, { align: 'auto' })
+				bodyHandleRef.current?.scrollToIndex(focusedCell.row)
 				window.requestAnimationFrame(function () {
 					const mountedCell = gridRef.current?.querySelector(
 						`[data-cell-key="${focusedCell.row}:${focusedCell.col}"]`
@@ -329,7 +354,7 @@ export const DataGrid = memo(function DataGrid({
 				})
 			}
 		},
-		[focusedCell, rows.length, virtualizer]
+		[focusedCell, rows.length]
 	)
 
 	const handleCellMouseEnter = useCallback(
@@ -580,12 +605,7 @@ export const DataGrid = memo(function DataGrid({
 						e.currentTarget.scrollLeft += e.deltaY
 					}
 				}}
-				onScroll={(event) => {
-					writeWorkspaceState(scrollStateKey, {
-						top: event.currentTarget.scrollTop,
-						left: event.currentTarget.scrollLeft
-					})
-				}}
+				onScroll={handleScroll}
 			>
 				<GridContextMenu
 					target={contextMenu.target}
@@ -652,7 +672,10 @@ export const DataGrid = memo(function DataGrid({
 							someSelected={someSelected}
 							sort={sort}
 						/>
-						<GridBody
+						<VirtualizedGridBody
+							handleRef={bodyHandleRef}
+							scrollContainerRef={scrollContainerRef}
+							virtualized={rows.length > VIRTUALIZE_THRESHOLD}
 							gridId={gridId}
 							columns={columns}
 							draftInsertIndex={draftInsertIndex}
@@ -684,9 +707,6 @@ export const DataGrid = memo(function DataGrid({
 							highlightedRows={highlightedRows}
 							masked={masked}
 							setEditValue={setEditValue}
-							virtualRows={virtualRows}
-							totalVirtualSize={totalSize}
-							measureRow={virtualRows ? measureElement : undefined}
 						/>
 					</table>
 				</GridContextMenu>

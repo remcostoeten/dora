@@ -1,6 +1,6 @@
-import { format, formatDistanceToNow, isPast, isValid, parseISO } from 'date-fns'
-import React from 'react'
-import { useOptionalSettings } from '@studio/core/settings'
+import { format, formatDistanceToNow, isValid, parseISO } from 'date-fns'
+import React, { memo } from 'react'
+import { useOptionalSettings, type GridDateFormat } from '@studio/core/settings'
 import { cn } from '@studio/shared/utils/cn'
 
 type Props = {
@@ -8,40 +8,100 @@ type Props = {
 	columnName: string
 }
 
-export function DateCell({ value, columnName }: Props) {
+type DateParts = {
+	timestamp: number
+	fullDate: string
+	time: string
+	primaryText: string | null
+	secondaryText: string
+}
+
+const CACHE_LIMIT = 2000
+const RELATIVE_BUCKET_MS = 60_000
+
+const datePartsCache = new Map<string, DateParts | null>()
+const relativeTimeCache = new Map<string, string>()
+let relativeTimeBucket = 0
+
+function remember<Value>(cache: Map<string, Value>, key: string, value: Value): Value {
+	cache.delete(key)
+	cache.set(key, value)
+	if (cache.size > CACHE_LIMIT) {
+		const oldest = cache.keys().next().value
+		if (oldest !== undefined) cache.delete(oldest)
+	}
+	return value
+}
+
+function computeDateParts(dateStr: string, dateFormat: GridDateFormat): DateParts | null {
+	const date = parseISO(dateStr)
+	if (!isValid(date)) return null
+
+	const fullDate = format(date, 'yyyy-MM-dd')
+	const time = format(date, 'HH:mm:ss')
+
+	return {
+		timestamp: date.getTime(),
+		fullDate,
+		time,
+		primaryText:
+			dateFormat === 'relative'
+				? null
+				: dateFormat === 'local'
+					? date.toLocaleDateString()
+					: fullDate,
+		secondaryText:
+			dateFormat === 'relative'
+				? fullDate
+				: dateFormat === 'local'
+					? date.toLocaleTimeString([], {
+							hour: '2-digit',
+							minute: '2-digit',
+							second: '2-digit'
+						})
+					: time
+	}
+}
+
+function getDateParts(dateStr: string, dateFormat: GridDateFormat): DateParts | null {
+	const key = `${dateFormat}\u0000${dateStr}`
+	const cached = datePartsCache.get(key)
+	if (cached !== undefined) return remember(datePartsCache, key, cached)
+	return remember(datePartsCache, key, computeDateParts(dateStr, dateFormat))
+}
+
+function getRelativeTime(timestamp: number, now: number): string {
+	const bucket = Math.floor(now / RELATIVE_BUCKET_MS)
+	if (bucket !== relativeTimeBucket) {
+		relativeTimeBucket = bucket
+		relativeTimeCache.clear()
+	}
+
+	const key = String(timestamp)
+	const cached = relativeTimeCache.get(key)
+	if (cached !== undefined) return remember(relativeTimeCache, key, cached)
+	return remember(relativeTimeCache, key, formatDistanceToNow(timestamp, { addSuffix: true }))
+}
+
+export const DateCell = memo(function DateCell({ value, columnName }: Props) {
 	const settingsContext = useOptionalSettings()
 	const dateFormat = settingsContext?.settings.gridDateFormat ?? 'iso'
 
 	if (!value) return <span className='text-muted-foreground italic'>NULL</span>
 
 	const dateStr = String(value)
-	const date = parseISO(dateStr)
+	const parts = getDateParts(dateStr, dateFormat)
 
-	if (!isValid(date)) {
+	if (!parts) {
 		return <span className='text-foreground'>{dateStr}</span>
 	}
 
+	const now = Date.now()
 	const isExpiringColumn = columnName.includes('expires') || columnName.includes('expiration')
-	const isPastDate = isPast(date)
-	const relativeTime = formatDistanceToNow(date, { addSuffix: true })
-	const fullDate = format(date, 'yyyy-MM-dd')
-	const time = format(date, 'HH:mm:ss')
-	const primaryText =
-		dateFormat === 'relative'
-			? relativeTime
-			: dateFormat === 'local'
-				? date.toLocaleDateString()
-				: fullDate
-	const secondaryText =
-		dateFormat === 'relative'
-			? fullDate
-			: dateFormat === 'local'
-				? date.toLocaleTimeString([], {
-						hour: '2-digit',
-						minute: '2-digit',
-						second: '2-digit'
-					})
-				: time
+	const isPastDate = parts.timestamp < now
+	const relativeTime = getRelativeTime(parts.timestamp, now)
+	const { fullDate, time, secondaryText } = parts
+	const primaryText = parts.primaryText ?? relativeTime
 
 	return (
 		<div
@@ -73,4 +133,4 @@ export function DateCell({ value, columnName }: Props) {
 			</div>
 		</div>
 	)
-}
+})

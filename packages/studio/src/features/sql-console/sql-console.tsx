@@ -1,4 +1,5 @@
 import { Suspense, useState, useCallback, useEffect, useMemo, useRef } from 'react'
+import { useStableCallback } from '@studio/shared/hooks/use-stable-callback'
 import { Panel, PanelGroup, PanelResizeHandle } from 'react-resizable-panels'
 import { getEditorModels, getSelectedEditorText } from '@studio/core/editor-host'
 import { useAdapter, useIsTauri } from '@studio/core/data-provider/context'
@@ -227,15 +228,12 @@ function SqlConsoleInner({ activeConnectionId, getConnectionName }: Props) {
 	const { history, addToHistory, updateChartConfig } = useQueryHistory()
 	const workspaceTab = useActiveTab()
 
-	const handleChartConfigChange = useCallback(
-		function (nextChartConfig: ResultChartConfig) {
-			tabStore.setTabChartConfig(activeTab.id, nextChartConfig)
-			if (historyEntryId) {
-				updateChartConfig(historyEntryId, nextChartConfig)
-			}
-		},
-		[activeTab.id, historyEntryId, tabStore, updateChartConfig]
-	)
+	const handleChartConfigChange = useStableCallback(function (nextChartConfig: ResultChartConfig) {
+		tabStore.setTabChartConfig(activeTab.id, nextChartConfig)
+		if (historyEntryId) {
+			updateChartConfig(historyEntryId, nextChartConfig)
+		}
+	})
 
 	// Published to a store the assistant panel subscribes to, not up through the
 	// shell: this runs on every keystroke, and a shell prop would commit the
@@ -792,6 +790,11 @@ function SqlConsoleInner({ activeConnectionId, getConnectionName }: Props) {
 			setCurrentDrizzleQuery(prettified)
 		}
 	}
+
+	const handleRefreshResults = useStableCallback(() => {
+		handleExecute()
+	})
+	const handleViewModeChange = useStableCallback(setViewMode)
 
 	const handleExport = useCallback(async () => {
 		if (!result || result.rows.length === 0) return
@@ -1389,17 +1392,19 @@ function SqlConsoleInner({ activeConnectionId, getConnectionName }: Props) {
 										<SqlResults
 											result={result}
 											viewMode={viewMode}
-											onViewModeChange={setViewMode}
+											onViewModeChange={handleViewModeChange}
 											onExport={handleExport}
 											chartConfig={chartConfig}
 											onChartConfigChange={handleChartConfigChange}
 											connectionId={activeConnectionId}
 											showFilter={showFilter}
-											onRefresh={() => handleExecute()}
+											onRefresh={handleRefreshResults}
 											query={
-												mode === 'sql'
-													? currentSqlQuery
-													: currentDrizzleQuery
+												!result?.error
+													? undefined
+													: mode === 'sql'
+														? currentSqlQuery
+														: currentDrizzleQuery
 											}
 											schemaTables={tables}
 										/>

@@ -1,5 +1,5 @@
 import { Check } from 'lucide-react'
-import React, { memo } from 'react'
+import React, { memo, useImperativeHandle } from 'react'
 import type { VirtualItem } from '@tanstack/react-virtual'
 import { cn } from '@studio/shared/utils/cn'
 import { ColumnDefinition } from '../../types'
@@ -9,6 +9,7 @@ import { NoRowsState } from './empty-states'
 import { FKNavigateIcon } from './fk-icon'
 import { getCellId } from './selection'
 import { EditingCell } from './types'
+import { useRowVirtualizer } from './use-row-virtualizer'
 
 type GridRowProps = {
 	gridId: string
@@ -300,7 +301,7 @@ type GridBodyProps = {
 	measureRow?: (element: HTMLTableRowElement | null) => void
 }
 
-export function GridBody({
+function GridBody({
 	gridId,
 	columns,
 	draftInsertIndex,
@@ -433,3 +434,48 @@ export function GridBody({
 		</tbody>
 	)
 }
+
+export type GridBodyHandle = {
+	scrollToIndex: (rowIndex: number) => void
+}
+
+type VirtualizedGridBodyProps = Omit<
+	GridBodyProps,
+	'virtualRows' | 'totalVirtualSize' | 'measureRow'
+> & {
+	scrollContainerRef: React.RefObject<HTMLElement | null>
+	virtualized: boolean
+	handleRef: React.Ref<GridBodyHandle>
+}
+
+export const VirtualizedGridBody = memo(function VirtualizedGridBody({
+	scrollContainerRef,
+	virtualized,
+	handleRef,
+	...bodyProps
+}: VirtualizedGridBodyProps) {
+	const { virtualizer, measureElement, virtualRows, totalSize } = useRowVirtualizer({
+		scrollContainerRef,
+		rowCount: bodyProps.rows.length,
+		enabled: virtualized
+	})
+
+	useImperativeHandle(
+		handleRef,
+		() => ({
+			scrollToIndex: (rowIndex: number) => {
+				virtualizer.scrollToIndex(rowIndex, { align: 'auto' })
+			}
+		}),
+		[virtualizer]
+	)
+
+	return (
+		<GridBody
+			{...bodyProps}
+			virtualRows={virtualRows}
+			totalVirtualSize={totalSize}
+			measureRow={virtualRows ? measureElement : undefined}
+		/>
+	)
+})

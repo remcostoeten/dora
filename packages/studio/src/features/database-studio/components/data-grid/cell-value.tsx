@@ -91,6 +91,42 @@ function tryParseJson(value: string): object | null {
 	}
 }
 
+type ColumnRenderHints = {
+	lowerName: string
+	isIpAddress: boolean
+	isTokenLike: boolean
+	isDate: boolean
+	isJsonType: boolean
+}
+
+const columnRenderHints = new WeakMap<ColumnDefinition, ColumnRenderHints>()
+
+function getColumnRenderHints(column: ColumnDefinition): ColumnRenderHints {
+	const cached = columnRenderHints.get(column)
+	if (cached) return cached
+
+	const lowerName = column.name.toLowerCase()
+	const hints: ColumnRenderHints = {
+		lowerName,
+		isIpAddress: lowerName.includes('ip_address') || lowerName.includes('ip_addr'),
+		isTokenLike:
+			lowerName.includes('token') ||
+			lowerName.includes('hash') ||
+			lowerName.includes('key') ||
+			lowerName.includes('signature'),
+		isDate:
+			lowerName.endsWith('_at') ||
+			lowerName.endsWith('_date') ||
+			lowerName === 'date' ||
+			lowerName === 'timestamp' ||
+			Boolean(column.type?.includes('timestamp')) ||
+			Boolean(column.type?.includes('date')),
+		isJsonType: Boolean(column.type?.toLowerCase().includes('json'))
+	}
+	columnRenderHints.set(column, hints)
+	return hints
+}
+
 export function formatCellValue(
 	value: unknown,
 	column: ColumnDefinition,
@@ -122,32 +158,18 @@ export function formatCellValue(
 		return <BlobCell info={blobInfo} />
 	}
 
-	const colName = column.name.toLowerCase()
+	const hints = getColumnRenderHints(column)
 
-	if (colName.includes('ip_address') || colName.includes('ip_addr')) {
+	if (hints.isIpAddress) {
 		return <IpCell value={String(value)} />
 	}
 
-	if (
-		(colName.includes('token') ||
-			colName.includes('hash') ||
-			colName.includes('key') ||
-			colName.includes('signature')) &&
-		typeof value === 'string' &&
-		value.length > 20
-	) {
+	if (hints.isTokenLike && typeof value === 'string' && value.length > 20) {
 		return <TokenCell value={value} />
 	}
 
-	if (
-		colName.endsWith('_at') ||
-		colName.endsWith('_date') ||
-		colName === 'date' ||
-		colName === 'timestamp' ||
-		column.type?.includes('timestamp') ||
-		column.type?.includes('date')
-	) {
-		return <DateCell value={value} columnName={colName} />
+	if (hints.isDate) {
+		return <DateCell value={value} columnName={hints.lowerName} />
 	}
 
 	if (typeof value === 'boolean') {
@@ -171,7 +193,7 @@ export function formatCellValue(
 	}
 
 	// JSON stored as string (common in Postgres jsonb / MySQL JSON columns)
-	if (typeof value === 'string' && column.type?.toLowerCase().includes('json')) {
+	if (typeof value === 'string' && hints.isJsonType) {
 		const parsed = tryParseJson(value)
 		if (parsed) return <JsonCell value={parsed} />
 	}

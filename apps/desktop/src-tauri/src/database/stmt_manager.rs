@@ -544,23 +544,35 @@ impl StatementManager {
                 self.execution_handles.insert(id, handle);
             }
             DatabaseClient::SQLite { connection } => {
-                let interrupt_handle = connection
-                    .lock()
-                    .expect("Mutex poisoned")
-                    .get_interrupt_handle();
-                *exec_storage
-                    .sqlite_interrupt_handle
-                    .write()
-                    .expect("RwLock poisoned") = Some(interrupt_handle);
-
                 let worker_storage = exec_storage.clone();
                 let handle = spawn(async move {
                     if !wait_for_batch_turn(start_gate, &worker_storage, &sender).await {
                         return;
                     }
                     let blocking_sender = sender.clone();
+                    let blocking_storage = worker_storage.clone();
                     let result = spawn_blocking(move || {
+                        struct ClearInterruptHandle<'a>(
+                            &'a RwLock<Option<rusqlite::InterruptHandle>>,
+                        );
+                        impl Drop for ClearInterruptHandle<'_> {
+                            fn drop(&mut self) {
+                                if let Ok(mut guard) = self.0.write() {
+                                    *guard = None;
+                                }
+                            }
+                        }
+
                         let conn = connection.lock().expect("Mutex poisoned");
+                        *blocking_storage
+                            .sqlite_interrupt_handle
+                            .write()
+                            .expect("RwLock poisoned") = Some(conn.get_interrupt_handle());
+                        let _clear_handle =
+                            ClearInterruptHandle(&blocking_storage.sqlite_interrupt_handle);
+                        if blocking_storage.is_finished() {
+                            return Err(Error::Cancelled);
+                        }
                         sqlite::execute::execute_query(&conn, stmt, &blocking_sender)
                     })
                     .await
@@ -1051,6 +1063,65 @@ mod tests {
         let cancelled = stmt_manager.fetch_query(0).unwrap();
         assert_eq!(cancelled.status, QueryStatus::Error);
         assert_eq!(cancelled.error.as_deref(), Some("Query cancelled"));
+    }
+
+    #[tokio::test]
+    async fn submitting_does_not_wait_for_a_held_sqlite_connection() {
+        let stmt_manager = StatementManager::new();
+        let connection = Arc::new(Mutex::new(rusqlite::Connection::open_in_memory().unwrap()));
+        let client = DatabaseClient::SQLite {
+            connection: connection.clone(),
+        };
+
+        let guard = connection.lock().unwrap();
+        let query_ids = stmt_manager.submit_query(client, "SELECT 1").unwrap();
+        assert_ne!(
+            stmt_manager.get_query_status(query_ids[0]).unwrap(),
+            QueryStatus::Completed
+        );
+        drop(guard);
+
+        assert_eq!(
+            wait_for_terminal_status(&stmt_manager, query_ids[0]).await,
+            QueryStatus::Completed
+        );
+    }
+
+    #[tokio::test]
+    async fn cancelling_a_queued_sqlite_write_never_executes() {
+        let stmt_manager = StatementManager::new();
+        let connection = Arc::new(Mutex::new(rusqlite::Connection::open_in_memory().unwrap()));
+        connection
+            .lock()
+            .unwrap()
+            .execute("CREATE TABLE items (id INTEGER)", [])
+            .unwrap();
+        let client = DatabaseClient::SQLite {
+            connection: connection.clone(),
+        };
+
+        let guard = connection.lock().unwrap();
+        let query_ids = stmt_manager
+            .submit_query(client, "INSERT INTO items VALUES (1)")
+            .unwrap();
+        tokio::time::sleep(Duration::from_millis(20)).await;
+        stmt_manager.cancel_queries(&query_ids);
+        drop(guard);
+
+        let result = stmt_manager
+            .wait_for_statement(query_ids[0], Duration::from_secs(5))
+            .await
+            .unwrap();
+        assert_eq!(result.status, QueryStatus::Error);
+        assert_eq!(result.error.as_deref(), Some("Query cancelled"));
+
+        tokio::time::sleep(Duration::from_millis(30)).await;
+        let count: i64 = connection
+            .lock()
+            .unwrap()
+            .query_row("SELECT COUNT(*) FROM items", [], |row| row.get(0))
+            .unwrap();
+        assert_eq!(count, 0);
     }
 
     #[tokio::test]
