@@ -13,7 +13,7 @@ export function useUiZoom() {
 	}, [])
 
 	const update = useCallback((factor: number) => {
-		void setZoom(factor).then(setZoomState)
+		void setZoom(factor)
 	}, [])
 
 	return { zoom, setZoom: update }

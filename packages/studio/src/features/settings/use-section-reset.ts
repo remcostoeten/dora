@@ -6,6 +6,7 @@ import {
 	type AppearanceSettings
 } from '@studio/shared/lib/appearance-store'
 import { loadFontPair } from '@studio/shared/lib/font-loader'
+import { noop } from '@studio/shared/utils/noop'
 import type { SettingsSectionId } from './sections'
 import { useAnalyticsSharing } from './use-analytics-sharing'
 import { useAppearanceSettings } from './use-appearance'
@@ -69,9 +70,9 @@ export function useSectionReset(section: SettingsSectionId): SectionReset | null
 					resetSettings()
 					if (zoomChanged) setZoom(DEFAULT_ZOOM)
 					if (appearanceChanged) {
-						void loadFontPair(DEFAULT_APPEARANCE.fontPair).then(() =>
-							updateAppearance(DEFAULT_APPEARANCE)
-						)
+						void loadFontPair(DEFAULT_APPEARANCE.fontPair)
+							.catch(noop)
+							.finally(() => updateAppearance(DEFAULT_APPEARANCE))
 					}
 				}
 			}

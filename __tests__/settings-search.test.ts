@@ -3,7 +3,9 @@ import { searchSettings } from '@studio/features/settings/search'
 import { SETTINGS_GROUPS, SETTINGS_SECTIONS } from '@studio/features/settings/sections'
 
 function sectionIds(query: string) {
-	return searchSettings(query).map((result) => result.sectionId)
+	return searchSettings(query)
+		.filter((result) => result.kind === 'section')
+		.map((result) => result.sectionId)
 }
 
 describe('settings search', () => {
