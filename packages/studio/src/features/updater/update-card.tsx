@@ -37,7 +37,7 @@ function CardHeader({ children, onClose }: { children: React.ReactNode; onClose:
 
 function openUpdateSettings(onClose: () => void) {
 	onClose()
-	openSettingsView('updates', 'updates')
+	openSettingsView('maintenance', 'maintenance')
 }
 
 export function UpdateCard({ snoozed, onClose }: Props) {

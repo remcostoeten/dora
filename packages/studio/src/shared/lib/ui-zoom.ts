@@ -11,6 +11,9 @@ const MIN_ZOOM = 0.5
 const MAX_ZOOM = 2
 const ZOOM_STEP = 0.1
 
+export const ZOOM_LIMITS = { min: MIN_ZOOM, max: MAX_ZOOM, step: ZOOM_STEP } as const
+export const ZOOM_CHANGE_EVENT = 'dora-ui-zoom-change'
+
 function isTauriRuntime(): boolean {
 	return (
 		typeof window !== 'undefined' && ('__TAURI__' in window || '__TAURI_INTERNALS__' in window)
@@ -58,6 +61,7 @@ export async function setZoom(factor: number): Promise<number> {
 		console.warn('Failed to persist UI zoom:', error)
 	}
 	await applyZoom(clamped)
+	window.dispatchEvent(new CustomEvent(ZOOM_CHANGE_EVENT, { detail: clamped }))
 	return clamped
 }
 

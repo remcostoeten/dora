@@ -129,7 +129,7 @@ export function SettingsNav({
 								>
 									<Icon className='h-[14px] w-[14px] shrink-0' />
 									<span className='min-w-0 flex-1 truncate'>{section.title}</span>
-									{id === 'updates' &&
+									{id === 'maintenance' &&
 									(updateMode === 'available' ||
 										updateMode === 'snoozed' ||
 										updateMode === 'error') ? (

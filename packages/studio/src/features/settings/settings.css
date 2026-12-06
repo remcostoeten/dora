@@ -170,8 +170,11 @@
 }
 
 .settings-section {
-	padding-top: 30px;
 	border-radius: 8px;
+}
+
+.settings-section + .settings-section {
+	padding-top: 30px;
 }
 
 .settings-card {

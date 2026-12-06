@@ -1,6 +1,4 @@
-import { RotateCcw } from 'lucide-react'
-import { DEFAULT_SETTINGS, useSettings, type SettingsState } from '@studio/core/settings'
-import { Button } from '@studio/shared/ui/button'
+import { useSettings, type SettingsState } from '@studio/core/settings'
 import {
 	Select,
 	SelectContent,
@@ -25,16 +23,6 @@ const FONT_SIZE_LIMITS = { min: 10, max: 24 }
 export function EditorScreen() {
 	const { settings, updateSetting } = useSettings()
 	const { settings: appearance } = useAppearanceSettings()
-	const isDefault =
-		settings.editorFontSize === DEFAULT_SETTINGS.editorFontSize &&
-		settings.editorTheme === DEFAULT_SETTINGS.editorTheme &&
-		settings.enableVimMode === DEFAULT_SETTINGS.enableVimMode
-
-	function resetEditor() {
-		updateSetting('editorFontSize', DEFAULT_SETTINGS.editorFontSize)
-		updateSetting('editorTheme', DEFAULT_SETTINGS.editorTheme)
-		updateSetting('enableVimMode', DEFAULT_SETTINGS.enableVimMode)
-	}
 
 	return (
 		<>
@@ -102,7 +90,7 @@ export function EditorScreen() {
 						focusId='editor-vim-keybindings'
 						label='Vim keybindings'
 						labelId='editor-vim-label'
-						help='Use Vim-style keyboard shortcuts'
+						help='Modal editing with Vim motions and commands in the SQL editor.'
 					>
 						<Switch
 							aria-labelledby='editor-vim-label'
@@ -114,22 +102,7 @@ export function EditorScreen() {
 			</SettingGroup>
 
 			<UnfilteredOnly>
-				<SettingGroup
-					label='Preview'
-					help='Updates as you change the settings above.'
-					action={
-						<Button
-							variant='ghost'
-							size='sm'
-							disabled={isDefault}
-							onClick={resetEditor}
-							className='h-6 gap-1.5 px-2 text-[11.5px] text-muted-foreground hover:text-foreground'
-						>
-							<RotateCcw className='h-3 w-3' />
-							Reset editor
-						</Button>
-					}
-				>
+				<SettingGroup label='Preview' help='Updates as you change the settings above.'>
 					<EditorPreview
 						fontSize={settings.editorFontSize}
 						theme={settings.editorTheme}
