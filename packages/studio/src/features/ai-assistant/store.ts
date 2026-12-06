@@ -54,6 +54,7 @@ type AiAssistantState = {
 	appendMessage: (key: string, message: ChatMessage) => void
 	updateMessage: (key: string, id: string, patch: Partial<ChatMessage>) => void
 	clearThread: (key: string) => void
+	clearAllThreads: () => void
 	setPendingPrompt: (prompt: string | null) => void
 }
 
@@ -95,6 +96,9 @@ export const useAiAssistantStore = create<AiAssistantState>()(
 			clearThread(key) {
 				const { [key]: _omit, ...rest } = get().threads
 				set({ threads: rest })
+			},
+			clearAllThreads() {
+				set({ threads: {} })
 			},
 			setPendingPrompt(prompt) {
 				set({ pendingPrompt: prompt })

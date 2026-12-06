@@ -45,3 +45,35 @@ async function importTheme(themeName: string): Promise<any | null> {
 export function isBuiltinTheme(theme: string): boolean {
 	return theme === 'vs' || theme === 'vs-dark'
 }
+
+/**
+ * Resolves the concrete Monaco theme for `'auto'` based on the active app theme.
+ * Shared between the live SQL editor and the Settings preview so both always agree.
+ */
+export function resolveAutoEditorTheme(appTheme: string): MonacoTheme {
+	switch (appTheme) {
+		case 'midnight':
+		case 'bloom':
+			return 'dracula'
+		case 'forest':
+			return 'nord'
+		case 'monokai':
+			return 'monokai'
+		case 'github-dark':
+			return 'github-dark'
+		case 'claude-dark':
+			return 'vs-dark'
+		case 'claude':
+		case 'light':
+			return 'vs'
+		default:
+			return 'vs-dark'
+	}
+}
+
+export function resolveEditorTheme(
+	editorTheme: 'auto' | MonacoTheme,
+	appTheme: string
+): MonacoTheme {
+	return editorTheme === 'auto' ? resolveAutoEditorTheme(appTheme) : editorTheme
+}

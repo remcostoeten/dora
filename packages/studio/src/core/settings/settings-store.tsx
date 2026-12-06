@@ -13,18 +13,31 @@ import {
 	configureTableSnapshotPersistence,
 	readBootstrappedSettings
 } from '@studio/core/workspace-store'
+import { setDefaultDryEditMode } from '@studio/core/pending-edits'
 import { MonacoTheme } from './editor-themes'
 
 export type EditorTheme = 'auto' | MonacoTheme
+export type EditorTabSize = 2 | 4
+export type GridPageSize = 25 | 50 | 100 | 250
+export type GridDateFormat = 'iso' | 'local' | 'relative'
 
 export type SettingsState = {
 	confirmBeforeDelete: boolean
 	editorFontSize: number
 	editorTheme: EditorTheme
+	editorTabSize: EditorTabSize
+	editorWordWrap: boolean
+	editorLineNumbers: boolean
+	editorMinimap: boolean
+	editorFontLigatures: boolean
 	enableVimMode: boolean
+	gridDefaultPageSize: GridPageSize
+	gridDefaultDryEditMode: boolean
+	gridDateFormat: GridDateFormat
 	hideAi: boolean
 	persistTableSnapshots: boolean
 	privacyMaskData: boolean
+	reduceMotion: boolean
 	restoreLastConnection: boolean
 	restoreTabsOnLaunch: boolean
 	startupConnectionMode: 'auto' | 'empty'
@@ -41,10 +54,19 @@ export const DEFAULT_SETTINGS: SettingsState = {
 	confirmBeforeDelete: true,
 	editorFontSize: 14,
 	editorTheme: 'auto',
+	editorTabSize: 2,
+	editorWordWrap: false,
+	editorLineNumbers: true,
+	editorMinimap: false,
+	editorFontLigatures: true,
 	enableVimMode: false,
+	gridDefaultPageSize: 50,
+	gridDefaultDryEditMode: false,
+	gridDateFormat: 'iso',
 	hideAi: false,
 	persistTableSnapshots: true,
 	privacyMaskData: false,
+	reduceMotion: false,
 	restoreLastConnection: true,
 	restoreTabsOnLaunch: true,
 	startupConnectionMode: 'auto',
@@ -68,6 +90,9 @@ const EDITOR_THEMES: ReadonlySet<EditorTheme> = new Set([
 	'github-dark',
 	'github-light'
 ])
+const EDITOR_TAB_SIZES: ReadonlySet<EditorTabSize> = new Set([2, 4])
+const GRID_PAGE_SIZES: ReadonlySet<GridPageSize> = new Set([25, 50, 100, 250])
+const GRID_DATE_FORMATS: ReadonlySet<GridDateFormat> = new Set(['iso', 'local', 'relative'])
 const SELECTION_BAR_STYLES: ReadonlySet<SettingsState['selectionBarStyle']> = new Set([
 	'floating',
 	'static'
@@ -123,10 +148,39 @@ export function sanitizeSettings(value: unknown): SettingsState {
 		editorTheme: EDITOR_THEMES.has(value.editorTheme as EditorTheme)
 			? (value.editorTheme as EditorTheme)
 			: DEFAULT_SETTINGS.editorTheme,
+		editorTabSize: EDITOR_TAB_SIZES.has(value.editorTabSize as EditorTabSize)
+			? (value.editorTabSize as EditorTabSize)
+			: DEFAULT_SETTINGS.editorTabSize,
+		editorWordWrap:
+			typeof value.editorWordWrap === 'boolean'
+				? value.editorWordWrap
+				: DEFAULT_SETTINGS.editorWordWrap,
+		editorLineNumbers:
+			typeof value.editorLineNumbers === 'boolean'
+				? value.editorLineNumbers
+				: DEFAULT_SETTINGS.editorLineNumbers,
+		editorMinimap:
+			typeof value.editorMinimap === 'boolean'
+				? value.editorMinimap
+				: DEFAULT_SETTINGS.editorMinimap,
+		editorFontLigatures:
+			typeof value.editorFontLigatures === 'boolean'
+				? value.editorFontLigatures
+				: DEFAULT_SETTINGS.editorFontLigatures,
 		enableVimMode:
 			typeof value.enableVimMode === 'boolean'
 				? value.enableVimMode
 				: DEFAULT_SETTINGS.enableVimMode,
+		gridDefaultPageSize: GRID_PAGE_SIZES.has(value.gridDefaultPageSize as GridPageSize)
+			? (value.gridDefaultPageSize as GridPageSize)
+			: DEFAULT_SETTINGS.gridDefaultPageSize,
+		gridDefaultDryEditMode:
+			typeof value.gridDefaultDryEditMode === 'boolean'
+				? value.gridDefaultDryEditMode
+				: DEFAULT_SETTINGS.gridDefaultDryEditMode,
+		gridDateFormat: GRID_DATE_FORMATS.has(value.gridDateFormat as GridDateFormat)
+			? (value.gridDateFormat as GridDateFormat)
+			: DEFAULT_SETTINGS.gridDateFormat,
 		hideAi: typeof value.hideAi === 'boolean' ? value.hideAi : DEFAULT_SETTINGS.hideAi,
 		persistTableSnapshots:
 			typeof value.persistTableSnapshots === 'boolean'
@@ -136,6 +190,10 @@ export function sanitizeSettings(value: unknown): SettingsState {
 			typeof value.privacyMaskData === 'boolean'
 				? value.privacyMaskData
 				: DEFAULT_SETTINGS.privacyMaskData,
+		reduceMotion:
+			typeof value.reduceMotion === 'boolean'
+				? value.reduceMotion
+				: DEFAULT_SETTINGS.reduceMotion,
 		restoreLastConnection: startupConnectionMode === 'auto',
 		restoreTabsOnLaunch:
 			typeof value.restoreTabsOnLaunch === 'boolean'
@@ -306,6 +364,25 @@ export function SettingsProvider({ children }: SettingsProviderProps) {
 		[settings.persistTableSnapshots, settings.privacyMaskData]
 	)
 
+	useEffect(
+		function syncDefaultDryEditMode() {
+			setDefaultDryEditMode(settings.gridDefaultDryEditMode)
+		},
+		[settings.gridDefaultDryEditMode]
+	)
+
+	useEffect(
+		function syncReduceMotion() {
+			if (typeof document === 'undefined') return
+			if (settings.reduceMotion) {
+				document.documentElement.dataset.reduceMotion = 'true'
+			} else {
+				delete document.documentElement.dataset.reduceMotion
+			}
+		},
+		[settings.reduceMotion]
+	)
+
 	useEffect(function flushSettingsBeforeExit() {
 		function flush() {
 			if (!initialLoadDone.current) return
@@ -380,6 +457,10 @@ export function useSettings(): SettingsContextValue {
 		throw new Error('useSettings must be used within a SettingsProvider')
 	}
 	return context
+}
+
+export function useOptionalSettings(): SettingsContextValue | null {
+	return useContext(SettingsContext)
 }
 
 export function useSetting<K extends keyof SettingsState>(

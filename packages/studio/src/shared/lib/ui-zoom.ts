@@ -64,7 +64,9 @@ export async function setZoom(factor: number): Promise<number> {
 	}
 	pendingZoom = pendingZoom.then(() => applyZoom(clamped))
 	await pendingZoom
-	window.dispatchEvent(new CustomEvent(ZOOM_CHANGE_EVENT, { detail: clamped }))
+	if (typeof window !== 'undefined') {
+		window.dispatchEvent(new CustomEvent(ZOOM_CHANGE_EVENT, { detail: clamped }))
+	}
 	return clamped
 }
 

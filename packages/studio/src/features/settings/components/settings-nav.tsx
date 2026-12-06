@@ -1,8 +1,8 @@
 import { Search, X } from 'lucide-react'
 import type { KeyboardEvent, RefObject } from 'react'
-import { SETTINGS_GROUPS, SETTINGS_SECTIONS, type SettingsSectionId } from '../sections'
 import { UpdateDot } from '@studio/features/updater/update-dot'
 import { useUpdateIndicatorMode } from '@studio/features/updater/use-update-indicator'
+import { SETTINGS_GROUPS, SETTINGS_SECTIONS, type SettingsSectionId } from '../sections'
 import { Kbd } from './setting-primitives'
 
 type Props = {
@@ -67,7 +67,7 @@ export function SettingsNav({
 			<div className='px-3.5 pb-2.5 pt-3.5'>
 				<h1 className='text-sm font-semibold tracking-tight text-foreground'>Settings</h1>
 				<div className='mt-0.5 font-mono text-[11px] text-muted-foreground'>
-					{sections.length} sections
+					{sections.length} pages
 				</div>
 			</div>
 
@@ -115,14 +115,14 @@ export function SettingsNav({
 							const Icon = section.icon
 							const count = matchCounts?.get(id)
 							const disabled = searching && count === undefined
-							const current = !disabled && id === activeSection
+							const current = !searching && id === activeSection
 							return (
 								<button
 									key={id}
 									type='button'
 									data-nav-item
 									disabled={disabled}
-									aria-current={current ? 'true' : undefined}
+									aria-current={current ? 'page' : undefined}
 									tabIndex={id === activeSection ? 0 : -1}
 									onClick={() => onSelect(id)}
 									className='settings-nav-item'
@@ -163,7 +163,7 @@ export function SettingsNav({
 					<Kbd>esc</Kbd>Clear
 				</span>
 				<span className='inline-flex items-center gap-1.5'>
-					<Kbd>↵</Kbd>Jump
+					<Kbd>↵</Kbd>Open
 				</span>
 			</div>
 		</aside>

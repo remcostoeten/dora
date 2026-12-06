@@ -3,6 +3,7 @@ import {
 	getAppearanceSettings,
 	saveAppearanceSettings,
 	applyAppearanceToDOM,
+	resolveEffectiveTheme,
 	type Theme
 } from '@studio/shared/lib/appearance-store'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@studio/shared/ui/tooltip'
@@ -10,15 +11,14 @@ import { cn } from '@studio/shared/utils/cn'
 import { THEME_OPTIONS } from './appearance-panel'
 
 function useCurrentTheme() {
-	const [theme, setTheme] = useState<Theme>(getAppearanceSettings().theme)
+	const [theme, setTheme] = useState<Theme>(() => resolveEffectiveTheme(getAppearanceSettings()))
 
 	useEffect(function listenForThemeChanges() {
-		function handler(e: Event) {
-			const detail = (e as CustomEvent).detail
-			if (detail?.theme) setTheme(detail.theme)
+		function handler() {
+			setTheme(resolveEffectiveTheme(getAppearanceSettings()))
 		}
 		window.addEventListener('dora-appearance-change', handler)
-		setTheme(getAppearanceSettings().theme)
+		setTheme(resolveEffectiveTheme(getAppearanceSettings()))
 		return function () {
 			window.removeEventListener('dora-appearance-change', handler)
 		}
@@ -36,7 +36,7 @@ export function ThemeSwatches() {
 	const focusIndex = Math.max(0, activeIndex)
 
 	function selectTheme(theme: Theme) {
-		const updated = saveAppearanceSettings({ theme })
+		const updated = saveAppearanceSettings({ theme, followSystem: false })
 		setCurrentTheme(theme)
 		applyAppearanceToDOM(updated)
 	}

@@ -1,6 +1,10 @@
 import { hydrateWorkspaceFromBootstrap, initTableSnapshotPersistence } from './core/workspace-store'
 import { dropCostlyEditorFocusRule } from './core/editor-host/focus-rule'
-import { applyAppearanceToDOM, getAppearanceSettings } from './shared/lib/appearance-store'
+import {
+	applyAppearanceToDOM,
+	getAppearanceSettings,
+	initSystemThemeSync
+} from './shared/lib/appearance-store'
 import { loadFontPair } from './shared/lib/font-loader'
 import { purgeLegacyDemoStore } from './shared/lib/legacy-storage'
 
@@ -39,6 +43,7 @@ export async function prepareStudio(): Promise<void> {
 
 	const settings = getAppearanceSettings()
 	applyAppearanceToDOM(settings)
+	initSystemThemeSync()
 	const fontPromise =
 		settings.fontPair === 'system'
 			? Promise.resolve()

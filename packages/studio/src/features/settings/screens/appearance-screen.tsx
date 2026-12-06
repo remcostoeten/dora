@@ -1,13 +1,27 @@
-import { Check } from 'lucide-react'
+import { Check, RotateCcw } from 'lucide-react'
 import { isMacOS } from '@studio/components/window-controls'
-import { isTauriRuntime } from '@studio/core/platform/runtime'
+import { isTauriRuntime } from '@studio/core/platform'
 import { useSettings } from '@studio/core/settings'
 import { useUiZoom } from '@studio/shared/hooks/use-ui-zoom'
-import { type FontPair, type Theme } from '@studio/shared/lib/appearance-store'
-import { ZOOM_LIMITS } from '@studio/shared/lib/ui-zoom'
+import {
+	LIGHT_THEMES,
+	resolveEffectiveTheme,
+	type FontPair,
+	type Theme,
+	type UiDensity
+} from '@studio/shared/lib/appearance-store'
 import { loadFontPair } from '@studio/shared/lib/font-loader'
+import { ZOOM_LIMITS } from '@studio/shared/lib/ui-zoom'
 import { Button } from '@studio/shared/ui/button'
+import {
+	Select,
+	SelectContent,
+	SelectItem,
+	SelectTrigger,
+	SelectValue
+} from '@studio/shared/ui/select'
 import { Slider } from '@studio/shared/ui/slider'
+import { Switch } from '@studio/shared/ui/switch'
 import { cn } from '@studio/shared/utils/cn'
 import {
 	RadioGrid,
@@ -131,6 +145,9 @@ const THEME_OPTIONS: ThemeOption[] = [
 	}
 ]
 
+const LIGHT_THEME_OPTIONS = THEME_OPTIONS.filter((option) => LIGHT_THEMES.has(option.value))
+const DARK_THEME_OPTIONS = THEME_OPTIONS.filter((option) => !LIGHT_THEMES.has(option.value))
+
 const FONT_OPTIONS: FontOption[] = [
 	{
 		value: 'system',
@@ -236,10 +253,12 @@ function ThemeSwatch({
 
 export function AppearanceScreen() {
 	const { settings, update } = useAppearanceSettings()
-	const current = THEME_OPTIONS.find((option) => option.value === settings.theme)
+	const effectiveTheme = resolveEffectiveTheme(settings)
+	const current = THEME_OPTIONS.find((option) => option.value === effectiveTheme)
 	const { settings: appSettings, updateSetting } = useSettings()
 	const { zoom, setZoom } = useUiZoom()
 	const desktop = isTauriRuntime()
+	const zoomPercent = Math.round(zoom * 100)
 
 	async function changeFont(fontPair: FontPair) {
 		await loadFontPair(fontPair)
@@ -261,42 +280,104 @@ export function AppearanceScreen() {
 			<SettingGroup label='Color'>
 				<SettingCard>
 					<SettingRow
-						focusId='appearance-theme'
-						label='Theme'
-						labelId='appearance-theme-label'
-						help='Applies to the whole app, including the editor and data grid.'
-						stacked
+						focusId='appearance-follow-system'
+						label='Follow system theme'
+						labelId='appearance-follow-system-label'
+						help='Switch automatically between your preferred light and dark themes when your OS changes appearance.'
 					>
-						<RadioGrid
-							label='Theme'
-							className='grid w-full grid-cols-4 gap-1.5 @[640px]:grid-cols-8'
-						>
-							{THEME_OPTIONS.map((option) => {
-								const checked = settings.theme === option.value
-								return (
-									<button
-										key={option.value}
-										type='button'
-										role='radio'
-										aria-checked={checked}
-										aria-label={option.name}
-										tabIndex={checked ? 0 : -1}
-										onClick={() => update({ theme: option.value })}
-										className='settings-choice flex min-w-0 flex-col gap-1.5 p-[5px] pb-1.5'
-									>
-										<ThemeSwatch
-											option={option}
-											shift={settings.hueShift}
-											checked={checked}
-										/>
-										<span className='truncate px-px text-[11.5px]'>
-											{option.name}
-										</span>
-									</button>
-								)
-							})}
-						</RadioGrid>
+						<Switch
+							aria-labelledby='appearance-follow-system-label'
+							checked={settings.followSystem}
+							onCheckedChange={(checked) => update({ followSystem: checked })}
+						/>
 					</SettingRow>
+
+					{settings.followSystem ? (
+						<SettingRow
+							focusId='appearance-theme'
+							label='System theme pair'
+							help={`Currently using ${current?.name ?? effectiveTheme} based on your OS preference.`}
+						>
+							<div className='flex flex-wrap items-center gap-2'>
+								<Select
+									value={settings.lightTheme}
+									onValueChange={(value) =>
+										update({ lightTheme: value as Theme })
+									}
+								>
+									<SelectTrigger
+										aria-label='Light system theme'
+										className='h-7 w-36 text-xs'
+									>
+										<SelectValue placeholder='Light theme' />
+									</SelectTrigger>
+									<SelectContent>
+										{LIGHT_THEME_OPTIONS.map((option) => (
+											<SelectItem key={option.value} value={option.value}>
+												{option.name}
+											</SelectItem>
+										))}
+									</SelectContent>
+								</Select>
+								<Select
+									value={settings.darkTheme}
+									onValueChange={(value) => update({ darkTheme: value as Theme })}
+								>
+									<SelectTrigger
+										aria-label='Dark system theme'
+										className='h-7 w-36 text-xs'
+									>
+										<SelectValue placeholder='Dark theme' />
+									</SelectTrigger>
+									<SelectContent>
+										{DARK_THEME_OPTIONS.map((option) => (
+											<SelectItem key={option.value} value={option.value}>
+												{option.name}
+											</SelectItem>
+										))}
+									</SelectContent>
+								</Select>
+							</div>
+						</SettingRow>
+					) : (
+						<SettingRow
+							focusId='appearance-theme'
+							label='Theme'
+							labelId='appearance-theme-label'
+							help='Applies to the whole app, including the editor and data grid.'
+							stacked
+						>
+							<RadioGrid
+								label='Theme'
+								className='grid w-full grid-cols-4 gap-1.5 @[640px]:grid-cols-8'
+							>
+								{THEME_OPTIONS.map((option) => {
+									const checked = settings.theme === option.value
+									return (
+										<button
+											key={option.value}
+											type='button'
+											role='radio'
+											aria-checked={checked}
+											aria-label={option.name}
+											tabIndex={checked ? 0 : -1}
+											onClick={() => update({ theme: option.value })}
+											className='settings-choice flex min-w-0 flex-col gap-1.5 p-[5px] pb-1.5'
+										>
+											<ThemeSwatch
+												option={option}
+												shift={settings.hueShift}
+												checked={checked}
+											/>
+											<span className='truncate px-px text-[11.5px]'>
+												{option.name}
+											</span>
+										</button>
+									)
+								})}
+							</RadioGrid>
+						</SettingRow>
+					)}
 
 					<SettingRow
 						focusId='appearance-color-shift'
@@ -391,6 +472,23 @@ export function AppearanceScreen() {
 			<SettingGroup label='Interface'>
 				<SettingCard>
 					<SettingRow
+						focusId='appearance-density'
+						label='UI density'
+						labelId='appearance-density-label'
+						help='Controls spacing across sidebars, panels and toolbars.'
+					>
+						<SegmentedControl
+							label='UI density'
+							value={settings.density}
+							options={[
+								{ value: 'compact', label: 'Compact' },
+								{ value: 'comfortable', label: 'Comfortable' },
+								{ value: 'spacious', label: 'Spacious' }
+							]}
+							onChange={(value) => update({ density: value as UiDensity })}
+						/>
+					</SettingRow>
+					<SettingRow
 						focusId='appearance-zoom'
 						label='Interface zoom'
 						labelId='appearance-zoom-label'
@@ -399,15 +497,26 @@ export function AppearanceScreen() {
 						<Slider
 							aria-labelledby='appearance-zoom-label'
 							className='w-40'
-							value={[Math.round(zoom * 100)]}
+							value={[zoomPercent]}
 							min={ZOOM_LIMITS.min * 100}
 							max={ZOOM_LIMITS.max * 100}
 							step={ZOOM_LIMITS.step * 100}
 							onValueChange={([percent]) => setZoom(percent / 100)}
 						/>
 						<output className='min-w-11 text-right font-mono text-xs tabular-nums text-foreground'>
-							{Math.round(zoom * 100)}%
+							{zoomPercent}%
 						</output>
+						{zoomPercent !== 100 ? (
+							<Button
+								variant='ghost'
+								size='sm'
+								onClick={() => setZoom(1)}
+								className='h-6 gap-1 px-1.5 text-[11px] text-muted-foreground hover:text-foreground'
+							>
+								<RotateCcw className='h-3 w-3' />
+								Reset
+							</Button>
+						) : null}
 					</SettingRow>
 					{isMacOS() ? null : (
 						<>

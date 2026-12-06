@@ -112,7 +112,6 @@ import { useWorkspaceState } from '@studio/core/workspace-state'
 import { EmptyState } from '@studio/shared/ui/empty-state'
 import { RecordIllustration } from '@studio/shared/ui/empty-state-illustrations'
 
-const DEFAULT_PAGINATION: PaginationState = { limit: 50, offset: 0 }
 const NO_COLUMNS: ColumnDefinition[] = []
 const NO_STATEMENTS: string[] = []
 
@@ -297,7 +296,10 @@ export function DatabaseStudio({
 	const [viewMode, setViewMode] = useState<ViewMode>('content')
 	const [chartConfig, setChartConfig] = useState<ResultChartConfig | null>(null)
 	const previousTableRef = useRef<{ columns: number; rows: number } | null>(null)
-	const [pagination, setPagination] = useState<PaginationState>(DEFAULT_PAGINATION)
+	const [pagination, setPagination] = useState<PaginationState>(() => ({
+		limit: settings.gridDefaultPageSize,
+		offset: 0
+	}))
 	const [sort, setSort] = useState<SortDescriptor | undefined>()
 	const [filters, setFilters] = useState<FilterDescriptor[]>([])
 	const [filterConjunction, setFilterConjunction] = useState<FilterConjunction>('AND')
@@ -422,7 +424,10 @@ export function DatabaseStudio({
 		[pagination.limit, pagination.offset, sort, filters, filterConjunction, filterGroup]
 	)
 	function resetQueryState() {
-		if (pagination.limit !== 50 || pagination.offset !== 0) setPagination(DEFAULT_PAGINATION)
+		const defaultLimit = settings.gridDefaultPageSize
+		if (pagination.limit !== defaultLimit || pagination.offset !== 0) {
+			setPagination({ limit: defaultLimit, offset: 0 })
+		}
 		if (sort !== undefined) setSort(undefined)
 		if (filters.length > 0) {
 			setFilters([])

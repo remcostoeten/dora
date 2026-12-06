@@ -352,7 +352,6 @@ export function AiProviderScreen({ onShowKeys }: Props) {
 		setConfig((current) => ({ ...current, provider: providerId, model: option.defaultModel }))
 		setTest(IDLE_TEST)
 		setMessage(null)
-		publishAiSelection({ provider: providerId })
 		void loadModels(providerId)
 		if (!isTauri || providerId === 'mock') return
 		void commands.aiResolveProviderModel(providerId).then((result) => {
@@ -374,7 +373,6 @@ export function AiProviderScreen({ onShowKeys }: Props) {
 		setConfig(saved)
 		setTest(IDLE_TEST)
 		setMessage(null)
-		publishAiSelection({ provider: saved.provider })
 		void loadModels(saved.provider)
 	}
 

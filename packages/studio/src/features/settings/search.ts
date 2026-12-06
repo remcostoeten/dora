@@ -19,6 +19,10 @@ export type SettingsSearchResult = {
 	shortcutName?: ShortcutName
 }
 
+export type SearchSettingsOptions = {
+	isMac?: boolean
+}
+
 type SettingEntry = Omit<SettingsSearchResult, 'id' | 'kind'>
 
 const SETTING_ENTRIES: SettingEntry[] = [
@@ -31,10 +35,24 @@ const SETTING_ENTRIES: SettingEntry[] = [
 	},
 	{
 		sectionId: 'general',
+		title: 'Reduce motion',
+		description: 'Minimize animations and transitions across Dora',
+		focusId: 'general-reduce-motion',
+		keywords: ['accessibility', 'animation', 'animations', 'transitions', 'motion']
+	},
+	{
+		sectionId: 'general',
 		title: 'Hide AI',
 		description: 'Remove every AI entry point from the app',
 		focusId: 'general-hide-ai',
 		keywords: ['ai', 'assistant', 'disable ai']
+	},
+	{
+		sectionId: 'appearance',
+		title: 'Follow system theme',
+		description: 'Switch automatically between light and dark themes with OS appearance',
+		focusId: 'appearance-follow-system',
+		keywords: ['os', 'system', 'auto', 'theme', 'dark mode', 'light mode']
 	},
 	{
 		sectionId: 'appearance',
@@ -56,6 +74,13 @@ const SETTING_ENTRIES: SettingEntry[] = [
 		description: 'Font pairing for the interface and for code',
 		focusId: 'appearance-typography',
 		keywords: ['font', 'typeface', 'serif', 'mono', 'inter', 'plex', 'nunito']
+	},
+	{
+		sectionId: 'appearance',
+		title: 'UI density',
+		description: 'Spacing across sidebars, panels and toolbars',
+		focusId: 'appearance-density',
+		keywords: ['compact', 'comfortable', 'spacious', 'spacing', 'density']
 	},
 	{
 		sectionId: 'appearance',
@@ -94,6 +119,41 @@ const SETTING_ENTRIES: SettingEntry[] = [
 	},
 	{
 		sectionId: 'editor',
+		title: 'Font ligatures',
+		description: 'Combine multi-character operators like !=, >= and ->',
+		focusId: 'editor-font-ligatures',
+		keywords: ['ligatures', 'font', 'operators', 'typography']
+	},
+	{
+		sectionId: 'editor',
+		title: 'Tab size',
+		description: 'Number of spaces inserted for each indentation level',
+		focusId: 'editor-tab-size',
+		keywords: ['indent', 'indentation', 'spaces', 'tab']
+	},
+	{
+		sectionId: 'editor',
+		title: 'Word wrap',
+		description: 'Wrap long SQL statements at the editor viewport edge',
+		focusId: 'editor-word-wrap',
+		keywords: ['wrap', 'lines', 'overflow', 'sql']
+	},
+	{
+		sectionId: 'editor',
+		title: 'Line numbers',
+		description: 'Show line numbers in the left gutter',
+		focusId: 'editor-line-numbers',
+		keywords: ['gutter', 'lines', 'numbers']
+	},
+	{
+		sectionId: 'editor',
+		title: 'Minimap',
+		description: 'Show a scaled code overview along the right scrollbar',
+		focusId: 'editor-minimap',
+		keywords: ['minimap', 'overview', 'scrollbar']
+	},
+	{
+		sectionId: 'editor',
 		title: 'Vim keybindings',
 		description: 'Modal editing with Vim motions in the SQL editor',
 		focusId: 'editor-vim-keybindings',
@@ -101,10 +161,31 @@ const SETTING_ENTRIES: SettingEntry[] = [
 	},
 	{
 		sectionId: 'data-grid',
+		title: 'Default page size',
+		description: 'Number of rows fetched per page when opening a table',
+		focusId: 'data-grid-page-size',
+		keywords: ['rows', 'pagination', 'limit', 'page size', 'table']
+	},
+	{
+		sectionId: 'data-grid',
 		title: 'Selection bar',
 		description: 'Style of the bar that appears when rows are selected',
 		focusId: 'data-grid-selection-bar',
 		keywords: ['rows', 'selection', 'layout', 'floating']
+	},
+	{
+		sectionId: 'data-grid',
+		title: 'Default dry-edit mode',
+		description: 'Stage inline edits for review before committing SQL changes',
+		focusId: 'data-grid-dry-edit',
+		keywords: ['dry edit', 'stage', 'preview', 'pending edits', 'safe']
+	},
+	{
+		sectionId: 'data-grid',
+		title: 'Date & time format',
+		description: 'How timestamp and date values are displayed in grid cells',
+		focusId: 'data-grid-date-format',
+		keywords: ['date', 'time', 'timestamp', 'iso', 'local', 'relative']
 	},
 	{
 		sectionId: 'keybindings',
@@ -297,6 +378,27 @@ const SETTING_ENTRIES: SettingEntry[] = [
 	},
 	{
 		sectionId: 'maintenance',
+		title: 'Cached data on this device',
+		description: 'Clear table snapshots, SQL query history and AI chat threads',
+		focusId: 'maintenance-cache-cleanup',
+		keywords: ['cache', 'clear', 'snapshots', 'query history', 'ai chats', 'cleanup']
+	},
+	{
+		sectionId: 'maintenance',
+		title: 'Export & import settings',
+		description: 'Back up or restore preferences, appearance and shortcut overrides as JSON',
+		focusId: 'maintenance-settings-backup',
+		keywords: ['backup', 'export', 'import', 'json', 'restore']
+	},
+	{
+		sectionId: 'maintenance',
+		title: 'Performance diagnostics',
+		description: 'Inspect backend query timings and process memory usage',
+		focusId: 'maintenance-diagnostics',
+		keywords: ['performance', 'diagnostics', 'memory', 'timings', 'telemetry']
+	},
+	{
+		sectionId: 'maintenance',
 		title: 'Build cache',
 		description: 'Inspect and clean Cargo target artifacts',
 		focusId: 'maintenance-build-cache',
@@ -305,9 +407,9 @@ const SETTING_ENTRIES: SettingEntry[] = [
 	{
 		sectionId: 'about',
 		title: 'Version',
-		description: 'The installed Dora version',
+		description: 'The installed Dora version and diagnostic info',
 		focusId: 'about-version',
-		keywords: ['version', 'release']
+		keywords: ['version', 'release', 'copy info']
 	},
 	{
 		sectionId: 'about',
@@ -384,8 +486,8 @@ const MACOS_HIDDEN_FOCUS_IDS = new Set([
 	'appearance-window-controls-position'
 ])
 
-function settingResults(): SettingsSearchResult[] {
-	const entries = isMacOS()
+function settingResults(isMac: boolean): SettingsSearchResult[] {
+	const entries = isMac
 		? SETTING_ENTRIES.filter((entry) => !MACOS_HIDDEN_FOCUS_IDS.has(entry.focusId))
 		: SETTING_ENTRIES
 	return entries.map((entry) => ({
@@ -405,7 +507,7 @@ function searchText(result: SettingsSearchResult) {
 /**
  * @name searchSettings
  * @description Returns every section, setting and shortcut whose title, description,
- * section name or keywords contain the query. An empty query returns no results.
+ * section name or keywords contain all query tokens. An empty query returns no results.
  *
  * @example
  * const hits = searchSettings('vim', APP_SHORTCUTS)
@@ -413,12 +515,17 @@ function searchText(result: SettingsSearchResult) {
  */
 export function searchSettings(
 	query: string,
-	shortcuts: Record<ShortcutName, ShortcutDefinition> = APP_SHORTCUTS
+	shortcuts: Record<ShortcutName, ShortcutDefinition> = APP_SHORTCUTS,
+	options: SearchSettingsOptions = {}
 ): SettingsSearchResult[] {
-	const needle = query.trim().toLowerCase()
-	if (!needle) return []
-	return [...settingResults(), ...shortcutResults(shortcuts), ...sectionResults()].filter(
-		(result) => searchText(result).includes(needle)
+	const tokens = query.trim().toLowerCase().split(/\s+/).filter(Boolean)
+	if (tokens.length === 0) return []
+	const isMac = options.isMac ?? isMacOS()
+	return [...settingResults(isMac), ...shortcutResults(shortcuts), ...sectionResults()].filter(
+		(result) => {
+			const haystack = searchText(result)
+			return tokens.every((token) => haystack.includes(token))
+		}
 	)
 }
 

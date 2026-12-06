@@ -4,7 +4,6 @@ import { useCallback, useEffect, useState } from 'react'
 import { Button } from '@studio/shared/ui/button'
 import { Input } from '@studio/shared/ui/input'
 import { Spinner } from '@studio/shared/ui/spinner'
-import { SidebarSection } from './sidebar-panel'
 
 type DatabaseInfo = {
 	name: string
@@ -37,6 +36,7 @@ export function StorageSection() {
 	const [error, setError] = useState<string | null>(null)
 	const [resetting, setResetting] = useState(false)
 	const [confirmReset, setConfirmReset] = useState(false)
+	const [resetPhrase, setResetPhrase] = useState('')
 
 	const load = useCallback(async function load() {
 		setLoading(true)
@@ -104,14 +104,17 @@ export function StorageSection() {
 	async function handleReset() {
 		if (!confirmReset) {
 			setConfirmReset(true)
+			setResetPhrase('')
 			return
 		}
+		if (resetPhrase.trim() !== 'RESET') return
 		setResetting(true)
 		setError(null)
 		try {
 			await callCmd('reset_storage')
 			await load()
 			setConfirmReset(false)
+			setResetPhrase('')
 		} catch (e) {
 			setError(String(e))
 		} finally {
@@ -119,148 +122,144 @@ export function StorageSection() {
 		}
 	}
 
-	const active = dbs.find((db) => db.active)
-
 	return (
-		<SidebarSection title='Storage'>
-			<div className='space-y-3'>
-				{activePath && (
-					<div className='space-y-1'>
-						<div className='text-xs text-muted-foreground'>Active path</div>
-						<div className='rounded-sm bg-sidebar-accent/30 px-2 py-1 font-mono text-xs text-sidebar-foreground break-all'>
-							{activePath}
-						</div>
+		<div className='space-y-3'>
+			{activePath && (
+				<div className='space-y-1'>
+					<div className='text-xs text-muted-foreground'>Active path</div>
+					<div className='rounded-md bg-secondary/60 px-2.5 py-1.5 font-mono text-xs text-foreground break-all'>
+						{activePath}
 					</div>
-				)}
+				</div>
+			)}
 
-				{dbs.length > 0 && (
-					<div className='space-y-1'>
-						<div className='text-xs text-muted-foreground'>Databases</div>
-						{dbs.map(function (db) {
-							return (
-								<div
-									key={db.name}
-									className='flex items-center gap-2 rounded-sm px-1 py-1 hover:bg-sidebar-accent/30'
-								>
-									<Database className='h-3 w-3 shrink-0 text-muted-foreground' />
-									<div className='flex-1 min-w-0'>
-										<div className='text-sm text-sidebar-foreground truncate'>
-											{db.name}
-										</div>
-										<div className='text-xs text-muted-foreground truncate'>
-											{db.path}
-										</div>
+			{dbs.length > 0 && (
+				<div className='space-y-1'>
+					<div className='text-xs text-muted-foreground'>Databases</div>
+					{dbs.map(function (db) {
+						return (
+							<div
+								key={db.name}
+								className='flex items-center gap-2 rounded-sm px-1 py-1 hover:bg-sidebar-accent/30'
+							>
+								<Database className='h-3 w-3 shrink-0 text-muted-foreground' />
+								<div className='flex-1 min-w-0'>
+									<div className='text-sm text-sidebar-foreground truncate'>
+										{db.name}
 									</div>
-									{db.active ? (
-										<span className='text-xs text-green-500 shrink-0'>
-											active
-										</span>
-									) : (
-										<Button
-											variant='ghost'
-											size='sm'
-											className='h-6 px-2 text-xs shrink-0'
-											disabled={!!switching}
-											onClick={function () {
-												handleSwitch(db.name)
-											}}
-										>
-											{switching === db.name ? (
-												<Spinner className='h-3 w-3' />
-											) : (
-												'Switch'
-											)}
-										</Button>
-									)}
+									<div className='text-xs text-muted-foreground truncate'>
+										{db.path}
+									</div>
 								</div>
-							)
-						})}
+								{db.active ? (
+									<span className='text-xs text-green-500 shrink-0'>active</span>
+								) : (
+									<Button
+										variant='ghost'
+										size='sm'
+										className='h-6 px-2 text-xs shrink-0'
+										disabled={!!switching}
+										onClick={function () {
+											handleSwitch(db.name)
+										}}
+									>
+										{switching === db.name ? (
+											<Spinner className='h-3 w-3' />
+										) : (
+											'Switch'
+										)}
+									</Button>
+								)}
+							</div>
+						)
+					})}
+				</div>
+			)}
+
+			{loading && <div className='text-xs text-muted-foreground'>Loading…</div>}
+
+			{error && <div className='text-xs text-destructive break-all'>{error}</div>}
+
+			{showAdd && (
+				<div className='space-y-2 pt-1'>
+					<div className='text-xs font-medium text-sidebar-foreground'>
+						{showAdd === 'create'
+							? 'Create new database'
+							: 'Register existing database'}
 					</div>
-				)}
-
-				{loading && <div className='text-xs text-muted-foreground'>Loading…</div>}
-
-				{error && <div className='text-xs text-destructive break-all'>{error}</div>}
-
-				{showAdd && (
-					<div className='space-y-2 pt-1'>
-						<div className='text-xs font-medium text-sidebar-foreground'>
-							{showAdd === 'create'
-								? 'Create new database'
-								: 'Register existing database'}
-						</div>
-						<Input
+					<Input
+						className='h-7 text-xs'
+						placeholder='Name (e.g. work)'
+						value={newName}
+						onChange={function (e) {
+							setNewName(e.target.value)
+						}}
+					/>
+					<Input
+						className='h-7 text-xs font-mono'
+						placeholder='Path (e.g. ~/dbs/work.db)'
+						value={newPath}
+						onChange={function (e) {
+							setNewPath(e.target.value)
+						}}
+					/>
+					<div className='flex gap-2'>
+						<Button
+							size='sm'
+							className='h-7 text-xs flex-1'
+							disabled={saving || !newName.trim() || !newPath.trim()}
+							onClick={handleSave}
+						>
+							{saving ? <Spinner className='h-3 w-3' /> : 'Save'}
+						</Button>
+						<Button
+							variant='ghost'
+							size='sm'
 							className='h-7 text-xs'
-							placeholder='Name (e.g. work)'
-							value={newName}
-							onChange={function (e) {
-								setNewName(e.target.value)
-							}}
-						/>
-						<Input
-							className='h-7 text-xs font-mono'
-							placeholder='Path (e.g. ~/dbs/work.db)'
-							value={newPath}
-							onChange={function (e) {
-								setNewPath(e.target.value)
-							}}
-						/>
-						<div className='flex gap-2'>
-							<Button
-								size='sm'
-								className='h-7 text-xs flex-1'
-								disabled={saving || !newName.trim() || !newPath.trim()}
-								onClick={handleSave}
-							>
-								{saving ? <Spinner className='h-3 w-3' /> : 'Save'}
-							</Button>
-							<Button
-								variant='ghost'
-								size='sm'
-								className='h-7 text-xs'
-								onClick={function () {
-									setShowAdd(null)
-									setNewName('')
-									setNewPath('')
-									setError(null)
-								}}
-							>
-								Cancel
-							</Button>
-						</div>
-					</div>
-				)}
-
-				{!showAdd && (
-					<div className='flex gap-2 pt-1'>
-						<Button
-							variant='outline'
-							size='sm'
-							className='h-7 text-xs flex-1'
 							onClick={function () {
-								setShowAdd('create')
+								setShowAdd(null)
+								setNewName('')
+								setNewPath('')
 								setError(null)
 							}}
 						>
-							<Plus className='h-3 w-3 mr-1' />
-							New
-						</Button>
-						<Button
-							variant='outline'
-							size='sm'
-							className='h-7 text-xs flex-1'
-							onClick={function () {
-								setShowAdd('register')
-								setError(null)
-							}}
-						>
-							<FolderOpen className='h-3 w-3 mr-1' />
-							Register
+							Cancel
 						</Button>
 					</div>
-				)}
+				</div>
+			)}
 
-				<div className='pt-1 border-t border-sidebar-border'>
+			{!showAdd && (
+				<div className='flex gap-2 pt-1'>
+					<Button
+						variant='outline'
+						size='sm'
+						className='h-7 text-xs flex-1'
+						onClick={function () {
+							setShowAdd('create')
+							setError(null)
+						}}
+					>
+						<Plus className='h-3 w-3 mr-1' />
+						New
+					</Button>
+					<Button
+						variant='outline'
+						size='sm'
+						className='h-7 text-xs flex-1'
+						onClick={function () {
+							setShowAdd('register')
+							setError(null)
+						}}
+					>
+						<FolderOpen className='h-3 w-3 mr-1' />
+						Register
+					</Button>
+				</div>
+			)}
+
+			<div className='border-t border-border pt-2.5'>
+				{!confirmReset ? (
 					<Button
 						variant='ghost'
 						size='sm'
@@ -268,29 +267,55 @@ export function StorageSection() {
 						disabled={resetting}
 						onClick={handleReset}
 					>
-						{resetting ? (
-							<Spinner className='h-3 w-3 mr-1' />
-						) : (
-							<Trash2 className='h-3 w-3 mr-1' />
-						)}
-						{confirmReset
-							? 'Confirm reset — all data will be deleted'
-							: 'Reset database'}
+						<Trash2 className='h-3 w-3 mr-1' />
+						Reset database
 					</Button>
-					{confirmReset && !resetting && (
-						<Button
-							variant='ghost'
-							size='sm'
-							className='h-7 text-xs w-full mt-1'
-							onClick={function () {
-								setConfirmReset(false)
+				) : (
+					<div className='space-y-2 rounded-md border border-destructive/40 bg-destructive/5 p-2.5'>
+						<div className='text-xs font-medium text-destructive'>
+							Type <code className='font-mono font-semibold'>RESET</code> to wipe the
+							active storage database.
+						</div>
+						<Input
+							className='h-7 font-mono text-xs'
+							placeholder='RESET'
+							value={resetPhrase}
+							onChange={function (e) {
+								setResetPhrase(e.target.value)
 							}}
-						>
-							Cancel
-						</Button>
-					)}
-				</div>
+							autoFocus
+						/>
+						<div className='flex gap-2'>
+							<Button
+								variant='destructive'
+								size='sm'
+								className='h-7 text-xs flex-1'
+								disabled={resetting || resetPhrase.trim() !== 'RESET'}
+								onClick={handleReset}
+							>
+								{resetting ? (
+									<Spinner className='h-3 w-3 mr-1' />
+								) : (
+									<Trash2 className='h-3 w-3 mr-1' />
+								)}
+								Confirm reset
+							</Button>
+							<Button
+								variant='ghost'
+								size='sm'
+								className='h-7 text-xs'
+								disabled={resetting}
+								onClick={function () {
+									setConfirmReset(false)
+									setResetPhrase('')
+								}}
+							>
+								Cancel
+							</Button>
+						</div>
+					</div>
+				)}
 			</div>
-		</SidebarSection>
+		</div>
 	)
 }

@@ -22,7 +22,8 @@ export type ShortcutConflictEventDetail = {
 
 type ShortcutStore = {
 	overrides: UserShortcuts
-	setShortcut: (name: ShortcutName, combo: string | string[]) => void
+	setShortcut: (name: ShortcutName, combo: string | string[]) => boolean
+	setOverrides: (overrides: UserShortcuts) => void
 	resetShortcut: (name: ShortcutName) => void
 	resetAll: () => void
 }
@@ -56,6 +57,7 @@ export const useShortcutStore = create<ShortcutStore>()(
 			return {
 				overrides: {},
 				setShortcut: function (name, combo) {
+					let accepted = true
 					set(function (state) {
 						const conflict = findShortcutConflict(
 							name,
@@ -64,6 +66,7 @@ export const useShortcutStore = create<ShortcutStore>()(
 						)
 
 						if (conflict) {
+							accepted = false
 							dispatchShortcutConflict({
 								name,
 								requestedCombo: combo,
@@ -79,6 +82,21 @@ export const useShortcutStore = create<ShortcutStore>()(
 							overrides: { ...state.overrides, [name]: combo }
 						}
 					})
+					return accepted
+				},
+				setOverrides: function (overrides) {
+					const clean: UserShortcuts = {}
+					for (const [key, value] of Object.entries(overrides)) {
+						if (!(key in APP_SHORTCUTS)) continue
+						if (
+							typeof value === 'string' ||
+							(Array.isArray(value) &&
+								value.every((item) => typeof item === 'string'))
+						) {
+							clean[key as ShortcutName] = value
+						}
+					}
+					set({ overrides: clean })
 				},
 				resetShortcut: function (name) {
 					set(function (state) {
