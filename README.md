@@ -13,7 +13,7 @@
   SQLite, libSQL/Turso, Cloudflare D1, DuckDB, Redis, Valkey, and CSV/JSON/Parquet files.<br />
   Rust and Tauri, so the installer is tens of megabytes, not hundreds.<br />
   Free and open source: no paid edition, no subscription, no feature gate.<br />
-  <a href="https://doradb.app/downloads"><strong>doradb.app/downloads</strong></a> · <a href="https://doradb.app/docs">docs</a>
+  <a href="https://doradb.app/downloads"><strong>doradb.app/downloads</strong></a> · <a href="https://doradb.app/app"><strong>try it in your browser</strong></a> · <a href="https://doradb.app/docs">docs</a>
 </p>
 
 <p align="center">
@@ -119,6 +119,24 @@ TiDB Cloud · Yugabyte
 Or skip the server entirely: spin up a local PostgreSQL, MySQL, MariaDB,
 CockroachDB, Redis, or Valkey container from inside the app, seed it, and open it in the data
 viewer without touching a terminal.
+
+## Use your connections from Claude Code and Cursor
+
+Dora ships a local MCP server in the same binary. Coding agents start it over
+stdio and only reach the connections you grant, with a per-connection
+permission of read, propose, or read and write. Destructive statements always
+become a proposal that you approve in Dora. There is no network listener.
+
+Turn on **Settings > Agent access**, grant a connection, then:
+
+```bash
+claude mcp add dora -- dora --mcp-stdio
+```
+
+For Cursor, add `{"mcpServers": {"dora": {"command": "dora", "args": ["--mcp-stdio"]}}}`.
+AppImage, Flatpak, Snap, macOS, and Windows use a different command, which the
+Agent access screen shows for your install. Details are in
+[agent-access.mdx](docs/guides/agent-access.mdx).
 
 ## Install
 
