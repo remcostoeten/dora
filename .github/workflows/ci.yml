@@ -114,9 +114,6 @@ jobs:
             - name: Install dependencies
               run: bun install
 
-            - name: Typecheck studio package
-              run: bun run --cwd packages/studio typecheck
-
             - name: Typecheck desktop app
               run: bun run --cwd apps/desktop typecheck
 

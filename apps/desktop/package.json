@@ -9,7 +9,7 @@
 		"build:dev": "vite build --mode development",
 		"build:sidecar": "bun scripts/build-duckdb-helper.ts",
 		"lint": "bun run --cwd ../.. lint",
-		"typecheck": "tsc --noEmit -p tsconfig.app.json",
+		"typecheck": "node_modules/typescript-native/bin/tsc --noEmit -p tsconfig.app.json --incremental --tsBuildInfoFile node_modules/.cache/typecheck.tsbuildinfo",
 		"preview": "vite preview",
 		"tauri": "tauri",
 		"pretauri": "bun ../../tools/print-flathub-reminder.ts",
@@ -90,6 +90,7 @@
 		"rollup-plugin-visualizer": "^6.0.5",
 		"tailwindcss": "^4.1.18",
 		"typescript": "^5.8.3",
+		"typescript-native": "npm:typescript@^7.0.2",
 		"vite": "^8.0.10",
 		"vitest": "^4.0.17"
 	}

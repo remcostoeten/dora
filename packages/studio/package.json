@@ -11,7 +11,7 @@
 		"./*": "./src/*"
 	},
 	"scripts": {
-		"typecheck": "tsc --noEmit",
+		"typecheck": "node_modules/typescript-native/bin/tsc --noEmit --incremental --tsBuildInfoFile node_modules/.cache/typecheck.tsbuildinfo",
 		"test": "vitest run -c ../../vitest.config.ts",
 		"smoke": "node smoke/boot-smoke.mjs"
 	},
@@ -77,6 +77,7 @@
 		"react-dom": "18.3.1",
 		"tailwindcss": "^4.1.18",
 		"typescript": "^5.8.3",
+		"typescript-native": "npm:typescript@^7.0.2",
 		"vitest": "^4.0.17"
 	},
 	"peerDependencies": {
