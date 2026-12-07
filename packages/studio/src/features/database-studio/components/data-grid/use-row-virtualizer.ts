@@ -1,20 +1,19 @@
 import { useVirtualizer } from '@tanstack/react-virtual'
-import { RefObject } from 'react'
 
 export const ROW_HEIGHT = 34
 const OVERSCAN = 12
 
 type Options = {
-	scrollContainerRef: RefObject<HTMLElement | null>
+	scrollElement: HTMLElement | null
 	rowCount: number
 	enabled: boolean
 }
 
-export function useRowVirtualizer({ scrollContainerRef, rowCount, enabled }: Options) {
+export function useRowVirtualizer({ scrollElement, rowCount, enabled }: Options) {
 	const virtualizer = useVirtualizer({
 		count: enabled ? rowCount : 0,
 		getScrollElement: function () {
-			return scrollContainerRef.current
+			return scrollElement
 		},
 		estimateSize: function () {
 			return ROW_HEIGHT

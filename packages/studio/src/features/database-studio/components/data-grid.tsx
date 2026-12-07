@@ -207,7 +207,12 @@ export const DataGrid = memo(function DataGrid({
 	const { focusedCell, setFocusedCell } = useFocusedCell(initialFocusedCell, onFocusedCellChange)
 
 	const gridRef = useRef<HTMLTableElement>(null)
-	const scrollContainerRef = useRef<HTMLDivElement>(null)
+	const scrollContainerRef = useRef<HTMLDivElement | null>(null)
+	const [scrollElement, setScrollElement] = useState<HTMLDivElement | null>(null)
+	const attachScrollContainer = useCallback((node: HTMLDivElement | null) => {
+		scrollContainerRef.current = node
+		setScrollElement(node)
+	}, [])
 	const scrollStateKey = `${workspaceStateKey}:scroll-position`
 
 	const pendingScrollRef = useRef<{ key: string; top: number; left: number } | null>(null)
@@ -582,7 +587,7 @@ export const DataGrid = memo(function DataGrid({
 				{liveText}
 			</div>
 			<div
-				ref={scrollContainerRef}
+				ref={attachScrollContainer}
 				className={cn(
 					'h-full min-h-0 w-full overflow-auto',
 					isRightDragging && 'cursor-grabbing select-none'
@@ -674,7 +679,7 @@ export const DataGrid = memo(function DataGrid({
 						/>
 						<VirtualizedGridBody
 							handleRef={bodyHandleRef}
-							scrollContainerRef={scrollContainerRef}
+							scrollElement={scrollElement}
 							virtualized={rows.length > VIRTUALIZE_THRESHOLD}
 							gridId={gridId}
 							columns={columns}

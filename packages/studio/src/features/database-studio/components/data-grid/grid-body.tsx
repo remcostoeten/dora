@@ -443,19 +443,19 @@ type VirtualizedGridBodyProps = Omit<
 	GridBodyProps,
 	'virtualRows' | 'totalVirtualSize' | 'measureRow'
 > & {
-	scrollContainerRef: React.RefObject<HTMLElement | null>
+	scrollElement: HTMLElement | null
 	virtualized: boolean
 	handleRef: React.Ref<GridBodyHandle>
 }
 
 export const VirtualizedGridBody = memo(function VirtualizedGridBody({
-	scrollContainerRef,
+	scrollElement,
 	virtualized,
 	handleRef,
 	...bodyProps
 }: VirtualizedGridBodyProps) {
 	const { virtualizer, measureElement, virtualRows, totalSize } = useRowVirtualizer({
-		scrollContainerRef,
+		scrollElement,
 		rowCount: bodyProps.rows.length,
 		enabled: virtualized
 	})
