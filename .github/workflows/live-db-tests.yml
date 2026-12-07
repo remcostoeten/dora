@@ -38,6 +38,9 @@ jobs:
             - name: Start database containers
               run: docker compose -f docker-compose.databases.yml up -d --wait postgres mysql mariadb cockroach libsql redis valkey redis-tls redis-cluster
 
+            - name: Turn off Valkey snapshots so SCAN keeps paging during the tests
+              run: docker exec dora-valkey valkey-cli CONFIG SET save ""
+
             - name: Run live adapter tests
               working-directory: apps/desktop/src-tauri
               env:
