@@ -18,7 +18,8 @@
 		"noFallthroughCasesInSwitch": false,
 		"strictNullChecks": true,
 		"allowJs": true,
-		"baseUrl": ".",
+		"noUncheckedSideEffectImports": false,
+		"types": ["node"],
 		"paths": {
 			"@studio/*": ["./src/*"]
 		}

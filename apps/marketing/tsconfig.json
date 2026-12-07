@@ -19,7 +19,8 @@
                 "name": "next"
             }
         ],
-        "baseUrl": ".",
+        "noUncheckedSideEffectImports": false,
+        "types": ["node", "bun"],
         "paths": {
             "@/*": ["./src/*"],
             "@studio/*": ["../../packages/studio/src/*"],

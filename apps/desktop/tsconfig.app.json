@@ -22,7 +22,7 @@
 		"noImplicitAny": false,
 		"noFallthroughCasesInSwitch": false,
 
-		"baseUrl": ".",
+		"types": ["node"],
 		"paths": {
 			"@/*": ["./src/*"],
 			"@studio/*": ["../../packages/studio/src/*"]
