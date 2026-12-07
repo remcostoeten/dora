@@ -11,9 +11,34 @@ export type ChangelogEntry = {
 	details?: string[]
 }
 
-export const CURRENT_VERSION = "0.46.1"
+export const CURRENT_VERSION = "0.47.0"
 
 export const CHANGELOG: ChangelogEntry[] = [
+	{
+		version: "0.47.0",
+		date: "2026-12-07",
+		commit: "v0.47.0",
+		title: "Feat(ai): add custom OpenAI-compatible provider (#305) (#305)",
+		description: "Feat(ai): add custom OpenAI-compatible provider (#305) (#305). Feat(studio): theme switcher in the bottom bar (#307) (#307).",
+		type: "feature",
+		details: [
+			"feat(ai): add custom OpenAI-compatible provider (#305) (#305)",
+			"feat(provider): add Microsoft SQL Server support (#306) (#306)",
+			"feat(studio): theme switcher in the bottom bar (#307) (#307)",
+			"feat(studio): configurable window control position (#309) (#309)",
+			"feat(settings): one section at a time with new groups and section reset (#311) (#311)",
+			"feat(settings): Settings v2 redesign, workspace/grid/editor controls & maintenance tools (#312) (#312)",
+			"fix(ai): prefer live model lists and report unknown pricing (#308) (#308)",
+			"fix(studio): render grid pages over 100 rows after virtualizer move",
+			"refactor(ai): send a real messages array to providers (#310) (#310)",
+			"perf: optimize DataGrid scroll, SQL console typing, result windowing, cell caches, and SQLite query dispatch",
+			"docs(readme): add browser app link and agent access MCP section (#313) (#313)",
+			"Streamline CI and release workflows (#303) (#303)",
+			"chore(aur): update dora to 0.46.1",
+			"chore(scripts): add desktop:run and desktop:build:run for Wayland GPU launch",
+			"chore(scripts): use --no-bundle in desktop:build:run via desktop:build:bin",
+		]
+	},
 	{
 		version: "0.46.1",
 		date: "2026-12-03",

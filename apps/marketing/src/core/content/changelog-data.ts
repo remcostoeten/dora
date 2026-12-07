@@ -13,9 +13,66 @@ export type ChangelogRelease = {
 	groups: ChangelogReleaseGroup[]
 }
 
-export const CURRENT_VERSION = "0.46.1"
+export const CURRENT_VERSION = "0.47.0"
 
 export const CHANGELOG_RELEASES: ChangelogRelease[] = [
+	{
+		version: "0.47.0",
+		date: "2026-12-07",
+		tagUrl: "https://github.com/remcostoeten/dora/releases/tag/v0.47.0",
+		groups: [
+			{
+				name: "Bug Fixes",
+				items: [
+				"fix(ai): prefer live model lists and report unknown pricing (#308) (#308)",
+				"fix(studio): render grid pages over 100 rows after virtualizer move",
+				]
+			},
+			{
+				name: "Chores",
+				items: [
+				"chore(aur): update dora to 0.46.1",
+				"chore(scripts): add desktop:run and desktop:build:run for Wayland GPU launch",
+				"chore(scripts): use --no-bundle in desktop:build:run via desktop:build:bin",
+				]
+			},
+			{
+				name: "Documentation",
+				items: [
+				"docs(readme): add browser app link and agent access MCP section (#313) (#313)",
+				]
+			},
+			{
+				name: "Features",
+				items: [
+				"feat(ai): add custom OpenAI-compatible provider (#305) (#305)",
+				"feat(provider): add Microsoft SQL Server support (#306) (#306)",
+				"feat(studio): theme switcher in the bottom bar (#307) (#307)",
+				"feat(studio): configurable window control position (#309) (#309)",
+				"feat(settings): one section at a time with new groups and section reset (#311) (#311)",
+				"feat(settings): Settings v2 redesign, workspace/grid/editor controls & maintenance tools (#312) (#312)",
+				]
+			},
+			{
+				name: "Other",
+				items: [
+				"Streamline CI and release workflows (#303) (#303)",
+				]
+			},
+			{
+				name: "Performance",
+				items: [
+				"perf: optimize DataGrid scroll, SQL console typing, result windowing, cell caches, and SQLite query dispatch",
+				]
+			},
+			{
+				name: "Refactoring",
+				items: [
+				"refactor(ai): send a real messages array to providers (#310) (#310)",
+				]
+			}
+		]
+	},
 	{
 		version: "0.46.1",
 		date: "2026-12-03",

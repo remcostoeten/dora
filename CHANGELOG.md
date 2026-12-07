@@ -318,6 +318,65 @@ All notable changes to this project will be documented in this file.
 
 - perf(schema-map): cut canvas repaints and drop the duplicate table sidebar
 
+
+## [v0.47.0] - 2026-12-07
+
+### Bug Fixes
+
+- fix(ai): prefer live model lists and report unknown pricing (#308) (#308)
+
+- fix(studio): render grid pages over 100 rows after virtualizer move
+
+
+
+### Chores
+
+- chore(aur): update dora to 0.46.1
+
+- chore(scripts): add desktop:run and desktop:build:run for Wayland GPU launch
+
+- chore(scripts): use --no-bundle in desktop:build:run via desktop:build:bin
+
+
+
+### Documentation
+
+- docs(readme): add browser app link and agent access MCP section (#313) (#313)
+
+
+
+### Features
+
+- feat(ai): add custom OpenAI-compatible provider (#305) (#305)
+
+- feat(provider): add Microsoft SQL Server support (#306) (#306)
+
+- feat(studio): theme switcher in the bottom bar (#307) (#307)
+
+- feat(studio): configurable window control position (#309) (#309)
+
+- feat(settings): one section at a time with new groups and section reset (#311) (#311)
+
+- feat(settings): Settings v2 redesign, workspace/grid/editor controls & maintenance tools (#312) (#312)
+
+
+
+### Other
+
+- Streamline CI and release workflows (#303) (#303)
+
+
+
+### Performance
+
+- perf: optimize DataGrid scroll, SQL console typing, result windowing, cell caches, and SQLite query dispatch
+
+
+
+### Refactoring
+
+- refactor(ai): send a real messages array to providers (#310) (#310)
+
 ## [Unreleased]
 
 ## [v0.41.0] - 2026-08-27
