@@ -1,6 +1,7 @@
 import { Container } from 'lucide-react'
 import { Fragment, useRef } from 'react'
-import type { KeyboardEvent, ReactNode } from 'react'
+import type { KeyboardEvent, MouseEvent, ReactNode } from 'react'
+import { ContextMenu, ContextMenuTrigger } from '@studio/shared/ui/context-menu'
 import { EmptyState } from '@studio/shared/ui/empty-state'
 import { IconStack, SearchIllustration } from '@studio/shared/ui/empty-state-illustrations'
 import type { ContainerActionType, DockerContainer } from '../types'
@@ -24,7 +25,10 @@ export type PendingContainer = {
 type Props = {
 	containers: DockerContainer[]
 	selectedContainerId: string | null
-	onSelectContainer: (id: string) => void
+	selectedIds: ReadonlySet<string>
+	onSelectContainer: (id: string, mode: 'replace' | 'toggle') => void
+	onContextMenuContainer: (id: string) => void
+	contextMenu: ReactNode
 	pendingAction?: { containerId: string; action: ContainerActionType } | null
 	isLoading?: boolean
 	searchQuery?: string
@@ -58,7 +62,10 @@ function highlight(text: string, query: string): ReactNode {
 export function ContainerList({
 	containers,
 	selectedContainerId,
+	selectedIds,
 	onSelectContainer,
+	onContextMenuContainer,
+	contextMenu,
 	pendingAction = null,
 	isLoading = false,
 	searchQuery = '',
@@ -84,10 +91,23 @@ export function ContainerList({
 		const next = containers[nextIndex]
 		if (!next) return
 
-		onSelectContainer(next.id)
+		onSelectContainer(next.id, 'replace')
 		listRef.current
 			?.querySelector<HTMLElement>(`[data-container-id="${CSS.escape(next.id)}"]`)
 			?.focus()
+	}
+
+	function handleContextMenu(event: MouseEvent<HTMLDivElement>) {
+		const row =
+			event.target instanceof Element
+				? event.target.closest<HTMLElement>('[data-container-id]')
+				: null
+		const id = row?.dataset.containerId
+		if (!id) {
+			event.preventDefault()
+			return
+		}
+		onContextMenuContainer(id)
 	}
 
 	if (isLoading) {
@@ -182,86 +202,114 @@ export function ContainerList({
 	)
 
 	return (
-		<div
-			ref={listRef}
-			role='listbox'
-			aria-label='Docker containers'
-			className='dk-list'
-			onKeyDown={handleKeyDown}
-		>
-			{pendingContainer && (
-				<div className='dk-row' role='option' aria-selected='false' aria-busy='true'>
-					<StatusDot tone='busy' label='Creating' />
-					<span className='dk-r-main'>
-						<span className='dk-r-name dk-mono'>{pendingContainer.name}</span>
-						<span className='dk-r-img dk-mono'>
-							{formatImage({
-								image: pendingContainer.image,
-								imageTag: pendingContainer.imageTag
-							})}
-						</span>
-					</span>
-					<span className='dk-r-port dk-mono'>:{pendingContainer.hostPort}</span>
-					<span className='dk-r-age dk-mono'>new</span>
-				</div>
-			)}
-			{containers.map((container, index) => {
-				const group = getStatusGroup(container)
-				const showGroup =
-					groupByStatus &&
-					(index === 0 || getStatusGroup(containers[index - 1]) !== group)
-				const action =
-					pendingAction?.containerId === container.id ? pendingAction.action : null
-				const status = getContainerStatus(container.state, container.health, action)
-				const isSelected = container.id === selectedContainerId
-				const isDim = container.state !== 'running' && !action
-				const port = container.ports.length > 0 ? getPrimaryDatabasePort(container) : null
-				const image = formatImage(container)
-
-				return (
-					<Fragment key={container.id}>
-						{showGroup && (
-							<div className='dk-grp' role='presentation'>
-								{GROUP_LABELS[group]}
-								<span className='dk-grp-n dk-mono'>{groupCounts[group]}</span>
-							</div>
-						)}
-						<button
-							type='button'
-							role='option'
+		<ContextMenu>
+			<ContextMenuTrigger asChild>
+				<div
+					ref={listRef}
+					role='listbox'
+					aria-label='Docker containers'
+					aria-multiselectable='true'
+					className='dk-list'
+					onKeyDown={handleKeyDown}
+					onContextMenu={handleContextMenu}
+				>
+					{pendingContainer && (
+						<div
 							className='dk-row'
-							data-container-card='true'
-							data-container-id={container.id}
-							data-dim={isDim}
-							aria-selected={isSelected}
-							tabIndex={isSelected || (!selectedContainerId && index === 0) ? 0 : -1}
-							title={`${container.name} · ${status.label}`}
-							onClick={() => onSelectContainer(container.id)}
+							role='option'
+							aria-selected='false'
+							aria-busy='true'
 						>
-							<StatusDot tone={status.tone} label={status.label} />
+							<StatusDot tone='busy' label='Creating' />
 							<span className='dk-r-main'>
-								<span className='dk-r-name dk-mono'>
-									{highlight(container.name, searchQuery)}
-								</span>
+								<span className='dk-r-name dk-mono'>{pendingContainer.name}</span>
 								<span className='dk-r-img dk-mono'>
-									{highlight(image, searchQuery)}
+									{formatImage({
+										image: pendingContainer.image,
+										imageTag: pendingContainer.imageTag
+									})}
 								</span>
-								{container.origin === 'external' && (
-									<span className='dk-ext' title='Not created by Dora'>
-										ext
-									</span>
+							</span>
+							<span className='dk-r-port dk-mono'>:{pendingContainer.hostPort}</span>
+							<span className='dk-r-age dk-mono'>new</span>
+						</div>
+					)}
+					{containers.map((container, index) => {
+						const group = getStatusGroup(container)
+						const showGroup =
+							groupByStatus &&
+							(index === 0 || getStatusGroup(containers[index - 1]) !== group)
+						const action =
+							pendingAction?.containerId === container.id
+								? pendingAction.action
+								: null
+						const status = getContainerStatus(container.state, container.health, action)
+						const isSelected =
+							container.id === selectedContainerId || selectedIds.has(container.id)
+						const isDim = container.state !== 'running' && !action
+						const port =
+							container.ports.length > 0 ? getPrimaryDatabasePort(container) : null
+						const image = formatImage(container)
+
+						return (
+							<Fragment key={container.id}>
+								{showGroup && (
+									<div className='dk-grp' role='presentation'>
+										{GROUP_LABELS[group]}
+										<span className='dk-grp-n dk-mono'>
+											{groupCounts[group]}
+										</span>
+									</div>
 								)}
-							</span>
-							<span className='dk-r-port dk-mono'>
-								{port === null ? '—' : highlight(`:${port}`, searchQuery)}
-							</span>
-							<span className='dk-r-age dk-mono' title='Age since created'>
-								{formatShortAge(container.createdAt)}
-							</span>
-						</button>
-					</Fragment>
-				)
-			})}
-		</div>
+								<button
+									type='button'
+									role='option'
+									className='dk-row'
+									data-container-card='true'
+									data-container-id={container.id}
+									data-dim={isDim}
+									aria-selected={isSelected}
+									tabIndex={
+										container.id === selectedContainerId ||
+										(!selectedContainerId && index === 0)
+											? 0
+											: -1
+									}
+									title={`${container.name} · ${status.label}`}
+									onClick={(event) =>
+										onSelectContainer(
+											container.id,
+											event.ctrlKey || event.metaKey ? 'toggle' : 'replace'
+										)
+									}
+								>
+									<StatusDot tone={status.tone} label={status.label} />
+									<span className='dk-r-main'>
+										<span className='dk-r-name dk-mono'>
+											{highlight(container.name, searchQuery)}
+										</span>
+										<span className='dk-r-img dk-mono'>
+											{highlight(image, searchQuery)}
+										</span>
+										{container.origin === 'external' && (
+											<span className='dk-ext' title='Not created by Dora'>
+												ext
+											</span>
+										)}
+									</span>
+									<span className='dk-r-port dk-mono'>
+										{port === null ? '—' : highlight(`:${port}`, searchQuery)}
+									</span>
+									<span className='dk-r-age dk-mono' title='Age since created'>
+										{formatShortAge(container.createdAt)}
+									</span>
+								</button>
+							</Fragment>
+						)
+					})}
+				</div>
+			</ContextMenuTrigger>
+			{contextMenu}
+		</ContextMenu>
 	)
 }

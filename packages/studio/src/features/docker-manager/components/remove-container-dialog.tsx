@@ -15,7 +15,7 @@ import { Label } from '@studio/shared/ui/label'
 import { RemoveContainerOptions } from '../types'
 
 type Props = {
-	containerName: string
+	containerNames: string[]
 	open: boolean
 	onOpenChange: (open: boolean) => void
 	onConfirm: (options: RemoveContainerOptions) => void
@@ -23,13 +23,15 @@ type Props = {
 }
 
 export function RemoveContainerDialog({
-	containerName,
+	containerNames,
 	open,
 	onOpenChange,
 	onConfirm,
 	isRemoving
 }: Props) {
 	const [removeVolumes, setRemoveVolumes] = useState(false)
+	const count = containerNames.length
+	const isBulk = count > 1
 
 	function handleConfirm() {
 		onConfirm({
@@ -44,13 +46,29 @@ export function RemoveContainerDialog({
 				<DialogHeader>
 					<DialogTitle className='flex items-center gap-2 text-destructive'>
 						<AlertTriangle className='h-5 w-5' />
-						Remove Container
+						{isBulk ? `Remove ${count} containers` : 'Remove Container'}
 					</DialogTitle>
 					<DialogDescription>
-						Are you sure you want to remove <strong>{containerName}</strong>?
+						{isBulk ? (
+							<>Are you sure you want to remove these containers?</>
+						) : (
+							<>
+								Are you sure you want to remove <strong>{containerNames[0]}</strong>
+								?
+							</>
+						)}
 						<br />
 						This action cannot be undone.
 					</DialogDescription>
+					{isBulk ? (
+						<ul className='max-h-40 overflow-y-auto rounded-md border border-border px-3 py-2 font-mono text-xs'>
+							{containerNames.map((name) => (
+								<li key={name} className='truncate py-0.5'>
+									{name}
+								</li>
+							))}
+						</ul>
+					) : null}
 				</DialogHeader>
 
 				<div className='py-4'>
@@ -65,10 +83,12 @@ export function RemoveContainerDialog({
 								htmlFor='remove-volumes'
 								className='text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70'
 							>
-								Also remove associated data volume
+								{isBulk
+									? 'Also remove associated data volumes'
+									: 'Also remove associated data volume'}
 							</Label>
 							<p className='text-xs text-muted-foreground'>
-								e.g. {containerName}_data
+								e.g. {containerNames[0]}_data
 							</p>
 						</div>
 					</div>
@@ -88,6 +108,8 @@ export function RemoveContainerDialog({
 								<Spinner className='mr-2 h-4 w-4' />
 								Removing...
 							</>
+						) : isBulk ? (
+							`Remove ${count} containers`
 						) : (
 							'Remove Container'
 						)}

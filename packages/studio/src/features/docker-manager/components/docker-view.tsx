@@ -60,6 +60,7 @@ import {
 import { getPrimaryDatabasePort } from '../utilities/container-connection'
 import { getStatusGroup } from '../utilities/container-status'
 import type { StatusGroup } from '../utilities/container-status'
+import { ContainerContextMenu } from './container-context-menu'
 import { ContainerDetailsPanel } from './container-details-panel'
 import { ContainerList } from './container-list'
 import type { PendingContainer } from './container-list'
@@ -183,10 +184,13 @@ function compareContainers(a: DockerContainer, b: DockerContainer, sortBy: SortF
 	return (a.name || '').localeCompare(b.name || '')
 }
 
+const EMPTY_SELECTION: ReadonlySet<string> = new Set()
+
 export function DockerView({ onOpenInDataViewer, windowControls }: Props) {
 	const [searchQuery, setSearchQuery] = useState('')
 	const [showExternal, setShowExternal] = useState(true)
 	const [selectedContainerId, setSelectedContainerId] = useState<string | null>(null)
+	const [selectedIds, setSelectedIds] = useState<ReadonlySet<string>>(EMPTY_SELECTION)
 	const [isCreatePanelOpen, setIsCreatePanelOpen] = useState(false)
 	const [createPreset, setCreatePreset] = useState<CreatePreset>({ provider: 'postgres' })
 	const [pendingContainer, setPendingContainer] = useState<PendingContainer | null>(null)
@@ -195,10 +199,8 @@ export function DockerView({ onOpenInDataViewer, windowControls }: Props) {
 	const [sortDirection, setSortDirection] = useState<SortDirection>('asc')
 	const [outputTab, setOutputTab] = useState<OutputTab>('logs')
 	const [showRemoveDialog, setShowRemoveDialog] = useState(false)
-	const [containerToRemove, setContainerToRemove] = useState<{
-		id: string
-		name: string
-	} | null>(null)
+	const [containersToRemove, setContainersToRemove] = useState<{ id: string; name: string }[]>([])
+	const [isRemoving, setIsRemoving] = useState(false)
 
 	const searchInputRef = useRef<HTMLInputElement>(null)
 	const isViewActive = useActiveNavId() === 'docker'
@@ -297,6 +299,11 @@ export function DockerView({ onOpenInDataViewer, windowControls }: Props) {
 		[selectedContainerId, filteredContainers]
 	)
 
+	const selectionTargets = useMemo(() => {
+		if (selectedIds.size === 0) return selectedContainer ? [selectedContainer] : []
+		return filteredContainers.filter((container) => selectedIds.has(container.id))
+	}, [selectedIds, selectedContainer, filteredContainers])
+
 	useEffect(
 		function selectFirstVisibleContainer() {
 			if (selectedContainer || filteredContainers.length === 0) return
@@ -318,6 +325,7 @@ export function DockerView({ onOpenInDataViewer, windowControls }: Props) {
 			setPendingContainer(null)
 			if (result.success && result.containerId) {
 				setSelectedContainerId(result.containerId)
+				setSelectedIds(EMPTY_SELECTION)
 				toast({
 					title: 'Container created',
 					description: `${config ? PROVIDER_LABELS[config.provider] : 'Database'} container is starting up…`,
@@ -361,13 +369,7 @@ export function DockerView({ onOpenInDataViewer, windowControls }: Props) {
 	const pendingAction =
 		containerActions.isPending && containerActions.variables ? containerActions.variables : null
 
-	const removeContainer = useRemoveContainer({
-		onSuccess: () => {
-			setShowRemoveDialog(false)
-			setContainerToRemove(null)
-			setSelectedContainerId(null)
-		}
-	})
+	const removeContainer = useRemoveContainer()
 
 	const activeFilterCount = (statusFilter !== 'all' ? 1 : 0) + (showExternal ? 0 : 1)
 
@@ -390,18 +392,87 @@ export function DockerView({ onOpenInDataViewer, windowControls }: Props) {
 		containerActions.mutate({ containerId, action })
 	}
 
-	function handleSelectContainer(id: string) {
-		setSelectedContainerId(id)
+	function handleSelectContainer(id: string, mode: 'replace' | 'toggle') {
+		if (mode === 'replace') {
+			setSelectedContainerId(id)
+			setSelectedIds(EMPTY_SELECTION)
+			return
+		}
+
+		const next = new Set(
+			selectedIds.size > 0 ? selectedIds : selectedContainerId ? [selectedContainerId] : []
+		)
+		if (next.has(id)) {
+			if (next.size === 1) return
+			next.delete(id)
+			if (id === selectedContainerId)
+				setSelectedContainerId(next.values().next().value ?? null)
+		} else {
+			next.add(id)
+			setSelectedContainerId(id)
+		}
+		setSelectedIds(next)
 	}
 
-	function handleRemoveContainer(container: DockerContainer) {
-		setContainerToRemove({ id: container.id, name: container.name })
+	function handleContextMenuContainer(id: string) {
+		const isTargeted = selectedIds.size > 0 ? selectedIds.has(id) : id === selectedContainerId
+		if (isTargeted) return
+		setSelectedContainerId(id)
+		setSelectedIds(EMPTY_SELECTION)
+	}
+
+	function handleBulkAction(action: ContainerActionType) {
+		for (const container of selectionTargets) {
+			containerActions.mutate({ containerId: container.id, action })
+		}
+	}
+
+	function openRemoveDialog(containers: DockerContainer[]) {
+		if (containers.length === 0) return
+		setContainersToRemove(containers.map(({ id, name }) => ({ id, name })))
 		setShowRemoveDialog(true)
 	}
 
-	function handleConfirmRemoveContainer(options: RemoveContainerOptions) {
-		if (!containerToRemove) return
-		removeContainer.mutate({ containerId: containerToRemove.id, options })
+	function handleRemoveContainer(container: DockerContainer) {
+		openRemoveDialog([container])
+	}
+
+	async function handleConfirmRemoveContainer(options: RemoveContainerOptions) {
+		if (containersToRemove.length === 0) return
+		setIsRemoving(true)
+		const results = await Promise.allSettled(
+			containersToRemove.map((container) =>
+				removeContainer.mutateAsync({ containerId: container.id, options })
+			)
+		)
+		setIsRemoving(false)
+
+		const failures = results.flatMap((result, index) => {
+			if (result.status === 'fulfilled' && result.value.success) return []
+			const reason =
+				result.status === 'rejected'
+					? result.reason instanceof Error
+						? result.reason.message
+						: String(result.reason)
+					: (result.value.error ?? 'Unknown error occurred')
+			return [`${containersToRemove[index].name}: ${reason}`]
+		})
+
+		setShowRemoveDialog(false)
+		setContainersToRemove([])
+		setSelectedContainerId(null)
+		setSelectedIds(EMPTY_SELECTION)
+
+		if (failures.length > 0) {
+			toast({
+				title:
+					failures.length === 1
+						? 'Failed to remove container'
+						: `Failed to remove ${failures.length} containers`,
+				description: failures.join('; '),
+				variant: 'destructive'
+			})
+		}
 	}
 
 	function handleClearSearch() {
@@ -417,6 +488,7 @@ export function DockerView({ onOpenInDataViewer, windowControls }: Props) {
 	async function handleRetryDockerConnection() {
 		setSearchQuery('')
 		setSelectedContainerId(null)
+		setSelectedIds(EMPTY_SELECTION)
 		setOutputTab('logs')
 
 		queryClient.removeQueries({
@@ -443,6 +515,7 @@ export function DockerView({ onOpenInDataViewer, windowControls }: Props) {
 				}
 
 				setSelectedContainerId(detail.containerId)
+				setSelectedIds(EMPTY_SELECTION)
 
 				if (detail.type === 'select-container') return
 
@@ -755,7 +828,16 @@ export function DockerView({ onOpenInDataViewer, windowControls }: Props) {
 					<ContainerList
 						containers={filteredContainers}
 						selectedContainerId={selectedContainer?.id ?? null}
+						selectedIds={selectedIds}
 						onSelectContainer={handleSelectContainer}
+						onContextMenuContainer={handleContextMenuContainer}
+						contextMenu={
+							<ContainerContextMenu
+								targets={selectionTargets}
+								onAction={handleBulkAction}
+								onRemove={() => openRemoveDialog(selectionTargets)}
+							/>
+						}
 						pendingAction={pendingAction}
 						isLoading={isLoadingContainers}
 						searchQuery={searchQuery}
@@ -828,14 +910,15 @@ export function DockerView({ onOpenInDataViewer, windowControls }: Props) {
 			</AnimatePresence>
 
 			<RemoveContainerDialog
-				containerName={containerToRemove?.name ?? ''}
+				containerNames={containersToRemove.map((container) => container.name)}
 				open={showRemoveDialog}
 				onOpenChange={(open) => {
+					if (isRemoving) return
 					setShowRemoveDialog(open)
-					if (!open) setContainerToRemove(null)
+					if (!open) setContainersToRemove([])
 				}}
 				onConfirm={handleConfirmRemoveContainer}
-				isRemoving={removeContainer.isPending}
+				isRemoving={isRemoving}
 			/>
 		</div>
 	)
