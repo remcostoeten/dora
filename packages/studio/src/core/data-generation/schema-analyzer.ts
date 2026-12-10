@@ -1,15 +1,5 @@
 import { faker } from '@faker-js/faker'
 
-type ColumnType =
-	| 'string'
-	| 'number'
-	| 'integer'
-	| 'boolean'
-	| 'date'
-	| 'timestamp'
-	| 'uuid'
-	| 'json'
-
 export function guessFakerFunction(columnName: string, columnType: string): () => any {
 	const name = columnName.toLowerCase()
 	const type = columnType.toLowerCase()

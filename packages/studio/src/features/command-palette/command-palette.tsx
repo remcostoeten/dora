@@ -30,7 +30,6 @@ import {
 	useContainers,
 	useDockerAvailability
 } from '@studio/features/docker-manager/api/queries/use-containers'
-import type { DockerContainer } from '@studio/features/docker-manager/types'
 import { useQueryHistory } from '@studio/features/sql-console/stores/query-history-store'
 import type { SqlSnippet, TableInfo } from '@studio/features/sql-console/types'
 import { cn } from '@studio/shared/utils/cn'
@@ -133,7 +132,6 @@ function CommandPaletteState({
 	onNavigate,
 	connections,
 	activeConnectionId,
-	selectedTableId,
 	onSelectConnection,
 	onCreateConnection,
 	onEditConnection,

@@ -427,13 +427,13 @@ function parseDefault(
 	if (/^now\(\)$/.test(inner)) {
 		return { text: 'now()', autoIncrement: false }
 	}
-	if (/^uuid\(/.test(inner)) {
+	if (inner.startsWith('uuid(')) {
 		return { text: 'uuid()', autoIncrement: false }
 	}
-	if (/^cuid\(/.test(inner)) {
+	if (inner.startsWith('cuid(')) {
 		return { text: 'cuid()', autoIncrement: false }
 	}
-	if (/^dbgenerated\(/.test(inner)) {
+	if (inner.startsWith('dbgenerated(')) {
 		ctx.warnings.push(
 			`field ${modelName}.${fieldName} uses @default(dbgenerated(...)); default mapped to 'unknown'`
 		)

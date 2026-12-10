@@ -1,4 +1,4 @@
-import { Bell, Trash2, ArrowDownRight, ArrowUpRight, Pencil } from 'lucide-react'
+import { Bell, Trash2, ArrowDownRight, Pencil } from 'lucide-react'
 import { useRef, useEffect } from 'react'
 import { Button } from '@studio/shared/ui/button'
 import { Badge } from '@studio/shared/ui/badge'

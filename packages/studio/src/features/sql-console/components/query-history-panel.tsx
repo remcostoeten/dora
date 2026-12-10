@@ -153,7 +153,8 @@ export function QueryHistoryPanel({
 							aria-label={item.pinned ? 'Unpin query' : 'Pin query'}
 							onClick={function (e) {
 								e.stopPropagation()
-								item.pinned ? unpinItem(item.id) : pinItem(item.id)
+								if (item.pinned) unpinItem(item.id)
+								else pinItem(item.id)
 							}}
 						>
 							{item.pinned ? (

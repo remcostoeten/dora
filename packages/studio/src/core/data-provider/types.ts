@@ -7,7 +7,6 @@ import type {
 	ColumnDefinition
 } from '@studio/features/database-studio/types'
 import {
-	ConnectionInfo,
 	DatabaseSchema,
 	MutationResult,
 	QueryHistoryEntry,

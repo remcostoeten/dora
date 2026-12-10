@@ -341,7 +341,6 @@ export const FilterBar = memo(function FilterBar({
 	isVisible
 }: Props) {
 	const [newFilterColumn, setNewFilterColumn] = useState('')
-	const valueInputRef = useRef<HTMLInputElement>(null)
 
 	useEffect(() => {
 		if (columns.length > 0 && !newFilterColumn) {

@@ -370,7 +370,6 @@ const API_ENDPOINTS = [
 	'/api/v1/reports',
 	'/api/v1/webhooks'
 ]
-const STATUS_CODES = [200, 201, 204, 400, 401, 403, 404, 500, 502, 503]
 
 function generateApiLogs(): Record<string, unknown>[] {
 	const logs: Record<string, unknown>[] = []

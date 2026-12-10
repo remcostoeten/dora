@@ -18,7 +18,7 @@ import {
     Check,
     Copy
 } from 'lucide-react'
-import { CommitGraph, type CommitDetail } from './commit-graph'
+import { CommitGraph } from './commit-graph'
 import { GraphTooltip } from './graph-tooltip'
 import { CommitDetailsModal } from './commit-details-modal'
 import { AnimatedFrame } from '@/components/animated-frame'
@@ -292,7 +292,7 @@ function TabIndicator({ activeRect }: { activeRect: DOMRect | null }) {
     )
 }
 
-export interface GitHubStatsProps {
+export type GitHubStatsProps = {
     data: GitHubStatsData
     accentColor?: string
 }

@@ -247,7 +247,6 @@ export function DatabaseSidebar({
 type ViewProps = Omit<Props, 'selectedTableId'>
 
 const DatabaseSidebarView = memo(function DatabaseSidebarView({
-	activeNavId: controlledNavId,
 	onNavSelect,
 	onTableSelect,
 	autoSelectFirstTable,
@@ -268,8 +267,7 @@ const DatabaseSidebarView = memo(function DatabaseSidebarView({
 	const adapter = useAdapter()
 	const isTauri = useIsTauri()
 	const { width, isResizing, startResize, resetWidth, nudgeWidth } = useSidebarWidth()
-	const [internalNavId, setInternalNavId] = useState('database-studio')
-	const activeNavId = controlledNavId ?? internalNavId
+	const [, setInternalNavId] = useState('database-studio')
 
 	function handleNavSelect(id: string) {
 		if (onNavSelect) {
@@ -284,7 +282,7 @@ const DatabaseSidebarView = memo(function DatabaseSidebarView({
 	const [filters, setFilters] = useState<FilterState>(DEFAULT_FILTERS)
 	const [selectedTableIds, setSelectedTableIds] = useState<string[]>([])
 	const [isMultiSelectMode, setIsMultiSelectMode] = useState(false)
-	const [editingTableId, setEditingTableId] = useState<string | undefined>()
+	const [editingTableId] = useState<string | undefined>()
 
 	// Shares the ['schema', connectionId] query with DatabaseStudio — a private
 	// fetch here meant every connect ran connect + introspection twice.
@@ -868,28 +866,6 @@ const DatabaseSidebarView = memo(function DatabaseSidebarView({
 				title: 'Error exporting data',
 				description: error instanceof Error ? error.message : 'Unknown error',
 				variant: 'destructive'
-			})
-		}
-	}
-
-	async function handleCopySchema() {
-		if (!activeConnectionId) return
-
-		try {
-			const result = await adapter.getDatabaseDDL(activeConnectionId)
-			if (result.ok) {
-				navigator.clipboard.writeText(result.data)
-				toast({
-					title: 'Schema copied',
-					description: 'Database schema DDL copied to clipboard.'
-				})
-			} else {
-				throw new Error(getAdapterError(result))
-			}
-		} catch (error) {
-			console.error('Failed to copy schema:', error)
-			appToast.error('Failed to copy schema', {
-				description: error instanceof Error ? error.message : String(error)
 			})
 		}
 	}

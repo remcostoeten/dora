@@ -15,7 +15,7 @@ import {
 import type { CommitDataPoint } from './commit-graph'
 import { ACCENT_COLOR } from './constants'
 
-export interface CommitDetailsModalProps {
+export type CommitDetailsModalProps = {
     isOpen: boolean
     onClose: () => void
     data: CommitDataPoint | null

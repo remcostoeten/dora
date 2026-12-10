@@ -1,10 +1,5 @@
 import { useEffect } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import type {
-	SortDescriptor,
-	FilterDescriptor,
-	TableData
-} from '@studio/features/database-studio/types'
 import type { Connection } from '@studio/features/connections/types'
 import type { DatabaseInfo, JsonValue } from '@studio/lib/bindings'
 import { dataFileSourcesQueryKey } from '@studio/features/database-studio/hooks/use-data-file-sources'
@@ -287,7 +282,6 @@ export function useExecuteQuery() {
 
 export function useDataMutation() {
 	const adapter = useAdapter()
-	const queryClient = useQueryClient()
 
 	const updateCell = useMutation({
 		mutationFn: async (params: {

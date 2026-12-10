@@ -20,7 +20,6 @@ function getFlagValue(flag: string): string | undefined {
 
 function getApiKeyFromStorage(): Promise<string | undefined> {
 	return new Promise((resolve) => {
-		const dbPath = path.join(process.cwd(), 'apps/desktop/src-tauri/data/dora.db') // Assuming default location
 		// Try multiple potential paths for the DB if default fails
 		const paths = [
 			path.join(process.cwd(), 'apps/desktop/src-tauri/data/dora.db'),
@@ -110,7 +109,7 @@ function updatePackageVersion(newVersion: string): void {
 		pkg.version = newVersion
 		fs.writeFileSync(CONFIG.packageJsonPath, JSON.stringify(pkg, null, 2) + '\n')
 		logLevel('success', `Updated package.json to v${newVersion}`)
-	} catch (e) {
+	} catch {
 		log(`Error updating package.json: ${e}`, colors.red)
 	}
 }
@@ -118,7 +117,7 @@ function updatePackageVersion(newVersion: string): void {
 function getLatestTag(): string {
 	try {
 		return execSync('git describe --tags --abbrev=0').toString().trim()
-	} catch (e) {
+	} catch {
 		log('No tags found. collecting all commits.', colors.yellow)
 		return ''
 	}
@@ -129,7 +128,7 @@ function getCommits(sinceTag: string): string {
 	const format = '%h|%an|%ad|%s'
 	try {
 		return execSync(`git log "${range}" --pretty=format:"${format}" --date=short`).toString()
-	} catch (e) {
+	} catch {
 		log(`Error getting commits: ${e}`, colors.red)
 		return ''
 	}
@@ -139,7 +138,7 @@ function getCurrentVersion(): string {
 	try {
 		const pkg = JSON.parse(fs.readFileSync(CONFIG.packageJsonPath, 'utf-8'))
 		return pkg.version
-	} catch (e) {
+	} catch {
 		log(`Error reading package.json: ${e}`, colors.red)
 		return '0.0.0'
 	}
@@ -222,7 +221,7 @@ async function listGeminiModels() {
 				console.log(`- ${m.name.replace('models/', '')} (${m.displayName})`)
 			}
 		})
-	} catch (e) {
+	} catch {
 		console.error('Error listing models:', e)
 	}
 }
@@ -409,18 +408,17 @@ ${colors.bold}Examples:${colors.reset}
 		log(`Testing connections for: ${providers.join(', ')}`, colors.cyan)
 		for (const provider of providers) {
 			try {
-				let response = ''
 				if (provider === 'gemini') {
 					if (!CONFIG.apiKey) throw new Error('Missing API Key')
-					response = await generateWithGemini('')
+					await generateWithGemini('')
 				} else if (provider === 'groq') {
 					if (!CONFIG.groqApiKey) throw new Error('Missing API Key')
-					response = await generateWithGroq('')
+					await generateWithGroq('')
 				} else if (provider === 'ollama') {
-					response = await generateWithOllama('')
+					await generateWithOllama('')
 				}
 				logLevel('success', `${provider}: SUCCESS`)
-			} catch (error) {
+			} catch {
 				logLevel(
 					'error',
 					`${provider}: FAILED - ${error instanceof Error ? error.message : String(error)}`
@@ -495,7 +493,7 @@ ${colors.bold}Examples:${colors.reset}
 				}
 				success = true
 				break // Stop on success
-			} catch (error) {
+			} catch {
 				logLevel(
 					'warning',
 					`Failed with ${provider}: ${error instanceof Error ? error.message : String(error)}`
@@ -513,7 +511,7 @@ ${colors.bold}Examples:${colors.reset}
 		let data
 		try {
 			data = JSON.parse(textResult)
-		} catch (e) {
+		} catch {
 			logLevel('error', 'Failed to parse JSON response. Raw output:')
 			console.log(textResult)
 			return
@@ -556,7 +554,7 @@ ${colors.bold}Examples:${colors.reset}
 				try {
 					execSync('bun desktop:build', { stdio: 'inherit' })
 					log('Build completed successfully.', colors.green)
-				} catch (error) {
+				} catch {
 					log('Build failed.', colors.red)
 					process.exit(1)
 				}
@@ -564,7 +562,7 @@ ${colors.bold}Examples:${colors.reset}
 				log('Skipping build.', colors.yellow)
 			}
 		}
-	} catch (error) {
+	} catch {
 		console.error('Error generating content:', error)
 	}
 }

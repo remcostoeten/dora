@@ -56,7 +56,7 @@ function checkOllamaInstalled(): boolean {
 	try {
 		execSync('ollama --version', { stdio: 'ignore' })
 		return true
-	} catch (e) {
+	} catch {
 		return false
 	}
 }
@@ -77,7 +77,7 @@ async function installOllama(): Promise<boolean> {
 		execSync('curl -fsSL https://ollama.com/install.sh | sh', { stdio: 'inherit' })
 		logLevel('success', 'Ollama installed successfully!')
 		return checkOllamaInstalled()
-	} catch (e) {
+	} catch {
 		logLevel('error', 'Installation failed.')
 		return false
 	}
@@ -91,7 +91,7 @@ async function startOllamaServer(): Promise<boolean> {
 			env: process.env
 		})
 		child.unref()
-	} catch (e) {
+	} catch {
 		return false
 	}
 
@@ -146,7 +146,7 @@ async function checkServerRunning(): Promise<boolean> {
 		// Use /api/version for more reliable health check
 		const response = await fetch(CONFIG.versionUrl)
 		return response.ok
-	} catch (e) {
+	} catch {
 		return false
 	}
 }
@@ -157,7 +157,7 @@ async function getServerVersion(): Promise<string> {
 		if (!response.ok) return 'unknown'
 		const data = (await response.json()) as { version?: string }
 		return data.version || 'unknown'
-	} catch (e) {
+	} catch {
 		return 'unreachable'
 	}
 }
@@ -170,13 +170,13 @@ async function checkModelExists(modelName: string): Promise<boolean> {
 
 		const data = (await response.json()) as { models: { name: string }[] }
 		return data.models.some((m) => m.name.includes(modelName))
-	} catch (e) {
+	} catch {
 		// Fallback to CLI if local
 		if (CONFIG.host === 'localhost' || CONFIG.host === '127.0.0.1') {
 			try {
 				const output = execSync('ollama list').toString()
 				return output.includes(modelName)
-			} catch (CLIError) {
+			} catch {
 				return false
 			}
 		}
@@ -202,7 +202,7 @@ function pullModel(modelName: string) {
 		try {
 			execSync(`ollama pull ${modelName}`, { stdio: 'inherit' })
 			log(`\nSuccessfully pulled '${modelName}'.`, colors.green)
-		} catch (e) {
+		} catch {
 			log(`Failed to pull model '${modelName}'.`, colors.red)
 			process.exit(1)
 		}

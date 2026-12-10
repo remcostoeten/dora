@@ -15,7 +15,6 @@ import type {
 	QueryHistoryEntry,
 	JsonValue,
 	TableInfo,
-	ColumnInfo,
 	DatabaseInfo,
 	SavedQuery
 } from '@studio/lib/bindings'
@@ -512,12 +511,12 @@ export function createMockAdapter(): DataAdapter {
 			})
 		},
 
-		async disconnectFromDatabase(connectionId: string): Promise<AdapterResult<void>> {
+		async disconnectFromDatabase(_connectionId: string): Promise<AdapterResult<void>> {
 			await randomDelay()
 			return ok(undefined)
 		},
 
-		async testConnection(connectionId: string): Promise<AdapterResult<boolean>> {
+		async testConnection(_connectionId: string): Promise<AdapterResult<boolean>> {
 			await randomDelay()
 			return ok(true)
 		},
@@ -1090,17 +1089,17 @@ CREATE TABLE posts (
 			return ok([])
 		},
 
-		async createSnippetFolder(name: string, parentId?: number | null) {
+		async createSnippetFolder(_name: string, _parentId?: number | null) {
 			await randomDelay()
 			return ok(Math.floor(Math.random() * 1000))
 		},
 
-		async updateSnippetFolder(id: number, name: string) {
+		async updateSnippetFolder(_id: number, _name: string) {
 			await randomDelay()
 			return ok(undefined)
 		},
 
-		async deleteSnippetFolder(id: number) {
+		async deleteSnippetFolder(_id: number) {
 			await randomDelay()
 			return ok(undefined)
 		}

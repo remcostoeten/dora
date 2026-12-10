@@ -57,7 +57,6 @@ export function useDatabaseStudioCommands(args: Args) {
 	const {
 		adapter,
 		activeConnectionId,
-		tableId,
 		tableName,
 		tableRefName,
 		tableData,

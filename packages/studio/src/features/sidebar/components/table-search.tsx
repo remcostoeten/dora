@@ -1,4 +1,4 @@
-import { Search, Filter, RefreshCw } from 'lucide-react'
+import { Filter, RefreshCw } from 'lucide-react'
 import { Button } from '@studio/shared/ui/button'
 import { Spinner } from '@studio/shared/ui/spinner'
 import {

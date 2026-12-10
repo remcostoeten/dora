@@ -1,6 +1,6 @@
 import { cacheLife, cacheTag } from 'next/cache'
 
-interface GitHubCommit {
+type GitHubCommit = {
     sha: string
     commit: {
         message: string
@@ -15,7 +15,7 @@ interface GitHubCommit {
     } | null
 }
 
-interface GitHubRelease {
+type GitHubRelease = {
     tag_name: string
     published_at: string
     html_url: string
@@ -27,18 +27,18 @@ interface GitHubRelease {
     }>
 }
 
-interface GitHubRepo {
+type GitHubRepo = {
     stargazers_count: number
     created_at: string
     description: string
     language: string
 }
 
-interface GitHubContributor {
+type GitHubContributor = {
     contributions: number
 }
 
-export interface CommitData {
+export type CommitData = {
     date: string
     commits: number
     details: Array<{
@@ -50,7 +50,7 @@ export interface CommitData {
     }>
 }
 
-export interface PackageInfo {
+export type PackageInfo = {
     name: string
     platform:
         | 'snap'
@@ -69,7 +69,7 @@ export interface PackageInfo {
     url: string
 }
 
-export interface GitHubStatsData {
+export type GitHubStatsData = {
     version: string
     versionUrl: string
     latestReleaseDate: string | null

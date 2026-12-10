@@ -3,15 +3,11 @@ import {
 	getDbName,
 	getChainMode,
 	isInsideSelectParens,
-	isInsideInsertParens,
-	isInsideUpdateParens,
-	isInsideDeleteParens,
 	isInsideFromParens,
 	isInsideWhereParens,
 	isInsideJoinParens,
 	isInsideCountParens,
-	getTableMatch,
-	getColumnMatch
+	getTableMatch
 } from '@/features/drizzle-runner/utils/lsp-patterns'
 
 describe('Drizzle LSP Patterns', () => {

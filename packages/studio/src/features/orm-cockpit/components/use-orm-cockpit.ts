@@ -280,11 +280,9 @@ export function useOrmCockpit(connectionId: string | undefined): UseOrmCockpit {
 			}
 
 			const diff = diffSchema(liveIr, parsed.ir)
-			const notes: CockpitNote[] = [
-				...parsed.warnings.map(function (m): CockpitNote {
-					return { source: 'parse', message: m }
-				})
-			]
+			const notes: CockpitNote[] = parsed.warnings.map(function (m): CockpitNote {
+				return { source: 'parse', message: m }
+			})
 
 			setState(function (prev) {
 				return {

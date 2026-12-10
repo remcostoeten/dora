@@ -74,14 +74,6 @@ function mapSqlTypeToDrizzle(sqlType: string): { type: DrizzleColumnType; args?:
 	return { type: 'text' }
 }
 
-function toSnakeCase(str: string): string {
-	return str
-		.replace(/([A-Z])/g, '_$1')
-		.toLowerCase()
-		.replace(/^_/, '')
-		.replace(/-/g, '_')
-}
-
 function toCamelCase(str: string): string {
 	return str
 		.split('_')
@@ -92,7 +84,7 @@ function toCamelCase(str: string): string {
 		.join('')
 }
 
-function generateColumnDefinition(col: ColumnInfo, tableName: string): string {
+function generateColumnDefinition(col: ColumnInfo): string {
 	const { type, args } = mapSqlTypeToDrizzle(col.data_type)
 	const columnName = col.name
 
@@ -134,7 +126,7 @@ function generateTableDefinition(table: TableInfo): string {
 	const variableName = toCamelCase(tableName)
 
 	const columns = table.columns.map(function (col) {
-		return generateColumnDefinition(col, tableName)
+		return generateColumnDefinition(col)
 	})
 
 	return `export const ${variableName} = pgTable('${tableName}', {

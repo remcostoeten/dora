@@ -105,7 +105,7 @@ export function AddColumnDialog({ open, onOpenChange, tableName, onSubmit, isLoa
 						// But DialogFooter is outside. We need to trigger form submit.
 						// The cleanest way with shadcn dialog is to have the button inside the form or use form id.
 						// Let's use form id.
-						onClick={function (e) {
+						onClick={function () {
 							// We will make the form submit via ID or just put buttons inside form if we change StudioDialog?
 							// StudioDialog puts footer in DialogFooter.
 							// Let's use the 'form' attribute on the submit button.

@@ -43,7 +43,7 @@ function backup() {
 		logLevel('success', 'Backup created successfully!')
 		logKeyValue('Source', dbPath)
 		logKeyValue('Destination', dest)
-	} catch (e) {
+	} catch {
 		logLevel('error', `Backup failed: ${e}`)
 	}
 }
@@ -69,7 +69,7 @@ function dump() {
 		logLevel('success', 'Database dumped successfully!')
 		logKeyValue('File', dest)
 		logKeyValue('Size', `${(dump.length / 1024).toFixed(2)} KB`)
-	} catch (e) {
+	} catch {
 		logLevel('error', "Failed to dump database. Ensure 'sqlite3' is installed.")
 		console.error(e)
 	}
@@ -116,7 +116,7 @@ async function reset() {
 		fs.unlinkSync(dbPath)
 		logLevel('success', '\nDatabase deleted.')
 		log('Please restart the Desktop App to re-initialize and migrate.', colors.cyan)
-	} catch (e) {
+	} catch {
 		logLevel('error', `Failed to delete database: ${e}`)
 	}
 }
@@ -145,7 +145,7 @@ function introspect() {
 			.join(', ')
 
 		logKeyValue('Tables', tables || 'None')
-	} catch (e) {
+	} catch {
 		log('Could not list tables (sqlite3 CLI not found or error)', colors.gray)
 	}
 }

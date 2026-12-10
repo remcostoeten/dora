@@ -14,7 +14,6 @@ const FACE_ENGINES = [
     { name: 'TURSO', glyph: 'wave', stat: '0.6ms', coord: 'tu://06' }
 ]
 const FACE_LABELS = FACE_ENGINES.map((e) => e.name)
-const FACE_COORDS = FACE_ENGINES.map((e) => e.coord)
 
 /**
  * InteractiveCube — wireframe neon cube that:
@@ -719,9 +718,9 @@ function ConnectorOverlay({
     const dotRefs = useRef<(SVGCircleElement | null)[]>([])
     const ringRefs = useRef<(SVGCircleElement | null)[]>([])
     // Smoothed per-face opacity, used to detect "fade in" energy for pulse + curvature.
-    const smoothed = useRef<number[]>(new Array(6).fill(0))
+    const smoothed = useRef<number[]>(Array.from({ length: 6 }, () => 0))
     // Time-based pulse phase per face, advances while a face is fading in.
-    const pulsePhase = useRef<number[]>(new Array(6).fill(0))
+    const pulsePhase = useRef<number[]>(Array.from({ length: 6 }, () => 0))
 
     useEffect(() => {
         if (!active) return

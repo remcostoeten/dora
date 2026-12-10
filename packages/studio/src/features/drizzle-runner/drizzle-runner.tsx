@@ -2,7 +2,7 @@ import { Play, Sparkles, Download, Braces } from 'lucide-react'
 import { Spinner } from '@studio/shared/ui/spinner'
 import { useState, useCallback, useEffect, useMemo } from 'react'
 import { Panel, PanelGroup, PanelResizeHandle } from 'react-resizable-panels'
-import { useAdapter, useIsTauri } from '@studio/core/data-provider'
+import { useAdapter } from '@studio/core/data-provider'
 import { getAdapterError } from '@studio/core/data-provider/types'
 import { collectQueryRows } from '@studio/core/data-provider/query-row-source'
 import { Button } from '@studio/shared/ui/button'
@@ -20,7 +20,6 @@ type Props = {
 
 export function DrizzleRunner({ connectionId }: Props) {
 	const adapter = useAdapter()
-	const isTauri = useIsTauri()
 	const [queryCode, setQueryCode] = useState(DEFAULT_QUERY)
 	const [result, setResult] = useState<QueryResult | null>(null)
 	const [isExecuting, setIsExecuting] = useState(false)

@@ -81,7 +81,7 @@ export type MotionNumberFormatShorthand =
     | 'percent'
     | 'compact'
 
-export interface MotionNumberProps {
+export type MotionNumberProps = {
     /** Numeric or string value to display. If omitted, `children` is used. */
     value?: number | string
     /** Alternative to `value`. */
@@ -146,7 +146,7 @@ export const defaultTransition: Transition = {
 // Group context — share trend across sibling MotionNumbers (e.g. price + Δ%)
 // ---------------------------------------------------------------------------
 
-interface MotionNumberGroupContext {
+type MotionNumberGroupContext = {
     trend?: MotionNumberTrend
     transition?: Transition
 }
@@ -238,7 +238,7 @@ function isDigit(ch: string) {
     return ch >= '0' && ch <= '9'
 }
 
-interface SlotProps {
+type SlotProps = {
     char: string
     /** Stable key — when the same char keeps the same key, AnimatePresence skips it. */
     slotKey: string
@@ -484,7 +484,7 @@ function maskDigits(input: string): string {
     return input.replace(/[0-9]/g, '0')
 }
 
-export interface ScrollMotionNumberProps extends MotionNumberProps {
+export type ScrollMotionNumberProps = MotionNumberProps & {
     /** IntersectionObserver rootMargin for the reveal trigger. */
     rootMargin?: string
     /** IntersectionObserver threshold for the reveal trigger. */

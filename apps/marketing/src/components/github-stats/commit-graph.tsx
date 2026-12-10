@@ -4,7 +4,7 @@ import { useEffect, useState, useRef, useCallback, useMemo } from 'react'
 
 import { ACCENT_COLOR } from './constants'
 
-export interface CommitDetail {
+export type CommitDetail = {
     sha: string
     message: string
     author: string
@@ -41,13 +41,13 @@ function smoothCommitCurve(data: CommitDataPoint[]) {
     return smoothed.map((value) => Math.sqrt(value / peak))
 }
 
-export interface CommitDataPoint {
+export type CommitDataPoint = {
     date: string
     commits: number
     details?: CommitDetail[]
 }
 
-interface Props {
+type Props = {
     data: CommitDataPoint[]
     hoveredIndex: number | null
     onHoverChange: (

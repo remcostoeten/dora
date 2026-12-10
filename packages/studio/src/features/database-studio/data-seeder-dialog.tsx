@@ -52,7 +52,7 @@ export function DataSeederDialog({ open, onOpenChange, tableName, columns, onGen
 				description: `Successfully generated ${rowCount} rows for ${tableName}`
 			})
 			onOpenChange(false)
-		} catch (error) {
+		} catch {
 			toast({
 				title: 'Error',
 				description: 'Failed to insert generated data',

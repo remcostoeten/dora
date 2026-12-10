@@ -10,7 +10,7 @@ type TRetained = {
     position: { x: number; y: number }
 }
 
-interface Props {
+type Props = {
     data: CommitDataPoint | null
     position: { x: number; y: number } | null
     containerRef: React.RefObject<HTMLDivElement | null>

@@ -124,7 +124,6 @@ export function MultiConnectionCard({ animate }: { animate: boolean }) {
                 <div className="flex items-center gap-1 overflow-visible rounded-[3px] border border-line bg-surface-deep/80 p-1">
                     {CONNECTIONS.map((conn, i) => {
                         const isActive = i === activeIndex
-                        const isPinned = i === pinned
                         const color = STATUS_COLOR[conn.status]
                         return (
                             <button

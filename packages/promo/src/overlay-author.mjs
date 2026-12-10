@@ -219,7 +219,7 @@ export function recorderClient(config) {
 			const eds = window.monaco?.editor?.getEditors?.() || []
 			const ed = eds.find((e) => e.getValue().trim().length > 0) || eds[0]
 			expect = ed ? ed.getValue() : ''
-		} catch (_e) {
+		} catch {
 			expect = ''
 		}
 		cleanup()

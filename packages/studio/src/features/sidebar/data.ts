@@ -1,4 +1,3 @@
-import { MOCK_TABLE_DATA, MOCK_TABLE_COLUMNS } from './database-data'
 import { TableItem, Schema, Database } from './types'
 
 export const MOCK_DATABASES: Database[] = [

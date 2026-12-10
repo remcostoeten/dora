@@ -7,7 +7,6 @@ import type {
 	SortDirection,
 	ContainerFilterConfig,
 	ContainerEvent,
-	ContainerEventType,
 	ProjectLink
 } from '../types'
 

@@ -247,7 +247,7 @@ export async function setupStudioEditor(page, scene, opts = {}) {
 		.waitForFunction(
 			() => {
 				const eds = window.monaco?.editor?.getEditors?.() || []
-				return eds.length > 0 && eds.some((e) => e.getValue().trim() === '')
+				return eds.some((e) => e.getValue().trim() === '')
 			},
 			null,
 			{ timeout: 5000 }

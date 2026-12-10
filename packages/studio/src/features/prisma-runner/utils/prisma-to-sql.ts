@@ -200,7 +200,7 @@ class JsLiteralParser {
 
 	private parseLiteral(): JsValue {
 		const start = this.pos
-		while (this.pos < this.src.length && /[A-Za-z0-9_.+\-]/.test(this.src[this.pos])) {
+		while (this.pos < this.src.length && /[A-Za-z0-9_.+-]/.test(this.src[this.pos])) {
 			this.pos++
 		}
 		const token = this.src.slice(start, this.pos)
@@ -238,16 +238,6 @@ function columnExists(table: TableInfo, column: string): boolean {
 	return table.columns.some(function (c) {
 		return c.name === column
 	})
-}
-
-function primaryKeyColumn(table: TableInfo): string {
-	if (table.primary_key_columns && table.primary_key_columns.length > 0) {
-		return table.primary_key_columns[0]
-	}
-	const pk = table.columns.find(function (c) {
-		return c.is_primary_key
-	})
-	return pk ? pk.name : 'id'
 }
 
 const COMPARISON_OPS: Record<string, string> = {

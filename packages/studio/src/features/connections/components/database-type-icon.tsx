@@ -8,7 +8,7 @@ type Props = {
 	withColor?: boolean
 }
 
-export function DatabaseTypeIcon({ type, className, withColor = true }: Props) {
+export function DatabaseTypeIcon({ type, className }: Props) {
 	const baseClass = cn('shrink-0', className)
 
 	if (!type) {

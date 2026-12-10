@@ -817,55 +817,6 @@ async function performDockerTour(page) {
 /**
  * @param {Page} page
  */
-async function performGridTour(page) {
-    const grid = page
-        .locator('[data-slot="table"], table, [role="grid"]')
-        .first()
-    await grid.hover({ timeout: 5000 }).catch(function () {})
-
-    for (let i = 0; i < 4; i++) {
-        await page.mouse.wheel(0, 320)
-        await pause(900)
-    }
-
-    const headers = page.locator(
-        '[data-slot="table"] [role="columnheader"] button, th button'
-    )
-    const headerCount = await headers.count()
-    if (headerCount > 0) {
-        await headers
-            .nth(0)
-            .click()
-            .catch(function () {})
-        await pause(1200)
-        if (headerCount > 1) {
-            await headers
-                .nth(1)
-                .click()
-                .catch(function () {})
-            await pause(1200)
-        }
-    }
-
-    const rows = page.locator(
-        '[data-slot="table"] [role="row"], table tbody tr'
-    )
-    const count = await rows.count()
-    for (let i = 1; i < count; i++) {
-        await rows
-            .nth(i)
-            .click({ timeout: 4000 })
-            .catch(function () {})
-        await pause(1100)
-    }
-
-    await page.mouse.wheel(0, -500)
-    await pause(1000)
-}
-
-/**
- * @param {Page} page
- */
 async function waitForAiResponse(page, timeout = 22000) {
     await page
         .waitForFunction(

@@ -68,11 +68,6 @@
 		ed.trigger('kbd', 'selectNextSuggestion', {})
 	}
 
-	async function selectPrevSuggestion(ed) {
-		ed.focus()
-		ed.trigger('kbd', 'selectPrevSuggestion', {})
-	}
-
 	async function run(config) {
 		config = config || {}
 		var baseDelay = config.delay || 800

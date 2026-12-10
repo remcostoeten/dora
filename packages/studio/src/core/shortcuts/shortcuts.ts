@@ -2,7 +2,6 @@
 
 import { useEffect, useRef } from 'react'
 import {
-	registerShortcutMap,
 	useShortcut as useShortcutBase,
 	type ActionKey,
 	type ExceptPredicate,

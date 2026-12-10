@@ -1,5 +1,5 @@
 import type { Connection as FrontendConnection } from '@studio/features/connections/types'
-import { ConnectionInfo as BackendConnection, DatabaseInfo, JsonValue } from '@studio/lib/bindings'
+import { ConnectionInfo as BackendConnection, DatabaseInfo } from '@studio/lib/bindings'
 import { buildConnectionString, hasPostgresPoolerMode, setPostgresPoolerMode } from './providers'
 
 function backendToFrontendSshConfig(

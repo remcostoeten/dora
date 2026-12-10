@@ -195,7 +195,8 @@ export function UnifiedSidebar({
 								)}
 								style={{ paddingLeft: `${indent}px` }}
 								onClick={function () {
-									node.isFolder ? toggleFolder(node.id) : onSnippetSelect(node.id)
+									if (node.isFolder) toggleFolder(node.id)
+									else onSnippetSelect(node.id)
 								}}
 							>
 								<div className='flex items-center gap-1 flex-1 min-w-0'>

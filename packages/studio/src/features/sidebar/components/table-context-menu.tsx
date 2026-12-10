@@ -36,7 +36,7 @@ export function TableContextMenu({ open, onOpenChange, onAction, children }: Pro
 		<DropdownMenu open={open} onOpenChange={onOpenChange}>
 			<DropdownMenuTrigger asChild>{children}</DropdownMenuTrigger>
 			<DropdownMenuContent align='start' className='w-[180px]'>
-				{CONTEXT_MENU_ITEMS.map((item, index) => (
+				{CONTEXT_MENU_ITEMS.map((item) => (
 					<div key={item.id}>
 						{item.id === 'truncate' && <DropdownMenuSeparator />}
 						<DropdownMenuItem

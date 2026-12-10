@@ -4,11 +4,11 @@
  * host can be confidently extracted.
  */
 function extractHostTarget(raw: string): string | null {
-	const hostPortMatch = raw.match(/\b((?:(?:\d{1,3}\.){3}\d{1,3}|[a-z][\w.\-]*):\d{2,5})\b/i)
+	const hostPortMatch = raw.match(/\b((?:(?:\d{1,3}\.){3}\d{1,3}|[a-z][\w.-]*):\d{2,5})\b/i)
 	if (hostPortMatch) {
 		return hostPortMatch[1]
 	}
-	const host = raw.match(/host\s+"([\w.\-]+)"/i)?.[1]
+	const host = raw.match(/host\s+"([\w.-]+)"/i)?.[1]
 	if (!host) {
 		return null
 	}
