@@ -79,11 +79,16 @@ function extractFrontendCommandUsages(sourceRoot: string): string[] {
 	const regex = /commands\.([A-Za-z0-9_]+)\s*\(/g
 
 	for (const file of files) {
-		if (file.endsWith(path.join('src', 'lib', 'bindings.ts'))) {
+		if (file.endsWith(path.join('src', 'lib', 'bindings.ts')) || /\.test\.tsx?$/.test(file)) {
 			continue
 		}
 
 		const source = readFileSync(file, 'utf8')
+		if (
+			!/import\s*\{[^}]*\bcommands\b[^}]*\}\s*from\s*['"][^'"]*lib\/bindings['"]/.test(source)
+		) {
+			continue
+		}
 		for (const match of source.matchAll(regex)) {
 			names.add(match[1])
 		}
@@ -109,9 +114,11 @@ describe('Tauri invoke contract', function () {
 	it('keeps every frontend commands.* call backed by a generated binding', function () {
 		const bindingsSource = readRepoFile('packages/studio/src/lib/bindings.ts')
 		const bindingMethodNames = extractBindingMethodNames(bindingsSource)
-		const frontendCommandNames = extractFrontendCommandUsages(
-			path.join(getRepoRoot(), 'apps/desktop/src')
-		)
+		const frontendCommandNames = [
+			...extractFrontendCommandUsages(path.join(getRepoRoot(), 'apps/desktop/src')),
+			...extractFrontendCommandUsages(path.join(getRepoRoot(), 'packages/studio/src'))
+		]
+		expect(frontendCommandNames.length).toBeGreaterThan(0)
 		const missing = frontendCommandNames.filter(function (name) {
 			return !bindingMethodNames.includes(name)
 		})
