@@ -112,9 +112,7 @@ export function useAgentMutations() {
 			kind: AgentConnectionKind
 			permission: AgentPermission | null
 		}) =>
-			unwrap(
-				await commands.setAgentGrant(input.connectionId, input.kind, input.permission)
-			),
+			unwrap(await commands.setAgentGrant(input.connectionId, input.kind, input.permission)),
 		onSettled: invalidate
 	})
 

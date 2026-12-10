@@ -25,7 +25,9 @@ describe('parseStatsLine', function () {
 	})
 
 	it('reads placeholder values from a stopping container as zero', function () {
-		const stats = parseStatsLine('{"CPUPerc":"--","MemUsage":"-- / --","MemPerc":"--","PIDs":"--"}')
+		const stats = parseStatsLine(
+			'{"CPUPerc":"--","MemUsage":"-- / --","MemPerc":"--","PIDs":"--"}'
+		)
 		expect(stats).toEqual({
 			cpuPercent: 0,
 			memoryUsageBytes: 0,

@@ -8,5 +8,13 @@
 	"jsxSingleQuote": true,
 	"semi": false,
 	"trailingComma": "none",
-	"ignorePatterns": ["**/src-tauri/target/**", "**/*.md", "bun.lock"]
+	"ignorePatterns": [
+		"**/src-tauri/target/**",
+		"**/*.md",
+		"bun.lock",
+		"apps/desktop/src-tauri/tauri.conf.json",
+		"apps/docs/static/contract.json",
+		"packages/studio/src/lib/bindings.ts",
+		"packages/studio/src/features/sidebar/changelog-data.ts"
+	]
 }

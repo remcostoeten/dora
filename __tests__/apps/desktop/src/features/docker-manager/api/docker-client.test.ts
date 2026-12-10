@@ -130,9 +130,7 @@ describe('docker-client', () => {
 		})
 
 		it('inspects all containers with a single docker call', async () => {
-			const ps = ['aaa', 'bbb', 'ccc']
-				.map((ID) => JSON.stringify({ ID }))
-				.join('\n')
+			const ps = ['aaa', 'bbb', 'ccc'].map((ID) => JSON.stringify({ ID })).join('\n')
 			const inspect = ['aaa', 'bbb', 'ccc'].map((Id) => ({
 				Id,
 				Name: `/${Id}`,

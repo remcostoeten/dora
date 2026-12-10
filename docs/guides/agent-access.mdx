@@ -22,12 +22,12 @@ For Cursor:
 
 ```json
 {
-  "mcpServers": {
-    "dora": {
-      "command": "dora",
-      "args": ["--mcp-stdio"]
-    }
-  }
+	"mcpServers": {
+		"dora": {
+			"command": "dora",
+			"args": ["--mcp-stdio"]
+		}
+	}
 }
 ```
 
@@ -35,11 +35,11 @@ AppImage, Flatpak, Snap, macOS and Windows use a different command. The **Setup*
 
 ## Permissions
 
-| Permission | What an agent can do |
-| --- | --- |
-| Off | Nothing. The connection is hidden. |
-| Read | Inspect schema and run bounded read queries. |
-| Propose | Read, and propose changes that you approve in Dora. |
+| Permission     | What an agent can do                                    |
+| -------------- | ------------------------------------------------------- |
+| Off            | Nothing. The connection is hidden.                      |
+| Read           | Inspect schema and run bounded read queries.            |
+| Propose        | Read, and propose changes that you approve in Dora.     |
 | Read and write | Read, propose, and run non-destructive writes directly. |
 
 `DROP`, `TRUNCATE`, `ALTER`, `GRANT`, `REVOKE`, and `UPDATE` or `DELETE` without a real `WHERE` never run directly. They become a proposal, and you type the connection name to approve it.

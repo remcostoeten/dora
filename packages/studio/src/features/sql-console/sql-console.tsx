@@ -19,7 +19,6 @@ import {
 import { setAiEditorContext } from '@studio/features/ai-assistant/editor-context'
 import { ResizablePanels } from '@studio/features/drizzle-runner/components/resizable-panels'
 import { PrismaRunner } from '@studio/features/prisma-runner'
-import type { SavedQuery } from '@studio/lib/bindings'
 
 import { DEFAULT_QUERY } from '../../features/drizzle-runner/data'
 import { isBlankEditorContent, resolveSeedQueries } from './lib/seed-query'
@@ -228,7 +227,9 @@ function SqlConsoleInner({ activeConnectionId, getConnectionName }: Props) {
 	const { history, addToHistory, updateChartConfig } = useQueryHistory()
 	const workspaceTab = useActiveTab()
 
-	const handleChartConfigChange = useStableCallback(function (nextChartConfig: ResultChartConfig) {
+	const handleChartConfigChange = useStableCallback(function (
+		nextChartConfig: ResultChartConfig
+	) {
 		tabStore.setTabChartConfig(activeTab.id, nextChartConfig)
 		if (historyEntryId) {
 			updateChartConfig(historyEntryId, nextChartConfig)
