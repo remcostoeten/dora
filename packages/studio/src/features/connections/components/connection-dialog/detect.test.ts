@@ -33,6 +33,43 @@ describe('detect', () => {
 		})
 	})
 
+	it.each([
+		["db='postgres://app:pw@db.internal:5432/shop'"],
+		['DATABASE="postgres://app:pw@db.internal:5432/shop"'],
+		['DB_URL=postgres://app:pw@db.internal:5432/shop'],
+		['export DATABASE_URL="postgres://app:pw@db.internal:5432/shop"']
+	])('reads a single env line: %s', (line) => {
+		expect(detect(line)).toMatchObject({
+			kind: 'url',
+			engine: 'postgres',
+			host: 'db.internal',
+			database: 'shop'
+		})
+	})
+
+	it('picks the database URL out of a whole env file', () => {
+		const found = detect(
+			[
+				'# app',
+				'NEXT_PUBLIC_SITE_URL=https://example.com',
+				'REDIS_URL=redis://127.0.0.1:6379',
+				'',
+				"DATABASE_URL='mysql://root:pw@127.0.0.1:3307/dora'",
+				'API_KEY=abc123'
+			].join('\n')
+		)
+		expect(found).toMatchObject({
+			kind: 'url',
+			engine: 'mysql',
+			port: '3307',
+			database: 'dora'
+		})
+	})
+
+	it('returns null for an env file without a connection URL', () => {
+		expect(detect('API_KEY=abc\nSITE_URL=https://example.com')).toBeNull()
+	})
+
 	it('decodes percent-encoded credentials', () => {
 		const found = detect('postgres://us%40er:p%23ss@db.internal:5433/app')
 		expect(found).toMatchObject({ user: 'us@er', password: 'p#ss', port: '5433' })

@@ -42,6 +42,10 @@ const FILE_EXTENSION =
 	/\.(sqlite[23]?|db3?|s3db|sl3|duckdb|csv|tsv|txt|parquet|pq|json|ndjson|jsonl)$/i
 const SCHEME = /^([a-z][a-z0-9+.-]*):\/\/(.*)$/i
 const SSL_OFF = new Set(['disable', 'false', '0'])
+const EXPORT_PREFIX = /^export\s+/i
+// Captures the variable name of an env line such as `export DB_URL="..."`.
+const ENV_KEY = /^(?:export\s+)?([a-z_][a-z0-9_]*)\s*=/i
+const DATABASE_KEY = /database|(^|_)db(_|$)|postgres|mysql|maria|libsql|turso|mssql|sql_?url/i
 
 const ACCOUNT_HOSTS: readonly { host: RegExp; account: IntegrationKey }[] = [
 	{ host: /supabase\.(co|com)/, account: 'supabase' },
@@ -162,13 +166,34 @@ function detectUrl(value: string, scheme: string): Detection {
  * if (found?.kind === 'url') console.log(found.engine, found.provider)
  */
 export function detect(raw: string): Detection | null {
-	const value = sanitizeConnectionUrl(raw)
+	if (raw.trim().includes('\n')) return detectEnvBlock(raw)
+
+	const value = sanitizeConnectionUrl(raw.trim().replace(EXPORT_PREFIX, ''))
 	if (!value) return null
 
 	const scheme = value.match(SCHEME)
 	if (scheme) return detectUrl(value, scheme[1].toLowerCase())
 
 	if (PATH_LIKE.test(value) || FILE_EXTENSION.test(value)) return detectPath(value)
+	return null
+}
+
+function databaseKeyRank(line: string): number {
+	const key = line.match(ENV_KEY)?.[1] ?? ''
+	return DATABASE_KEY.test(key) ? 1 : 0
+}
+
+function detectEnvBlock(raw: string): Detection | null {
+	const lines = raw
+		.split(/\r?\n/)
+		.map((line) => line.trim())
+		.filter((line) => line && !line.startsWith('#'))
+		.sort((a, b) => databaseKeyRank(b) - databaseKeyRank(a))
+
+	for (const line of lines) {
+		const found = detect(line)
+		if (found?.kind === 'url' || found?.kind === 'partial') return found
+	}
 	return null
 }
 

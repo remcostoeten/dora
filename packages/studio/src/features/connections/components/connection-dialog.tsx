@@ -150,23 +150,27 @@ export function ConnectionDialog({
 			if (!open) return
 
 			function onPaste(event: ClipboardEvent) {
-				const target = event.target
-				if (
-					target instanceof HTMLInputElement ||
-					target instanceof HTMLTextAreaElement ||
-					(target instanceof HTMLElement && target.isContentEditable)
-				) {
-					return
-				}
 				const text = event.clipboardData?.getData('text')
 				if (!text) return
 				const found = detect(text)
 				const state = store.getState()
 				if (state.original || !isActionable(found) || found.kind === 'datafile') return
 
+				const isConnectionString = found.kind === 'url' || found.kind === 'partial'
+				const target = event.target
+				const isEditable =
+					target instanceof HTMLInputElement ||
+					target instanceof HTMLTextAreaElement ||
+					(target instanceof HTMLElement && target.isContentEditable)
+				if (isEditable) {
+					if (!isConnectionString) return
+					const isOmni = target instanceof HTMLElement && target.id === 'cd-omni'
+					if (isOmni && !text.trim().includes('\n')) return
+				}
+
 				event.preventDefault()
 				if (state.step === 'source') {
-					state.setQuery(text.trim())
+					state.setQuery(isConnectionString ? found.raw : text.trim())
 					state.requestFocus('omni')
 				} else {
 					state.applyDetection(found, 'url')

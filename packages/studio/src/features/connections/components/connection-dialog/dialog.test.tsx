@@ -75,6 +75,21 @@ describe('ConnectionDialog source step', () => {
 		)
 	})
 
+	it('reads a pasted env file into the search field', async () => {
+		render(<ConnectionDialog open onOpenChange={vi.fn()} onSave={vi.fn()} />)
+
+		await userEvent.click(screen.getByRole('combobox'))
+		await userEvent.paste(
+			"SITE_URL=https://example.com\nDATABASE_URL='postgres://app:pw@db.internal:5432/shop'\n"
+		)
+
+		await waitFor(() =>
+			expect(screen.getByRole('combobox')).toHaveValue(
+				'postgres://app:pw@db.internal:5432/shop'
+			)
+		)
+	})
+
 	it('explains a URL it cannot read', async () => {
 		render(<ConnectionDialog open onOpenChange={vi.fn()} onSave={vi.fn()} />)
 
@@ -86,6 +101,16 @@ describe('ConnectionDialog source step', () => {
 })
 
 describe('ConnectionDialog details step', () => {
+	it('fills the form from a URL pasted while a field has focus', async () => {
+		await openPostgres()
+
+		await userEvent.click(screen.getByLabelText('Host'))
+		await userEvent.paste('DB_URL="postgres://app:pw@db.acme.internal:6543/orders"')
+
+		await waitFor(() => expect(screen.getByLabelText('Host')).toHaveValue('db.acme.internal'))
+		expect(screen.getByLabelText('Port')).toHaveValue('6543')
+	})
+
 	it('shows validation errors and focuses the first invalid field', async () => {
 		await openPostgres()
 
