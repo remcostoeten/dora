@@ -1,1 +1,0 @@
-export { createTauriAdapter } from './tauri'

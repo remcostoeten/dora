@@ -398,5 +398,3 @@ export function SettingsView({
 		</div>
 	)
 }
-
-export const SettingsPanel = SettingsView
