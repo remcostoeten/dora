@@ -147,6 +147,12 @@ function CommandPaletteState({
 	const isMobile = useIsMobile()
 	const inputRef = useRef<HTMLInputElement>(null)
 	const listRef = useRef<HTMLDivElement>(null)
+	const lastPointerRef = useRef<{ x: number; y: number } | null>(null)
+	const [returnFocusTo] = useState(() =>
+		open && typeof document !== 'undefined' && document.activeElement instanceof HTMLElement
+			? document.activeElement
+			: null
+	)
 	const listboxId = useId()
 	const frecency = useMemo(() => (open ? getCommandFrecency() : {}), [open])
 
@@ -538,6 +544,14 @@ function CommandPaletteState({
 		activeElement?.scrollIntoView({ block: 'nearest' })
 	}, [boundedActiveIndex])
 
+	function handleItemMouseMove(event: React.MouseEvent, index: number) {
+		const last = lastPointerRef.current
+		lastPointerRef.current = { x: event.screenX, y: event.screenY }
+		// WebKitGTK fires a mousemove at unchanged coordinates when the list scrolls under a still cursor.
+		if (!last || (last.x === event.screenX && last.y === event.screenY)) return
+		if (index !== boundedActiveIndex) setActiveIndex(index)
+	}
+
 	function runItem(item: CommandPaletteItem) {
 		triggerNativeFeedback('selection')
 		recordCommandUse(item.id)
@@ -573,6 +587,11 @@ function CommandPaletteState({
 					onOpenAutoFocus={(event) => {
 						event.preventDefault()
 						inputRef.current?.focus()
+					}}
+					onCloseAutoFocus={(event) => {
+						if (!returnFocusTo?.isConnected) return
+						event.preventDefault()
+						returnFocusTo.focus()
 					}}
 					className={cn(
 						'fixed left-1/2 z-50 w-[calc(100vw-1.5rem)] max-w-xl -translate-x-1/2 overflow-hidden rounded-xl border border-border bg-popover text-popover-foreground shadow-2xl shadow-black/40 focus:outline-none focus:ring-0',
@@ -652,7 +671,9 @@ function CommandPaletteState({
 												role='option'
 												aria-selected={isActive}
 												disabled={item.disabled}
-												onMouseMove={() => setActiveIndex(index)}
+												onMouseMove={(event) =>
+													handleItemMouseMove(event, index)
+												}
 												onClick={() => runItem(item)}
 												className={cn(
 													'flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-left text-[13px] transition-colors',
