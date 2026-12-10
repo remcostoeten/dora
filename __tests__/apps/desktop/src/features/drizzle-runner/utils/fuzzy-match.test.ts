@@ -4,9 +4,7 @@ import {
 	similarity,
 	findClosestMatch,
 	getSuggestions,
-	createDrizzleTypoDetector,
-	createPrismaTypoDetector,
-	createSqlTypoDetector
+	createDrizzleTypoDetector
 } from '@/features/drizzle-runner/utils/fuzzy-match'
 
 describe('Fuzzy Matching Utilities', () => {
@@ -91,37 +89,6 @@ describe('Typo Detectors', () => {
 			expect(typos).toHaveLength(1)
 			expect(typos[0].word).toBe('users.emai')
 			expect(typos[0].suggestion).toBe('users.email')
-		})
-	})
-
-	describe('Prisma Detector', () => {
-		const detect = createPrismaTypoDetector(mockSchema)
-
-		it('ignores prisma keywords', () => {
-			const typos = detect('prisma.users.findMany({ where: { id: 1 } })')
-			expect(typos).toHaveLength(0)
-		})
-
-		it('detects model typo', () => {
-			// Testing simple model name which is the common case in many contexts
-			const typos = detect('const x = usrs')
-			expect(typos).toHaveLength(1)
-			expect(typos[0].suggestion).toBe('users')
-		})
-	})
-
-	describe('SQL Detector', () => {
-		const detect = createSqlTypoDetector(mockSchema)
-
-		it('ignores SQL keywords case-insensitive', () => {
-			const typos = detect('SELECT * FROM users WHERE id = 1')
-			expect(typos).toHaveLength(0)
-		})
-
-		it('detects typo in SQL', () => {
-			const typos = detect('SELECT * FROM usrs')
-			expect(typos).toHaveLength(1)
-			expect(typos[0].suggestion).toBe('users')
 		})
 	})
 })

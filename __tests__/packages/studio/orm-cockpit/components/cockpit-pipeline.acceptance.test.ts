@@ -13,7 +13,17 @@ import { parseDrizzleSchema } from '@studio/features/orm-cockpit/parsers/drizzle
 import { parsePrismaSchema } from '@studio/features/orm-cockpit/parsers/prisma/parse-prisma-schema'
 import { diffSchema } from '@studio/features/orm-cockpit/diff/diff-schema'
 import { generateMigrationSql } from '@studio/features/orm-cockpit/migration/generate-sql'
-import { buildPreviewSql } from '@studio/features/orm-cockpit/components/migration-sections'
+import { buildMigrationPlan } from '@studio/features/orm-cockpit/components/migration-plan'
+import type { MigrationStatement } from '@studio/features/orm-cockpit/migration/generate-sql'
+
+function previewText(statements: MigrationStatement[], includeDestructive: boolean): string {
+	return buildMigrationPlan(statements, {
+		included: new Set(statements.map((statement) => statement.table)),
+		includeDestructive,
+		includeReview: false,
+		wrapped: false
+	}).text
+}
 
 // --- The live database: what's actually deployed. Drifted from both schemas:
 //   * `users` is MISSING `is_admin` (the code adds it).
@@ -229,20 +239,14 @@ describe('Wave D acceptance — real schema drift → migration', function () {
 		const migration = generateMigrationSql(diff, 'postgres', { from: live, to: parsed.ir })
 
 		// Default copy is safe: adds the column, never drops.
-		const safe = buildPreviewSql(migration.up, {
-			includeDestructive: false,
-			includeReview: false
-		})
+		const safe = previewText(migration.statements, false)
 		expect(safe).toContain('ADD COLUMN')
 		expect(safe).toContain('is_admin')
 		expect(safe).not.toContain('DROP COLUMN')
 		expect(safe).not.toContain('DROP TABLE')
 
 		// Destructive opt-in surfaces the drops.
-		const danger = buildPreviewSql(migration.up, {
-			includeDestructive: true,
-			includeReview: false
-		})
+		const danger = previewText(migration.statements, true)
 		expect(danger).toContain('DROP COLUMN')
 		expect(danger).toContain('legacy_views')
 		expect(danger).toContain('DROP TABLE')
@@ -265,16 +269,10 @@ describe('Wave D acceptance — real schema drift → migration', function () {
 
 		const migration = generateMigrationSql(diff, 'postgres', { from: live, to: parsed.ir })
 
-		const safe = buildPreviewSql(migration.up, {
-			includeDestructive: false,
-			includeReview: false
-		})
+		const safe = previewText(migration.statements, false)
 		expect(safe).toContain('is_admin')
 		expect(safe).not.toContain('DROP TABLE')
-		const danger = buildPreviewSql(migration.up, {
-			includeDestructive: true,
-			includeReview: false
-		})
+		const danger = previewText(migration.statements, true)
 		expect(danger).toContain('DROP TABLE')
 	})
 

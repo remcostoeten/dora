@@ -4,7 +4,6 @@ import {
 	getChainMode,
 	isInsideSelectParens,
 	isInsideFromParens,
-	isInsideWhereParens,
 	isInsideJoinParens,
 	isInsideCountParens,
 	getTableMatch
@@ -104,16 +103,6 @@ describe('Drizzle LSP Patterns', () => {
 
 			it('matches partial text', () => {
 				expect(isInsideFromParens('.from(tab')).toBe(true)
-			})
-		})
-
-		describe('isInsideWhereParens', () => {
-			it('matches empty parens', () => {
-				expect(isInsideWhereParens('.where(')).toBe(true)
-			})
-
-			it('matches partial text', () => {
-				expect(isInsideWhereParens('.where(eq')).toBe(true)
 			})
 		})
 

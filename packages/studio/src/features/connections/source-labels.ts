@@ -121,13 +121,6 @@ export function resolveConnectionLocationLabel(
 	}
 }
 
-export function resolveConnectionSubtitle(
-	connection: ConnectionSourceInput & { host?: string },
-	meta: SourceMeta = describeConnectionSource(connection)
-): string {
-	return `${resolveProviderLabel(meta)} · ${resolveConnectionLocationLabel(connection, meta)}`
-}
-
 export function resolveConnectionSearchText(
 	connection: ConnectionSourceInput & { host?: string; name?: string },
 	caps?: Pick<SourceCaps, 'isReadonly'>,

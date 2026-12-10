@@ -6,7 +6,6 @@ import { describeConnectionSource } from '@studio/features/connections/resolve-s
 import { getSourceCaps } from '@studio/features/connections/source-caps'
 import {
 	DATA_FILE_READONLY_MESSAGE,
-	resolveConnectionSubtitle,
 	resolveProviderLabel,
 	resolveSourceKindBadge,
 	shouldShowSourceKindBadge
@@ -100,19 +99,6 @@ describe('source-labels', function () {
 		expect(resolveProviderLabel(dataFiles)).toBe('Data files')
 		expect(resolveSourceKindBadge(dataFiles)).toBe('Data files')
 		expect(shouldShowSourceKindBadge(dataFiles)).toBe(false)
-	})
-
-	it('builds connection subtitles from provider and location', function () {
-		const neon = connection({
-			type: 'postgres',
-			url: 'postgresql://user:pass@ep-cool-name.us-east-2.aws.neon.tech/neondb'
-		})
-		const dataFiles = connection(
-			buildConnectionFromDataFiles(['/tmp/sales.csv', '/tmp/events.json'])
-		)
-
-		expect(resolveConnectionSubtitle(neon)).toBe('Neon · Cloud')
-		expect(resolveConnectionSubtitle(dataFiles)).toBe('Data files · 2 files')
 	})
 
 	it('marks data-file sessions readonly with an explanatory message', function () {

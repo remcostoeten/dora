@@ -16,10 +16,6 @@ export function findExistingDuckDbFileConnection(
 	})
 }
 
-export function isEditableDuckDbFileConnection(connection: Connection): boolean {
-	return isNativeDuckDbFileConnection(connection)
-}
-
 export function buildSavedDuckDbConnectionPayload(destinationPath: string) {
 	return {
 		name: connectionNameFromPath(destinationPath),

@@ -4,7 +4,6 @@ import {
 	classifyDroppedPaths,
 	connectionNameFromPath,
 	databaseTypeForExtension,
-	databaseTypeForFile,
 	deriveDataFileName,
 	extensionOf,
 	isDataFilePath,
@@ -30,7 +29,6 @@ describe('data-files classification', function () {
 
 	it('treats duckdb extension as unambiguous', function () {
 		expect(databaseTypeForExtension('/data/analytics.duckdb')).toBe('duckdb')
-		expect(databaseTypeForFile('/data/analytics.duckdb')).toBe('duckdb')
 	})
 
 	it('marks plain .db as ambiguous', function () {

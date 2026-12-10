@@ -20,9 +20,3 @@ export function dataFileSourceStatusLabel(status: string): string {
 			return status
 	}
 }
-
-export function hasActiveDataFileSources(
-	entries: { status: string }[] | null | undefined
-): boolean {
-	return (entries ?? []).some(isActiveDataFileSource)
-}

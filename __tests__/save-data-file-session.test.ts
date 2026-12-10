@@ -9,8 +9,7 @@ import {
 	buildSavedDuckDbConnectionPayload,
 	findExistingDuckDbFileConnection,
 	formatSaveDataFileSessionToast,
-	hasSkippedDataFileSources,
-	isEditableDuckDbFileConnection
+	hasSkippedDataFileSources
 } from '@studio/features/database-studio/utils/save-data-file-session'
 import type { SaveDataFileSessionResult } from '@studio/lib/bindings'
 import { describe, expect, it } from 'vitest'
@@ -58,7 +57,6 @@ describe('save data-file session helpers', function () {
 		)
 
 		expect(getSourceCaps(dataFile, describeConnectionSource(dataFile)).isReadonly).toBe(true)
-		expect(isEditableDuckDbFileConnection(duckdbFile)).toBe(true)
 		expect(getSourceCaps(duckdbFile, describeConnectionSource(duckdbFile)).isReadonly).toBe(
 			false
 		)

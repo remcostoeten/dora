@@ -61,17 +61,3 @@ export function formatDataFileType(path: string): string {
 	const ext = extensionOf(path)
 	return FILE_TYPE_LABELS[ext] ?? ext.toUpperCase()
 }
-
-export function listDataFileEntries(paths: string[]): DataFileEntry[] {
-	const taken = new Set<string>()
-
-	return paths.map(function (path) {
-		const viewName = viewNameForPath(path, taken)
-		taken.add(viewName)
-		return {
-			path,
-			fileType: formatDataFileType(path),
-			viewName
-		}
-	})
-}

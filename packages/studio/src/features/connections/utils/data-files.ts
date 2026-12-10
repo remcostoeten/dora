@@ -85,13 +85,6 @@ export function isDatabaseFilePath(path: string): boolean {
 	return databaseTypeForExtension(path) !== null
 }
 
-/** Extension-only mapping — use {@link resolveDatabaseTypeForPath} for `.db` files. */
-export function databaseTypeForFile(path: string): DatabaseType {
-	const kind = databaseTypeForExtension(path)
-	if (kind === 'duckdb') return 'duckdb'
-	return 'sqlite'
-}
-
 export function classifyDroppedPaths(paths: string[]): ClassifiedDropPaths {
 	const dataFiles: string[] = []
 	const databaseFiles: string[] = []

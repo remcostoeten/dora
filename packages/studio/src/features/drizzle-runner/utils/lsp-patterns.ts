@@ -145,10 +145,6 @@ export function isInsideCountParens(text: string): boolean {
 	return /\b(?:db|tx)\.\$count\(\s*[\w]*$/.test(text)
 }
 
-export function isInsideWhereParens(text: string): boolean {
-	return /\.where\(\s*[\w]*$/.test(text) || /\b(and|or)\(\s*[\w]*$/.test(text)
-}
-
 /**
  * Matches helper function patterns like eq(, and(, etc.
  */
