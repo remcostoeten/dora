@@ -1,6 +1,12 @@
 import { useIsTauri } from '@studio/core/data-provider'
 import { useSettings } from '@studio/core/settings'
-import { useEffectiveShortcuts, useShortcut } from '@studio/core/shortcuts'
+import { useEffect } from 'react'
+import {
+	matchesAnyShortcut,
+	parseShortcuts,
+	useEffectiveShortcuts,
+	useShortcut
+} from '@studio/core/shortcuts'
 import {
 	closeTab,
 	openSettingsView,
@@ -46,9 +52,27 @@ export function useWorkspaceShortcuts({ actions }: Args) {
 		setActiveConnection(openConnectionIds[nextIndex])
 	}
 
-	inputShortcut.bind(shortcuts.openCommandPalette.combo).on(toggleCommandPalette, {
-		description: shortcuts.openCommandPalette.description
-	})
+	const paletteCombo = shortcuts.openCommandPalette.combo
+	const paletteComboKey = Array.isArray(paletteCombo) ? paletteCombo.join('\n') : paletteCombo
+
+	useEffect(
+		function bindCommandPaletteShortcut() {
+			const parsed = parseShortcuts(paletteComboKey.split('\n'))
+			const root = document.documentElement
+
+			function onKeyDown(event: KeyboardEvent) {
+				if (event.defaultPrevented || !matchesAnyShortcut(event, parsed)) return
+				event.preventDefault()
+				event.stopPropagation()
+				toggleCommandPalette()
+			}
+
+			// Capture on <html> so it runs before Monaco, which swallows Ctrl+K as a chord prefix.
+			root.addEventListener('keydown', onKeyDown, true)
+			return () => root.removeEventListener('keydown', onKeyDown, true)
+		},
+		[paletteComboKey]
+	)
 
 	inputShortcut.bind(shortcuts.newConnection.combo).on(
 		function () {
