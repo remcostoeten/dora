@@ -32,6 +32,37 @@ describe('SqlResults', function () {
 		} as any)
 	})
 
+	it('renders every row of a small result that is backed by a row source', async function () {
+		const rows = [
+			{ id: 1, name: 'Alice' },
+			{ id: 2, name: 'Bob' }
+		]
+		const result = {
+			columns: ['id', 'name'],
+			rows,
+			rowCount: 2,
+			executionTime: 5,
+			queryType: 'SELECT',
+			rowSource: { rows: vi.fn(() => Promise.resolve(rows)) }
+		} as any
+
+		render(
+			<TooltipProvider>
+				<dataProviderModule.DataProvider forceMock>
+					<SqlResults
+						result={result}
+						viewMode='table'
+						onViewModeChange={function () {}}
+						onExport={function () {}}
+					/>
+				</dataProviderModule.DataProvider>
+			</TooltipProvider>
+		)
+
+		expect(await screen.findByText('Alice')).toBeInTheDocument()
+		expect(screen.getByText('Bob')).toBeInTheDocument()
+	})
+
 	it('updates the filtered row instead of the unfiltered row at the same index', async function () {
 		const result = {
 			columns: ['id', 'name'],

@@ -59,11 +59,7 @@ import type { ResultChartConfig } from '@studio/features/result-charts/types'
 import { formatCellValue as renderCellValue } from '@studio/features/database-studio/components/data-grid/cell-value'
 import type { ColumnDefinition } from '@studio/features/database-studio/types'
 import { inferColumnDefinitions } from '../lib/infer-column-definitions'
-import {
-	RESULT_WINDOW_MARGIN,
-	getMissingRowBlock,
-	mergeLoadedRows
-} from '../lib/result-window'
+import { RESULT_WINDOW_MARGIN, getMissingRowBlock, mergeLoadedRows } from '../lib/result-window'
 import { resolveMutationPrimaryKey } from '../mutation-primary-key'
 import { SqlQueryResult, ResultViewMode, TableInfo } from '../types'
 import { EmptyState } from '@studio/shared/ui/empty-state'
@@ -540,9 +536,11 @@ export const SqlResults = memo(function SqlResults({
 			: 0
 	const rowIndexesToRender = virtualRows
 		? virtualRows.map((vr) => vr.index)
-		: filteredRows.map((_, i) => i)
+		: Array.from({ length: visibleRowCount }, (_, i) => i)
 	const windowStart = virtualRows?.[0]?.index ?? 0
-	const windowEnd = virtualRows?.[virtualRows.length - 1]?.index ?? -1
+	const windowEnd = virtualRows
+		? (virtualRows[virtualRows.length - 1]?.index ?? -1)
+		: visibleRowCount - 1
 
 	const requestedBlockRef = useRef<string | null>(null)
 	const latestResultRef = useRef(result)
