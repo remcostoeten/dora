@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { useSettings, type EditorTabSize, type SettingsState } from '@studio/core/settings'
 import { resolveEffectiveTheme } from '@studio/shared/lib/appearance-store'
 import {
@@ -26,6 +27,8 @@ export function EditorScreen() {
 	const { settings, updateSetting } = useSettings()
 	const { settings: appearance } = useAppearanceSettings()
 	const effectiveAppTheme = resolveEffectiveTheme(appearance)
+	const [fontSizeDraft, setFontSizeDraft] = useState<number | null>(null)
+	const fontSize = fontSizeDraft ?? settings.editorFontSize
 
 	return (
 		<>
@@ -41,15 +44,19 @@ export function EditorScreen() {
 						<Slider
 							aria-labelledby='editor-font-size-label'
 							className='w-40'
-							value={[settings.editorFontSize]}
+							value={[fontSize]}
 							min={FONT_SIZE_LIMITS.min}
 							max={FONT_SIZE_LIMITS.max}
 							step={1}
-							onValueChange={([value]) => updateSetting('editorFontSize', value)}
+							onValueChange={([value]) => setFontSizeDraft(value)}
+							onValueCommit={([value]) => {
+								setFontSizeDraft(null)
+								updateSetting('editorFontSize', value)
+							}}
 						/>
 						<span className='text-[15px] leading-none text-muted-foreground'>A</span>
 						<output className='min-w-11 text-right font-mono text-xs tabular-nums text-foreground'>
-							{settings.editorFontSize}px
+							{fontSize}px
 						</output>
 					</SettingRow>
 
@@ -186,7 +193,7 @@ export function EditorScreen() {
 			<UnfilteredOnly>
 				<SettingGroup label='Preview' help='Updates as you change the settings above.'>
 					<EditorPreview
-						fontSize={settings.editorFontSize}
+						fontSize={fontSize}
 						theme={settings.editorTheme}
 						vim={settings.enableVimMode}
 						appTheme={effectiveAppTheme}

@@ -253,7 +253,7 @@ export function EditorPreview({
 				<span className='ml-auto'>PostgreSQL · prod-analytics</span>
 			</div>
 			<div
-				className='overflow-x-auto py-2.5 font-mono transition-[font-size] duration-150'
+				className='overflow-x-auto py-2.5 font-mono'
 				style={{
 					fontSize,
 					lineHeight: 1.6,
