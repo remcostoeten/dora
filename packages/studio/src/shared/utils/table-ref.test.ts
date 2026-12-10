@@ -73,6 +73,26 @@ describe('getTableSqlIdentifier', function () {
 })
 
 describe('getColumnSqlIdentifier', function () {
+	it('quotes with double quotes by default', function () {
+		expect(getColumnSqlIdentifier('email')).toBe('"email"')
+	})
+
+	it('quotes with double quotes for postgres', function () {
+		expect(getColumnSqlIdentifier('email', 'postgres')).toBe('"email"')
+	})
+
+	it('uses backticks for mysql', function () {
+		expect(getColumnSqlIdentifier('email', 'mysql')).toBe('`email`')
+	})
+
+	it('uses backticks for mariadb', function () {
+		expect(getColumnSqlIdentifier('email', 'mariadb')).toBe('`email`')
+	})
+
+	it('passes through an already backtick-quoted identifier for mysql', function () {
+		expect(getColumnSqlIdentifier('`Weird Name`', 'mysql')).toBe('`Weird Name`')
+	})
+
 	it('doubles embedded double quotes', function () {
 		expect(getColumnSqlIdentifier('a"b')).toBe('"a""b"')
 	})
@@ -87,6 +107,46 @@ describe('getColumnSqlIdentifier', function () {
 })
 
 describe('buildDropColumnSql', function () {
+	it('builds a schema-qualified postgres statement', function () {
+		expect(buildDropColumnSql('public.users', 'email', 'postgres')).toBe(
+			'ALTER TABLE "public"."users" DROP COLUMN "email"'
+		)
+	})
+
+	it('builds a cockroach statement with schema qualification', function () {
+		expect(buildDropColumnSql('public.users', 'email', 'cockroach')).toBe(
+			'ALTER TABLE "public"."users" DROP COLUMN "email"'
+		)
+	})
+
+	it('uses backticks for mysql', function () {
+		expect(buildDropColumnSql('app.users', 'email', 'mysql')).toBe(
+			'ALTER TABLE `app`.`users` DROP COLUMN `email`'
+		)
+	})
+
+	it('uses backticks for mariadb', function () {
+		expect(buildDropColumnSql('app.users', 'email', 'mariadb')).toBe(
+			'ALTER TABLE `app`.`users` DROP COLUMN `email`'
+		)
+	})
+
+	it('drops schema qualification for sqlite (native DROP COLUMN, 3.35+)', function () {
+		expect(buildDropColumnSql('public.users', 'email', 'sqlite')).toBe(
+			'ALTER TABLE "users" DROP COLUMN "email"'
+		)
+	})
+
+	it('drops schema qualification for libsql', function () {
+		expect(buildDropColumnSql('public.users', 'email', 'libsql')).toBe(
+			'ALTER TABLE "users" DROP COLUMN "email"'
+		)
+	})
+
+	it('handles a bare table name with no dialect', function () {
+		expect(buildDropColumnSql('users', 'email')).toBe('ALTER TABLE "users" DROP COLUMN "email"')
+	})
+
 	it('quotes both parts of a dotted quoted table and an awkward column', function () {
 		expect(buildDropColumnSql('"weird.schema"."Table Name"', 'a"b', 'postgres')).toBe(
 			'ALTER TABLE "weird.schema"."Table Name" DROP COLUMN "a""b"'
