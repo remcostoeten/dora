@@ -11,9 +11,38 @@ export type ChangelogEntry = {
 	details?: string[]
 }
 
-export const CURRENT_VERSION = "0.47.0"
+export const CURRENT_VERSION = "0.48.0"
 
 export const CHANGELOG: ChangelogEntry[] = [
+	{
+		version: "0.48.0",
+		date: "2026-12-11",
+		commit: "v0.48.0",
+		title: "Feat(docker): add container context menu with ctrl multi-select",
+		description: "Feat(docker): add container context menu with ctrl multi-select. Fix(connections): read pasted env files and URLs from any dialog field.",
+		type: "feature",
+		details: [
+			"feat(docker): add container context menu with ctrl multi-select",
+			"fix(studio): show rows for small streamed SQL console results",
+			"fix(connections): read pasted env files and URLs from any dialog field",
+			"fix(ui): drop scroll arrows from popper select menus",
+			"fix(palette): keep arrow-key selection when the list scrolls in WebKit",
+			"fix(palette): open with Ctrl+K from the SQL editor",
+			"perf(typecheck): run the typecheck on TypeScript 7 (#315) (#315)",
+			"perf(settings): apply editor font size when the slider is released",
+			"docs(release): add v0.48.0 release notes",
+			"test(contract): check commands calls in the studio source",
+			"test: drop duplicate and self-testing tests, merge overlapping files",
+			"ci(live-db): turn off Valkey snapshots during the live tests",
+			"chore(aur): update dora to 0.47.0",
+			"chore(studio): remove unused local use-shortcut copy",
+			"chore(format): skip generated files in oxfmt and format the rest",
+			"chore: remove unused code and fix oxlint warnings",
+			"chore(studio): remove modules and barrels nothing imports",
+			"chore(marketing): remove unused feature cards and components",
+			"chore(studio): remove code only tests used, with its tests",
+		]
+	},
 	{
 		version: "0.47.0",
 		date: "2026-12-07",

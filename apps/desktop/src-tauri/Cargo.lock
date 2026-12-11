@@ -2037,7 +2037,7 @@ dependencies = [
 
 [[package]]
 name = "dora"
-version = "0.47.0"
+version = "0.48.0"
 dependencies = [
  "aes-gcm 0.10.3",
  "anyhow",

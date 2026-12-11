@@ -13,9 +13,70 @@ export type ChangelogRelease = {
 	groups: ChangelogReleaseGroup[]
 }
 
-export const CURRENT_VERSION = "0.47.0"
+export const CURRENT_VERSION = "0.48.0"
 
 export const CHANGELOG_RELEASES: ChangelogRelease[] = [
+	{
+		version: "0.48.0",
+		date: "2026-12-11",
+		tagUrl: "https://github.com/remcostoeten/dora/releases/tag/v0.48.0",
+		groups: [
+			{
+				name: "Bug Fixes",
+				items: [
+				"fix(studio): show rows for small streamed SQL console results",
+				"fix(connections): read pasted env files and URLs from any dialog field",
+				"fix(ui): drop scroll arrows from popper select menus",
+				"fix(palette): keep arrow-key selection when the list scrolls in WebKit",
+				"fix(palette): open with Ctrl+K from the SQL editor",
+				]
+			},
+			{
+				name: "CI/CD",
+				items: [
+				"ci(live-db): turn off Valkey snapshots during the live tests",
+				]
+			},
+			{
+				name: "Chores",
+				items: [
+				"chore(aur): update dora to 0.47.0",
+				"chore(studio): remove unused local use-shortcut copy",
+				"chore(format): skip generated files in oxfmt and format the rest",
+				"chore: remove unused code and fix oxlint warnings",
+				"chore(studio): remove modules and barrels nothing imports",
+				"chore(marketing): remove unused feature cards and components",
+				"chore(studio): remove code only tests used, with its tests",
+				]
+			},
+			{
+				name: "Documentation",
+				items: [
+				"docs(release): add v0.48.0 release notes",
+				]
+			},
+			{
+				name: "Features",
+				items: [
+				"feat(docker): add container context menu with ctrl multi-select",
+				]
+			},
+			{
+				name: "Performance",
+				items: [
+				"perf(typecheck): run the typecheck on TypeScript 7 (#315) (#315)",
+				"perf(settings): apply editor font size when the slider is released",
+				]
+			},
+			{
+				name: "Testing",
+				items: [
+				"test(contract): check commands calls in the studio source",
+				"test: drop duplicate and self-testing tests, merge overlapping files",
+				]
+			}
+		]
+	},
 	{
 		version: "0.47.0",
 		date: "2026-12-07",
