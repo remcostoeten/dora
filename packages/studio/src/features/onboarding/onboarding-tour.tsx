@@ -4,9 +4,8 @@ import { usePresence } from '@studio/shared/hooks/use-presence'
 import { cn } from '@studio/shared/utils/cn'
 import {
 	TOUR_REPLAY_EVENT,
-	isTourSuppressed,
 	markTourCompleted,
-	recordLaunch,
+	recordTourLaunch,
 	shouldShowTour
 } from './launch-state'
 
@@ -98,10 +97,9 @@ function placeCard(spotlight: Rect | null, cardWidth: number, cardHeight: number
 export function OnboardingTour() {
 	const launchCountRef = useRef<number | null>(null)
 	if (launchCountRef.current === null) {
-		launchCountRef.current = recordLaunch()
+		launchCountRef.current = recordTourLaunch(window.location.search)
 	}
 	const [open, setOpen] = useState(function () {
-		if (isTourSuppressed(window.location.search)) return false
 		return shouldShowTour(launchCountRef.current ?? 0)
 	})
 	const [stepIndex, setStepIndex] = useState(0)

@@ -57,6 +57,20 @@ export function isTourSuppressed(search: string): boolean {
 	return new URLSearchParams(search).get('tour') === '0'
 }
 
+/**
+ * @name recordTourLaunch
+ * @description Records a launch for the tour offer and returns its number. A
+ * load whose address suppresses the tour is not recorded and returns 0, so it
+ * never uses up one of the offers.
+ *
+ * @example
+ * const launchCount = recordTourLaunch(window.location.search)
+ */
+export function recordTourLaunch(search: string, storage?: Storage): number {
+	if (isTourSuppressed(search)) return 0
+	return recordLaunch(storage)
+}
+
 export const TOUR_REPLAY_EVENT = 'dora-onboarding-tour-replay'
 
 /**

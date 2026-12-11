@@ -4,6 +4,7 @@ import {
 	isTourSuppressed,
 	markTourCompleted,
 	recordLaunch,
+	recordTourLaunch,
 	shouldShowTour
 } from '@/features/onboarding/launch-state'
 
@@ -78,5 +79,21 @@ describe('launch-state', function () {
 		expect(isTourSuppressed('?theme=dark')).toBe(false)
 		expect(isTourSuppressed('?tour=1')).toBe(false)
 		expect(isTourSuppressed('?tour=')).toBe(false)
+	})
+
+	it('does not record a launch that suppresses the tour', function () {
+		expect(recordTourLaunch('?tour=0', storage)).toBe(0)
+		expect(storage.getItem('dora_launch_count')).toBeNull()
+	})
+
+	it('keeps every tour offer after suppressed launches', function () {
+		recordTourLaunch('?tour=0', storage)
+		recordTourLaunch('?tour=0', storage)
+		recordTourLaunch('?tour=0', storage)
+		recordTourLaunch('?tour=0', storage)
+
+		const launchCount = recordTourLaunch('', storage)
+		expect(launchCount).toBe(1)
+		expect(shouldShowTour(launchCount, storage)).toBe(true)
 	})
 })
