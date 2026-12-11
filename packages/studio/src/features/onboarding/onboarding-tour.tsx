@@ -2,7 +2,12 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Button } from '@studio/shared/ui/button'
 import { usePresence } from '@studio/shared/hooks/use-presence'
 import { cn } from '@studio/shared/utils/cn'
-import { TOUR_REPLAY_EVENT, markTourCompleted, recordLaunch, shouldShowTour } from './launch-state'
+import {
+	TOUR_REPLAY_EVENT,
+	markTourCompleted,
+	recordTourLaunch,
+	shouldShowTour
+} from './launch-state'
 
 type TourStep = {
 	title: string
@@ -92,7 +97,7 @@ function placeCard(spotlight: Rect | null, cardWidth: number, cardHeight: number
 export function OnboardingTour() {
 	const launchCountRef = useRef<number | null>(null)
 	if (launchCountRef.current === null) {
-		launchCountRef.current = recordLaunch()
+		launchCountRef.current = recordTourLaunch(window.location.search)
 	}
 	const [open, setOpen] = useState(function () {
 		return shouldShowTour(launchCountRef.current ?? 0)
