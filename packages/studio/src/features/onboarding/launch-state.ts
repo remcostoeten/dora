@@ -45,6 +45,18 @@ export function shouldShowTour(launchCount: number, storage?: Storage): boolean 
 	return launchCount >= 1 && launchCount <= TOUR_OFFER_LAUNCH_LIMIT
 }
 
+/**
+ * @name isTourSuppressed
+ * @description Tells whether the address turns the tour off with `tour=0`, as
+ * a page that embeds the app as a preview does.
+ *
+ * @example
+ * isTourSuppressed('?theme=dark&tour=0')
+ */
+export function isTourSuppressed(search: string): boolean {
+	return new URLSearchParams(search).get('tour') === '0'
+}
+
 export const TOUR_REPLAY_EVENT = 'dora-onboarding-tour-replay'
 
 /**

@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import {
 	isTourCompleted,
+	isTourSuppressed,
 	markTourCompleted,
 	recordLaunch,
 	shouldShowTour
@@ -65,5 +66,17 @@ describe('launch-state', function () {
 		markTourCompleted(storage)
 		expect(isTourCompleted(storage)).toBe(true)
 		expect(shouldShowTour(1, storage)).toBe(false)
+	})
+
+	it('suppresses the tour when the address carries tour=0', function () {
+		expect(isTourSuppressed('?tour=0')).toBe(true)
+		expect(isTourSuppressed('?theme=dark&tour=0&view=tables')).toBe(true)
+	})
+
+	it('leaves the tour alone for any other address', function () {
+		expect(isTourSuppressed('')).toBe(false)
+		expect(isTourSuppressed('?theme=dark')).toBe(false)
+		expect(isTourSuppressed('?tour=1')).toBe(false)
+		expect(isTourSuppressed('?tour=')).toBe(false)
 	})
 })

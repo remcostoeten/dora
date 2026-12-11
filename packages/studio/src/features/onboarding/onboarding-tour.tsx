@@ -2,7 +2,13 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Button } from '@studio/shared/ui/button'
 import { usePresence } from '@studio/shared/hooks/use-presence'
 import { cn } from '@studio/shared/utils/cn'
-import { TOUR_REPLAY_EVENT, markTourCompleted, recordLaunch, shouldShowTour } from './launch-state'
+import {
+	TOUR_REPLAY_EVENT,
+	isTourSuppressed,
+	markTourCompleted,
+	recordLaunch,
+	shouldShowTour
+} from './launch-state'
 
 type TourStep = {
 	title: string
@@ -95,6 +101,7 @@ export function OnboardingTour() {
 		launchCountRef.current = recordLaunch()
 	}
 	const [open, setOpen] = useState(function () {
+		if (isTourSuppressed(window.location.search)) return false
 		return shouldShowTour(launchCountRef.current ?? 0)
 	})
 	const [stepIndex, setStepIndex] = useState(0)
