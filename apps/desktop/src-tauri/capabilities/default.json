@@ -8,18 +8,6 @@
 		"dialog:allow-save",
 		"dialog:allow-open",
 		"dialog:allow-ask",
-		{
-			"identifier": "fs:allow-exists",
-			"allow": [{ "path": "**" }]
-		},
-		{
-			"identifier": "fs:allow-read-text-file",
-			"allow": [{ "path": "**" }]
-		},
-		{
-			"identifier": "fs:allow-write-text-file",
-			"allow": [{ "path": "**" }]
-		},
 		"core:window:allow-show",
 		"core:window:allow-start-dragging",
 		"core:window:allow-minimize",
@@ -30,30 +18,8 @@
 		"core:window:allow-is-fullscreen",
 		"core:webview:allow-set-webview-zoom",
 		"opener:allow-open-url",
+		"opener:allow-default-urls",
 		"updater:default",
-		"process:default",
-		"shell:allow-open",
-		"shell:allow-kill",
-		"shell:allow-stdin-write",
-		{
-			"identifier": "shell:allow-spawn",
-			"allow": [
-				{
-					"name": "docker",
-					"cmd": "docker",
-					"args": true
-				}
-			]
-		},
-		{
-			"identifier": "shell:allow-execute",
-			"allow": [
-				{
-					"name": "docker",
-					"cmd": "docker",
-					"args": true
-				}
-			]
-		}
+		"process:default"
 	]
 }

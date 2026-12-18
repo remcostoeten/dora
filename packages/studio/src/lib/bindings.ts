@@ -241,6 +241,41 @@ async openFile(title: string | null) : Promise<Result<string | null, { kind: str
 }
 },
 /**
+ * Show the native open dialog and return the chosen file's UTF-8 text.
+ * The path never comes from the webview. `None` when the user cancels.
+ */
+async openTextFileDialog(title: string | null, filters: DialogFilter[]) : Promise<Result<string | null, { kind: string; detail: string }>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("open_text_file_dialog", { title, filters }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Show the native save dialog and write `contents` to the chosen path.
+ * Returns the written path, or `None` when the user cancels.
+ */
+async saveTextFileDialog(title: string | null, defaultName: string | null, filters: DialogFilter[], contents: string) : Promise<Result<string | null, { kind: string; detail: string }>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("save_text_file_dialog", { title, defaultName, filters, contents }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Same as `save_text_file_dialog`, for raw bytes such as a binary cell.
+ */
+async saveBinaryFileDialog(title: string | null, defaultName: string | null, filters: DialogFilter[], contents: number[]) : Promise<Result<string | null, { kind: string; detail: string }>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("save_binary_file_dialog", { title, defaultName, filters, contents }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
  * Multi-select picker for flat data files (CSV / TSV / Parquet / JSON) that
  * can be opened as a read-only DuckDB-backed connection.
  */
@@ -1817,6 +1852,179 @@ async cleanBuildCache(request: BuildCacheCleanRequest) : Promise<Result<BuildCac
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
 }
+},
+/**
+ * Open the build cache folder in the system file manager. The path is
+ * resolved here, so the webview needs no path-opening permission.
+ */
+async openBuildCacheFolder() : Promise<Result<null, { kind: string; detail: string }>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("open_build_cache_folder") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async dockerInfo() : Promise<Result<DockerOutput, { kind: string; detail: string }>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("docker_info") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async dockerListContainers(showAll: boolean, managedOnly: boolean) : Promise<Result<DockerOutput, { kind: string; detail: string }>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("docker_list_containers", { showAll, managedOnly }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async dockerInspectContainers(containerIds: string[]) : Promise<Result<DockerOutput, { kind: string; detail: string }>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("docker_inspect_containers", { containerIds }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async dockerContainerLogs(containerId: string, tail: number | null, since: string | null) : Promise<Result<DockerOutput, { kind: string; detail: string }>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("docker_container_logs", { containerId, tail, since }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async dockerContainerAction(containerId: string, action: DockerContainerAction) : Promise<Result<DockerOutput, { kind: string; detail: string }>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("docker_container_action", { containerId, action }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async dockerRemoveContainer(containerId: string, force: boolean, removeVolumes: boolean) : Promise<Result<DockerOutput, { kind: string; detail: string }>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("docker_remove_container", { containerId, force, removeVolumes }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async dockerPullImage(image: string, tag: string) : Promise<Result<DockerOutput, { kind: string; detail: string }>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("docker_pull_image", { image, tag }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async dockerImageExists(image: string, tag: string) : Promise<Result<boolean, { kind: string; detail: string }>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("docker_image_exists", { image, tag }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Runs `command` inside the container. Everything after the container id is
+ * handed to the container, so it cannot add docker flags.
+ */
+async dockerExec(containerId: string, command: string[]) : Promise<Result<DockerOutput, { kind: string; detail: string }>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("docker_exec", { containerId, command }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async dockerSystemDf() : Promise<Result<DockerOutput, { kind: string; detail: string }>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("docker_system_df") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Shows the native open dialog and copies the chosen file to
+ * `container_path`. The host path never comes from the webview. `None` when
+ * the user cancels.
+ */
+async dockerCopyFileToContainer(containerId: string, containerPath: string, title: string | null, extensions: string[]) : Promise<Result<DockerCopiedFile | null, { kind: string; detail: string }>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("docker_copy_file_to_container", { containerId, containerPath, title, extensions }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async dockerCreateDatabaseContainer(spec: DockerCreateDatabaseContainer) : Promise<Result<DockerOutput, { kind: string; detail: string }>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("docker_create_database_container", { spec }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async dockerStreamLogs(sessionId: string, containerId: string, tail: number, onEvent: TAURI_CHANNEL<DockerStreamEvent>) : Promise<Result<null, { kind: string; detail: string }>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("docker_stream_logs", { sessionId, containerId, tail, onEvent }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async dockerStreamStats(sessionId: string, containerId: string, onEvent: TAURI_CHANNEL<DockerStreamEvent>) : Promise<Result<null, { kind: string; detail: string }>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("docker_stream_stats", { sessionId, containerId, onEvent }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async dockerOpenTerminal(sessionId: string, containerId: string, onEvent: TAURI_CHANNEL<DockerStreamEvent>) : Promise<Result<null, { kind: string; detail: string }>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("docker_open_terminal", { sessionId, containerId, onEvent }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async dockerSessionWrite(sessionId: string, data: string) : Promise<Result<null, { kind: string; detail: string }>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("docker_session_write", { sessionId, data }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async dockerSessionEnd(sessionId: string) : Promise<Result<null, { kind: string; detail: string }>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("docker_session_end", { sessionId }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async getPendingCrashReport() : Promise<Result<CrashReport | null, { kind: string; detail: string }>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("get_pending_crash_report") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async acknowledgeCrashReport() : Promise<Result<null, { kind: string; detail: string }>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("acknowledge_crash_report") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
 }
 }
 
@@ -1911,6 +2119,7 @@ foreign_key?: ForeignKeyInfo | null;
 allowed_values?: string[] | null }
 export type ConnectionHistoryEntry = { id: number; connection_id: string; connection_name: string; database_type: string; attempted_at: number; success: boolean; error_message: string | null; duration_ms: number | null }
 export type ConnectionInfo = { id: string; name: string; connected: boolean; database_type: DatabaseInfo; last_connected_at: number | null; created_at: number | null; updated_at: number | null; pin_hash: string | null; favorite: boolean | null; color: string | null; sort_order: number | null }
+export type CrashReport = { file_name: string; contents: string; version: string; os: string }
 export type CredentialStorageBackend = "os_keyring" | "local_encrypted_file"
 export type CredentialStorageStatus = { backend: CredentialStorageBackend; message: string; storage_path: string | null; install_hint: string | null }
 export type DataFileSourceEntry = { path: string; viewName: string; fileType: string; status: DataFileSourceStatus; error: string | null }
@@ -1985,6 +2194,16 @@ host: string;
  */
 database_name: string | null }
 export type DatabaseSchema = { tables: TableInfo[]; schemas: string[]; unique_columns: string[] }
+export type DialogFilter = { name: string; extensions: string[] }
+export type DockerContainerAction = "start" | "stop" | "restart"
+export type DockerCopiedFile = { name: string; size_bytes: number }
+export type DockerCreateDatabaseContainer = { name: string; image: string; tag: string; env: DockerEnvVar[]; ports: DockerPortBinding[]; health_check: DockerHealthCheck | null; volume: DockerNamedVolume | null; cpus: number | null; memory_mb: number | null; project_name: string | null; compose_path: string | null; command: string[] }
+export type DockerEnvVar = { key: string; value: string }
+export type DockerHealthCheck = { command: string; interval_secs: number; timeout_secs: number; retries: number; start_period_secs: number | null }
+export type DockerNamedVolume = { name: string; container_path: string }
+export type DockerOutput = { stdout: string; stderr: string; exit_code: number }
+export type DockerPortBinding = { host_ip: string | null; host_port: number; container_port: number }
+export type DockerStreamEvent = { type: "output"; data: string } | { type: "error"; message: string } | { type: "closed"; code: number | null; signal: number | null }
 /**
  * Result of a database dump operation
  */

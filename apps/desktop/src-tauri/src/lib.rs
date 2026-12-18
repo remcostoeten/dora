@@ -10,7 +10,9 @@ pub mod commands_system;
 pub mod config;
 pub mod credential_storage;
 pub mod credentials;
+pub mod crash;
 pub mod database;
+mod docker;
 mod error;
 pub mod http;
 mod init;
@@ -97,6 +99,12 @@ impl AppState {
 #[allow(clippy::missing_panics_doc)]
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    let context = tauri::generate_context!();
+    let crash_dir = crash::crash_dir(&context.config().identifier);
+    if let Some(dir) = crash_dir.clone() {
+        crash::install_panic_hook(dir);
+    }
+
     // Load .env file if present. Walks up from CWD — finds workspace-root .env
     // when launched via `bun tauri:dev`. Failure is silent (prod builds).
     // Any std::env::var lookup afterwards sees these values.
@@ -128,13 +136,18 @@ pub fn run() {
     tauri::Builder::default()
         .manage(app_state)
         .manage(certificates)
+        .manage(docker::DockerSessions::default())
+        .manage(crash::CrashReporter::new(crash_dir))
         .plugin(tauri_plugin_opener::init())
-        .plugin(tauri_plugin_shell::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
         .plugin(tauri_plugin_dialog::init())
-        .plugin(tauri_plugin_fs::init())
         .setup(|app| {
+            #[cfg(debug_assertions)]
+            if std::env::var_os("DORA_DEBUG_FORCE_PANIC").is_some() {
+                panic!("Forced panic from DORA_DEBUG_FORCE_PANIC");
+            }
+
             #[cfg(debug_assertions)]
             {
                 match std::panic::catch_unwind(|| crate::bindings::export_ts_bindings()) {
@@ -379,6 +392,9 @@ pub fn run() {
             window::commands::open_sqlite_db,
             window::commands::save_sqlite_db,
             window::commands::open_file,
+            window::commands::open_text_file_dialog,
+            window::commands::save_text_file_dialog,
+            window::commands::save_binary_file_dialog,
             window::commands::open_data_files,
             window::commands::probe_database_file,
             window::commands::pick_folder,
@@ -405,8 +421,28 @@ pub fn run() {
             commands::credential_storage::install_credential_keyring,
             commands::build_cache::get_build_cache_stats,
             commands::build_cache::clean_build_cache,
+            commands::build_cache::open_build_cache_folder,
+            docker::docker_info,
+            docker::docker_list_containers,
+            docker::docker_inspect_containers,
+            docker::docker_container_logs,
+            docker::docker_container_action,
+            docker::docker_remove_container,
+            docker::docker_pull_image,
+            docker::docker_image_exists,
+            docker::docker_exec,
+            docker::docker_system_df,
+            docker::docker_copy_file_to_container,
+            docker::docker_create_database_container,
+            docker::docker_stream_logs,
+            docker::docker_stream_stats,
+            docker::docker_open_terminal,
+            docker::docker_session_write,
+            docker::docker_session_end,
+            crash::get_pending_crash_report,
+            crash::acknowledge_crash_report,
         ])
-        .build(tauri::generate_context!())
+        .build(context)
         .expect("error while building tauri application")
         .run(|_app, event| {
             if matches!(event, tauri::RunEvent::Exit) {

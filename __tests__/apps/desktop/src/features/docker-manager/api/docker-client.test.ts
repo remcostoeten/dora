@@ -4,132 +4,108 @@ import {
 	checkDockerAvailability,
 	startContainer,
 	stopContainer,
-	removeContainer,
-	deps
+	removeContainer
 } from '@/features/docker-manager/api/docker-client'
+import { commands } from '@studio/lib/bindings'
 
-// Mock Tauri API core
-vi.mock('@tauri-apps/api/core', () => ({
-	invoke: vi.fn().mockResolvedValue('')
+vi.mock('@studio/lib/bindings', () => ({
+	commands: {
+		dockerInfo: vi.fn(),
+		dockerListContainers: vi.fn(),
+		dockerInspectContainers: vi.fn(),
+		dockerContainerAction: vi.fn(),
+		dockerRemoveContainer: vi.fn()
+	}
 }))
 
-Object.defineProperty(window, 'Tauri', {
-	value: {},
-	writable: true
-})
-
-Object.defineProperty(window, '__TAURI_INTERNALS__', {
-	value: {
-		invoke: vi.fn()
-	},
-	writable: true
-})
+function output(stdout: string, exitCode = 0, stderr = '') {
+	return { status: 'ok' as const, data: { stdout, stderr, exit_code: exitCode } }
+}
 
 describe('docker-client', () => {
-	let mockExecute: any
-	let mockCreate: any
-
 	beforeEach(() => {
 		vi.clearAllMocks()
-		mockExecute = vi.fn().mockResolvedValue({ stdout: '', stderr: '', code: 0 })
-		mockCreate = vi.fn()
-
-		// Inject mock
-		deps.getCommand = async () =>
-			({
-				create: (cmd: string, args: string[]) => {
-					mockCreate(cmd, args)
-					return {
-						execute: mockExecute,
-						on: vi.fn(),
-						spawn: vi.fn().mockResolvedValue({ kill: vi.fn() }),
-						stdout: { on: vi.fn() },
-						stderr: { on: vi.fn() }
-					}
-				}
-			}) as any
+		vi.mocked(commands.dockerContainerAction).mockResolvedValue(output(''))
+		vi.mocked(commands.dockerRemoveContainer).mockResolvedValue(output(''))
 	})
 
 	describe('checkDockerAvailability', () => {
-		it('should return available true when docker version command succeeds', async () => {
-			mockExecute.mockResolvedValueOnce({
-				stdout: '20.10.21\n',
-				stderr: '',
-				code: 0
-			})
+		it('returns the server version when docker info succeeds', async () => {
+			vi.mocked(commands.dockerInfo).mockResolvedValueOnce(output('20.10.21\n'))
 
 			const result = await checkDockerAvailability()
 
 			expect(result).toEqual({ available: true, version: '20.10.21' })
-			expect(mockCreate).toHaveBeenCalledWith('docker', [
-				'info',
-				'--format',
-				'{{.ServerVersion}}'
-			])
 		})
 
-		it('should return available false when docker command fails', async () => {
-			mockExecute.mockResolvedValueOnce({
-				stdout: '',
-				stderr: 'command not found',
-				code: 1
-			})
+		it('returns available false when docker info fails', async () => {
+			vi.mocked(commands.dockerInfo).mockResolvedValueOnce(output('', 1, 'command not found'))
 
 			const result = await checkDockerAvailability()
 
 			expect(result).toEqual({ available: false, error: 'command not found' })
 		})
+
+		it('returns available false when the backend rejects the call', async () => {
+			vi.mocked(commands.dockerInfo).mockResolvedValueOnce({
+				status: 'error',
+				error: { kind: 'Io', detail: 'Failed to run docker' }
+			})
+
+			const result = await checkDockerAvailability()
+
+			expect(result).toEqual({ available: false, error: 'Failed to run docker' })
+		})
 	})
 
 	describe('listContainers', () => {
-		it('should list and parse containers correctly including Env', async () => {
-			mockExecute.mockResolvedValueOnce({
-				stdout: '{"ID":"123","Names":"test-container","Image":"postgres:14","State":"running","Status":"Up 2 hours","Ports":"0.0.0.0:5432->5432/tcp","Labels":"","CreatedAt":"2023-01-01"}\n',
-				stderr: '',
-				code: 0
-			})
-
-			mockExecute.mockResolvedValueOnce({
-				stdout: JSON.stringify([
-					{
-						Id: '123',
-						Name: '/test-container',
-						Config: {
-							Image: 'postgres:14',
-							Labels: {},
-							Env: ['POSTGRES_PASSWORD=secret']
-						},
-						State: {
-							Status: 'running',
-							Running: true,
-							Paused: false,
-							Health: { Status: 'healthy' }
-						},
-						Created: '2023-01-01T00:00:00Z',
-						HostConfig: {
-							PortBindings: {
-								'5432/tcp': [{ HostPort: '5432' }]
+		it('lists and parses containers including Env', async () => {
+			vi.mocked(commands.dockerListContainers).mockResolvedValueOnce(
+				output('{"ID":"123","Names":"test-container"}\n')
+			)
+			vi.mocked(commands.dockerInspectContainers).mockResolvedValueOnce(
+				output(
+					JSON.stringify([
+						{
+							Id: '123',
+							Name: '/test-container',
+							Config: {
+								Image: 'postgres:14',
+								Labels: {},
+								Env: ['POSTGRES_PASSWORD=secret']
+							},
+							State: {
+								Status: 'running',
+								Running: true,
+								Paused: false,
+								Health: { Status: 'healthy' }
+							},
+							Created: '2023-01-01T00:00:00Z',
+							HostConfig: {
+								PortBindings: {
+									'5432/tcp': [{ HostPort: '5432' }]
+								}
 							}
 						}
-					}
-				]),
-				stderr: '',
-				code: 0
-			})
+					])
+				)
+			)
 
 			const containers = await listContainers()
 
+			expect(commands.dockerListContainers).toHaveBeenCalledWith(true, true)
 			expect(containers).toHaveLength(1)
 			expect(containers[0]).toMatchObject({
 				id: '123',
 				name: 'test-container',
 				state: 'running',
 				health: 'healthy',
-				env: ['POSTGRES_PASSWORD=secret']
+				env: ['POSTGRES_PASSWORD=secret'],
+				ports: [{ hostPort: 5432, containerPort: 5432, protocol: 'tcp' }]
 			})
 		})
 
-		it('inspects all containers with a single docker call', async () => {
+		it('inspects all containers with a single call', async () => {
 			const ps = ['aaa', 'bbb', 'ccc'].map((ID) => JSON.stringify({ ID })).join('\n')
 			const inspect = ['aaa', 'bbb', 'ccc'].map((Id) => ({
 				Id,
@@ -139,41 +115,49 @@ describe('docker-client', () => {
 				Created: '2023-01-01T00:00:00Z',
 				HostConfig: { PortBindings: {} }
 			}))
-			mockExecute.mockResolvedValueOnce({ stdout: ps, stderr: '', code: 0 })
-			mockExecute.mockResolvedValueOnce({
-				stdout: JSON.stringify(inspect),
-				stderr: '',
-				code: 0
-			})
+			vi.mocked(commands.dockerListContainers).mockResolvedValueOnce(output(ps))
+			vi.mocked(commands.dockerInspectContainers).mockResolvedValueOnce(
+				output(JSON.stringify(inspect))
+			)
 
 			const containers = await listContainers()
 
 			expect(containers.map((c) => c.id)).toEqual(['aaa', 'bbb', 'ccc'])
-			expect(mockCreate).toHaveBeenCalledTimes(2)
-			expect(mockCreate).toHaveBeenLastCalledWith('docker', ['inspect', 'aaa', 'bbb', 'ccc'])
+			expect(commands.dockerInspectContainers).toHaveBeenCalledTimes(1)
+			expect(commands.dockerInspectContainers).toHaveBeenCalledWith(['aaa', 'bbb', 'ccc'])
 		})
 
-		it('should handle empty container list', async () => {
-			mockExecute.mockResolvedValueOnce({ stdout: '', stderr: '', code: 0 })
+		it('skips inspect for an empty container list', async () => {
+			vi.mocked(commands.dockerListContainers).mockResolvedValueOnce(output(''))
+
 			const containers = await listContainers()
+
 			expect(containers).toEqual([])
+			expect(commands.dockerInspectContainers).not.toHaveBeenCalled()
 		})
 	})
 
 	describe('container actions', () => {
-		it('should start a container', async () => {
+		it('starts a container', async () => {
 			await startContainer('123')
-			expect(mockCreate).toHaveBeenCalledWith('docker', ['start', '123'])
+			expect(commands.dockerContainerAction).toHaveBeenCalledWith('123', 'start')
 		})
 
-		it('should stop a container', async () => {
+		it('stops a container', async () => {
 			await stopContainer('123')
-			expect(mockCreate).toHaveBeenCalledWith('docker', ['stop', '123'])
+			expect(commands.dockerContainerAction).toHaveBeenCalledWith('123', 'stop')
 		})
 
-		it('should remove a container with options', async () => {
+		it('throws the docker stderr when an action fails', async () => {
+			vi.mocked(commands.dockerContainerAction).mockResolvedValueOnce(
+				output('', 1, 'No such container: 123')
+			)
+			await expect(startContainer('123')).rejects.toThrow('No such container: 123')
+		})
+
+		it('removes a container with options', async () => {
 			await removeContainer('123', { force: true, removeVolumes: true })
-			expect(mockCreate).toHaveBeenCalledWith('docker', ['rm', '-f', '-v', '123'])
+			expect(commands.dockerRemoveContainer).toHaveBeenCalledWith('123', true, true)
 		})
 	})
 })

@@ -3,7 +3,6 @@ import { seedDatabase } from '../container-service'
 
 type SeedDatabaseOptions = {
 	containerId: string
-	filePath: string
 	connectionConfig: {
 		provider?: 'postgres' | 'mariadb' | 'mysql' | 'cockroach'
 		user: string
@@ -18,10 +17,9 @@ export function useSeedDatabase() {
 	return useMutation({
 		mutationFn: async function ({
 			containerId,
-			filePath,
 			connectionConfig
 		}: SeedDatabaseOptions) {
-			const result = await seedDatabase(containerId, filePath, connectionConfig)
+			const result = await seedDatabase(containerId, connectionConfig)
 			if (!result.success) {
 				throw new Error(result.error)
 			}

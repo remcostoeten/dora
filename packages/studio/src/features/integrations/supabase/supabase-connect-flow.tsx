@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Check, ExternalLink, LogOut, PlugZap, RefreshCw, Search } from 'lucide-react'
 import { Spinner } from '@studio/shared/ui/spinner'
-import { open } from '@tauri-apps/plugin-shell'
+import { openUrl } from '@tauri-apps/plugin-opener'
 import type { SupabaseOrganization, SupabaseProject } from '@studio/lib/bindings'
 import { Button } from '@studio/shared/ui/button'
 import { Input } from '@studio/shared/ui/input'
@@ -318,7 +318,7 @@ function SupabaseConnectFlowInner({ onComplete }: Props) {
 								<button
 									type='button'
 									onClick={function () {
-										void open(TOKENS_URL)
+										void openUrl(TOKENS_URL)
 									}}
 									className='inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground'
 								>

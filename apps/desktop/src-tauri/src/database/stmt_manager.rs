@@ -120,14 +120,14 @@ impl ExecState {
     fn finish(&self, outcome: Result<usize, String>) -> bool {
         // The error lock doubles as the transition lock, so two finishers
         // cannot interleave their writes.
-        let mut error = self.error.write().expect("RwLock poisoned");
+        let mut error = self.error.write().expect("query error lock poisoned: a query thread panicked while holding it");
         if self.is_finished() {
             return false;
         }
 
         match outcome {
             Ok(affected_rows) => {
-                *self.rows_affected.write().expect("RwLock poisoned") = Some(affected_rows);
+                *self.rows_affected.write().expect("query rows_affected lock poisoned: a query thread panicked while holding it") = Some(affected_rows);
                 self.status
                     .store(QueryStatus::Completed as u8, Ordering::Relaxed);
             }
@@ -151,12 +151,12 @@ impl ExecState {
                 rows_received,
                 ..
             } => {
-                let pages = pages.read().expect("RwLock poisoned");
+                let pages = pages.read().expect("query result pages lock poisoned: a query thread panicked while holding it");
                 (
                     true,
                     pages.first().cloned(),
                     pages.len(),
-                    *rows_received.read().expect("RwLock poisoned"),
+                    *rows_received.read().expect("query rows_received lock poisoned: a query thread panicked while holding it"),
                 )
             }
             ExecResult::NoRows => (false, None, 0, 0),
@@ -166,16 +166,16 @@ impl ExecState {
             returns_values,
             status: self.status.load(Ordering::Relaxed).into(),
             first_page,
-            affected_rows: *self.rows_affected.read().expect("RwLock poisoned"),
+            affected_rows: *self.rows_affected.read().expect("query rows_affected lock poisoned: a query thread panicked while holding it"),
             page_count,
             rows_received,
-            error: self.error.read().expect("RwLock poisoned").clone(),
+            error: self.error.read().expect("query error lock poisoned: a query thread panicked while holding it").clone(),
         }
     }
 
     fn columns(&self) -> Option<Box<RawValue>> {
         match &self.result {
-            ExecResult::Rows { columns, .. } => columns.read().expect("RwLock poisoned").clone(),
+            ExecResult::Rows { columns, .. } => columns.read().expect("query result columns lock poisoned: a query thread panicked while holding it").clone(),
             ExecResult::NoRows => None,
         }
     }
@@ -190,13 +190,13 @@ fn signal_engine_cancel(entry: &ExecState) {
     if let Some(handle) = entry
         .sqlite_interrupt_handle
         .read()
-        .expect("RwLock poisoned")
+        .expect("query SQLite interrupt handle lock poisoned: a query thread panicked while holding it")
         .as_ref()
     {
         handle.interrupt();
     }
 
-    if let Some(pg) = entry.pg_cancel.read().expect("RwLock poisoned").as_ref() {
+    if let Some(pg) = entry.pg_cancel.read().expect("query Postgres cancel token lock poisoned: a query thread panicked while holding it").as_ref() {
         let token = pg.token.clone();
         let ssl_mode = pg.ssl_mode;
         spawn(async move {
@@ -449,7 +449,7 @@ impl StatementManager {
         match &exec_state.result {
             ExecResult::Rows { pages, .. } => Ok(pages
                 .read()
-                .expect("RwLock poisoned")
+                .expect("query result pages lock poisoned: a query thread panicked while holding it")
                 .get(page_idx)
                 .cloned()),
             ExecResult::NoRows => Ok(None),
@@ -465,7 +465,7 @@ impl StatementManager {
     pub fn get_page_count(&self, query_id: QueryId) -> Result<usize, Error> {
         let exec_state = self.get(query_id)?;
         match &exec_state.result {
-            ExecResult::Rows { pages, .. } => Ok(pages.read().expect("RwLock poisoned").len()),
+            ExecResult::Rows { pages, .. } => Ok(pages.read().expect("query result pages lock poisoned: a query thread panicked while holding it").len()),
             ExecResult::NoRows => Ok(0),
         }
     }
@@ -522,7 +522,7 @@ impl StatementManager {
                 dialect,
                 ssl_mode,
             } => {
-                *exec_storage.pg_cancel.write().expect("RwLock poisoned") = Some(PgCancel {
+                *exec_storage.pg_cancel.write().expect("query Postgres cancel token lock poisoned: a query thread panicked while holding it") = Some(PgCancel {
                     token: client.cancel_token(),
                     ssl_mode,
                 });
@@ -563,11 +563,11 @@ impl StatementManager {
                             }
                         }
 
-                        let conn = connection.lock().expect("Mutex poisoned");
+                        let conn = connection.lock().expect("query SQLite connection mutex poisoned: a query thread panicked while holding it");
                         *blocking_storage
                             .sqlite_interrupt_handle
                             .write()
-                            .expect("RwLock poisoned") = Some(conn.get_interrupt_handle());
+                            .expect("query SQLite interrupt handle lock poisoned: a query thread panicked while holding it") = Some(conn.get_interrupt_handle());
                         let _clear_handle =
                             ClearInterruptHandle(&blocking_storage.sqlite_interrupt_handle);
                         if blocking_storage.is_finished() {
@@ -670,7 +670,7 @@ impl StatementManager {
                             });
                         }
                         if let ExecResult::Rows { columns: slot, .. } = &exec_storage.result {
-                            *slot.write().expect("RwLock poisoned") = Some(columns);
+                            *slot.write().expect("query result columns lock poisoned: a query thread panicked while holding it") = Some(columns);
                         } else {
                             log::warn!(
                                 "Received column metadata for a non-row-returning query; ignoring"
@@ -680,7 +680,7 @@ impl StatementManager {
                     QueryExecEvent::Page { page_amount, page } => {
                         let page_index = match &exec_storage.result {
                             ExecResult::Rows { pages, .. } => {
-                                pages.read().expect("RwLock poisoned").len()
+                                pages.read().expect("query result pages lock poisoned: a query thread panicked while holding it").len()
                             }
                             ExecResult::NoRows => 0,
                         };
@@ -697,7 +697,7 @@ impl StatementManager {
                             ..
                         } = &exec_storage.result
                         {
-                            pages.write().expect("RwLock poisoned").push(page);
+                            pages.write().expect("query result pages lock poisoned: a query thread panicked while holding it").push(page);
                             if page_index == 0 {
                                 crate::database::perf_metrics::record(
                                     "query_first_rows",
@@ -705,11 +705,11 @@ impl StatementManager {
                                     exec_storage.connection_id,
                                 );
                             }
-                            *rows_received.write().expect("RwLock poisoned") += page_amount;
+                            *rows_received.write().expect("query rows_received lock poisoned: a query thread panicked while holding it") += page_amount;
                             if let Some(channel) = &exec_storage.event_channel {
                                 let _ = channel.send(QueryEvent::Progress {
                                     query_id: id,
-                                    rows_received: *rows_received.read().expect("RwLock poisoned"),
+                                    rows_received: *rows_received.read().expect("query rows_received lock poisoned: a query thread panicked while holding it"),
                                 });
                             }
                         } else {

@@ -1,7 +1,7 @@
 import { invoke } from '@tauri-apps/api/core'
-import { open } from '@tauri-apps/plugin-shell'
 import { CheckSquare, ExternalLink, RefreshCw, Square, Trash2 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { commands } from '@studio/lib/bindings'
 import { Button } from '@studio/shared/ui/button'
 import { Spinner } from '@studio/shared/ui/spinner'
 
@@ -159,10 +159,9 @@ export function BuildCacheSection() {
 
 	async function handleOpenTarget() {
 		if (!stats?.target_path || !isTauriRuntime()) return
-		try {
-			await open(stats.target_path)
-		} catch (err) {
-			setError(String(err))
+		const result = await commands.openBuildCacheFolder()
+		if (result.status === 'error') {
+			setError(result.error.detail)
 		}
 	}
 

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Check, ExternalLink, LogOut, PlugZap } from 'lucide-react'
-import { open } from '@tauri-apps/plugin-shell'
+import { openUrl } from '@tauri-apps/plugin-opener'
 import { Spinner } from '@studio/shared/ui/spinner'
 import { Button } from '@studio/shared/ui/button'
 import { Input } from '@studio/shared/ui/input'
@@ -136,7 +136,7 @@ function PosthogConnectFlowInner({ onComplete }: Props) {
 					<button
 						type='button'
 						className='flex w-fit items-center gap-1 text-xs text-muted-foreground hover:text-foreground'
-						onClick={() => open(API_KEYS_URL)}
+						onClick={() => openUrl(API_KEYS_URL)}
 					>
 						<ExternalLink className='size-3' />
 						Create an API key

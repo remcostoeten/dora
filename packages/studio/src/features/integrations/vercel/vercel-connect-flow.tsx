@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Check, Copy, ExternalLink, LogOut, PlugZap, RefreshCw, Search } from 'lucide-react'
 import { Spinner } from '@studio/shared/ui/spinner'
-import { open } from '@tauri-apps/plugin-shell'
+import { openUrl } from '@tauri-apps/plugin-opener'
 import type { VercelAccount, VercelStore } from '@studio/lib/bindings'
 import { Button } from '@studio/shared/ui/button'
 import { Input } from '@studio/shared/ui/input'
@@ -173,7 +173,7 @@ function VercelConnectFlowInner({ onComplete }: Props) {
 
 	async function handleGenerateToken() {
 		try {
-			await open(TOKENS_URL)
+			await openUrl(TOKENS_URL)
 		} catch (error) {
 			toast.error('Could not open Vercel', {
 				description: 'Use Copy URL here and open it in your browser.'

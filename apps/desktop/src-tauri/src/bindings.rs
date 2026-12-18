@@ -37,6 +37,9 @@ pub fn generate_bindings() -> Builder<tauri::Wry> {
         window_commands::open_sqlite_db,
         window_commands::save_sqlite_db,
         window_commands::open_file,
+        window_commands::open_text_file_dialog,
+        window_commands::save_text_file_dialog,
+        window_commands::save_binary_file_dialog,
         window_commands::open_data_files,
         window_commands::probe_database_file,
         window_commands::pick_folder,
@@ -224,7 +227,27 @@ pub fn generate_bindings() -> Builder<tauri::Wry> {
         crate::commands::credential_storage::get_keyring_install_plan,
         crate::commands::credential_storage::install_credential_keyring,
         crate::commands::build_cache::get_build_cache_stats,
-        crate::commands::build_cache::clean_build_cache
+        crate::commands::build_cache::clean_build_cache,
+        crate::commands::build_cache::open_build_cache_folder,
+        crate::docker::docker_info,
+        crate::docker::docker_list_containers,
+        crate::docker::docker_inspect_containers,
+        crate::docker::docker_container_logs,
+        crate::docker::docker_container_action,
+        crate::docker::docker_remove_container,
+        crate::docker::docker_pull_image,
+        crate::docker::docker_image_exists,
+        crate::docker::docker_exec,
+        crate::docker::docker_system_df,
+        crate::docker::docker_copy_file_to_container,
+        crate::docker::docker_create_database_container,
+        crate::docker::docker_stream_logs,
+        crate::docker::docker_stream_stats,
+        crate::docker::docker_open_terminal,
+        crate::docker::docker_session_write,
+        crate::docker::docker_session_end,
+        crate::crash::get_pending_crash_report,
+        crate::crash::acknowledge_crash_report
     ])
 }
 

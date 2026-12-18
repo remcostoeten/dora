@@ -4,7 +4,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 vi.mock('@/features/docker-manager/api/docker-client', () => ({
 	checkDockerAvailability: vi.fn(),
 	getContainerLogs: vi.fn(),
-	copyToContainer: vi.fn().mockResolvedValue(undefined),
+	copyToContainer: vi.fn().mockResolvedValue(null),
 	execCommand: vi.fn().mockResolvedValue({ stdout: '', stderr: '', exitCode: 0 })
 }))
 
@@ -35,22 +35,24 @@ describe('seedDatabase', () => {
 		delete window['__TAURI_INTERNALS__']
 	})
 
-	it('should successfully copy, exec, and cleanup', async () => {
-		const { copyToContainer, execCommand } = dockerClient
+	it('copies the chosen seed file into the container', async () => {
+		const { copyToContainer } = dockerClient
+		vi.mocked(copyToContainer).mockResolvedValueOnce({ name: 'seed.sql', sizeBytes: 12 })
 
-		const result = await containerService.seedDatabase('container-123', '/path/to/seed.sql', {
+		const file = await containerService.chooseSeedFile('container-123')
+
+		expect(copyToContainer).toHaveBeenCalledWith('container-123', '/tmp/seed.sql', ['sql'])
+		expect(file).toEqual({ name: 'seed.sql', sizeBytes: 12 })
+	})
+
+	it('should exec the seed file and clean up', async () => {
+		const { execCommand } = dockerClient
+
+		const result = await containerService.seedDatabase('container-123', {
 			user: 'testuser',
 			database: 'testdb'
 		})
 
-		// 1. Copy
-		expect(copyToContainer).toHaveBeenCalledWith(
-			'container-123',
-			'/path/to/seed.sql',
-			'/tmp/seed.sql'
-		)
-
-		// 2. Exec
 		expect(execCommand).toHaveBeenCalledWith('container-123', [
 			'psql',
 			'-U',
@@ -60,10 +62,7 @@ describe('seedDatabase', () => {
 			'-f',
 			'/tmp/seed.sql'
 		])
-
-		// 3. Cleanup
 		expect(execCommand).toHaveBeenCalledWith('container-123', ['rm', '/tmp/seed.sql'])
-
 		expect(result).toEqual({ success: true })
 	})
 
@@ -76,7 +75,7 @@ describe('seedDatabase', () => {
 			exitCode: 1
 		})
 
-		const result = await containerService.seedDatabase('container-123', 'file.sql', {
+		const result = await containerService.seedDatabase('container-123', {
 			user: 'u',
 			database: 'd'
 		})

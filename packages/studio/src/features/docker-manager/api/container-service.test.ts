@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { RedisContainerConfig, ValkeyContainerConfig } from '../types'
 import {
-	buildCreateContainerArgs,
+	buildCreateContainerSpec,
 	getDatabaseImageConfig,
 	getDatabaseVolumePath
 } from './container-service'
@@ -34,7 +34,7 @@ describe('key-value container templates', function () {
 	it('builds a persistent Redis container with AOF and a health check', function () {
 		const config = redisConfig()
 		const imageConfig = getDatabaseImageConfig(config)
-		const args = buildCreateContainerArgs(config, imageConfig.imageTag, imageConfig)
+		const spec = buildCreateContainerSpec(config, imageConfig)
 
 		expect(imageConfig).toMatchObject({
 			image: 'redis',
@@ -42,16 +42,20 @@ describe('key-value container templates', function () {
 			displayName: 'Redis',
 			command: ['redis-server', '--appendonly', 'yes']
 		})
-		expect(args).toContain('127.0.0.1:6379:6379')
-		expect(args).toContain('redis-cli ping')
-		expect(args).toContain('dora_redis_data:/data')
-		expect(args.slice(-4)).toEqual(['redis:7-alpine', 'redis-server', '--appendonly', 'yes'])
+		expect(spec).toMatchObject({
+			image: 'redis',
+			tag: '7-alpine',
+			ports: [{ host_ip: '127.0.0.1', host_port: 6379, container_port: 6379 }],
+			health_check: { command: 'redis-cli ping' },
+			volume: { name: 'dora_redis_data', container_path: '/data' },
+			command: ['redis-server', '--appendonly', 'yes']
+		})
 	})
 
 	it('builds a persistent Valkey container with its native CLI health check', function () {
 		const config = valkeyConfig()
 		const imageConfig = getDatabaseImageConfig(config)
-		const args = buildCreateContainerArgs(config, imageConfig.imageTag, imageConfig)
+		const spec = buildCreateContainerSpec(config, imageConfig)
 
 		expect(imageConfig).toMatchObject({
 			image: 'valkey/valkey',
@@ -59,23 +63,22 @@ describe('key-value container templates', function () {
 			displayName: 'Valkey',
 			command: ['valkey-server', '--appendonly', 'yes']
 		})
-		expect(args).toContain('127.0.0.1:6380:6379')
-		expect(args).toContain('valkey-cli ping')
-		expect(args).toContain('dora_valkey_data:/data')
-		expect(args.slice(-4)).toEqual([
-			'valkey/valkey:8-alpine',
-			'valkey-server',
-			'--appendonly',
-			'yes'
-		])
+		expect(spec).toMatchObject({
+			image: 'valkey/valkey',
+			tag: '8-alpine',
+			ports: [{ host_ip: '127.0.0.1', host_port: 6380, container_port: 6379 }],
+			health_check: { command: 'valkey-cli ping' },
+			volume: { name: 'dora_valkey_data', container_path: '/data' },
+			command: ['valkey-server', '--appendonly', 'yes']
+		})
 	})
 
 	it('does not mount a data volume for an explicitly ephemeral template', function () {
 		const config = redisConfig({ ephemeral: true })
 		const imageConfig = getDatabaseImageConfig(config)
-		const args = buildCreateContainerArgs(config, imageConfig.imageTag, imageConfig)
+		const spec = buildCreateContainerSpec(config, imageConfig)
 
-		expect(args).not.toContain('dora_redis_data:/data')
+		expect(spec.volume).toBeNull()
 		expect(getDatabaseVolumePath('redis')).toBe('/data')
 		expect(getDatabaseVolumePath('valkey')).toBe('/data')
 	})

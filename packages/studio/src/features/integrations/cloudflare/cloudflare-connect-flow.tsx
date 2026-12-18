@@ -10,7 +10,7 @@ import {
 	Search
 } from 'lucide-react'
 import { Spinner } from '@studio/shared/ui/spinner'
-import { open } from '@tauri-apps/plugin-shell'
+import { openUrl } from '@tauri-apps/plugin-opener'
 import type { CloudflareAccount, CloudflareD1Database } from '@studio/lib/bindings'
 import { Button } from '@studio/shared/ui/button'
 import { Input } from '@studio/shared/ui/input'
@@ -199,7 +199,7 @@ function CloudflareConnectFlowInner({ onComplete }: Props) {
 
 	async function handleGenerateToken() {
 		try {
-			await open(TOKENS_URL)
+			await openUrl(TOKENS_URL)
 		} catch (error) {
 			toast.error('Could not open Cloudflare', {
 				description: 'Use Copy URL here and open it in your browser.'

@@ -1,3 +1,10 @@
+import { Channel } from '@tauri-apps/api/core'
+import {
+	commands,
+	type DockerCreateDatabaseContainer,
+	type DockerOutput,
+	type DockerStreamEvent
+} from '@studio/lib/bindings'
 import { MANAGED_LABEL_KEY, MANAGED_LABEL_VALUE } from '../constants'
 import type {
 	DockerContainer,
@@ -51,37 +58,49 @@ type DockerPsResult = {
 	CreatedAt: string
 }
 
-// Exported for testing
-export const deps = {
-	getCommand: async () => {
-		const { Command } = await import('@tauri-apps/plugin-shell')
-		return Command
+type DockerResult = { stdout: string; stderr: string; exitCode: number }
+
+type BindingResult<T> = { status: 'ok'; data: T } | { status: 'error'; error: { detail: string } }
+
+function unwrap<T>(result: BindingResult<T>): T {
+	if (result.status === 'error') {
+		throw new Error(result.error.detail)
 	}
+	return result.data
 }
 
-export async function executeDockerCommand(
-	args: string[]
-): Promise<{ stdout: string; stderr: string; exitCode: number }> {
-	if (
-		typeof window !== 'undefined' &&
-		('__TAURI__' in window || '__TAURI_INTERNALS__' in window)
-	) {
-		const Command = await deps.getCommand()
-		const command = Command.create('docker', args)
-		const output = await command.execute()
-		return {
-			stdout: output.stdout,
-			stderr: output.stderr,
-			exitCode: output.code ?? -1
-		}
-	}
+async function runDocker(call: Promise<BindingResult<DockerOutput>>): Promise<DockerResult> {
+	const output = unwrap(await call)
+	return { stdout: output.stdout, stderr: output.stderr, exitCode: output.exit_code }
+}
 
-	throw new Error('Docker commands require Tauri shell plugin')
+function createSessionId(): string {
+	return crypto.randomUUID()
+}
+
+type StreamHandlers = {
+	onOutput: (data: string) => void
+	onError: (message: string) => void
+	onClose?: (code: number | null, signal: number | null) => void
+}
+
+function createStreamChannel(handlers: StreamHandlers): Channel<DockerStreamEvent> {
+	const channel = new Channel<DockerStreamEvent>()
+	channel.onmessage = function (event) {
+		if (event.type === 'output') handlers.onOutput(event.data)
+		else if (event.type === 'error') handlers.onError(event.message)
+		else handlers.onClose?.(event.code, event.signal)
+	}
+	return channel
+}
+
+async function endSession(sessionId: string): Promise<void> {
+	unwrap(await commands.dockerSessionEnd(sessionId))
 }
 
 export async function checkDockerAvailability(): Promise<DockerAvailability> {
 	try {
-		const result = await executeDockerCommand(['info', '--format', '{{.ServerVersion}}'])
+		const result = await runDocker(commands.dockerInfo())
 
 		if (result.exitCode !== 0) {
 			return {
@@ -106,17 +125,7 @@ export async function listContainers(
 	showAll: boolean = true,
 	filterPrefix: boolean = true
 ): Promise<DockerContainer[]> {
-	const args = ['ps', '--format', '{{json .}}']
-
-	if (showAll) {
-		args.splice(1, 0, '-a')
-	}
-
-	if (filterPrefix) {
-		args.push('--filter', `label=${MANAGED_LABEL_KEY}=${MANAGED_LABEL_VALUE}`)
-	}
-
-	const result = await executeDockerCommand(args)
+	const result = await runDocker(commands.dockerListContainers(showAll, filterPrefix))
 
 	if (result.exitCode !== 0) {
 		throw new Error(result.stderr || 'Failed to list containers')
@@ -142,7 +151,7 @@ async function inspectContainers(containerIds: string[]): Promise<DockerContaine
 		return []
 	}
 
-	const result = await executeDockerCommand(['inspect', ...containerIds])
+	const result = await runDocker(commands.dockerInspectContainers(containerIds))
 
 	if (result.exitCode !== 0 && !result.stdout.trim()) {
 		throw new Error(result.stderr || 'Failed to inspect containers')
@@ -155,7 +164,7 @@ async function inspectContainers(containerIds: string[]): Promise<DockerContaine
 
 export async function getContainerDetails(containerId: string): Promise<DockerContainer | null> {
 	try {
-		const result = await executeDockerCommand(['inspect', containerId])
+		const result = await runDocker(commands.dockerInspectContainers([containerId]))
 
 		if (result.exitCode !== 0) {
 			return null
@@ -283,19 +292,9 @@ export async function getContainerLogs(
 	containerId: string,
 	options: ContainerLogsOptions = {}
 ): Promise<string> {
-	const args = ['logs']
-
-	if (options.tail) {
-		args.push('--tail', String(options.tail))
-	}
-
-	if (options.since) {
-		args.push('--since', options.since)
-	}
-
-	args.push(containerId)
-
-	const result = await executeDockerCommand(args)
+	const result = await runDocker(
+		commands.dockerContainerLogs(containerId, options.tail ?? null, options.since ?? null)
+	)
 
 	return result.stdout + result.stderr
 }
@@ -306,127 +305,85 @@ export async function streamContainerLogs(
 	onError: (error: string) => void,
 	tail: number = 100
 ): Promise<() => void> {
-	if (
-		typeof window !== 'undefined' &&
-		('__TAURI__' in window || '__TAURI_INTERNALS__' in window)
-	) {
-		const { Command } = await import('@tauri-apps/plugin-shell')
-		const command = Command.create('docker', [
-			'logs',
-			'-f',
-			'--tail',
-			String(tail),
-			containerId
-		])
+	const sessionId = createSessionId()
+	const channel = createStreamChannel({ onOutput: onLog, onError })
+	unwrap(await commands.dockerStreamLogs(sessionId, containerId, tail, channel))
 
-		command.on('close', () => {})
-
-		command.on('error', (error) => {
-			console.error(`command error: "${error}"`)
-			onError(String(error))
-		})
-
-		command.stdout.on('data', (line) => {
-			onLog(line)
-		})
-
-		command.stderr.on('data', (line) => {
-			onLog(line)
-		})
-
-		const child = await command.spawn()
-
-		return async () => {
-			await child.kill()
-		}
+	return function () {
+		void endSession(sessionId)
 	}
+}
 
-	throw new Error('Streaming logs requires Tauri shell plugin')
+export async function streamContainerStats(
+	containerId: string,
+	onLine: (line: string) => void
+): Promise<() => void> {
+	const sessionId = createSessionId()
+	const channel = createStreamChannel({
+		onOutput: onLine,
+		onError: function (message) {
+			console.error('Container stats stream error:', message)
+		}
+	})
+	unwrap(await commands.dockerStreamStats(sessionId, containerId, channel))
+
+	return function () {
+		void endSession(sessionId)
+	}
 }
 
 export async function openContainerTerminal(
 	containerId: string,
 	handlers: ContainerTerminalHandlers
 ): Promise<ContainerTerminalSession> {
-	if (
-		typeof window !== 'undefined' &&
-		('__TAURI__' in window || '__TAURI_INTERNALS__' in window)
-	) {
-		const { Command } = await import('@tauri-apps/plugin-shell')
-		const command = Command.create('docker', ['exec', '-i', containerId, 'sh'])
+	const sessionId = createSessionId()
+	const channel = createStreamChannel(handlers)
+	unwrap(await commands.dockerOpenTerminal(sessionId, containerId, channel))
 
-		command.on('close', (data) => {
-			handlers.onClose?.(data.code, data.signal)
-		})
-
-		command.on('error', (error) => {
-			handlers.onError(String(error))
-		})
-
-		command.stdout.on('data', (line) => {
-			handlers.onOutput(line)
-		})
-
-		command.stderr.on('data', (line) => {
-			handlers.onOutput(line)
-		})
-
-		const child = await command.spawn()
-
-		return {
-			write: function (data: string) {
-				return child.write(data)
-			},
-			kill: function () {
-				return child.kill()
-			}
+	return {
+		write: async function (data: string) {
+			unwrap(await commands.dockerSessionWrite(sessionId, data))
+		},
+		kill: function () {
+			return endSession(sessionId)
 		}
 	}
+}
 
-	throw new Error('Container terminal requires Tauri shell plugin')
+async function runContainerAction(
+	containerId: string,
+	action: 'start' | 'stop' | 'restart'
+): Promise<void> {
+	const result = await runDocker(commands.dockerContainerAction(containerId, action))
+
+	if (result.exitCode !== 0) {
+		throw new Error(result.stderr || `Failed to ${action} container`)
+	}
 }
 
 export async function startContainer(containerId: string): Promise<void> {
-	const result = await executeDockerCommand(['start', containerId])
-
-	if (result.exitCode !== 0) {
-		throw new Error(result.stderr || 'Failed to start container')
-	}
+	return runContainerAction(containerId, 'start')
 }
 
 export async function stopContainer(containerId: string): Promise<void> {
-	const result = await executeDockerCommand(['stop', containerId])
-
-	if (result.exitCode !== 0) {
-		throw new Error(result.stderr || 'Failed to stop container')
-	}
+	return runContainerAction(containerId, 'stop')
 }
 
 export async function restartContainer(containerId: string): Promise<void> {
-	const result = await executeDockerCommand(['restart', containerId])
-
-	if (result.exitCode !== 0) {
-		throw new Error(result.stderr || 'Failed to restart container')
-	}
+	return runContainerAction(containerId, 'restart')
 }
 
 export async function removeContainer(
 	containerId: string,
 	options: { force?: boolean; removeVolumes?: boolean } = {}
 ): Promise<void> {
-	const args = ['rm']
-
-	if (options.force) {
-		args.push('-f')
-	}
-
-	if (options.removeVolumes) {
-		args.push('-v')
-	}
-
-	args.push(containerId)
-
-	const result = await executeDockerCommand(args)
+	const result = await runDocker(
+		commands.dockerRemoveContainer(
+			containerId,
+			Boolean(options.force),
+			Boolean(options.removeVolumes)
+		)
+	)
 
 	if (result.exitCode !== 0) {
 		throw new Error(result.stderr || 'Failed to remove container')
@@ -434,42 +391,44 @@ export async function removeContainer(
 }
 
 export async function pullImage(image: string, tag: string = 'latest'): Promise<void> {
-	const imageSpec = `${image}:${tag}`
-	const result = await executeDockerCommand(['pull', imageSpec])
+	const result = await runDocker(commands.dockerPullImage(image, tag))
 
 	if (result.exitCode !== 0) {
-		throw new Error(result.stderr || `Failed to pull image ${imageSpec}`)
+		throw new Error(result.stderr || `Failed to pull image ${image}:${tag}`)
 	}
 }
 
 export async function imageExists(image: string, tag: string = 'latest'): Promise<boolean> {
-	const imageSpec = `${image}:${tag}`
-	const result = await executeDockerCommand(['image', 'inspect', imageSpec])
-	return result.exitCode === 0
+	return unwrap(await commands.dockerImageExists(image, tag))
 }
 
+export async function createContainer(spec: DockerCreateDatabaseContainer): Promise<DockerResult> {
+	return runDocker(commands.dockerCreateDatabaseContainer(spec))
+}
+
+/**
+ * @name copyToContainer
+ * @description Opens the native file picker in the backend and copies the chosen file into the container. The host path never passes through the webview.
+ * @example
+ * const copied = await copyToContainer(container.id, '/tmp/seed.sql', ['sql'])
+ */
 export async function copyToContainer(
 	containerId: string,
-	hostPath: string,
-	containerPath: string
-): Promise<void> {
-	const result = await executeDockerCommand(['cp', hostPath, `${containerId}:${containerPath}`])
-
-	if (result.exitCode !== 0) {
-		throw new Error(result.stderr || `Failed to copy file to container`)
-	}
+	containerPath: string,
+	extensions: string[] = []
+): Promise<{ name: string; sizeBytes: number } | null> {
+	const copied = unwrap(
+		await commands.dockerCopyFileToContainer(containerId, containerPath, null, extensions)
+	)
+	return copied ? { name: copied.name, sizeBytes: copied.size_bytes } : null
 }
 
-export async function execCommand(
-	containerId: string,
-	command: string[]
-): Promise<{ stdout: string; stderr: string; exitCode: number }> {
-	const args = ['exec', containerId, ...command]
-	return executeDockerCommand(args)
+export async function execCommand(containerId: string, command: string[]): Promise<DockerResult> {
+	return runDocker(commands.dockerExec(containerId, command))
 }
 
 export async function getContainerSizes(): Promise<ContainerSize[]> {
-	const result = await executeDockerCommand(['system', 'df', '-v', '--format', '{{json .}}'])
+	const result = await runDocker(commands.dockerSystemDf())
 
 	if (result.exitCode !== 0) {
 		throw new Error(result.stderr || 'Failed to get container sizes')

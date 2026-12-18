@@ -170,3 +170,22 @@ pub async fn get_build_cache_stats() -> Result<BuildCacheStats> {
 pub async fn clean_build_cache(request: BuildCacheCleanRequest) -> Result<BuildCacheCleanResult> {
     clean_build_cache_at(&default_target_dir(), request)
 }
+
+/// Open the build cache folder in the system file manager. The path is
+/// resolved here, so the webview needs no path-opening permission.
+#[tauri::command]
+#[specta::specta]
+pub async fn open_build_cache_folder(app: tauri::AppHandle) -> Result<()> {
+    use tauri_plugin_opener::OpenerExt;
+
+    let target_dir = default_target_dir();
+    if !target_dir.is_dir() {
+        return Err(Error::InvalidInput(format!(
+            "Build cache folder does not exist: {}",
+            target_dir.display()
+        )));
+    }
+    app.opener()
+        .open_path(target_dir.to_string_lossy(), None::<&str>)
+        .map_err(|error| Error::Internal(error.to_string()))
+}
