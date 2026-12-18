@@ -330,13 +330,11 @@ mod tests {
     use serde_json::Value;
 
     use crate::database::postgres::row_writer::RowWriter;
+    #[cfg(not(windows))]
     use crate::database::postgres::test_db::start_temp_postgres;
 
     #[tokio::test]
-    #[cfg_attr(
-        windows,
-        ignore = "postgres.exe refuses to start under the administrator account Windows runners use"
-    )]
+    #[cfg(not(windows))]
     async fn decodes_ecto_and_oban_column_types() {
         let (_db, client) = start_temp_postgres().await;
         client
@@ -396,10 +394,7 @@ mod tests {
     }
 
     #[tokio::test]
-    #[cfg_attr(
-        windows,
-        ignore = "postgres.exe refuses to start under the administrator account Windows runners use"
-    )]
+    #[cfg(not(windows))]
     async fn decodes_text_search_range_and_composite_column_types() {
         let (_db, client) = start_temp_postgres().await;
         client
@@ -493,10 +488,7 @@ mod tests {
 
     #[allow(clippy::approx_constant)]
     #[tokio::test]
-    #[cfg_attr(
-        windows,
-        ignore = "postgres.exe refuses to start under the administrator account Windows runners use"
-    )]
+    #[cfg(not(windows))]
     async fn test_row_writer() {
         let now = Instant::now();
         let (_db, client) = start_temp_postgres().await;

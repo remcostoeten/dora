@@ -132,8 +132,6 @@ services:
         image: redis:7-alpine
         container_name: dora-redis
         restart: unless-stopped
-        # A background RDB save stops the key table from growing, so SCAN COUNT returns every key in one page and the pagination tests fail. AOF keeps the data.
-        command: ['redis-server', '--save', '', '--appendonly', 'yes']
         ports:
             - '127.0.0.1:6379:6379'
         volumes:
@@ -149,8 +147,6 @@ services:
         image: valkey/valkey:8-alpine
         container_name: dora-valkey
         restart: unless-stopped
-        # A background RDB save stops the key table from growing, so SCAN COUNT returns every key in one page and the pagination tests fail. AOF keeps the data.
-        command: ['valkey-server', '--save', '', '--appendonly', 'yes']
         ports:
             - '127.0.0.1:6380:6379'
         volumes:

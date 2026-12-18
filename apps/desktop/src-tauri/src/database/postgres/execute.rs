@@ -305,6 +305,7 @@ mod tests {
     use std::{collections::HashSet, ops::Not, sync::Arc};
 
     use super::execute_query;
+    #[cfg(not(windows))]
     use crate::database::postgres::test_db::start_temp_postgres;
     use crate::database::{postgres::parser::parse_statements, types::channel, QueryExecEvent};
 
@@ -383,10 +384,7 @@ mod tests {
     }
 
     #[tokio::test]
-    #[cfg_attr(
-        windows,
-        ignore = "postgres.exe refuses to start under the administrator account Windows runners use"
-    )]
+    #[cfg(not(windows))]
     async fn test_queries() -> anyhow::Result<()> {
         let (_db, client) = start_temp_postgres().await;
 

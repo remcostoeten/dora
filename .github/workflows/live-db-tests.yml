@@ -61,6 +61,12 @@ jobs:
             - name: Start database containers
               run: docker compose -f docker-compose.databases.yml up -d --wait postgres mysql mariadb cockroach libsql redis valkey redis-tls redis-cluster
 
+            # A background RDB save stops the key table from growing, so SCAN COUNT returns every key in one page and the pagination tests fail.
+            - name: Turn off Redis and Valkey snapshots
+              run: |
+                  docker exec dora-redis redis-cli CONFIG SET save ""
+                  docker exec dora-valkey valkey-cli CONFIG SET save ""
+
             - name: Run live adapter tests
               working-directory: apps/desktop/src-tauri
               env:
@@ -91,7 +97,7 @@ jobs:
             - name: Open or update the pinned issue
               run: |
                   set -euo pipefail
-                  number=$(gh issue list --state open --search "\"$TITLE\" in:title" --json number,title \
+                  number=$(gh issue list --state open --author app/github-actions --search "\"$TITLE\" in:title" --json number,title \
                     --jq "map(select(.title == env.TITLE))[0].number // empty")
                   if [ -n "$number" ]; then
                     gh issue comment "$number" --body "The scheduled run failed again: $RUN_URL"
@@ -101,4 +107,4 @@ jobs:
                   Close this issue once the tests pass again. Later failures comment here while it stays open.")
                     number="${url##*/}"
                   fi
-                  gh issue pin "$number" || true
+                  gh issue pin "$number"
