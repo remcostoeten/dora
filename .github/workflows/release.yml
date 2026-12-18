@@ -93,6 +93,14 @@ jobs:
 
     # aarch64 is best effort: when it fails the release still ships x86_64, and
     # every channel only lists the architectures that made it onto the release.
+    live-db:
+        name: Live DB Tests
+        needs: preflight
+        permissions:
+            contents: read
+            issues: write
+        uses: ./.github/workflows/live-db-tests.yml
+
     release-linux:
         needs: preflight
         permissions:
@@ -413,10 +421,11 @@ jobs:
                       ./apps/desktop/src-tauri/target/universal-apple-darwin/release/bundle/macos/*.app.tar.gz.sig
 
     publish-release:
-        needs: [release-linux, release-windows, release-macos]
+        needs: [live-db, release-linux, release-windows, release-macos]
         # The arm64 matrix legs may fail without blocking; the asset gate below
         # decides whether the required x86_64 and macOS files are all present.
-        if: ${{ !cancelled() && needs.release-macos.result == 'success' }}
+        # A red live DB run on the release commit blocks publishing.
+        if: ${{ !cancelled() && needs.live-db.result == 'success' && needs.release-macos.result == 'success' }}
         permissions:
             contents: write
             actions: read

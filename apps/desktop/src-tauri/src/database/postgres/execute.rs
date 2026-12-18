@@ -383,6 +383,10 @@ mod tests {
     }
 
     #[tokio::test]
+    #[cfg_attr(
+        windows,
+        ignore = "postgres.exe refuses to start under the administrator account Windows runners use"
+    )]
     async fn test_queries() -> anyhow::Result<()> {
         let (_db, client) = start_temp_postgres().await;
 
