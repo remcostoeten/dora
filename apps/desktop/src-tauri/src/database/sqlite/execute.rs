@@ -73,7 +73,7 @@ fn execute_query_with_results(
 
     match client.prepare(query) {
         Ok(mut stmt) => {
-            let columns = stmt.columns();
+            let columns: Vec<_> = stmt.columns().collect();
             let column_names = columns.iter().map(|c| c.name());
             let column_types: Vec<_> = columns
                 .iter()

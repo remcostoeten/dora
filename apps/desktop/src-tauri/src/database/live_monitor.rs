@@ -756,11 +756,7 @@ fn sqlite_snapshot_blocking(
     let pk_columns = sqlite_primary_key_columns(conn, &schema, &table)?;
     let query = format!("SELECT * FROM {}", qualified_table);
     let mut statement = conn.prepare(&query)?;
-    let column_names: Vec<String> = statement
-        .column_names()
-        .iter()
-        .map(|name| (*name).to_string())
-        .collect();
+    let column_names: Vec<String> = statement.column_names().map(ToString::to_string).collect();
 
     let mut rows = statement.query([])?;
     let mut row_values = Vec::new();

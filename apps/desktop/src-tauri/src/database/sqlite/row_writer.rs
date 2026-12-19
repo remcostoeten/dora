@@ -214,7 +214,6 @@ mod tests {
         let mut stmt = conn.prepare(sql)?;
         let column_decltypes = stmt
             .columns()
-            .iter()
             .map(|col| col.decl_type().map(|s| s.to_string()))
             .collect();
 
@@ -234,7 +233,6 @@ mod tests {
         let mut stmt = conn.prepare(sql)?;
         let column_decltypes = stmt
             .columns()
-            .iter()
             .map(|col| col.decl_type().map(|s| s.to_string()))
             .collect();
 
@@ -360,7 +358,6 @@ mod tests {
         let mut stmt = conn.prepare("SELECT id FROM test_data WHERE id = 1")?;
         let column_decltypes: Vec<Option<String>> = stmt
             .columns()
-            .iter()
             .map(|col| col.decl_type().map(|s| s.to_string()))
             .collect();
 

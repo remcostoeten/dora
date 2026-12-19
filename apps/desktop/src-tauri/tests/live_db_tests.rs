@@ -672,6 +672,61 @@ async fn libsql_collapsed_introspection_against_sqld() {
         .unwrap();
 }
 
+#[tokio::test]
+async fn libsql_statement_pipeline_against_sqld() {
+    if !live_enabled() {
+        eprintln!("skipping libsql_statement_pipeline_against_sqld: DORA_LIVE_DB_TESTS != 1");
+        return;
+    }
+    let url = std::env::var("DORA_LIBSQL_URL").unwrap_or_else(|_| "http://127.0.0.1:8081".into());
+
+    let label = app_lib::database::engine_version::engine_version(
+        app_lib::database::types::DatabaseInfo::LibSQL {
+            url: url.clone(),
+            auth_token: None,
+        },
+    )
+    .await
+    .expect("engine version should read over http")
+    .expect("libSQL reports a version");
+    assert!(label.starts_with("libSQL (SQLite "), "{label}");
+
+    let db = libsql::Builder::new_remote(url, String::new())
+        .build()
+        .await
+        .expect("failed to build sqld client");
+    let conn = db.connect().expect("failed to connect to sqld");
+    conn.execute_batch(
+        "DROP TABLE IF EXISTS live_pipeline;
+         CREATE TABLE live_pipeline (id INTEGER PRIMARY KEY, name TEXT);
+         INSERT INTO live_pipeline (id, name) VALUES (1, 'Alice');",
+    )
+    .await
+    .expect("fixture setup failed");
+
+    let client = DatabaseClient::LibSQL {
+        connection: Arc::new(conn),
+    };
+    let manager = StatementManager::new();
+    let ids = manager
+        .submit_query_for_connection(uuid::Uuid::nil(), client, "SELECT * FROM live_pipeline")
+        .expect("statement should submit");
+    let read = manager
+        .wait_for_statement(ids[0], Duration::from_secs(10))
+        .await
+        .expect("statement should be tracked");
+
+    assert_eq!(read.status, QueryStatus::Completed, "{:?}", read.error);
+    let page = read.first_page.expect("a page of rows");
+    assert_eq!(page.get(), r#"[[1,"Alice"]]"#);
+
+    db.connect()
+        .expect("failed to connect to sqld")
+        .execute("DROP TABLE live_pipeline", ())
+        .await
+        .expect("cleanup failed");
+}
+
 /// Another session creating and dropping tables must not fail introspection.
 #[tokio::test]
 async fn postgres_introspection_survives_concurrent_drops() {

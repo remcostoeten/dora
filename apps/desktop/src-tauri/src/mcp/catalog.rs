@@ -45,13 +45,6 @@ pub struct AgentConnectionRow {
     pub unavailable_reason: Option<String>,
 }
 
-fn is_remote_libsql(url: &str) -> bool {
-    let lowered = url.to_ascii_lowercase();
-    ["libsql://", "http://", "https://", "ws://", "wss://"]
-        .iter()
-        .any(|scheme| lowered.starts_with(scheme))
-}
-
 fn postgres_profile(engine: &'static str, connection_string: &str) -> AgentProfile {
     AgentProfile {
         engine,
@@ -123,14 +116,10 @@ pub fn profile_for_connection(info: &ConnectionInfo) -> AgentProfile {
             atomic_batches: true,
             unavailable_reason: Some("Not available yet".to_string()),
         },
-        DatabaseInfo::LibSQL { url, .. } => AgentProfile {
+        DatabaseInfo::LibSQL { .. } => AgentProfile {
             engine: "libsql",
             family: Some(SqlFamily::Sqlite),
-            read_enforcement: if is_remote_libsql(url) {
-                ReadEnforcement::PolicyOnly
-            } else {
-                ReadEnforcement::Engine
-            },
+            read_enforcement: ReadEnforcement::PolicyOnly,
             can_write: true,
             atomic_batches: true,
             unavailable_reason: None,

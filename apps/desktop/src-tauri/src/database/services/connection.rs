@@ -184,6 +184,7 @@ impl<'a> ConnectionService<'a> {
         color: Option<i32>,
     ) -> Result<ConnectionInfo, Error> {
         let id = Uuid::new_v4();
+        let database_info = database_info.resolve_local_libsql();
 
         let original_database_info = database_info.clone();
         let (mut database_info, password) = credentials::extract_sensitive_data(database_info)?;
@@ -219,6 +220,7 @@ impl<'a> ConnectionService<'a> {
         clear_password: bool,
         color: Option<i32>,
     ) -> Result<ConnectionInfo, Error> {
+        let database_info = database_info.resolve_local_libsql();
         let original_database_info = database_info.clone();
         let (mut database_info, password) = credentials::extract_sensitive_data(database_info)?;
         let password_changed = password.is_some() || clear_password;
@@ -961,20 +963,10 @@ impl<'a> ConnectionService<'a> {
                 connection: libsql_conn,
             } => {
                 let url_str = url.clone();
-                let result = if url.starts_with("libsql://") || url.starts_with("https://") {
-                    let token = auth_token.clone().unwrap_or_default();
-                    libsql::Builder::new_remote(url.clone(), token)
-                        .build()
-                        .await
-                } else {
-                    // SAFETY: app Storage opens SQLite first via rusqlite, so libsql's
-                    // internal LIBSQL_INIT would fail its sqlite3_config assertion.
-                    // skip_safety_assert is safe because the system/bundled SQLite is
-                    // already built with SQLITE_CONFIG_SERIALIZED (the default).
-                    let builder =
-                        unsafe { libsql::Builder::new_local(url).skip_safety_assert(true) };
-                    builder.build().await
-                };
+                let token = auth_token.clone().unwrap_or_default();
+                let result = libsql::Builder::new_remote(url.clone(), token)
+                    .build()
+                    .await;
 
                 match result {
                     Ok(db) => match db.connect() {
@@ -1512,7 +1504,7 @@ impl ConnectionService<'_> {
         connection_id: Option<Uuid>,
         certificates: &Certificates,
     ) -> Result<bool, Error> {
-        match database_info {
+        match database_info.resolve_local_libsql() {
             DatabaseInfo::CockroachDB {
                 connection_string,
                 ssh_config,
@@ -1641,18 +1633,9 @@ impl ConnectionService<'_> {
             DatabaseInfo::LibSQL { url, auth_token } => {
                 log::info!("Testing LibSQL connection: {}", url);
 
-                let result = if url.starts_with("libsql://") || url.starts_with("https://") {
-                    let token = auth_token.unwrap_or_default();
-                    libsql::Builder::new_remote(url.clone(), token)
-                        .build()
-                        .await
-                } else {
-                    // SAFETY: same reason as connect_to_database — Storage has
-                    // already called sqlite3_initialize via rusqlite.
-                    let builder =
-                        unsafe { libsql::Builder::new_local(&url).skip_safety_assert(true) };
-                    builder.build().await
-                };
+                let result = libsql::Builder::new_remote(url, auth_token.unwrap_or_default())
+                    .build()
+                    .await;
 
                 match result {
                     Ok(db) => match db.connect() {

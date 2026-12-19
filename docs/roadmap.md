@@ -8,7 +8,6 @@ Open work lives in [GitHub issues](https://github.com/remcostoeten/dora/issues).
 
 - [#172 Research: MongoDB support (local + cloud) as a document engine](https://github.com/remcostoeten/dora/issues/172) (effort:M)
 - [#173 Research: Firebase/Firestore support](https://github.com/remcostoeten/dora/issues/173) (effort:M)
-- [#316 SQLite iif() not working](https://github.com/remcostoeten/dora/issues/316)
 
 ## Enhancements
 

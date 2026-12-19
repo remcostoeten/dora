@@ -210,19 +210,17 @@ pub(super) fn deserialize_database_info(
                 }
             }
         }
-        "libsql" => {
-            if let Ok(stored) = serde_json::from_str::<StoredLibsqlConnection>(&connection_data) {
-                DatabaseInfo::LibSQL {
-                    url: stored.url,
-                    auth_token: stored.auth_token,
-                }
-            } else {
-                DatabaseInfo::LibSQL {
-                    url: connection_data,
-                    auth_token: None,
-                }
-            }
+        "libsql" => match serde_json::from_str::<StoredLibsqlConnection>(&connection_data) {
+            Ok(stored) => DatabaseInfo::LibSQL {
+                url: stored.url,
+                auth_token: stored.auth_token,
+            },
+            Err(_) => DatabaseInfo::LibSQL {
+                url: connection_data,
+                auth_token: None,
+            },
         }
+        .resolve_local_libsql(),
         "cockroach" => {
             if let Ok(stored) =
                 serde_json::from_str::<StoredPostgresLikeConnection>(&connection_data)

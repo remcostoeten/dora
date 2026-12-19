@@ -1,11 +1,10 @@
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use app_lib::database::engine_version::{engine_label, engine_version, sqlite_version};
+use app_lib::database::engine_version::{engine_label, engine_version};
 use app_lib::database::stmt_manager::StatementManager;
 use app_lib::database::types::{DatabaseClient, DatabaseInfo, QueryStatus, StatementResult};
 
-const BUNDLED_SQLITE_VERSION: &str = "3.45.1";
 const ISSUE_316_QUERY: &str = "select iif(date('now','end of year')='2026-12-31',1,0,2) iif";
 
 fn local_sqlite_client() -> DatabaseClient {
@@ -26,55 +25,93 @@ async fn run(sql: &str) -> StatementResult {
         .expect("statement should be tracked")
 }
 
-#[tokio::test]
-async fn local_sqlite_files_run_on_the_libsql_bundled_sqlite() {
-    let result = run("select sqlite_version()").await;
-
-    assert_eq!(result.status, QueryStatus::Completed, "{:?}", result.error);
-    let page = result.first_page.expect("a page of rows");
-    assert_eq!(page.get(), format!(r#"[["{BUNDLED_SQLITE_VERSION}"]]"#));
-}
-
-#[tokio::test]
-async fn multi_argument_iif_is_rejected_by_the_bundled_sqlite() {
-    for sql in [ISSUE_316_QUERY, "select iif(0,1,1,2)"] {
-        let result = run(sql).await;
-
-        assert_eq!(
-            result.status,
-            QueryStatus::Error,
-            "{sql} should fail on SQLite 3.45"
-        );
-        let message = result.error.expect("a failed statement carries its error");
-        assert!(
-            message.contains("wrong number of arguments to function iif()"),
-            "{message}"
-        );
-    }
-}
-
-#[tokio::test]
-async fn engine_version_reports_the_sqlite_version_for_local_files() {
-    let connection = rusqlite::Connection::open(":memory:").expect("in-memory SQLite should open");
-    assert_eq!(
-        sqlite_version(&connection).expect("version should read"),
-        BUNDLED_SQLITE_VERSION
-    );
-
-    let path = std::env::temp_dir().join(format!("dora-engine-version-{}.db", std::process::id()));
+fn temp_database(name: &str) -> std::path::PathBuf {
+    let path = std::env::temp_dir().join(format!("dora-{name}-{}.db", std::process::id()));
     rusqlite::Connection::open(&path)
         .expect("database file should be created")
         .execute_batch("create table t (id integer)")
         .expect("schema should apply");
+    path
+}
 
-    let label = engine_version(DatabaseInfo::SQLite {
-        db_path: path.to_string_lossy().into_owned(),
+#[tokio::test]
+async fn multi_argument_iif_runs_on_local_sqlite() {
+    for (sql, expected) in [
+        ("select iif(0,1,1,2)", "[[2]]"),
+        ("select iif(0,1,0,2,3)", "[[3]]"),
+    ] {
+        let result = run(sql).await;
+
+        assert_eq!(result.status, QueryStatus::Completed, "{:?}", result.error);
+        assert_eq!(result.first_page.expect("a page of rows").get(), expected);
+    }
+
+    let issue = run(ISSUE_316_QUERY).await;
+    assert_eq!(issue.status, QueryStatus::Completed, "{:?}", issue.error);
+}
+
+#[test]
+fn local_sqlite_enforces_foreign_keys_by_default() {
+    let connection = rusqlite::Connection::open(":memory:").expect("in-memory SQLite should open");
+    let enabled: i64 = connection
+        .pragma_query_value(None, "foreign_keys", |row| row.get(0))
+        .expect("pragma should read");
+    assert_eq!(enabled, 1);
+}
+
+#[tokio::test]
+async fn engine_version_reports_the_sqlite_version_for_local_files() {
+    let expected = format!("SQLite {}", rusqlite::version());
+    let path = temp_database("engine-version");
+    let db_path = path.to_string_lossy().into_owned();
+
+    let sqlite = engine_version(DatabaseInfo::SQLite {
+        db_path: db_path.clone(),
     })
-    .await
-    .expect("engine version should read");
+    .await;
+    let local_libsql = engine_version(DatabaseInfo::LibSQL {
+        url: db_path,
+        auth_token: None,
+    })
+    .await;
     let _ = std::fs::remove_file(&path);
 
-    assert_eq!(label.as_deref(), Some("SQLite 3.45.1"));
+    assert_eq!(
+        sqlite.expect("version should read").as_deref(),
+        Some(expected.as_str())
+    );
+    assert_eq!(
+        local_libsql.expect("version should read").as_deref(),
+        Some(expected.as_str())
+    );
+}
+
+#[test]
+fn only_local_libsql_connections_resolve_to_sqlite() {
+    for url in ["/home/me/app.db", "file:local.db", "C:\\data\\app.db"] {
+        let info = DatabaseInfo::LibSQL {
+            url: url.into(),
+            auth_token: None,
+        };
+        assert!(
+            matches!(info.resolve_local_libsql(), DatabaseInfo::SQLite { db_path } if db_path == url),
+            "{url}"
+        );
+    }
+    for url in [
+        "libsql://shop.turso.io",
+        "http://127.0.0.1:8081",
+        "HTTPS://db.example.com",
+    ] {
+        let info = DatabaseInfo::LibSQL {
+            url: url.into(),
+            auth_token: None,
+        };
+        assert!(
+            matches!(info.resolve_local_libsql(), DatabaseInfo::LibSQL { .. }),
+            "{url}"
+        );
+    }
 }
 
 #[test]
