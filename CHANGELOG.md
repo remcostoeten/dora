@@ -2,381 +2,7 @@
 
 All notable changes to this project will be documented in this file.
 
-
-
-
-
-## [v0.41.1] - 2026-09-15
-
-### Bug Fixes
-
-- fix(studio): survive a full localStorage and stop logging closed connections as monitor failures (#249) (#249)
-
-- fix(release): keep CHANGELOG newest-first and match bracketed version headings (#253) (#253)
-
-
-
-### Chores
-
-- chore(aur): update dora to 0.41.0
-
-
-
-### Documentation
-
-- docs(readme): restructure around engines, providers and features (#252) (#252)
-
-
-
-### Features
-
-- feat: always enable animations in the desktop app and marketing site (#244) (#244)
-
-- feat: data-file session UX rework, follower CSV diff, and duckdb_helper packaging fix (#245) (#245)
-
-- feat(studio): render code and migration diffs with @pierre/diffs (#247) (#247)
-
-- feat(studio): dock the AI assistant toggle in the navigation sidebar (#248) (#248)
-
-- feat(desktop): mirror introspected schemas to disk for a cold-start sidebar (#246) (#246)
-
-
-
-### Performance
-
-- perf(desktop): warm the editor host during boot and drop the unused App.css (#251) (#251)
-
-
-
-### Refactoring
-
-- refactor(studio): inline create-container panel and grid/console/onboarding polish (#250) (#250)
-
-
-## [v0.42.0] - 2026-09-16
-
-### Chores
-
-- chore(aur): update dora to 0.41.1
-
-
-
-### Documentation
-
-- docs(release): curated notes for v0.42.0
-
-
-
-### Features
-
-- feat(studio): dump a database to the filesystem from the connection context menu (#255) (#255)
-
-
-## [v0.42.1] - 2026-09-22
-
-### Bug Fixes
-
-- fix(desktop): accept ecto:// URLs, decode Ecto-typical Postgres types, speed up PK introspection (#256) (#256)
-
-- fix(desktop): restore Monaco rendering in packaged Linux builds (#257) (#257)
-
-
-
-### Chores
-
-- chore(aur): update dora to 0.42.0
-
-
-## [v0.42.2] - 2026-10-18
-
-### Bug Fixes
-
-- fix(desktop): harden connections and land the marketing refresh (#258) (#258)
-
-
-
-### CI/CD
-
-- ci(release): sign and notarize the macOS bundle when Apple credentials are set
-
-
-
-### Chores
-
-- chore(aur): update dora to 0.42.1
-
-- chore(marketing): add a vinext Cloudflare build alongside the Next build
-
-
-
-### Documentation
-
-- docs(metadata): refresh the product description across stores and the site
-
-
-
-### Features
-
-- feat(marketing): send analytics to Spoar v2 alongside v1 (#259) (#259)
-
-
-
-### Performance
-
-- perf(studio): cut overlay, animation and storage cost behind laggy modals
-
-
-
-### Refactoring
-
-- refactor(marketing): send analytics to Spoar v2 only (#261) (#261)
-
-
-## [v0.43.0] - 2026-11-05
-
-### Bug Fixes
-
-- fix(marketing): respect the analytics opt-out flag for Spoar (#260) (#260)
-
-- fix(marketing): stop the homepage scrolling sideways and fix its phone layout (#262) (#262)
-
-- fix(ai): retry without temperature when newer models reject it (#268) (#268)
-
-- fix(shortcuts): stop hidden views from swallowing keys (#267) (#267)
-
-- fix(sql-console): run and save the text that is in the editor (#270) (#270)
-
-- fix(security): create the encryption key once under concurrent first use (#274) (#274)
-
-- fix(connections): accessible, faster new-connection dialog (#269) (#269)
-
-- fix(studio): stop per-keystroke queries and stale grid state (#266) (#266)
-
-- fix(sql-console): run the selection and keep AI inputs usable while streaming (#271) (#271)
-
-- fix(studio): keyboard query tabs and history, lighter palette and resize (#272) (#272)
-
-- fix(studio): smoother column resize, row details dialog, quieter Docker cards (#273) (#273)
-
-
-
-### CI/CD
-
-- ci(marketing): deploy the vinext build to Cloudflare Workers (#264) (#264)
-
-
-
-### Chores
-
-- chore(aur): update dora to 0.42.2
-
-
-
-### Features
-
-- feat(kv): Redis and Valkey key-value studio (#263) (#263)
-
-
-## [v0.44.0] - 2026-11-15
-
-### Bug Fixes
-
-- fix(ui): finish outgoing tooltip exit when the next one opens
-
-- fix(ci): match the Docker heading in docker-view test and pin Playwright jobs to ubuntu-24.04 (#283) (#283)
-
-
-
-### Chores
-
-- chore(aur): update dora to 0.43.0
-
-
-
-### Documentation
-
-- docs(release): curated notes for v0.44.0
-
-- docs(release): add Redis TLS, cluster and SSH tunnels to v0.44.0 notes
-
-
-
-### Features
-
-- feat(onboarding): polished tour spotlight and anchored card (#276) (#276)
-
-- feat(studio): illustrated empty states across the app (#278) (#278)
-
-- feat(connections): two-step connection dialog with URL detection
-
-- feat(desktop): paint the last session's shell on the launch splash (#281) (#281)
-
-- feat(docs): rebuild /docs on the docs-boilerplate UI (#279) (#279)
-
-- feat(kv): TLS without verification, cluster mode and SSH tunnels for Redis (#282) (#282)
-
-
-
-### Performance
-
-- perf: GPU rendering on Linux and single-commit interactions (#280) (#280)
-
-
-## [v0.45.0] - 2026-11-18
-
-### Chores
-
-- chore(aur): update dora to 0.44.0
-
-
-
-### Documentation
-
-- docs(release): draft notes for v0.45.0
-
-- docs(release): add settings, schema diff, docker and distribution changes to v0.45.0 notes
-
-
-
-### Features
-
-- feat(studio): new side rail icons, splash snapshot and batched row writes (#284) (#284)
-
-- feat(kv): use the shared illustrated empty states in the Redis / Valkey workspace
-
-- feat(connections): animated provider glyphs in the source picker
-
-- feat(schema-map): redesign the schema visualizer
-
-- feat: settings view redesign, safe 64-bit integers and batched row duplication
-
-- feat(settings): redesign the settings view (#286) (#286)
-
-- feat(orm-cockpit): redesign the schema diff view (#287) (#287)
-
-- feat(docker): redesign the containers view (#288) (#288)
-
-- feat(release): ship every channel and the arm64 builds (#285) (#285)
-
-
-## [v0.46.1] - 2026-12-03
-
-### Bug Fixes
-
-- fix(web): make the browser studio look like the desktop app (#302) (#302)
-
-
-
-### Performance
-
-- perf: faster startup, grid scroll and view switches in WebKitGTK (#301) (#301)
-
-
-## [v0.46.0] - 2026-11-23
-
-### Bug Fixes
-
-- fix(release): publish Flatpak bundles as run artifacts, not release assets (#298) (#298)
-
-- fix(workspace): never land on a connection that no longer exists
-
-- fix(data-grid): make the selection action bar and row actions reachable from the keyboard
-
-- fix(docs): restore the Fumadocs layout classes in the Cloudflare build
-
-
-
-### CI/CD
-
-- ci(release): cut releases from Release Render instead of the dispatch workflow (#299) (#299)
-
-
-
-### Chores
-
-- chore(aur): update dora to 0.45.0
-
-
-
-### Documentation
-
-- docs: update connection guides for the new connection dialog and list Redis and Valkey support
-
-
-
-### Features
-
-- feat(updater): surface available updates app-wide
-
-- feat(performance): add a performance view and icon rail shortcuts
-
-- feat(mcp): add agent access through a local MCP server (#300) (#300)
-
-
-
-### Performance
-
-- perf(schema-map): cut canvas repaints and drop the duplicate table sidebar
-
-
-## [v0.47.0] - 2026-12-07
-
-### Bug Fixes
-
-- fix(ai): prefer live model lists and report unknown pricing (#308) (#308)
-
-- fix(studio): render grid pages over 100 rows after virtualizer move
-
-
-
-### Chores
-
-- chore(aur): update dora to 0.46.1
-
-- chore(scripts): add desktop:run and desktop:build:run for Wayland GPU launch
-
-- chore(scripts): use --no-bundle in desktop:build:run via desktop:build:bin
-
-
-
-### Documentation
-
-- docs(readme): add browser app link and agent access MCP section (#313) (#313)
-
-
-
-### Features
-
-- feat(ai): add custom OpenAI-compatible provider (#305) (#305)
-
-- feat(provider): add Microsoft SQL Server support (#306) (#306)
-
-- feat(studio): theme switcher in the bottom bar (#307) (#307)
-
-- feat(studio): configurable window control position (#309) (#309)
-
-- feat(settings): one section at a time with new groups and section reset (#311) (#311)
-
-- feat(settings): Settings v2 redesign, workspace/grid/editor controls & maintenance tools (#312) (#312)
-
-
-
-### Other
-
-- Streamline CI and release workflows (#303) (#303)
-
-
-
-### Performance
-
-- perf: optimize DataGrid scroll, SQL console typing, result windowing, cell caches, and SQLite query dispatch
-
-
-
-### Refactoring
-
-- refactor(ai): send a real messages array to providers (#310) (#310)
-
+## [Unreleased]
 
 ## [v0.48.0] - 2026-12-11
 
@@ -444,7 +70,367 @@ All notable changes to this project will be documented in this file.
 
 - test: drop duplicate and self-testing tests, merge overlapping files
 
-## [Unreleased]
+## [v0.47.0] - 2026-12-07
+
+### Bug Fixes
+
+- fix(ai): prefer live model lists and report unknown pricing (#308) (#308)
+
+- fix(studio): render grid pages over 100 rows after virtualizer move
+
+
+
+### Chores
+
+- chore(aur): update dora to 0.46.1
+
+- chore(scripts): add desktop:run and desktop:build:run for Wayland GPU launch
+
+- chore(scripts): use --no-bundle in desktop:build:run via desktop:build:bin
+
+
+
+### Documentation
+
+- docs(readme): add browser app link and agent access MCP section (#313) (#313)
+
+
+
+### Features
+
+- feat(ai): add custom OpenAI-compatible provider (#305) (#305)
+
+- feat(provider): add Microsoft SQL Server support (#306) (#306)
+
+- feat(studio): theme switcher in the bottom bar (#307) (#307)
+
+- feat(studio): configurable window control position (#309) (#309)
+
+- feat(settings): one section at a time with new groups and section reset (#311) (#311)
+
+- feat(settings): Settings v2 redesign, workspace/grid/editor controls & maintenance tools (#312) (#312)
+
+
+
+### Other
+
+- Streamline CI and release workflows (#303) (#303)
+
+
+
+### Performance
+
+- perf: optimize DataGrid scroll, SQL console typing, result windowing, cell caches, and SQLite query dispatch
+
+
+
+### Refactoring
+
+- refactor(ai): send a real messages array to providers (#310) (#310)
+
+## [v0.46.1] - 2026-12-03
+
+### Bug Fixes
+
+- fix(web): make the browser studio look like the desktop app (#302) (#302)
+
+
+
+### Performance
+
+- perf: faster startup, grid scroll and view switches in WebKitGTK (#301) (#301)
+
+## [v0.46.0] - 2026-11-23
+
+### Bug Fixes
+
+- fix(release): publish Flatpak bundles as run artifacts, not release assets (#298) (#298)
+
+- fix(workspace): never land on a connection that no longer exists
+
+- fix(data-grid): make the selection action bar and row actions reachable from the keyboard
+
+- fix(docs): restore the Fumadocs layout classes in the Cloudflare build
+
+
+
+### CI/CD
+
+- ci(release): cut releases from Release Render instead of the dispatch workflow (#299) (#299)
+
+
+
+### Chores
+
+- chore(aur): update dora to 0.45.0
+
+
+
+### Documentation
+
+- docs: update connection guides for the new connection dialog and list Redis and Valkey support
+
+
+
+### Features
+
+- feat(updater): surface available updates app-wide
+
+- feat(performance): add a performance view and icon rail shortcuts
+
+- feat(mcp): add agent access through a local MCP server (#300) (#300)
+
+
+
+### Performance
+
+- perf(schema-map): cut canvas repaints and drop the duplicate table sidebar
+
+## [v0.45.0] - 2026-11-18
+
+### Chores
+
+- chore(aur): update dora to 0.44.0
+
+
+
+### Documentation
+
+- docs(release): draft notes for v0.45.0
+
+- docs(release): add settings, schema diff, docker and distribution changes to v0.45.0 notes
+
+
+
+### Features
+
+- feat(studio): new side rail icons, splash snapshot and batched row writes (#284) (#284)
+
+- feat(kv): use the shared illustrated empty states in the Redis / Valkey workspace
+
+- feat(connections): animated provider glyphs in the source picker
+
+- feat(schema-map): redesign the schema visualizer
+
+- feat: settings view redesign, safe 64-bit integers and batched row duplication
+
+- feat(settings): redesign the settings view (#286) (#286)
+
+- feat(orm-cockpit): redesign the schema diff view (#287) (#287)
+
+- feat(docker): redesign the containers view (#288) (#288)
+
+- feat(release): ship every channel and the arm64 builds (#285) (#285)
+
+## [v0.44.0] - 2026-11-15
+
+### Bug Fixes
+
+- fix(ui): finish outgoing tooltip exit when the next one opens
+
+- fix(ci): match the Docker heading in docker-view test and pin Playwright jobs to ubuntu-24.04 (#283) (#283)
+
+
+
+### Chores
+
+- chore(aur): update dora to 0.43.0
+
+
+
+### Documentation
+
+- docs(release): curated notes for v0.44.0
+
+- docs(release): add Redis TLS, cluster and SSH tunnels to v0.44.0 notes
+
+
+
+### Features
+
+- feat(onboarding): polished tour spotlight and anchored card (#276) (#276)
+
+- feat(studio): illustrated empty states across the app (#278) (#278)
+
+- feat(connections): two-step connection dialog with URL detection
+
+- feat(desktop): paint the last session's shell on the launch splash (#281) (#281)
+
+- feat(docs): rebuild /docs on the docs-boilerplate UI (#279) (#279)
+
+- feat(kv): TLS without verification, cluster mode and SSH tunnels for Redis (#282) (#282)
+
+
+
+### Performance
+
+- perf: GPU rendering on Linux and single-commit interactions (#280) (#280)
+
+## [v0.43.0] - 2026-11-05
+
+### Bug Fixes
+
+- fix(marketing): respect the analytics opt-out flag for Spoar (#260) (#260)
+
+- fix(marketing): stop the homepage scrolling sideways and fix its phone layout (#262) (#262)
+
+- fix(ai): retry without temperature when newer models reject it (#268) (#268)
+
+- fix(shortcuts): stop hidden views from swallowing keys (#267) (#267)
+
+- fix(sql-console): run and save the text that is in the editor (#270) (#270)
+
+- fix(security): create the encryption key once under concurrent first use (#274) (#274)
+
+- fix(connections): accessible, faster new-connection dialog (#269) (#269)
+
+- fix(studio): stop per-keystroke queries and stale grid state (#266) (#266)
+
+- fix(sql-console): run the selection and keep AI inputs usable while streaming (#271) (#271)
+
+- fix(studio): keyboard query tabs and history, lighter palette and resize (#272) (#272)
+
+- fix(studio): smoother column resize, row details dialog, quieter Docker cards (#273) (#273)
+
+
+
+### CI/CD
+
+- ci(marketing): deploy the vinext build to Cloudflare Workers (#264) (#264)
+
+
+
+### Chores
+
+- chore(aur): update dora to 0.42.2
+
+
+
+### Features
+
+- feat(kv): Redis and Valkey key-value studio (#263) (#263)
+
+## [v0.42.2] - 2026-10-18
+
+### Bug Fixes
+
+- fix(desktop): harden connections and land the marketing refresh (#258) (#258)
+
+
+
+### CI/CD
+
+- ci(release): sign and notarize the macOS bundle when Apple credentials are set
+
+
+
+### Chores
+
+- chore(aur): update dora to 0.42.1
+
+- chore(marketing): add a vinext Cloudflare build alongside the Next build
+
+
+
+### Documentation
+
+- docs(metadata): refresh the product description across stores and the site
+
+
+
+### Features
+
+- feat(marketing): send analytics to Spoar v2 alongside v1 (#259) (#259)
+
+
+
+### Performance
+
+- perf(studio): cut overlay, animation and storage cost behind laggy modals
+
+
+
+### Refactoring
+
+- refactor(marketing): send analytics to Spoar v2 only (#261) (#261)
+
+## [v0.42.1] - 2026-09-22
+
+### Bug Fixes
+
+- fix(desktop): accept ecto:// URLs, decode Ecto-typical Postgres types, speed up PK introspection (#256) (#256)
+
+- fix(desktop): restore Monaco rendering in packaged Linux builds (#257) (#257)
+
+
+
+### Chores
+
+- chore(aur): update dora to 0.42.0
+
+## [v0.42.0] - 2026-09-16
+
+### Chores
+
+- chore(aur): update dora to 0.41.1
+
+
+
+### Documentation
+
+- docs(release): curated notes for v0.42.0
+
+
+
+### Features
+
+- feat(studio): dump a database to the filesystem from the connection context menu (#255) (#255)
+
+## [v0.41.1] - 2026-09-15
+
+### Bug Fixes
+
+- fix(studio): survive a full localStorage and stop logging closed connections as monitor failures (#249) (#249)
+
+- fix(release): keep CHANGELOG newest-first and match bracketed version headings (#253) (#253)
+
+
+
+### Chores
+
+- chore(aur): update dora to 0.41.0
+
+
+
+### Documentation
+
+- docs(readme): restructure around engines, providers and features (#252) (#252)
+
+
+
+### Features
+
+- feat: always enable animations in the desktop app and marketing site (#244) (#244)
+
+- feat: data-file session UX rework, follower CSV diff, and duckdb_helper packaging fix (#245) (#245)
+
+- feat(studio): render code and migration diffs with @pierre/diffs (#247) (#247)
+
+- feat(studio): dock the AI assistant toggle in the navigation sidebar (#248) (#248)
+
+- feat(desktop): mirror introspected schemas to disk for a cold-start sidebar (#246) (#246)
+
+
+
+### Performance
+
+- perf(desktop): warm the editor host during boot and drop the unused App.css (#251) (#251)
+
+
+
+### Refactoring
+
+- refactor(studio): inline create-container panel and grid/console/onboarding polish (#250) (#250)
 
 ## [v0.41.0] - 2026-08-27
 
