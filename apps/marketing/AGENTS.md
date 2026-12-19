@@ -10,7 +10,6 @@ logic through pages.
 
 - Use Bun for package management and scripts.
 - Force Bun for Next.js commands with `bun --bun next ...`.
-- Keep `vercel.json` configured with `"bunVersion": "1.x"` for Vercel.
 - Use `bunx` instead of `npx` and `bun run` instead of package-manager aliases.
 - Keep source files in `src/`.
 - Use App Router route groups with parentheses for URL-neutral organization.
