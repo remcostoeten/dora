@@ -105,9 +105,8 @@ pub fn run() {
         crash::install_panic_hook(dir);
     }
 
-    // Load .env file if present. Walks up from CWD — finds workspace-root .env
-    // when launched via `bun tauri:dev`. Failure is silent (prod builds).
-    // Any std::env::var lookup afterwards sees these values.
+    // Release builds must not read a .env near the working directory: it can set DORA_DUCKDB_HELPER or DORA_OAUTH_PROXY_BASE.
+    #[cfg(debug_assertions)]
     let _ = dotenvy::dotenv();
 
     // Set up `tracing` before anything else so startup events are captured.
