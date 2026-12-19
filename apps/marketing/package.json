@@ -7,8 +7,6 @@
     "scripts": {
         "dev": "bun --bun next dev",
         "seo": "tools/seo/run.sh",
-        "seo:setup": "tools/seo/setup-ci.sh",
-        "seo:prod": "tools/seo/index.sh",
         "prebuild": "bun ../../scripts/sync-changelog-data.ts",
         "build": "bun --bun next build",
         "build:ci": "bun --bun next build",

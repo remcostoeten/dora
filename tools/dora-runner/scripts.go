@@ -317,18 +317,6 @@ var seoScripts = []scriptDef{
 		args:        []string{"-c", "bun --cwd apps/marketing run seo"},
 	},
 	{
-		label:       "Setup SEO CI",
-		description: "Install SEO audit dependencies",
-		command:     "bash",
-		args:        []string{"-c", "bun --cwd apps/marketing run seo:setup"},
-	},
-	{
-		label:       "SEO Audit (prod)",
-		description: "Run audit against production URL",
-		command:     "bash",
-		args:        []string{"-c", "bun --cwd apps/marketing run seo:prod"},
-	},
-	{
 		label:       "Build + Audit",
 		description: "Next.js build then post-build SEO audit",
 		command:     "bash",

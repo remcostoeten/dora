@@ -8,7 +8,7 @@ info:
   version: 0.1.0
 security: []
 servers:
-  - url: https://dora-db.vercel.app
+  - url: https://doradb.app
   - url: http://localhost:3000
     description: Local dev
 paths:
