@@ -47,6 +47,7 @@ let store: InMemoryStore = {
 let nextMockQueryId = 1
 
 const STORAGE_KEY = 'dora_demo_store'
+const LEGACY_WELCOME_QUERY = "SELECT 'Hello from Mock Adapter!' as message;"
 
 function normalizeStoredStore(saved: unknown): InMemoryStore | null {
 	if (!saved || typeof saved !== 'object') return null
@@ -144,6 +145,14 @@ function initializeStore() {
 		if (store.scripts.length === 0) {
 			store.scripts = JSON.parse(JSON.stringify(MOCK_SCRIPTS))
 		}
+
+		store.scripts = store.scripts.map(function (script) {
+			if (script.query_text !== LEGACY_WELCOME_QUERY) return script
+			const current = MOCK_SCRIPTS.find(function (seed) {
+				return seed.id === script.id
+			})
+			return current ? { ...script, query_text: current.query_text } : script
+		})
 
 		saveToStorage()
 		return
@@ -285,7 +294,7 @@ import { backendToFrontendConnection } from '@studio/features/connections/utils/
  * rather than inferring it from a timing. Mock-only: the demo adapter is the
  * harness's target, and nothing ships this counter to the desktop app.
  */
-function withCallCounter(adapter: DataAdapter): DataAdapter {
+export function withCallCounter(adapter: DataAdapter): DataAdapter {
 	if (typeof window === 'undefined') return adapter
 
 	const counts: Record<string, number> = {}
@@ -305,7 +314,17 @@ function withCallCounter(adapter: DataAdapter): DataAdapter {
 }
 
 export function createMockAdapter(): DataAdapter {
-	return withCallCounter({
+	return withCallCounter(buildMockAdapter())
+}
+
+/**
+ * @name buildMockAdapter
+ * @description The in-memory demo adapter without the call counter, so the PGlite adapter can reuse its connection, snippet and bootstrap methods.
+ * @example
+ * const base = buildMockAdapter()
+ */
+export function buildMockAdapter(): DataAdapter {
+	return {
 		async bootstrap(): Promise<AdapterResult<BootstrapSnapshot>> {
 			await randomDelay()
 			if (store.connections.length === 0 && MOCK_CONNECTIONS.length > 0) {
@@ -1103,7 +1122,7 @@ CREATE TABLE posts (
 			await randomDelay()
 			return ok(undefined)
 		}
-	})
+	}
 }
 
 export function resetMockStore() {

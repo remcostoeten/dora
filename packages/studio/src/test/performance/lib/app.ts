@@ -56,7 +56,7 @@ export async function bootPerfApp(page: Page): Promise<void> {
 			// The first-run tour renders a modal over the app and would eat the
 			// clicks every scenario depends on.
 			localStorage.setItem('dora_onboarding_tour_completed', '1')
-			sessionStorage.setItem('dora_demo_notice_dismissed', 'true')
+			sessionStorage.setItem('dora_demo_notice_dismissed_v2', 'true')
 		} catch (error) {
 			console.warn('[perf] storage unavailable', error)
 		}

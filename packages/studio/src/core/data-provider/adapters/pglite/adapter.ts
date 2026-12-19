@@ -1,0 +1,581 @@
+import type { Results } from '@electric-sql/pglite'
+import type {
+	ColumnDefinition,
+	FilterConjunction,
+	FilterDescriptor,
+	FilterGroup,
+	SortDescriptor,
+	TableData
+} from '@studio/features/database-studio/types'
+import type { DatabaseSchema, JsonValue, MutationResult, TableInfo } from '@studio/lib/bindings'
+import { getTableRefParts } from '@studio/shared/utils/table-ref'
+import { MOCK_SCHEMAS } from '../../mock-data'
+import { buildWhereClauseFrom } from '../../filter-sql'
+import { BufferedQueryRowSource, QUERY_PAGE_SIZE } from '../../query-row-source'
+import type {
+	AdapterResult,
+	CellWrite,
+	DataAdapter,
+	ExecuteQueryOptions,
+	QueryResult
+} from '../../types'
+import { buildMockAdapter, withCallCounter } from '../mock'
+import {
+	type DemoDatabase,
+	PG_DEMO_CONNECTION_IDS,
+	demoRows,
+	demoTables,
+	isDemoDatabaseReady,
+	openDemoDatabase
+} from './database'
+import { readLiveSchema } from './introspect'
+import { quoteIdent } from './seed'
+
+type Row = Record<string, unknown>
+
+const TYPE_NAMES: Record<number, string> = {
+	16: 'boolean',
+	20: 'bigint',
+	21: 'smallint',
+	23: 'integer',
+	25: 'text',
+	114: 'json',
+	700: 'real',
+	701: 'double precision',
+	1043: 'varchar',
+	1082: 'date',
+	1083: 'time',
+	1114: 'timestamp',
+	1184: 'timestamptz',
+	1700: 'numeric',
+	2950: 'uuid',
+	3802: 'jsonb'
+}
+
+let nextQueryId = 1
+const pendingQueries = new Map<number, string>()
+const cancelledQueries = new Set<number>()
+const liveSchemas = new Map<string, Promise<DatabaseSchema>>()
+
+function liveSchema(databaseId: string, db: DemoDatabase): Promise<DatabaseSchema> {
+	let schema = liveSchemas.get(databaseId)
+	if (!schema) {
+		schema = readLiveSchema(db)
+		schema.catch(function () {
+			liveSchemas.delete(databaseId)
+		})
+		liveSchemas.set(databaseId, schema)
+	}
+	return schema
+}
+
+function schemaChanged(databaseId: string) {
+	liveSchemas.delete(databaseId)
+}
+
+function ok<T>(data: T): AdapterResult<T> {
+	return { ok: true, data }
+}
+
+function err<T>(error: string): AdapterResult<T> {
+	return { ok: false, error }
+}
+
+function errorMessage(error: unknown): string {
+	return error instanceof Error ? error.message : String(error)
+}
+
+/**
+ * @name resolveDemoDatabaseId
+ * @description Maps a connection to the Postgres demo database that serves it, or null when the mock adapter keeps it (the SQLite blog demo). Connections the demo does not know borrow the e-commerce database, as the mock adapter does.
+ * @example
+ * resolveDemoDatabaseId('demo-hr-004')
+ */
+export function resolveDemoDatabaseId(connectionId: string): string | null {
+	const schemaId = MOCK_SCHEMAS[connectionId] ? connectionId : 'demo-ecommerce-001'
+	return PG_DEMO_CONNECTION_IDS.includes(schemaId) ? schemaId : null
+}
+
+function findTable(databaseId: string, tableName: string): TableInfo | undefined {
+	const name = getTableRefParts(tableName).tableName
+	return demoTables(databaseId).find(function (table) {
+		return table.name === name
+	})
+}
+
+function tableRef(tableName: string): string {
+	const { schemaName, tableName: name } = getTableRefParts(tableName)
+	return schemaName ? `${quoteIdent(schemaName)}.${quoteIdent(name)}` : quoteIdent(name)
+}
+
+function columnsOf(table: TableInfo | undefined, rows: Row[]): ColumnDefinition[] {
+	if (table) {
+		return table.columns.map(function (column) {
+			return {
+				name: column.name,
+				type: column.data_type,
+				nullable: column.is_nullable,
+				primaryKey: column.is_primary_key ?? false
+			}
+		})
+	}
+	return Object.keys(rows[0] ?? {}).map(function (name) {
+		return { name, type: 'unknown', nullable: true, primaryKey: name === 'id' }
+	})
+}
+
+/**
+ * @name pgTimestamp
+ * @description Renders an ISO fixture timestamp the way Postgres prints a timestamp column, so the snapshot and the database show the same text.
+ * @example
+ * pgTimestamp('2026-06-01T12:34:56.780Z')
+ */
+export function pgTimestamp(iso: string): string {
+	const match = /^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2}:\d{2})(?:\.(\d+))?Z$/.exec(iso)
+	if (!match) return iso
+	const fraction = (match[3] ?? '').replace(/0+$/, '')
+	return `${match[1]} ${match[2]}${fraction ? `.${fraction}` : ''}`
+}
+
+function compareValues(a: unknown, b: unknown): number {
+	if (a === b) return 0
+	if (a === null || a === undefined) return 1
+	if (b === null || b === undefined) return -1
+	const numberA = typeof a === 'number' ? a : Number(a)
+	const numberB = typeof b === 'number' ? b : Number(b)
+	if (!Number.isNaN(numberA) && !Number.isNaN(numberB)) return numberA - numberB
+	return String(a).localeCompare(String(b))
+}
+
+/**
+ * @name snapshotPage
+ * @description Serves a table page straight from the seed fixtures while PGlite is still loading, so the grid never waits on WASM.
+ * @example
+ * snapshotPage('demo-ecommerce-001', 'products', 0, 50)
+ */
+export function snapshotPage(
+	databaseId: string,
+	tableName: string,
+	page: number,
+	pageSize: number,
+	sort?: SortDescriptor
+): TableData {
+	const table = findTable(databaseId, tableName)
+	const timestampColumns = (table?.columns ?? [])
+		.filter(function (column) {
+			return column.data_type.startsWith('timestamp')
+		})
+		.map(function (column) {
+			return column.name
+		})
+	const rows = demoRows(databaseId, getTableRefParts(tableName).tableName).map(function (row) {
+		if (timestampColumns.length === 0) return row
+		const copy = { ...row }
+		for (const column of timestampColumns) {
+			if (typeof copy[column] === 'string') copy[column] = pgTimestamp(copy[column] as string)
+		}
+		return copy
+	})
+	if (sort) {
+		rows.sort(function (a, b) {
+			const order = compareValues(a[sort.column], b[sort.column])
+			return sort.direction === 'desc' ? -order : order
+		})
+	}
+	const start = page * pageSize
+	return {
+		columns: columnsOf(table, rows),
+		rows: rows.slice(start, start + pageSize),
+		totalCount: rows.length,
+		executionTime: 0
+	}
+}
+
+function lastResultWithFields(results: Results[]): Results | undefined {
+	for (let index = results.length - 1; index >= 0; index--) {
+		if (results[index].fields.length > 0) return results[index]
+	}
+	return results[results.length - 1]
+}
+
+function toParam(value: JsonValue): unknown {
+	return value !== null && typeof value === 'object' ? JSON.stringify(value) : value
+}
+
+function placeholders(count: number, offset = 0): string {
+	return Array.from({ length: count }, function (_, index) {
+		return `$${index + 1 + offset}`
+	}).join(', ')
+}
+
+function mutation(affected: number, verb: string): AdapterResult<MutationResult> {
+	return ok({
+		success: affected > 0,
+		affected_rows: affected,
+		message: `${affected} row(s) ${verb}`
+	})
+}
+
+async function withDatabase<T>(
+	databaseId: string,
+	run: (db: DemoDatabase) => Promise<AdapterResult<T>>
+): Promise<AdapterResult<T>> {
+	try {
+		return await run(await openDemoDatabase(databaseId))
+	} catch (error) {
+		return err(errorMessage(error))
+	}
+}
+
+async function fetchFromDatabase(
+	db: DemoDatabase,
+	databaseId: string,
+	tableName: string,
+	page: number,
+	pageSize: number,
+	sort?: SortDescriptor,
+	filters?: FilterDescriptor[],
+	conjunction?: FilterConjunction,
+	filterGroup?: FilterGroup
+): Promise<AdapterResult<TableData>> {
+	const startedAt = performance.now()
+	const where = buildWhereClauseFrom(filterGroup, filters, conjunction ?? 'AND', 'postgres')
+	const whereSql = where ? ` WHERE ${where}` : ''
+	const orderSql = sort
+		? ` ORDER BY ${quoteIdent(sort.column)} ${sort.direction === 'desc' ? 'DESC' : 'ASC'}`
+		: ''
+	const rows = await db.query<Row>(
+		`SELECT * FROM ${tableRef(tableName)}${whereSql}${orderSql} LIMIT ${pageSize} OFFSET ${page * pageSize}`
+	)
+	const count = await db.query<{ count: number }>(
+		`SELECT count(*)::int AS count FROM ${tableRef(tableName)}${whereSql}`
+	)
+	const name = getTableRefParts(tableName).tableName
+	const table = (await liveSchema(databaseId, db)).tables.find(function (candidate) {
+		return candidate.name === name
+	})
+	return ok({
+		columns: columnsOf(table ?? findTable(databaseId, tableName), rows.rows),
+		rows: rows.rows,
+		totalCount: count.rows[0]?.count ?? 0,
+		executionTime: Math.round(performance.now() - startedAt)
+	})
+}
+
+function toQueryResult(result: Results | undefined, startedAt: number): QueryResult {
+	const fields = result?.fields ?? []
+	const rows = (result?.rows ?? []) as Row[]
+	const columns = fields.map(function (field) {
+		return field.name
+	})
+	const columnDefinitions: ColumnDefinition[] = fields.map(function (field) {
+		return {
+			name: field.name,
+			type: TYPE_NAMES[field.dataTypeID] ?? 'unknown',
+			nullable: true,
+			primaryKey: false
+		}
+	})
+	const pageCount = Math.ceil(rows.length / QUERY_PAGE_SIZE)
+	const rowSource = new BufferedQueryRowSource(
+		columnDefinitions,
+		pageCount,
+		async function (pageIndex) {
+			return rows.slice(
+				pageIndex * QUERY_PAGE_SIZE,
+				(pageIndex + 1) * QUERY_PAGE_SIZE
+			) as JsonValue
+		}
+	)
+	if (pageCount > 0) rowSource.push(0, rows.slice(0, QUERY_PAGE_SIZE) as JsonValue)
+	return {
+		rows: rows.slice(0, QUERY_PAGE_SIZE),
+		rowSource,
+		columns,
+		columnDefinitions,
+		rowCount: fields.length > 0 ? rows.length : (result?.affectedRows ?? 0),
+		executionTime: Math.round(performance.now() - startedAt)
+	}
+}
+
+let warmupArmed = false
+
+function warmOnFirstInteraction() {
+	if (typeof window === 'undefined' || warmupArmed) return
+	warmupArmed = true
+	function warm() {
+		window.removeEventListener('pointerdown', warm, true)
+		window.removeEventListener('keydown', warm, true)
+		void openDemoDatabase('demo-ecommerce-001')
+	}
+	window.addEventListener('pointerdown', warm, true)
+	window.addEventListener('keydown', warm, true)
+}
+
+/**
+ * @name createPgliteAdapter
+ * @description The browser demo adapter: the Postgres demo connections run real SQL on PGlite, and everything else (connections, snippets, the SQLite blog demo) stays on the in-memory mock adapter. PGlite starts on the first interaction or the first query that needs it, never during page load; until then table pages come from the seed snapshot.
+ * @example
+ * const adapter = createPgliteAdapter()
+ */
+export function createPgliteAdapter(): DataAdapter {
+	const base = buildMockAdapter()
+	warmOnFirstInteraction()
+
+	return withCallCounter({
+		...base,
+
+		async fetchTableData(
+			connectionId,
+			tableName,
+			page,
+			pageSize,
+			sort,
+			filters,
+			conjunction,
+			filterGroup
+		) {
+			const databaseId = resolveDemoDatabaseId(connectionId)
+			if (!databaseId) {
+				return base.fetchTableData(
+					connectionId,
+					tableName,
+					page,
+					pageSize,
+					sort,
+					filters,
+					conjunction,
+					filterGroup
+				)
+			}
+			const filtered = Boolean(filterGroup?.conditions.length || filters?.length)
+			if (!isDemoDatabaseReady(databaseId) && !filtered) {
+				return ok(snapshotPage(databaseId, tableName, page, pageSize, sort))
+			}
+			return withDatabase(databaseId, function (db) {
+				return fetchFromDatabase(
+					db,
+					databaseId,
+					tableName,
+					page,
+					pageSize,
+					sort,
+					filters,
+					conjunction,
+					filterGroup
+				)
+			})
+		},
+
+		async getSchema(connectionId) {
+			const databaseId = resolveDemoDatabaseId(connectionId)
+			if (!databaseId || !isDemoDatabaseReady(databaseId)) return base.getSchema(connectionId)
+			return withDatabase(databaseId, async function (db) {
+				return ok(await liveSchema(databaseId, db))
+			})
+		},
+
+		async executeQuery(
+			connectionId: string,
+			query: string,
+			options?: ExecuteQueryOptions
+		): Promise<AdapterResult<QueryResult>> {
+			const databaseId = resolveDemoDatabaseId(connectionId)
+			if (!databaseId) return base.executeQuery(connectionId, query, options)
+			const queryId = nextQueryId++
+			pendingQueries.set(queryId, connectionId)
+			options?.onStarted?.([queryId])
+			try {
+				return await withDatabase(databaseId, async function (db) {
+					if (cancelledQueries.has(queryId)) return err('Query cancelled')
+					pendingQueries.delete(queryId)
+					const startedAt = performance.now()
+					const results = await db.exec(query)
+					schemaChanged(databaseId)
+					const result = toQueryResult(lastResultWithFields(results), startedAt)
+					options?.onRows?.(result)
+					return ok(result)
+				})
+			} finally {
+				pendingQueries.delete(queryId)
+				cancelledQueries.delete(queryId)
+			}
+		},
+
+		async cancelQueries(queryIds) {
+			for (const queryId of queryIds) {
+				if (pendingQueries.has(queryId)) cancelledQueries.add(queryId)
+			}
+			await base.cancelQueries(queryIds)
+		},
+
+		async cancelActiveQuery(connectionId) {
+			for (const [queryId, owner] of pendingQueries) {
+				if (owner === connectionId) cancelledQueries.add(queryId)
+			}
+			await base.cancelActiveQuery(connectionId)
+		},
+
+		async updateCell(
+			connectionId,
+			tableName,
+			primaryKeyColumn,
+			primaryKeyValue,
+			columnName,
+			newValue
+		) {
+			const databaseId = resolveDemoDatabaseId(connectionId)
+			if (!databaseId) {
+				return base.updateCell(
+					connectionId,
+					tableName,
+					primaryKeyColumn,
+					primaryKeyValue,
+					columnName,
+					newValue
+				)
+			}
+			return withDatabase(databaseId, async function (db) {
+				const result = await db.query(
+					`UPDATE ${tableRef(tableName)} SET ${quoteIdent(columnName)} = $1 WHERE ${quoteIdent(primaryKeyColumn)} = $2`,
+					[toParam(newValue), toParam(primaryKeyValue)]
+				)
+				return mutation(result.affectedRows ?? 0, 'updated')
+			})
+		},
+
+		async updateCells(
+			connectionId: string,
+			tableName: string,
+			primaryKeyColumn: string,
+			cells: CellWrite[]
+		) {
+			const databaseId = resolveDemoDatabaseId(connectionId)
+			if (!databaseId)
+				return base.updateCells(connectionId, tableName, primaryKeyColumn, cells)
+			return withDatabase(databaseId, function (db) {
+				return db.transaction(async function (tx) {
+					let affected = 0
+					for (const cell of cells) {
+						const result = await tx.query(
+							`UPDATE ${tableRef(tableName)} SET ${quoteIdent(cell.columnName)} = $1 WHERE ${quoteIdent(primaryKeyColumn)} = $2`,
+							[toParam(cell.newValue), toParam(cell.primaryKeyValue)]
+						)
+						affected += result.affectedRows ?? 0
+					}
+					return mutation(affected, 'updated')
+				})
+			})
+		},
+
+		async deleteRows(connectionId, tableName, primaryKeyColumn, primaryKeyValues) {
+			const databaseId = resolveDemoDatabaseId(connectionId)
+			if (!databaseId) {
+				return base.deleteRows(connectionId, tableName, primaryKeyColumn, primaryKeyValues)
+			}
+			if (primaryKeyValues.length === 0) return mutation(0, 'deleted')
+			return withDatabase(databaseId, async function (db) {
+				const result = await db.query(
+					`DELETE FROM ${tableRef(tableName)} WHERE ${quoteIdent(primaryKeyColumn)} IN (${placeholders(primaryKeyValues.length)})`,
+					primaryKeyValues.map(toParam)
+				)
+				schemaChanged(databaseId)
+				return mutation(result.affectedRows ?? 0, 'deleted')
+			})
+		},
+
+		async insertRows(connectionId, tableName, rows) {
+			const databaseId = resolveDemoDatabaseId(connectionId)
+			if (!databaseId) return base.insertRows(connectionId, tableName, rows)
+			return withDatabase(databaseId, function (db) {
+				return db.transaction(async function (tx) {
+					let affected = 0
+					for (const row of rows) {
+						const columns = Object.keys(row)
+						const result = await tx.query(
+							columns.length === 0
+								? `INSERT INTO ${tableRef(tableName)} DEFAULT VALUES`
+								: `INSERT INTO ${tableRef(tableName)} (${columns.map(quoteIdent).join(', ')}) VALUES (${placeholders(columns.length)})`,
+							columns.map(function (column) {
+								return toParam(row[column])
+							})
+						)
+						affected += result.affectedRows ?? 0
+					}
+					schemaChanged(databaseId)
+					return mutation(affected, 'inserted')
+				})
+			})
+		},
+
+		async insertRow(connectionId, tableName, rowData) {
+			const databaseId = resolveDemoDatabaseId(connectionId)
+			if (!databaseId) return base.insertRow(connectionId, tableName, rowData)
+			const columns = Object.keys(rowData)
+			return withDatabase(databaseId, async function (db) {
+				const result = await db.query(
+					columns.length === 0
+						? `INSERT INTO ${tableRef(tableName)} DEFAULT VALUES`
+						: `INSERT INTO ${tableRef(tableName)} (${columns.map(quoteIdent).join(', ')}) VALUES (${placeholders(columns.length)})`,
+					columns.map(function (column) {
+						return toParam(rowData[column])
+					})
+				)
+				schemaChanged(databaseId)
+				return mutation(result.affectedRows ?? 0, 'inserted')
+			})
+		},
+
+		async duplicateRows(connectionId, tableName, primaryKeyColumn, primaryKeyValues) {
+			const databaseId = resolveDemoDatabaseId(connectionId)
+			if (!databaseId) {
+				return base.duplicateRows(
+					connectionId,
+					tableName,
+					primaryKeyColumn,
+					primaryKeyValues
+				)
+			}
+			const table = findTable(databaseId, tableName)
+			if (!table || primaryKeyValues.length === 0) return mutation(0, 'inserted')
+			const columns = table.columns
+				.filter(function (column) {
+					return column.name !== primaryKeyColumn
+				})
+				.map(function (column) {
+					return quoteIdent(column.name)
+				})
+				.join(', ')
+			return withDatabase(databaseId, async function (db) {
+				const result = await db.query(
+					`INSERT INTO ${tableRef(tableName)} (${columns}) SELECT ${columns} FROM ${tableRef(tableName)} WHERE ${quoteIdent(primaryKeyColumn)} IN (${placeholders(primaryKeyValues.length)})`,
+					primaryKeyValues.map(toParam)
+				)
+				schemaChanged(databaseId)
+				return mutation(result.affectedRows ?? 0, 'inserted')
+			})
+		},
+
+		async dropTable(connectionId, tableName) {
+			const databaseId = resolveDemoDatabaseId(connectionId)
+			if (!databaseId) return base.dropTable(connectionId, tableName)
+			return withDatabase(databaseId, async function (db) {
+				await db.exec(`DROP TABLE ${tableRef(tableName)} CASCADE`)
+				schemaChanged(databaseId)
+				return ok(undefined)
+			})
+		},
+
+		async dropColumn(connectionId, tableName, columnName) {
+			const databaseId = resolveDemoDatabaseId(connectionId)
+			if (!databaseId) return base.dropColumn(connectionId, tableName, columnName)
+			return withDatabase(databaseId, async function (db) {
+				await db.exec(
+					`ALTER TABLE ${tableRef(tableName)} DROP COLUMN ${quoteIdent(columnName)}`
+				)
+				schemaChanged(databaseId)
+				return ok(undefined)
+			})
+		}
+	})
+}

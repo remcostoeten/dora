@@ -198,8 +198,8 @@ function captureUrl(view, extra = '') {
  */
 async function armCaptureClock(context) {
     await context.addInitScript(function () {
-        localStorage.setItem('dora_demo_notice_dismissed', 'true')
-        sessionStorage.setItem('dora_demo_notice_dismissed', 'true')
+        localStorage.setItem('dora_demo_notice_dismissed_v2', 'true')
+        sessionStorage.setItem('dora_demo_notice_dismissed_v2', 'true')
         localStorage.setItem('dora_onboarding_tour_completed', '1')
         window.__DORA_CAPTURE_T0 = performance.now()
         window.__DORA_CAPTURE_READY_AT = 0

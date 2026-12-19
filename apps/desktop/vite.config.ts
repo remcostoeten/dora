@@ -5,6 +5,7 @@ import { visualizer } from 'rollup-plugin-visualizer'
 
 export default defineConfig({
 	plugins: [react(), visualizer({ open: false, filename: 'stats.html' })],
+	optimizeDeps: { exclude: ['@electric-sql/pglite'] },
 	clearScreen: false,
 	server: {
 		port: 1420,

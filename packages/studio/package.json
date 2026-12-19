@@ -16,6 +16,7 @@
 		"smoke": "node smoke/boot-smoke.mjs"
 	},
 	"dependencies": {
+		"@electric-sql/pglite": "0.6.3",
 		"@faker-js/faker": "^10.2.0",
 		"@fontsource/inter": "^5.2.8",
 		"@fontsource/jetbrains-mono": "^5.2.8",

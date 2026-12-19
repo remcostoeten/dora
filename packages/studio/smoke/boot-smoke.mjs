@@ -103,7 +103,7 @@ async function main() {
 
 	await page.addInitScript(() => {
 		try {
-			sessionStorage.setItem('dora_demo_notice_dismissed', 'true')
+			sessionStorage.setItem('dora_demo_notice_dismissed_v2', 'true')
 			localStorage.setItem('dora_has_seen_scroll_hint', 'true')
 		} catch {
 			// Storage unavailable; the demo notice will just be visible.

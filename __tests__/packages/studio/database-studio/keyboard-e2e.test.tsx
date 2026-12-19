@@ -8,6 +8,11 @@ import { createAnalyticsConfig } from '@studio/features/analytics/config'
 import { DatabaseStudio } from '@studio/features/database-studio/database-studio'
 import { AppProviders } from '@studio/providers'
 
+vi.mock('@studio/core/data-provider/adapters/demo', async () => {
+	const mock = await import('@studio/core/data-provider/adapters/mock')
+	return { createDemoAdapter: mock.createMockAdapter }
+})
+
 const CONNECTION_ID = 'demo-ecommerce-001'
 const TABLE = 'customers'
 const ROW_COUNT = 150

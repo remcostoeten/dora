@@ -42,7 +42,7 @@ function perfFixturesRequested(): boolean {
 	}
 }
 
-const PERF_FIXTURES = perfFixturesRequested()
+export const PERF_FIXTURES = perfFixturesRequested()
 
 export const MOCK_CONNECTIONS = PERF_FIXTURES
 	? [...DEMO_CONNECTIONS, ...buildPerfConnections()]
