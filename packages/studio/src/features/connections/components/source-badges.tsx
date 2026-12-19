@@ -7,6 +7,8 @@ import {
 	resolveSourceKindBadge,
 	shouldShowSourceKindBadge
 } from '../source-labels'
+import { resolveSupportEngine } from '../support-levels'
+import { SupportBadge } from './support-badge'
 
 type Props = {
 	connection: ConnectionSourceInput
@@ -48,6 +50,7 @@ export function SourceBadges({
 					{sourceBadge}
 				</Badge>
 			)}
+			<SupportBadge engine={resolveSupportEngine(meta)} />
 			{showReadonly && caps.isReadonly && meta.kind !== 'data-file' && (
 				<Badge
 					variant='outline'

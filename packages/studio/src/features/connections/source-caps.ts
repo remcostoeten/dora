@@ -14,6 +14,7 @@ export type SourceCaps = {
 	supportsRemoteUrl: boolean
 	supportsSshTunnel: boolean
 	supportsLiveMonitor: boolean
+	canReadBlobs: boolean
 	isReadonly: boolean
 }
 
@@ -30,6 +31,7 @@ const ENGINE_CAPS: Record<DbEngine, SourceCaps> = {
 		supportsRemoteUrl: true,
 		supportsSshTunnel: true,
 		supportsLiveMonitor: true,
+		canReadBlobs: true,
 		isReadonly: false
 	},
 	cockroach: {
@@ -44,6 +46,7 @@ const ENGINE_CAPS: Record<DbEngine, SourceCaps> = {
 		supportsRemoteUrl: true,
 		supportsSshTunnel: true,
 		supportsLiveMonitor: true,
+		canReadBlobs: true,
 		isReadonly: false
 	},
 	mysql: {
@@ -58,6 +61,7 @@ const ENGINE_CAPS: Record<DbEngine, SourceCaps> = {
 		supportsRemoteUrl: true,
 		supportsSshTunnel: true,
 		supportsLiveMonitor: true,
+		canReadBlobs: true,
 		isReadonly: false
 	},
 	mariadb: {
@@ -72,6 +76,7 @@ const ENGINE_CAPS: Record<DbEngine, SourceCaps> = {
 		supportsRemoteUrl: true,
 		supportsSshTunnel: true,
 		supportsLiveMonitor: true,
+		canReadBlobs: true,
 		isReadonly: false
 	},
 	sqlite: {
@@ -86,6 +91,7 @@ const ENGINE_CAPS: Record<DbEngine, SourceCaps> = {
 		supportsRemoteUrl: false,
 		supportsSshTunnel: false,
 		supportsLiveMonitor: true,
+		canReadBlobs: true,
 		isReadonly: false
 	},
 	duckdb: {
@@ -100,6 +106,7 @@ const ENGINE_CAPS: Record<DbEngine, SourceCaps> = {
 		supportsRemoteUrl: false,
 		supportsSshTunnel: false,
 		supportsLiveMonitor: false,
+		canReadBlobs: true,
 		isReadonly: false
 	},
 	libsql: {
@@ -114,6 +121,7 @@ const ENGINE_CAPS: Record<DbEngine, SourceCaps> = {
 		supportsRemoteUrl: true,
 		supportsSshTunnel: false,
 		supportsLiveMonitor: false,
+		canReadBlobs: true,
 		isReadonly: false
 	},
 	d1: {
@@ -130,6 +138,7 @@ const ENGINE_CAPS: Record<DbEngine, SourceCaps> = {
 		supportsRemoteUrl: true,
 		supportsSshTunnel: false,
 		supportsLiveMonitor: false,
+		canReadBlobs: false,
 		isReadonly: false
 	},
 	posthog: {
@@ -147,6 +156,7 @@ const ENGINE_CAPS: Record<DbEngine, SourceCaps> = {
 		supportsRemoteUrl: true,
 		supportsSshTunnel: false,
 		supportsLiveMonitor: false,
+		canReadBlobs: false,
 		isReadonly: true
 	},
 	mssql: {
@@ -161,6 +171,7 @@ const ENGINE_CAPS: Record<DbEngine, SourceCaps> = {
 		supportsRemoteUrl: true,
 		supportsSshTunnel: true,
 		supportsLiveMonitor: false,
+		canReadBlobs: true,
 		isReadonly: false
 	}
 }
@@ -174,6 +185,14 @@ function applyDataFileSessionOverrides(caps: SourceCaps): SourceCaps {
 		supportsLiveMonitor: false,
 		isReadonly: true
 	}
+}
+
+export function getEngineCaps(engine: DbEngine): SourceCaps {
+	return ENGINE_CAPS[engine]
+}
+
+export function listEngines(): DbEngine[] {
+	return Object.keys(ENGINE_CAPS) as DbEngine[]
 }
 
 export function getSourceCaps(

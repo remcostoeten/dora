@@ -1,8 +1,13 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { render as baseRender, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import type { Connection } from '../../types'
+import { TooltipProvider } from '@studio/shared/ui/tooltip'
 import { ConnectionDialog } from '../connection-dialog'
+
+function render(ui: React.ReactElement) {
+	return baseRender(ui, { wrapper: TooltipProvider })
+}
 
 vi.mock('@studio/core/data-provider', () => ({
 	useIsTauri: () => true
@@ -39,6 +44,19 @@ describe('ConnectionDialog source step', () => {
 		await userEvent.type(screen.getByRole('combobox'), 'neon')
 		await waitFor(() => expect(screen.getAllByRole('option')).toHaveLength(1))
 		expect(screen.getByRole('option', { name: /Neon/ })).toBeInTheDocument()
+	})
+
+	it('marks beta engines with a Beta badge', async () => {
+		render(<ConnectionDialog open onOpenChange={vi.fn()} onSave={vi.fn()} />)
+
+		for (const name of [/SQL Server/, /Cloudflare D1/, /PostHog/]) {
+			expect(
+				within(screen.getByRole('option', { name })).getByText('Beta')
+			).toBeInTheDocument()
+		}
+		for (const name of [/PostgreSQL/, /MariaDB/, /DuckDB/]) {
+			expect(within(screen.getByRole('option', { name })).queryByText('Beta')).toBeNull()
+		}
 	})
 
 	it('opens a provider connect flow for a cloud account', async () => {
