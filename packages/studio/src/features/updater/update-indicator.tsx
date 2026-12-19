@@ -78,7 +78,7 @@ export function UpdateIndicator() {
 							className={cn(
 								'relative flex h-10 w-10 items-center justify-center rounded-md transition-[background-color,color,transform] duration-150 ease-[var(--ease-out)] active:scale-[0.96]',
 								'text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:bg-focus',
-								'aria-expanded:bg-sidebar-primary aria-expanded:text-sidebar-accent-foreground',
+								'aria-expanded:bg-sidebar-accent aria-expanded:text-sidebar-accent-foreground',
 								mode === 'snoozed' && 'text-sidebar-foreground-muted'
 							)}
 						>
@@ -114,7 +114,8 @@ export function UpdateIndicator() {
 				side='right'
 				align='end'
 				sideOffset={10}
-				className='w-[332px] p-3.5'
+				collisionPadding={12}
+				className='flex max-h-[var(--radix-popover-content-available-height)] w-[332px] flex-col p-3.5'
 				onOpenAutoFocus={(event) => {
 					if (mode !== 'available' && mode !== 'snoozed') event.preventDefault()
 				}}

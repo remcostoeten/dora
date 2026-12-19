@@ -7,6 +7,8 @@ export type Snooze = {
 	until: number
 }
 
+export type InstallMode = 'self' | 'package'
+
 export type IndicatorMode =
 	| 'hidden'
 	| 'available'
@@ -60,6 +62,22 @@ export function deriveIndicatorMode(input: IndicatorInput): IndicatorMode {
 		default:
 			return 'hidden'
 	}
+}
+
+const SELF_UPDATING_BUNDLES = new Set(['appimage', 'nsis', 'msi', 'app'])
+
+/**
+ * @name resolveInstallMode
+ * @description Decides whether Dora can replace itself for the bundle it runs
+ * from. Debian and RPM packages, and the AUR, Flatpak and Snap builds made from
+ * them, belong to a package manager, so updates have to come from there.
+ *
+ * @example
+ * resolveInstallMode('appimage') // 'self'
+ * resolveInstallMode('deb') // 'package'
+ */
+export function resolveInstallMode(bundleType: string | null): InstallMode {
+	return bundleType !== null && SELF_UPDATING_BUNDLES.has(bundleType) ? 'self' : 'package'
 }
 
 /**

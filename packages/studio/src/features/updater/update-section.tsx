@@ -40,6 +40,7 @@ export function UpdateSection() {
 	const checkedLine = `Last checked ${formatLastChecked(lastCheckedAt, now)}`
 	const isBusy = status === 'checking' || status === 'downloading' || status === 'installed'
 	const isError = status === 'error'
+	const isPackaged = store.installMode === 'package'
 	const hasUpdate = status === 'available' && available !== null
 
 	const headline = (() => {
@@ -165,7 +166,13 @@ export function UpdateSection() {
 					) : null}
 
 					<div className='flex flex-wrap items-center gap-1.5'>
-						{hasUpdate || (isError && errorSource === 'download') ? (
+						{hasUpdate && isPackaged ? (
+							<span className='w-full text-[11.5px] leading-snug text-muted-foreground'>
+								Dora was installed through a package manager. Update it there to get{' '}
+								<span className='font-mono'>{available.version}</span>.
+							</span>
+						) : null}
+						{(hasUpdate && !isPackaged) || (isError && errorSource === 'download') ? (
 							<Button size='sm' onClick={() => void store.install()}>
 								{isError ? 'Retry download' : 'Install & restart'}
 							</Button>

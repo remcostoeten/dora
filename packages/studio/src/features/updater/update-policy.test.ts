@@ -5,7 +5,8 @@ import {
 	formatLastChecked,
 	isCheckDue,
 	isSnoozed,
-	parseReleaseNotes
+	parseReleaseNotes,
+	resolveInstallMode
 } from './update-policy'
 
 const NOW = 1_800_000_000_000
@@ -75,5 +76,16 @@ describe('formatLastChecked', function () {
 		expect(formatLastChecked(NOW - 10_000, NOW)).toBe('just now')
 		expect(formatLastChecked(NOW - 5 * 60_000, NOW)).toBe('5 minutes ago')
 		expect(formatLastChecked(NOW - 2 * 3_600_000, NOW)).toBe('2 hours ago')
+	})
+})
+
+describe('resolveInstallMode', function () {
+	it('self-updates only the bundles the updater can replace', function () {
+		for (const bundle of ['appimage', 'nsis', 'msi', 'app']) {
+			expect(resolveInstallMode(bundle)).toBe('self')
+		}
+		for (const bundle of ['deb', 'rpm', null]) {
+			expect(resolveInstallMode(bundle)).toBe('package')
+		}
 	})
 })

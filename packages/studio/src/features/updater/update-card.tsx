@@ -46,6 +46,7 @@ export function UpdateCard({ snoozed, onClose }: Props) {
 	const progress = useUpdaterStore((state) => state.progress)
 	const error = useUpdaterStore((state) => state.error)
 	const install = useUpdaterStore((state) => state.install)
+	const isPackaged = useUpdaterStore((state) => state.installMode === 'package')
 	const snoozeUpdate = useUpdaterStore((state) => state.snoozeUpdate)
 	const fraction = useDownloadFraction()
 
@@ -124,7 +125,7 @@ export function UpdateCard({ snoozed, onClose }: Props) {
 	const released = formatDate(available.date)
 
 	return (
-		<div>
+		<div className='flex min-h-0 flex-col'>
 			<CardHeader onClose={onClose}>
 				<UpdateDot variant={snoozed ? 'snoozed' : 'new'} />
 				<span>{snoozed ? 'Update available, reminder paused' : 'Update available'}</span>
@@ -139,16 +140,19 @@ export function UpdateCard({ snoozed, onClose }: Props) {
 				</span>
 				{released ? ` · Released ${released}` : null}
 			</div>
-			<div className='mt-3'>
+			<div className='mt-3 min-h-0 flex-1 overflow-y-auto overscroll-contain'>
 				<ReleaseNotes notes={available.notes} />
 			</div>
-			<div className='mt-3.5 flex items-center gap-1.5'>
-				<Button size='sm' onClick={() => void install()} autoFocus>
-					Install &amp; restart
-				</Button>
+			<div className='mt-3.5 flex shrink-0 items-center gap-1.5'>
+				{isPackaged ? null : (
+					<Button size='sm' onClick={() => void install()} autoFocus>
+						Install &amp; restart
+					</Button>
+				)}
 				<Button
 					size='sm'
 					variant='outline'
+					autoFocus={isPackaged}
 					onClick={() => {
 						if (!snoozed) snoozeUpdate()
 						onClose()
@@ -165,10 +169,12 @@ export function UpdateCard({ snoozed, onClose }: Props) {
 					Update settings
 				</Button>
 			</div>
-			<p className='mt-2.5 border-t border-border pt-2.5 text-[11.5px] leading-snug text-muted-foreground'>
-				{snoozed
-					? 'You chose Later. Dora reminds you again tomorrow.'
-					: 'Dora restarts when the download finishes. Open tabs are restored.'}
+			<p className='mt-2.5 shrink-0 border-t border-border pt-2.5 text-[11.5px] leading-snug text-muted-foreground'>
+				{isPackaged
+					? 'Dora was installed through a package manager. Update it there.'
+					: snoozed
+						? 'You chose Later. Dora reminds you again tomorrow.'
+						: 'Dora restarts when the download finishes. Open tabs are restored.'}
 			</p>
 		</div>
 	)

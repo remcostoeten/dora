@@ -73,3 +73,9 @@ export async function restartApp(): Promise<void> {
 	assertTauriRuntime('Restarting is only available in the desktop app.')
 	await relaunch()
 }
+
+export async function readBundleType(): Promise<string | null> {
+	if (!isTauriRuntime()) return null
+	const { getBundleType } = await import('@tauri-apps/api/app')
+	return (await getBundleType()) ?? null
+}
