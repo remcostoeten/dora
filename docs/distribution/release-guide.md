@@ -19,7 +19,7 @@ Releases are cut from the Release Render desktop app. It reads [`release-render.
 The release:
 
 1. Bumps `package.json`, `apps/desktop/package.json`, `apps/desktop/src-tauri/Cargo.toml` (and the `dora` entry in its `Cargo.lock`) and `apps/desktop/src-tauri/tauri.conf.json`
-2. Runs `bash scripts/release-changelog.sh <tag> <previous-tag>`, which prepends a `git-cliff` section to `CHANGELOG.md` (via `cliff.toml`) above `## [Unreleased]` and syncs the in-app changelog data with `bun scripts/sync-changelog-data.ts`
+2. Runs `bash scripts/release-changelog.sh <tag> <previous-tag>`, which prepends a `git-cliff` section to `CHANGELOG.md` (via `cliff.toml`) above `## [Unreleased]` and refreshes the local in-app changelog data with `bun scripts/sync-changelog-data.ts`. That data is not committed: the same script regenerates it from `CHANGELOG.md` on `bun install` and before every desktop and marketing build
 3. Writes `.github/release-notes/<tag>.md`, unless that file already exists
 4. Commits `chore(release): vX.Y.Z`, creates an annotated tag, and pushes `master` and the tag together
 5. Starts the **Release** workflow through the tag push, and follows its runs in the **Logs** view

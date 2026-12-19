@@ -38,6 +38,12 @@ yarn-error.log*
 .tauri-logs/
 .claude/
 .codex/
+/.dora-vm.yaml
+
+# Generated from CHANGELOG.md by scripts/sync-changelog-data.ts on install and before builds
+packages/studio/src/features/sidebar/changelog-data.ts
+apps/marketing/src/core/content/changelog-data.ts
+/skills-lock.json
 
 # Agent skills: `.agents/skills/` is the canonical root (read directly by Codex
 # and other tools following the agents standard). Track only the repo's own

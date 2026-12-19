@@ -4,6 +4,10 @@
 
 Project skills live at `.agents/skills/<name>/SKILL.md` — the single canonical root, read directly by Codex and other tools following the agents standard. Only the repo's own `dora-*` skills are tracked; everything else under `.agents/` is local state and stays gitignored.
 
+## Roadmap
+
+Open work is tracked in GitHub issues, listed by label in `docs/roadmap.md`. Update that page when you open or close an issue. `docs/archive/` holds superseded plans; do not act on them.
+
 ## Release notes, changelogs and pull requests
 
 - Release notes drafts go to `docs/RELEASE_NOTES.md`, in plain Markdown. No emojis, no marketing fluff. Structure them as Highlights (critical changes only), Features, Fixes, Technical.

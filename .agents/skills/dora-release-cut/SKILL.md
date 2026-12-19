@@ -93,11 +93,15 @@ when dispatched without a tag, so it must not be left behind.
 
 **A release writes in a fixed order and lands as exactly one commit.** Bumped tag →
 version files → `scripts/release-changelog.sh`, which prepends a new section above
-`## [Unreleased]` in `CHANGELOG.md` and writes the in-app changelog data via
-`scripts/sync-changelog-data.ts`
-(`packages/studio/src/features/sidebar/changelog-data.ts` and
-`apps/marketing/src/core/content/changelog-data.ts`) → the notes file → one commit
+`## [Unreleased]` in `CHANGELOG.md` → the notes file → one commit
 `chore(release): <tag>` → an annotated tag → one atomic push of master and the tag.
+
+**The in-app changelog data is generated, not committed.**
+`scripts/sync-changelog-data.ts` writes
+`packages/studio/src/features/sidebar/changelog-data.ts` and
+`apps/marketing/src/core/content/changelog-data.ts` from `CHANGELOG.md` on
+`bun install` and before the desktop and marketing builds. Every release header
+needs a date (`## [v1.2.3] - 2026-01-31`), or those builds fail.
 
 **Local prerequisites are `git-cliff`, `bun` and `python3` on `PATH`.** The
 prepare step needs all three. Release Render refuses to release when the remote

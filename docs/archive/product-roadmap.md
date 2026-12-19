@@ -1,3 +1,5 @@
+> Archived 2026-12-19: stale. The TypeScript build, MySQL, the SQL console filter and the telemetry policy listed below are all resolved; see [docs/roadmap.md](../roadmap.md) for open work.
+
 # Dora Product Roadmap
 
 Bugs and debt first, then features. Items within each tier are ordered by impact/effort ratio.

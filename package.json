@@ -11,6 +11,7 @@
 		"generate:releasetext": "bash scripts/generate-release-text.sh",
 		"generate:changelog-data": "bun scripts/sync-changelog-data.ts",
 		"ship": "bash scripts/ship.sh",
+		"postinstall": "bun scripts/sync-changelog-data.ts",
 		"prebuild": "bun run tools/print-flathub-reminder.ts && bun run tools/prebuild.ts",
 		"build": "turbo build",
 		"lint": "bun run --cwd packages/style lint",
@@ -56,31 +57,22 @@
 		"desktop:uninstall": "bash -c 'if dpkg -l | grep -q dora; then sudo apt-get remove -y dora; else echo \"Dora is not installed.\"; fi'",
 		"release:gen": "bun tools/scripts/generate-release.ts",
 		"ai:setup": "bun tools/scripts/setup-local-ai.ts",
-		"setup:ai": "bun tools/scripts/setup-local-ai.ts",
-		"runner": "./dora-manager-executor"
-	},
-	"dependencies": {
-		"@google/generative-ai": "^0.24.1",
-		"@tanstack/react-query": "^5.83.0",
-		"@tauri-apps/plugin-dialog": "^2.6.0",
-		"@vercel/analytics": "^1.6.1",
-		"glob": "^13.0.0",
-		"monaco-editor": "^0.55.1",
-		"react-router-dom": "^6.30.1",
-		"sqlite3": "^5.1.7",
-		"zustand": "^5.0.10"
+		"setup:ai": "bun tools/scripts/setup-local-ai.ts"
 	},
 	"devDependencies": {
+		"@google/generative-ai": "^0.24.1",
 		"@playwright/test": "^1.59.1",
 		"@testing-library/jest-dom": "^6.9.1",
 		"@testing-library/react": "^16.3.1",
 		"@vitejs/plugin-react-swc": "^4.2.2",
 		"@vitest/coverage-v8": "^4.0.17",
 		"@vitest/ui": "^4.0.17",
+		"glob": "^13.0.0",
 		"happy-dom": "^20.3.1",
 		"oxfmt": "0.46.0",
 		"react": "18.3.1",
 		"react-dom": "18.3.1",
+		"sqlite3": "^5.1.7",
 		"turbo": "^2.3.0",
 		"vitest": "^4.0.17"
 	},
