@@ -170,8 +170,11 @@ async fn mysql_statement(
 }
 
 async fn mysql_family_statement_pipeline(url: &str, dialect: MySqlDialect) {
+    const POOL_MAX: usize = 4;
+    const READS: usize = POOL_MAX * 3;
+
     let url = url::Url::parse(url).expect("invalid database URL");
-    let opts = mysql_opts_with_pool_constraints(&url, 4).expect("pool options should build");
+    let opts = mysql_opts_with_pool_constraints(&url, POOL_MAX).expect("pool options should build");
     let pool = Arc::new(mysql_async::Pool::new(opts));
     let client = DatabaseClient::MySQL {
         pool: pool.clone(),
@@ -180,7 +183,7 @@ async fn mysql_family_statement_pipeline(url: &str, dialect: MySqlDialect) {
     let manager = StatementManager::new();
 
     let mut session_ids = BTreeSet::new();
-    for _ in 0..5 {
+    for _ in 0..READS {
         let read = mysql_statement(&manager, &client, "SELECT CONNECTION_ID() AS id").await;
         assert_eq!(read.status, QueryStatus::Completed, "{:?}", read.error);
         assert_eq!(
@@ -192,10 +195,10 @@ async fn mysql_family_statement_pipeline(url: &str, dialect: MySqlDialect) {
         session_ids.insert(read.first_page.expect("a page of rows").get().to_string());
     }
     // Back-to-back reads can overlap the previous connection's return to the
-    // pool, so a second session may open. A pool that closed every returned
-    // connection would show five.
+    // pool, so more than one session may open, but never more than the pool
+    // holds. A pool that closed every returned connection would show one per read.
     assert!(
-        session_ids.len() <= 2,
+        session_ids.len() <= POOL_MAX,
         "reads should reuse pooled sessions, saw {session_ids:?}"
     );
 
@@ -667,6 +670,51 @@ async fn libsql_collapsed_introspection_against_sqld() {
     conn.execute("DROP TABLE live_intro_parent", ())
         .await
         .unwrap();
+}
+
+/// Another session creating and dropping tables must not fail introspection.
+#[tokio::test]
+async fn postgres_introspection_survives_concurrent_drops() {
+    if !live_enabled() {
+        eprintln!(
+            "skipping postgres_introspection_survives_concurrent_drops: DORA_LIVE_DB_TESTS != 1"
+        );
+        return;
+    }
+    let url = std::env::var("DORA_POSTGRES_URL")
+        .unwrap_or_else(|_| "postgres://postgres:rootpass@127.0.0.1:5432/dora".into());
+    let client = pg_client(&url).await;
+    let other_session = pg_client(&url).await;
+
+    let churn = tokio::spawn(async move {
+        loop {
+            other_session
+                .batch_execute(
+                    "DROP TABLE IF EXISTS live_churn;
+                     CREATE TABLE live_churn (id SERIAL PRIMARY KEY, note TEXT UNIQUE);",
+                )
+                .await
+                .expect("churn failed");
+            tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+        }
+    });
+
+    for _ in 0..100 {
+        app_lib::database::postgres::schema::get_database_schema(
+            &client,
+            app_lib::database::dialect::PgDialect::Postgres,
+        )
+        .await
+        .expect("introspection failed");
+    }
+
+    churn.abort();
+    let _ = churn.await;
+    pg_client(&url)
+        .await
+        .batch_execute("DROP TABLE IF EXISTS live_churn")
+        .await
+        .expect("cleanup failed");
 }
 
 /// The dump's contract: what it writes back into an empty database must be the
