@@ -8,6 +8,32 @@ SQLite, DuckDB, libSQL, or Cloudflare D1** database, and to **Redis and Valkey**
 [key-value studio](/docs/guides/key-value-studio). Almost every hosted provider gives you a standard
 connection string, and Dora handles the rest.
 
+## Support levels
+
+Every engine has a support level. The app shows a **Beta** badge on beta engines
+in the connection dialog and the sidebar, with their known gaps in a tooltip.
+
+| Level | What it promises |
+|---|---|
+| Core | Live-tested against a real server on every pull request that touches database code |
+| Supported | Live-tested against a real server every week |
+| Beta | Works for everyday use, with known gaps listed below |
+
+| Engine | Level | Known gaps |
+|---|---|---|
+| PostgreSQL | Core | |
+| SQLite | Core | |
+| libSQL / Turso | Core | |
+| MySQL | Core | |
+| MariaDB | Supported | |
+| CockroachDB | Supported | |
+| DuckDB | Supported | |
+| Data files | Supported | |
+| Redis / Valkey | Supported | |
+| SQL Server | Beta | No CSV, JSON or Parquet import; No live monitoring |
+| Cloudflare D1 | Beta | No CSV, JSON or Parquet import; No live monitoring; No binary (blob) cell downloads |
+| PostHog | Beta | Read-only, no row editing; No CSV, JSON or Parquet import; No live monitoring; No binary (blob) cell downloads |
+
 ## Paste a connection string
 
 Open the connection dialog (`Mod+Shift+N`) and paste a URL into the search box.

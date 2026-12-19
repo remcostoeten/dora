@@ -2,6 +2,7 @@ import { memo } from 'react'
 import { Check, Plug } from 'lucide-react'
 import { DialogDescription, DialogTitle } from '@studio/shared/ui/dialog'
 import { cn } from '@studio/shared/utils/cn'
+import { SupportBadge } from '../support-badge'
 import { getSource } from './sources'
 import { SourceMark } from './source-mark'
 import { useDialog, useDialogStore } from './store-context'
@@ -31,6 +32,7 @@ export const ConnectionDialogHeader = memo(function ConnectionDialogHeader() {
 				<span className='ml-auto inline-flex h-6 items-center gap-1.5 border border-border/70 pl-0.5 pr-2 text-xs'>
 					<SourceMark id={original.type} size='sm' />
 					{getSource(original.type).name}
+					<SupportBadge engine={getSource(original.type).support} className='ml-0.5' />
 				</span>
 			</header>
 		)

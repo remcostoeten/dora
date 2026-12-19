@@ -23,6 +23,7 @@ import {
 	type Source
 } from './sources'
 import type { SourceId } from './model'
+import { SupportBadge } from '../support-badge'
 import { SourceMark } from './source-mark'
 import { useDialog, useDialogStore, useFocusRequest } from './store-context'
 
@@ -352,6 +353,7 @@ const SourceRow = memo(function SourceRow({
 			<span className='min-w-0 flex-1'>
 				<span className='flex items-center gap-2 text-sm font-medium'>
 					<Highlight text={source.name} query={query} />
+					<SupportBadge engine={source.support} />
 					{isCurrent ? (
 						<span className='text-[11px] font-normal text-muted-foreground'>
 							current

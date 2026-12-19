@@ -8,6 +8,7 @@ import {
 } from '@studio/components/provider.icons'
 import { DATABASE_META } from '../database-icons'
 import type { DatabaseType } from '../../types'
+import type { SupportEngine } from '../../support-levels'
 import type { IntegrationKey, SourceId, SourceKind } from './model'
 import { ProviderMotionIcon } from './provider-motion/provider-motion-icon'
 import type { ProviderIconName } from './provider-motion/registry'
@@ -25,6 +26,7 @@ export type Source = {
 	accent: string | null
 	haystack: string
 	icon: React.ReactNode
+	support: SupportEngine
 }
 
 export const GROUPS: readonly { id: GroupId; label: string; hint: string }[] = [
@@ -62,12 +64,14 @@ function engine(
 		kind,
 		accent,
 		haystack: `${meta.name} ${meta.description} ${keywords}`.toLowerCase(),
-		icon: <ProviderMotionIcon name={id} className={ICON_CLASS} />
+		icon: <ProviderMotionIcon name={id} className={ICON_CLASS} />,
+		support: id
 	}
 }
 
 function provider(
 	id: IntegrationKey,
+	support: SupportEngine,
 	name: string,
 	blurb: string,
 	accent: string | null,
@@ -82,7 +86,8 @@ function provider(
 		kind: 'provider',
 		accent,
 		haystack: `${name} ${blurb} ${keywords}`.toLowerCase(),
-		icon
+		icon,
+		support
 	}
 }
 
@@ -103,10 +108,12 @@ export const SOURCES: readonly Source[] = [
 		kind: 'files',
 		accent: '38 80% 55%',
 		haystack: 'files csv, parquet, json, read-only ndjson spreadsheet',
-		icon: <ProviderMotionIcon name='files' className={ICON_CLASS} />
+		icon: <ProviderMotionIcon name='files' className={ICON_CLASS} />,
+		support: 'data-files'
 	},
 	provider(
 		'supabase',
+		'postgres',
 		'Supabase',
 		'Connect your account, pick a project',
 		'153 60% 45%',
@@ -115,6 +122,7 @@ export const SOURCES: readonly Source[] = [
 	),
 	provider(
 		'neon',
+		'postgres',
 		'Neon',
 		'Add a key, pick a database',
 		'149 74% 52%',
@@ -123,6 +131,7 @@ export const SOURCES: readonly Source[] = [
 	),
 	provider(
 		'turso',
+		'libsql',
 		'Turso',
 		'Add a token, pick a database',
 		'173 68% 42%',
@@ -131,6 +140,7 @@ export const SOURCES: readonly Source[] = [
 	),
 	provider(
 		'planetscale',
+		'mysql',
 		'PlanetScale',
 		'Add a token, pick a branch',
 		null,
@@ -139,6 +149,7 @@ export const SOURCES: readonly Source[] = [
 	),
 	provider(
 		'vercel',
+		'postgres',
 		'Vercel Postgres',
 		'Add a token, pick a store',
 		null,
@@ -147,6 +158,7 @@ export const SOURCES: readonly Source[] = [
 	),
 	provider(
 		'xata',
+		'postgres',
 		'Xata',
 		'Add a key, pick a database',
 		'265 84% 64%',
@@ -155,6 +167,7 @@ export const SOURCES: readonly Source[] = [
 	),
 	provider(
 		'cloudflare',
+		'd1',
 		'Cloudflare D1',
 		'Add a token, pick a database',
 		'28 90% 55%',
@@ -162,6 +175,7 @@ export const SOURCES: readonly Source[] = [
 		<ProviderMotionIcon name='cloudflare' className={ICON_CLASS} />
 	),
 	provider(
+		'posthog',
 		'posthog',
 		'PostHog',
 		'Add an API key, query with HogQL',
@@ -181,7 +195,12 @@ const MANAGED_SOURCE: Source = {
 	kind: 'managed',
 	accent: null,
 	haystack: '',
-	icon: <ProviderMotionIcon name='d1' className={ICON_CLASS} />
+	icon: <ProviderMotionIcon name='d1' className={ICON_CLASS} />,
+	support: 'd1'
+}
+
+function managedSupport(id: ListedSourceId): SupportEngine {
+	return id === 'files' || isIntegration(id) ? 'd1' : id
 }
 
 /**
@@ -194,7 +213,7 @@ const MANAGED_SOURCE: Source = {
  * const source = getSource('postgres')
  */
 export function getSource(id: ListedSourceId): Source {
-	return SOURCE_BY_ID.get(id) ?? { ...MANAGED_SOURCE, id }
+	return SOURCE_BY_ID.get(id) ?? { ...MANAGED_SOURCE, id, support: managedSupport(id) }
 }
 
 export function isIntegration(id: ListedSourceId): id is IntegrationKey {
