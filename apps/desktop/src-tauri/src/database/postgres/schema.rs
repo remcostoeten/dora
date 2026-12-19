@@ -1,15 +1,66 @@
 use std::collections::{HashMap, HashSet};
 
 use anyhow::Context;
-use tokio_postgres::Client;
+use tokio_postgres::{error::SqlState, Client, Row};
 
 use crate::{
     database::{
-        dialect::PgDialect,
+        dialect::{PgDialect, PgIntrospection},
         types::{ColumnInfo, DatabaseSchema, ForeignKeyInfo, IndexInfo, TableInfo},
     },
     Error,
 };
+
+const CATALOG_QUERY_ATTEMPTS: usize = 5;
+
+type CatalogRows = (
+    Vec<Row>,
+    Vec<Row>,
+    Vec<Row>,
+    Vec<Row>,
+    Result<Vec<Row>, tokio_postgres::Error>,
+);
+
+/// Run the catalog queries, starting over when another session drops a
+/// relation halfway through. Functions such as `pg_get_indexdef` look past the
+/// query's snapshot, so a relation the snapshot still lists can be gone.
+///
+/// All five queries are dispatched concurrently: tokio-postgres pipelines
+/// statements on one connection when their futures are polled together, so a
+/// remote database pays roughly one round trip instead of five.
+/// `value_constraints` stays best-effort (restricted catalog access must not
+/// sink the whole introspection), so its error is returned, not propagated.
+async fn query_catalog(
+    client: &Client,
+    queries: &PgIntrospection,
+) -> Result<CatalogRows, tokio_postgres::Error> {
+    let mut attempt = 1;
+    loop {
+        let result = tokio::try_join!(
+            client.query(queries.tables_columns, &[]),
+            client.query(queries.foreign_keys, &[]),
+            client.query(queries.indexes, &[]),
+            client.query(queries.row_counts, &[]),
+            async { Ok(client.query(queries.value_constraints, &[]).await) },
+        );
+        match result {
+            Err(error) if attempt < CATALOG_QUERY_ATTEMPTS && is_dropped_relation(&error) => {
+                attempt += 1;
+            }
+            result => return result,
+        }
+    }
+}
+
+/// Postgres reports a relation that vanished mid-query as a plain internal
+/// error, so the message is the only way to tell it from a real one.
+fn is_dropped_relation(error: &tokio_postgres::Error) -> bool {
+    error.as_db_error().is_some_and(|db| {
+        *db.code() == SqlState::INTERNAL_ERROR
+            && (db.message().starts_with("could not open relation with OID")
+                || db.message().starts_with("cache lookup failed for"))
+    })
+}
 
 /// Introspect the schema for a Postgres-wire connection.
 ///
@@ -24,20 +75,10 @@ pub async fn get_database_schema(
 ) -> Result<DatabaseSchema, Error> {
     let queries = dialect.introspection();
 
-    // All five catalog queries are dispatched concurrently: tokio-postgres
-    // pipelines statements on one connection when their futures are polled
-    // together, so a remote database pays roughly one round trip instead of
-    // five. `value_constraints` stays best-effort (restricted catalog access
-    // must not sink the whole introspection), so its error is captured rather
-    // than propagated.
-    let (rows, fk_rows, index_rows, count_rows, constraint_result) = tokio::try_join!(
-        client.query(queries.tables_columns, &[]),
-        client.query(queries.foreign_keys, &[]),
-        client.query(queries.indexes, &[]),
-        client.query(queries.row_counts, &[]),
-        async { Ok(client.query(queries.value_constraints, &[]).await) },
-    )
-    .context("Failed to query database schema")?;
+    let (rows, fk_rows, index_rows, count_rows, constraint_result) =
+        query_catalog(client, &queries)
+            .await
+            .context("Failed to query database schema")?;
 
     // Build foreign key lookup: (schema, table, column) -> ForeignKeyInfo
     let mut fk_map: HashMap<(String, String, String), ForeignKeyInfo> = HashMap::new();

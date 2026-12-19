@@ -669,6 +669,51 @@ async fn libsql_collapsed_introspection_against_sqld() {
         .unwrap();
 }
 
+/// Another session creating and dropping tables must not fail introspection.
+#[tokio::test]
+async fn postgres_introspection_survives_concurrent_drops() {
+    if !live_enabled() {
+        eprintln!(
+            "skipping postgres_introspection_survives_concurrent_drops: DORA_LIVE_DB_TESTS != 1"
+        );
+        return;
+    }
+    let url = std::env::var("DORA_POSTGRES_URL")
+        .unwrap_or_else(|_| "postgres://postgres:rootpass@127.0.0.1:5432/dora".into());
+    let client = pg_client(&url).await;
+    let other_session = pg_client(&url).await;
+
+    let churn = tokio::spawn(async move {
+        loop {
+            other_session
+                .batch_execute(
+                    "DROP TABLE IF EXISTS live_churn;
+                     CREATE TABLE live_churn (id SERIAL PRIMARY KEY, note TEXT UNIQUE);",
+                )
+                .await
+                .expect("churn failed");
+            tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+        }
+    });
+
+    for _ in 0..100 {
+        app_lib::database::postgres::schema::get_database_schema(
+            &client,
+            app_lib::database::dialect::PgDialect::Postgres,
+        )
+        .await
+        .expect("introspection failed");
+    }
+
+    churn.abort();
+    let _ = churn.await;
+    pg_client(&url)
+        .await
+        .batch_execute("DROP TABLE IF EXISTS live_churn")
+        .await
+        .expect("cleanup failed");
+}
+
 /// The dump's contract: what it writes back into an empty database must be the
 /// database it read. Fixture types are the ones a naive value formatter loses —
 /// timestamps, uuid, jsonb, arrays, bytea, numeric — plus text carrying the
