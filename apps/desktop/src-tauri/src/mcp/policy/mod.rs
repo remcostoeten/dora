@@ -489,3 +489,6 @@ pub fn check_write(family: SqlFamily, statements: &[String]) -> Result<CheckedWr
         functions: collect_functions(family, &parsed),
     })
 }
+
+#[cfg(test)]
+mod tests;
