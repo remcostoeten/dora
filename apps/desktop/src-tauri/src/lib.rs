@@ -192,6 +192,7 @@ pub fn run() {
             // Database commands
             database::commands::bootstrap,
             database::commands::test_connection,
+            database::commands::get_engine_version,
             database::commands::add_connection,
             database::commands::update_connection,
             database::commands::update_connection_color,

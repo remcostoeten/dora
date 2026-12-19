@@ -27,7 +27,7 @@ import { isIntegration } from './sources'
 import { summarizeErrors, validateDetails, type ValidationScope } from './validate'
 
 export type TestOutcome =
-	| { kind: 'ok' }
+	| { kind: 'ok'; engine?: string | null }
 	| { kind: 'failed'; message: string }
 	| { kind: 'desktop-only' }
 
@@ -555,7 +555,11 @@ export function createDialogStore({ original, deps }: Params): DialogStore {
 
 				if (outcome.kind === 'ok') {
 					set({
-						test: { name: 'success', ms: Math.round(performance.now() - startedAt) }
+						test: {
+							name: 'success',
+							ms: Math.round(performance.now() - startedAt),
+							engine: outcome.engine ?? null
+						}
 					})
 					return true
 				}

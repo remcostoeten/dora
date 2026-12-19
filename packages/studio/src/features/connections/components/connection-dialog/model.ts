@@ -53,7 +53,7 @@ export type Errors = Partial<Record<ErrorKey, string>>
 export type TestPhase =
 	| { name: 'idle' }
 	| { name: 'testing' }
-	| { name: 'success'; ms: number }
+	| { name: 'success'; ms: number; engine?: string | null }
 	| { name: 'error'; message: string }
 	| { name: 'desktop-only' }
 

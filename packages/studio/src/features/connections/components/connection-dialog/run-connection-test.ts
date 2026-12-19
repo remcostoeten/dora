@@ -1,10 +1,26 @@
-import { commands } from '@studio/lib/bindings'
+import { commands, type DatabaseInfo } from '@studio/lib/bindings'
 import { isDesktopOnlyError } from '@studio/core/platform/runtime'
 import { formatBackendError } from '@studio/shared/utils/backend-error'
 import type { Connection } from '../../types'
 import { frontendToBackendDatabaseInfo } from '../../utils/mapping'
 import type { NewConnection } from './connection-mapping'
 import type { TestOutcome } from './store'
+
+/**
+ * @name readEngineVersion
+ * @description Reads the engine label for SQLite and libSQL connections after a passing test, so the test panel can show which SQLite version runs the queries. Returns null for other engines or when the read fails.
+ * @example
+ * const engine = await readEngineVersion(info)
+ */
+export async function readEngineVersion(info: DatabaseInfo): Promise<string | null> {
+	if (!('SQLite' in info) && !('LibSQL' in info)) return null
+	try {
+		const result = await commands.getEngineVersion(info)
+		return result.status === 'ok' ? result.data : null
+	} catch {
+		return null
+	}
+}
 
 /**
  * @name runConnectionTest
@@ -27,7 +43,9 @@ export async function runConnectionTest(
 			createdAt: 0
 		} satisfies Connection)
 		const result = await commands.testConnection(info, editingId)
-		if (result.status === 'ok' && result.data) return { kind: 'ok' }
+		if (result.status === 'ok' && result.data) {
+			return { kind: 'ok', engine: await readEngineVersion(info) }
+		}
 		return {
 			kind: 'failed',
 			message:
