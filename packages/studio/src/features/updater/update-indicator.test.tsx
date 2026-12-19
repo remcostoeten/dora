@@ -24,6 +24,7 @@ afterEach(() => {
 	useUpdaterStore.setState({
 		status: 'idle',
 		available: null,
+		installMode: null,
 		progress: null,
 		error: null,
 		errorSource: null,
@@ -39,11 +40,23 @@ describe('UpdateIndicator', () => {
 	})
 
 	it('opens the update card from the rail and lists the release notes', () => {
-		useUpdaterStore.setState({ status: 'available', available: AVAILABLE })
+		useUpdaterStore.setState({ status: 'available', available: AVAILABLE, installMode: 'self' })
 		renderIndicator()
 		fireEvent.click(screen.getByRole('menuitem', { name: 'Update available: Dora 0.46.0' }))
 		expect(screen.getByRole('button', { name: /Install & restart/ })).toBeTruthy()
 		expect(screen.getByText('Faster connection open')).toBeTruthy()
+	})
+
+	it('points package-manager installs at their package manager instead of installing', () => {
+		useUpdaterStore.setState({
+			status: 'available',
+			available: AVAILABLE,
+			installMode: 'package'
+		})
+		renderIndicator()
+		fireEvent.click(screen.getByRole('menuitem', { name: 'Update available: Dora 0.46.0' }))
+		expect(screen.queryByRole('button', { name: /Install & restart/ })).toBeNull()
+		expect(screen.getByText(/installed through a package manager/)).toBeTruthy()
 	})
 
 	it('moves to the paused state after Later', () => {

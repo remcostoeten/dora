@@ -6,10 +6,11 @@ import {
 	removeStorageItem,
 	writeStorageItem
 } from '@studio/shared/lib/safe-storage'
-import { SNOOZE_MS, type Snooze } from './update-policy'
+import { SNOOZE_MS, resolveInstallMode, type InstallMode, type Snooze } from './update-policy'
 import {
 	checkForUpdate,
 	downloadAndInstall,
+	readBundleType,
 	restartApp,
 	type TAvailableUpdate,
 	type TDownloadProgress,
@@ -36,6 +37,7 @@ export type TWhatsNew = {
 type State = {
 	status: TUpdaterStatus
 	available: TAvailableUpdate | null
+	installMode: InstallMode | null
 	progress: TDownloadProgress | null
 	error: string | null
 	errorSource: TUpdateErrorSource | null
@@ -63,6 +65,14 @@ const storage: StateStorage = {
 	}
 }
 
+async function readInstallMode(): Promise<InstallMode> {
+	try {
+		return resolveInstallMode(await readBundleType())
+	} catch {
+		return 'package'
+	}
+}
+
 function messageOf(caught: unknown): string {
 	return caught instanceof Error ? caught.message : String(caught)
 }
@@ -72,6 +82,7 @@ export const useUpdaterStore = create<State>()(
 		(set, get) => ({
 			status: 'idle',
 			available: null,
+			installMode: null,
 			progress: null,
 			error: null,
 			errorSource: null,
@@ -95,7 +106,8 @@ export const useUpdaterStore = create<State>()(
 						return
 					}
 					pendingHandle.current = update
-					set({ available: update.info, status: 'available', lastCheckedAt })
+					const installMode = get().installMode ?? (await readInstallMode())
+					set({ available: update.info, installMode, status: 'available', lastCheckedAt })
 				} catch (caught) {
 					if (isDesktopOnlyError(caught)) {
 						set({ status: 'up-to-date' })
@@ -107,7 +119,7 @@ export const useUpdaterStore = create<State>()(
 
 			async install() {
 				const pending = pendingHandle.current
-				if (!pending) return
+				if (!pending || get().installMode !== 'self') return
 				set({
 					status: 'downloading',
 					error: null,
