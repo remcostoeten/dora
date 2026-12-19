@@ -6,7 +6,6 @@ Open work lives in [GitHub issues](https://github.com/remcostoeten/dora/issues).
 
 [All `dialect` issues](https://github.com/remcostoeten/dora/issues?q=is%3Aissue+is%3Aopen+label%3Adialect)
 
-- [#169 Redis support (cloud + local) + research KV stores](https://github.com/remcostoeten/dora/issues/169) (effort:L)
 - [#172 Research: MongoDB support (local + cloud) as a document engine](https://github.com/remcostoeten/dora/issues/172) (effort:M)
 - [#173 Research: Firebase/Firestore support](https://github.com/remcostoeten/dora/issues/173) (effort:M)
 
@@ -25,7 +24,6 @@ Open work lives in [GitHub issues](https://github.com/remcostoeten/dora/issues).
 [All `research` issues](https://github.com/remcostoeten/dora/issues?q=is%3Aissue+is%3Aopen+label%3Aresearch)
 
 - [#166 Speed up compilation times](https://github.com/remcostoeten/dora/issues/166) (effort:M)
-- [#168 Reusable "What's new" dialog promoting features on update](https://github.com/remcostoeten/dora/issues/168) (effort:M)
 
 ## Testing
 
