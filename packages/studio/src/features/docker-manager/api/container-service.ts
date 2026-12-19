@@ -10,12 +10,14 @@ import {
 	REDIS_IMAGE,
 	REDIS_CONTAINER_PORT,
 	VALKEY_IMAGE,
-	VALKEY_CONTAINER_PORT,
-	MANAGED_LABEL_KEY,
-	MANAGED_LABEL_VALUE,
-	PROJECT_LABEL_KEY,
-	COMPOSE_PATH_LABEL_KEY
+	VALKEY_CONTAINER_PORT
 } from '../constants'
+import type {
+	DockerCreateDatabaseContainer,
+	DockerEnvVar,
+	DockerHealthCheck,
+	DockerPortBinding
+} from '@studio/lib/bindings'
 import type {
 	DatabaseContainerConfig,
 	PostgresContainerConfig,
@@ -37,7 +39,7 @@ import {
 	removeContainer as clientRemoveContainer,
 	pullImage,
 	imageExists,
-	executeDockerCommand,
+	createContainer,
 	getContainerLogs as clientGetLogs,
 	streamContainerLogs as clientStream,
 	openContainerTerminal as clientOpenTerminal,
@@ -71,7 +73,7 @@ export async function createDatabaseContainer(
 	}
 
 	const databaseConfig = getDatabaseImageConfig(config)
-	const { image, imageTag, buildArgs, displayName, command } = databaseConfig
+	const { image, imageTag, displayName } = databaseConfig
 	const hasImage = await imageExists(image, imageTag)
 
 	if (!hasImage) {
@@ -87,16 +89,10 @@ export async function createDatabaseContainer(
 		}
 	}
 
-	const args = buildCreateContainerArgs(config, imageTag, {
-		image,
-		imageTag,
-		displayName,
-		buildArgs,
-		command
-	})
+	const spec = buildCreateContainerSpec(config, databaseConfig)
 
 	try {
-		const result = await executeDockerCommand(args)
+		const result = await createContainer(spec)
 
 		if (result.exitCode !== 0) {
 			return { success: false, error: result.stderr || 'Failed to create container' }
@@ -104,11 +100,15 @@ export async function createDatabaseContainer(
 
 		const containerId = result.stdout.trim()
 
-		const startResult = await executeDockerCommand(['start', containerId])
-		if (startResult.exitCode !== 0) {
+		try {
+			await clientStartContainer(containerId)
+		} catch (error) {
 			return {
 				success: false,
-				error: startResult.stderr || 'Container created but failed to start'
+				error:
+					error instanceof Error && error.message
+						? error.message
+						: 'Container created but failed to start'
 			}
 		}
 
@@ -125,8 +125,36 @@ type DatabaseImageConfig = {
 	image: string
 	imageTag: string
 	displayName: string
-	buildArgs: string[]
+	env: DockerEnvVar[]
+	ports: DockerPortBinding[]
+	healthCheck: DockerHealthCheck
 	command?: string[]
+}
+
+function env(entries: Array<[string, string]>): DockerEnvVar[] {
+	return entries.map(function ([key, value]) {
+		return { key, value }
+	})
+}
+
+function port(hostPort: number, containerPort: number, hostIp: string | null = null) {
+	return { host_ip: hostIp, host_port: hostPort, container_port: containerPort }
+}
+
+function healthCheck(
+	command: string,
+	intervalSecs: number,
+	timeoutSecs: number,
+	retries: number,
+	startPeriodSecs: number | null = null
+): DockerHealthCheck {
+	return {
+		command,
+		interval_secs: intervalSecs,
+		timeout_secs: timeoutSecs,
+		retries,
+		start_period_secs: startPeriodSecs
+	}
 }
 
 // CockroachDB publishes its images under `v`-prefixed tags (e.g. `v25.1.1`).
@@ -143,66 +171,49 @@ export function getDatabaseImageConfig(config: DatabaseContainerConfig): Databas
 				image: MARIADB_IMAGE,
 				imageTag: config.mariadbVersion || '11.4',
 				displayName: 'MariaDB',
-				buildArgs: [
-					'-e',
-					`MARIADB_ROOT_PASSWORD=${config.password}`,
-					'-e',
-					`MARIADB_ROOT_HOST=%`,
-					'-e',
-					`MARIADB_DATABASE=${config.database}`,
+				env: env([
+					['MARIADB_ROOT_PASSWORD', config.password],
+					['MARIADB_ROOT_HOST', '%'],
+					['MARIADB_DATABASE', config.database],
 					...(config.user && config.user !== 'root'
-						? [
-								'-e',
-								`MARIADB_USER=${config.user}`,
-								'-e',
-								`MARIADB_PASSWORD=${config.password}`
-							]
-						: []),
-					'-p',
-					`${config.hostPort}:${MARIADB_CONTAINER_PORT}`,
-					'--health-cmd',
+						? ([
+								['MARIADB_USER', config.user],
+								['MARIADB_PASSWORD', config.password]
+							] as Array<[string, string]>)
+						: [])
+				]),
+				ports: [port(config.hostPort, MARIADB_CONTAINER_PORT)],
+				healthCheck: healthCheck(
 					'mariadb-admin ping -uroot -p${MARIADB_ROOT_PASSWORD}',
-					'--health-interval',
-					'5s',
-					'--health-timeout',
-					'5s',
-					'--health-retries',
-					'5',
-					'--health-start-period',
-					'20s'
-				]
+					5,
+					5,
+					5,
+					20
+				)
 			}
 		case 'mysql':
 			return {
 				image: MYSQL_IMAGE,
 				imageTag: config.mysqlVersion || '8.4',
 				displayName: 'MySQL',
-				buildArgs: [
-					'-e',
-					`MYSQL_ROOT_PASSWORD=${config.password}`,
-					'-e',
-					`MYSQL_DATABASE=${config.database}`,
+				env: env([
+					['MYSQL_ROOT_PASSWORD', config.password],
+					['MYSQL_DATABASE', config.database],
 					...(config.user && config.user !== 'root'
-						? [
-								'-e',
-								`MYSQL_USER=${config.user}`,
-								'-e',
-								`MYSQL_PASSWORD=${config.password}`
-							]
-						: []),
-					'-p',
-					`${config.hostPort}:${MYSQL_CONTAINER_PORT}`,
-					'--health-cmd',
+						? ([
+								['MYSQL_USER', config.user],
+								['MYSQL_PASSWORD', config.password]
+							] as Array<[string, string]>)
+						: [])
+				]),
+				ports: [port(config.hostPort, MYSQL_CONTAINER_PORT)],
+				healthCheck: healthCheck(
 					'mysqladmin ping -uroot -p${MYSQL_ROOT_PASSWORD}',
-					'--health-interval',
-					'5s',
-					'--health-timeout',
-					'5s',
-					'--health-retries',
-					'5',
-					'--health-start-period',
-					'20s'
-				]
+					5,
+					5,
+					5,
+					20
+				)
 			}
 		case 'cockroach':
 			return {
@@ -211,22 +222,18 @@ export function getDatabaseImageConfig(config: DatabaseContainerConfig): Databas
 				// version stored from the UI omits it, so normalize here or the pull 404s.
 				imageTag: normalizeCockroachTag(config.cockroachVersion || '25.1.1'),
 				displayName: 'CockroachDB',
-				buildArgs: [
-					'-p',
-					`${config.hostPort}:${COCKROACH_CONTAINER_PORT}`,
-					'-p',
-					`${config.hostPort + 1}:8080`,
-					'--health-cmd',
-					'cockroach sql --insecure --host=127.0.0.1:26257 -e "SELECT 1"',
-					'--health-interval',
-					'5s',
-					'--health-timeout',
-					'5s',
-					'--health-retries',
-					'10',
-					'--health-start-period',
-					'25s'
+				env: [],
+				ports: [
+					port(config.hostPort, COCKROACH_CONTAINER_PORT),
+					port(config.hostPort + 1, 8080)
 				],
+				healthCheck: healthCheck(
+					'cockroach sql --insecure --host=127.0.0.1:26257 -e "SELECT 1"',
+					5,
+					5,
+					10,
+					25
+				),
 				command: [
 					'start-single-node',
 					'--insecure',
@@ -242,18 +249,9 @@ export function getDatabaseImageConfig(config: DatabaseContainerConfig): Databas
 				image: REDIS_IMAGE,
 				imageTag: config.redisVersion || '7-alpine',
 				displayName: 'Redis',
-				buildArgs: [
-					'-p',
-					`127.0.0.1:${config.hostPort}:${REDIS_CONTAINER_PORT}`,
-					'--health-cmd',
-					'redis-cli ping',
-					'--health-interval',
-					'5s',
-					'--health-timeout',
-					'3s',
-					'--health-retries',
-					'5'
-				],
+				env: [],
+				ports: [port(config.hostPort, REDIS_CONTAINER_PORT, '127.0.0.1')],
+				healthCheck: healthCheck('redis-cli ping', 5, 3, 5),
 				command: ['redis-server', '--appendonly', 'yes']
 			}
 		case 'valkey':
@@ -261,18 +259,9 @@ export function getDatabaseImageConfig(config: DatabaseContainerConfig): Databas
 				image: VALKEY_IMAGE,
 				imageTag: config.valkeyVersion || '8-alpine',
 				displayName: 'Valkey',
-				buildArgs: [
-					'-p',
-					`127.0.0.1:${config.hostPort}:${VALKEY_CONTAINER_PORT}`,
-					'--health-cmd',
-					'valkey-cli ping',
-					'--health-interval',
-					'5s',
-					'--health-timeout',
-					'3s',
-					'--health-retries',
-					'5'
-				],
+				env: [],
+				ports: [port(config.hostPort, VALKEY_CONTAINER_PORT, '127.0.0.1')],
+				healthCheck: healthCheck('valkey-cli ping', 5, 3, 5),
 				command: ['valkey-server', '--appendonly', 'yes']
 			}
 		case 'postgres':
@@ -281,72 +270,46 @@ export function getDatabaseImageConfig(config: DatabaseContainerConfig): Databas
 				image: POSTGRES_IMAGE,
 				imageTag: config.postgresVersion || '16',
 				displayName: 'PostgreSQL',
-				buildArgs: [
-					'-e',
-					`POSTGRES_USER=${config.user}`,
-					'-e',
-					`POSTGRES_PASSWORD=${config.password}`,
-					'-e',
-					`POSTGRES_DB=${config.database}`,
-					'-p',
-					`${config.hostPort}:${POSTGRES_CONTAINER_PORT}`,
-					'--health-cmd',
+				env: env([
+					['POSTGRES_USER', config.user],
+					['POSTGRES_PASSWORD', config.password],
+					['POSTGRES_DB', config.database]
+				]),
+				ports: [port(config.hostPort, POSTGRES_CONTAINER_PORT)],
+				healthCheck: healthCheck(
 					'pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}',
-					'--health-interval',
-					'5s',
-					'--health-timeout',
-					'5s',
-					'--health-retries',
-					'5',
-					'--health-start-period',
-					'10s'
-				]
+					5,
+					5,
+					5,
+					10
+				)
 			}
 	}
 }
 
-export function buildCreateContainerArgs(
+export function buildCreateContainerSpec(
 	config: DatabaseContainerConfig,
-	imageTag: string,
 	databaseConfig: DatabaseImageConfig
-): string[] {
-	const args = [
-		'create',
-		'--name',
-		config.name,
-		'--label',
-		`${MANAGED_LABEL_KEY}=${MANAGED_LABEL_VALUE}`,
-		...databaseConfig.buildArgs
-	]
-
-	if (!config.ephemeral) {
-		const volumeName = config.volumeName || generateVolumeName(config.name)
-		args.push('-v', `${volumeName}:${getDatabaseVolumePath(config.provider)}`)
+): DockerCreateDatabaseContainer {
+	return {
+		name: config.name,
+		image: databaseConfig.image,
+		tag: databaseConfig.imageTag,
+		env: databaseConfig.env,
+		ports: databaseConfig.ports,
+		health_check: databaseConfig.healthCheck,
+		volume: config.ephemeral
+			? null
+			: {
+					name: config.volumeName || generateVolumeName(config.name),
+					container_path: getDatabaseVolumePath(config.provider)
+				},
+		cpus: config.cpuLimit || null,
+		memory_mb: config.memoryLimitMb || null,
+		project_name: config.projectName || null,
+		compose_path: config.composePath || null,
+		command: databaseConfig.command ?? []
 	}
-
-	if (config.cpuLimit) {
-		args.push('--cpus', String(config.cpuLimit))
-	}
-
-	if (config.memoryLimitMb) {
-		args.push('-m', `${config.memoryLimitMb}m`)
-	}
-
-	if (config.projectName) {
-		args.push('--label', `${PROJECT_LABEL_KEY}=${config.projectName}`)
-	}
-
-	if (config.composePath) {
-		args.push('--label', `${COMPOSE_PATH_LABEL_KEY}=${config.composePath}`)
-	}
-
-	args.push(`${databaseConfig.image}:${imageTag}`)
-
-	if (databaseConfig.command?.length) {
-		args.push(...databaseConfig.command)
-	}
-
-	return args
 }
 
 export function getDatabaseVolumePath(provider: DatabaseContainerConfig['provider']): string {
@@ -499,9 +462,23 @@ export async function openContainerTerminal(
 	return clientOpenTerminal(containerId, handlers)
 }
 
+const SEED_FILE_PATH = '/tmp/seed.sql'
+
+/**
+ * @name chooseSeedFile
+ * @description Lets the user pick a SQL file in a native dialog and copies it into the container, ready for seedDatabase. Returns null when the dialog is cancelled.
+ * @example
+ * const file = await chooseSeedFile(container.id)
+ */
+export async function chooseSeedFile(
+	containerId: string
+): Promise<{ name: string; sizeBytes: number } | null> {
+	if (!isTauri) return demoService.chooseSeedFile(containerId)
+	return copyToContainer(containerId, SEED_FILE_PATH, ['sql'])
+}
+
 export async function seedDatabase(
 	containerId: string,
-	filePath: string,
 	connectionConfig: {
 		provider?: DatabaseContainerConfig['provider']
 		user: string
@@ -509,23 +486,16 @@ export async function seedDatabase(
 		database: string
 	}
 ): Promise<{ success: boolean; error?: string }> {
-	if (!isTauri) return demoService.seedDatabase(containerId, filePath, connectionConfig)
+	if (!isTauri) return demoService.seedDatabase(containerId, connectionConfig)
 
 	try {
-		const targetPath = '/tmp/seed.sql'
-
-		// 1. Copy file to container
-		await copyToContainer(containerId, filePath, targetPath)
-
-		// 2. Execute SQL file
-		const result = await executeSeedCommand(containerId, connectionConfig, targetPath)
+		const result = await executeSeedCommand(containerId, connectionConfig, SEED_FILE_PATH)
 
 		if (result.exitCode !== 0) {
 			throw new Error(result.stderr || 'Failed to execute SQL seed file')
 		}
 
-		// 3. Cleanup
-		await execCommand(containerId, ['rm', targetPath])
+		await execCommand(containerId, ['rm', SEED_FILE_PATH])
 
 		return { success: true }
 	} catch (error) {

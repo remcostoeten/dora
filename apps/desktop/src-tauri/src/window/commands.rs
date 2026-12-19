@@ -195,7 +195,101 @@ pub async fn list_dir(path: String) -> Result<Vec<String>, Error> {
     Ok(paths)
 }
 
-async fn run_dialog<F, Fut, T>(app: tauri::AppHandle, make_future: F) -> Result<Option<T>, Error>
+#[derive(Debug, Clone, serde::Deserialize, specta::Type)]
+pub struct DialogFilter {
+    pub name: String,
+    pub extensions: Vec<String>,
+}
+
+fn apply_filters(dialog: AsyncFileDialog, filters: &[DialogFilter]) -> AsyncFileDialog {
+    filters.iter().fold(dialog, |dialog, filter| {
+        dialog.add_filter(&filter.name, &filter.extensions)
+    })
+}
+
+/// Show the native open dialog and return the chosen file's UTF-8 text.
+/// The path never comes from the webview. `None` when the user cancels.
+#[tauri::command]
+#[specta::specta]
+pub async fn open_text_file_dialog(
+    app: tauri::AppHandle,
+    title: Option<String>,
+    filters: Vec<DialogFilter>,
+) -> Result<Option<String>, Error> {
+    let dialog_title = title.unwrap_or_else(|| "Open a file".to_string());
+    let Some(file) = run_dialog(app, move || {
+        apply_filters(AsyncFileDialog::new().set_title(&dialog_title), &filters).pick_file()
+    })
+    .await?
+    else {
+        return Ok(None);
+    };
+
+    let path = file.path().to_path_buf();
+    let contents = tokio::fs::read_to_string(&path)
+        .await
+        .map_err(|error| Error::Io(format!("Failed to read {}: {error}", path.display())))?;
+    Ok(Some(contents))
+}
+
+/// Show the native save dialog and write `contents` to the chosen path.
+/// Returns the written path, or `None` when the user cancels.
+#[tauri::command]
+#[specta::specta]
+pub async fn save_text_file_dialog(
+    app: tauri::AppHandle,
+    title: Option<String>,
+    default_name: Option<String>,
+    filters: Vec<DialogFilter>,
+    contents: String,
+) -> Result<Option<String>, Error> {
+    save_with_dialog(app, title, default_name, filters, contents.into_bytes()).await
+}
+
+/// Same as `save_text_file_dialog`, for raw bytes such as a binary cell.
+#[tauri::command]
+#[specta::specta]
+pub async fn save_binary_file_dialog(
+    app: tauri::AppHandle,
+    title: Option<String>,
+    default_name: Option<String>,
+    filters: Vec<DialogFilter>,
+    contents: Vec<u8>,
+) -> Result<Option<String>, Error> {
+    save_with_dialog(app, title, default_name, filters, contents).await
+}
+
+async fn save_with_dialog(
+    app: tauri::AppHandle,
+    title: Option<String>,
+    default_name: Option<String>,
+    filters: Vec<DialogFilter>,
+    contents: Vec<u8>,
+) -> Result<Option<String>, Error> {
+    let dialog_title = title.unwrap_or_else(|| "Save file".to_string());
+    let Some(file) = run_dialog(app, move || {
+        let mut dialog = apply_filters(AsyncFileDialog::new().set_title(&dialog_title), &filters);
+        if let Some(name) = default_name {
+            dialog = dialog.set_file_name(name);
+        }
+        dialog.save_file()
+    })
+    .await?
+    else {
+        return Ok(None);
+    };
+
+    let path = file.path().to_path_buf();
+    tokio::fs::write(&path, contents)
+        .await
+        .map_err(|error| Error::Io(format!("Failed to write {}: {error}", path.display())))?;
+    Ok(Some(path.to_string_lossy().to_string()))
+}
+
+pub(crate) async fn run_dialog<F, Fut, T>(
+    app: tauri::AppHandle,
+    make_future: F,
+) -> Result<Option<T>, Error>
 where
     F: FnOnce() -> Fut + Send + 'static,
     Fut: std::future::Future<Output = Option<T>> + Send + 'static,

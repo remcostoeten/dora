@@ -5,8 +5,13 @@
 The desktop app sets a non-null CSP in `tauri.conf.json` so injected markup does
 not get unrestricted script, network, or embedding permissions.
 
-Monaco requires `script-src 'unsafe-eval'` for its editor runtime and
-`worker-src blob:` for Vite-built language workers. The app also allows inline
+`script-src` is `'self'` only; nothing in the bundle evaluates strings as
+code. Monaco is bundled as ESM with Vite-built language workers (`worker-src
+blob:`), so it does not need `'unsafe-eval'`, which only its old AMD loader did.
+The Drizzle and Prisma runners parse queries instead of evaluating them. Before
+adding a dependency, grep the built `dist/assets` for `new Function(`, `eval(`
+and `WebAssembly.instantiate`: WebKit blocks all three under this policy. The
+app also allows inline
 styles for the current React styling stack, Tauri IPC endpoints, the telemetry
 ingestion endpoint, local asset protocol images, and `data:`/`blob:` images used
 by the UI.

@@ -138,8 +138,9 @@ For one command named `foo`:
 
 Not a registration site: `apps/desktop/src-tauri/capabilities/default.json`. It
 enumerates core and plugin permissions (`core:default`, `dialog:allow-save`,
-`fs:allow-exists`, `shell:allow-spawn` for docker, `updater:default`) and does
-not gate application commands.
+`opener:allow-open-url`, `updater:default`) and does not gate application
+commands. There is no fs or shell plugin: file access and Docker run through
+typed Rust commands.
 
 `generate_bindings` and `export_ts_bindings` are both
 `#[cfg(any(debug_assertions, test))]`, so binding generation exists in debug

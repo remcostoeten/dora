@@ -12,8 +12,7 @@ import { useToast } from '@studio/shared/ui/use-toast'
 import { toast as appToast } from '@studio/shared/ui/notifier'
 import type { DockerContainer } from '../types'
 import { generateDockerCompose } from '../utilities/docker-compose-generator'
-import { save } from '@tauri-apps/plugin-dialog'
-import { writeTextFile } from '@tauri-apps/plugin-fs'
+import { commands } from '@studio/lib/bindings'
 
 type Props = {
 	container: DockerContainer
@@ -47,22 +46,19 @@ export function ComposeExportDialog({ container, open, onOpenChange }: Props) {
 
 	async function handleDownload() {
 		try {
-			// Save dialog using Tauri API
-			const savePath = await save({
-				filters: [
-					{
-						name: 'YAML',
-						extensions: ['yml', 'yaml']
-					}
-				],
-				defaultPath: 'docker-compose.yml'
-			})
-
-			if (savePath) {
-				await writeTextFile(savePath, yamlContent)
+			const result = await commands.saveTextFileDialog(
+				'Export Docker Compose file',
+				'docker-compose.yml',
+				[{ name: 'YAML', extensions: ['yml', 'yaml'] }],
+				yamlContent
+			)
+			if (result.status !== 'ok') {
+				throw new Error(result.error.detail)
+			}
+			if (result.data) {
 				toast({
 					title: 'File Saved',
-					description: `Saved to ${savePath}`,
+					description: `Saved to ${result.data}`,
 					variant: 'success'
 				})
 			}

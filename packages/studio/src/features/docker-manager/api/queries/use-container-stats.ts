@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { deps } from '../docker-client'
+import { streamContainerStats as streamStatsLines } from '../docker-client'
 
 export type ContainerStats = {
 	cpuPercent: number
@@ -71,23 +71,14 @@ export function parseStatsLine(line: string): ContainerStats | null {
 	}
 }
 
-async function streamContainerStats(
+function streamContainerStats(
 	containerId: string,
 	onStats: (stats: ContainerStats) => void
 ): Promise<() => void> {
-	const Command = await deps.getCommand()
-	const command = Command.create('docker', ['stats', '--format', '{{json .}}', containerId])
-
-	command.stdout.on('data', function (line) {
+	return streamStatsLines(containerId, function (line) {
 		const stats = parseStatsLine(line)
 		if (stats) onStats(stats)
 	})
-
-	const child = await command.spawn()
-
-	return function stop() {
-		void child.kill().catch(function ignoreAlreadyExited() {})
-	}
 }
 
 type UseContainerStatsOptions = {

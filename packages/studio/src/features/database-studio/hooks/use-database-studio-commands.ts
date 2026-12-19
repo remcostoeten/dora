@@ -1,5 +1,4 @@
-import { ask, open, save } from '@tauri-apps/plugin-dialog'
-import { readTextFile } from '@tauri-apps/plugin-fs'
+import { ask, save } from '@tauri-apps/plugin-dialog'
 import { convertSchemaToDrizzle } from '@studio/core/data-generation/sql-to-drizzle'
 import { useIsTauri } from '@studio/core/data-provider'
 import { getAdapterError, type DataAdapter } from '@studio/core/data-provider/types'
@@ -183,11 +182,15 @@ export function useDatabaseStudioCommands(args: Args) {
 			return
 		}
 
-		const selected = await open({
-			multiple: false,
-			filters: [{ name: 'SQL dump', extensions: ['sql'] }]
-		})
-		if (!selected || typeof selected !== 'string') return
+		const opened = await commands.openTextFileDialog('Restore from backup', [
+			{ name: 'SQL dump', extensions: ['sql'] }
+		])
+		if (opened.status !== 'ok') {
+			notifyActionFailure('Restore failed', new Error(opened.error.detail))
+			return
+		}
+		const sql = opened.data
+		if (sql === null) return
 
 		const confirmed = await ask(
 			'Restoring runs every statement in the selected file against this connection and can overwrite existing data. Continue?',
@@ -197,7 +200,6 @@ export function useDatabaseStudioCommands(args: Args) {
 
 		setIsDdlLoading(true)
 		try {
-			const sql = await readTextFile(selected)
 			const statements = splitSqlStatements(sql)
 			if (statements.length === 0) {
 				toast({

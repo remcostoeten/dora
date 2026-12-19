@@ -12,11 +12,10 @@ const rootDir = path.join(marketingDir, '..', '..')
 const tauriStubModules = {
     '@tauri-apps/api/core': 'packages/studio/src/lib/stubs/tauri-api-core.ts',
     '@tauri-apps/api/event': 'packages/studio/src/lib/stubs/tauri-api-event.ts',
-    '@tauri-apps/plugin-shell':
-        'packages/studio/src/lib/stubs/tauri-plugin-shell.ts',
+    '@tauri-apps/plugin-opener':
+        'packages/studio/src/lib/stubs/tauri-plugin-opener.ts',
     '@tauri-apps/plugin-dialog':
         'packages/studio/src/lib/stubs/tauri-plugin-dialog.ts',
-    '@tauri-apps/plugin-fs': 'packages/studio/src/lib/stubs/tauri-plugin-fs.ts',
     '@tauri-apps/plugin-updater':
         'packages/studio/src/lib/stubs/tauri-plugin-updater.ts',
     '@tauri-apps/plugin-process':

@@ -3,6 +3,7 @@ import { useEffect } from 'react'
 import { getPortalContainer } from '@studio/shared/ui/portal-container'
 import { NuqsAdapter } from 'nuqs/adapters/react-router/v6'
 import { BrowserRouter, Routes, Route } from 'react-router-dom'
+import { CrashReportDialog } from '@studio/components/crash-report-dialog'
 import { CredentialStorageNotice } from '@studio/components/credential-storage-notice'
 import { DemoBanner } from '@studio/components/demo-banner'
 import { DemoNoticeBar } from '@studio/components/demo-notice-bar'
@@ -70,6 +71,7 @@ export function StudioApp({ forceMock = false, analyticsConfig, basename }: Prop
 							<PortalAnchor />
 							<GlobalToaster />
 							<StorageQuotaNotice />
+							<CrashReportDialog />
 							<AgentProposalsWatcher />
 							<NuqsAdapter>
 								<ThemeSync />

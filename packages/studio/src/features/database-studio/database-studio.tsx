@@ -764,13 +764,20 @@ export function DatabaseStudio({
 					await navigator.clipboard.writeText(bytesToBase64(bytes))
 					toast({ title: `Copied ${bytes.length} bytes as base64` })
 				} else if (action === 'save-file') {
-					const { save } = await import('@tauri-apps/plugin-dialog')
-					const { writeFile } = await import('@tauri-apps/plugin-fs')
-					const path = await save({
-						defaultPath: `${displayTableName}_${column.name}.bin`
-					})
-					if (!path) return
-					await writeFile(path, new Uint8Array(bytes))
+					const saved = await commands.saveBinaryFileDialog(
+						'Save binary cell',
+						`${displayTableName}_${column.name}.bin`,
+						[],
+						bytes
+					)
+					if (saved.status !== 'ok') {
+						notifyActionFailure(
+							'Failed to save binary cell',
+							new Error(saved.error.detail)
+						)
+						return
+					}
+					if (!saved.data) return
 					toast({ title: `Saved ${bytes.length} bytes to file` })
 				}
 			} catch (error) {

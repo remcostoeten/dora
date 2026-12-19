@@ -10,7 +10,7 @@ import {
 	Terminal
 } from 'lucide-react'
 import { Spinner } from '@studio/shared/ui/spinner'
-import { open } from '@tauri-apps/plugin-shell'
+import { openUrl } from '@tauri-apps/plugin-opener'
 import type { TursoDatabase, TursoOrganization } from '@studio/lib/bindings'
 import { Button } from '@studio/shared/ui/button'
 import { Input } from '@studio/shared/ui/input'
@@ -442,7 +442,7 @@ function TursoConnectFlowInner({ onComplete }: Props) {
 								type='button'
 								variant='outline'
 								onClick={function () {
-									void open(TOKENS_DASHBOARD_URL)
+									void openUrl(TOKENS_DASHBOARD_URL)
 								}}
 								className='w-full gap-2 border-border/70'
 							>
@@ -494,7 +494,7 @@ function TursoConnectFlowInner({ onComplete }: Props) {
 									<button
 										type='button'
 										onClick={function () {
-											void open(CLI_INSTALL_URL)
+											void openUrl(CLI_INSTALL_URL)
 										}}
 										className='shrink-0 text-muted-foreground hover:text-foreground'
 										title='Open install docs'
@@ -538,7 +538,7 @@ function TursoConnectFlowInner({ onComplete }: Props) {
 						<button
 							type='button'
 							onClick={function () {
-								void open(TOKENS_DASHBOARD_URL)
+								void openUrl(TOKENS_DASHBOARD_URL)
 							}}
 							className='inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground'
 						>

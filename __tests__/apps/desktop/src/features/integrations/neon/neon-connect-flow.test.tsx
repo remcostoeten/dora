@@ -7,8 +7,8 @@ import {
 	isNeonConnected
 } from '@studio/features/integrations/neon/neon-api'
 
-vi.mock('@tauri-apps/plugin-shell', () => ({
-	open: vi.fn()
+vi.mock('@tauri-apps/plugin-opener', () => ({
+	openUrl: vi.fn()
 }))
 
 vi.mock('@studio/core/data-provider', () => ({

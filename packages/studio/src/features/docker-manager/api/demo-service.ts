@@ -417,9 +417,15 @@ export async function openContainerTerminal(
 	}
 }
 
+export async function chooseSeedFile(
+	_containerId: string
+): Promise<{ name: string; sizeBytes: number } | null> {
+	await delay(300)
+	return { name: 'seed.sql', sizeBytes: 2048 }
+}
+
 export async function seedDatabase(
 	_containerId: string,
-	_filePath: string,
 	_connectionConfig: {
 		provider?: DatabaseContainerConfig['provider']
 		user: string

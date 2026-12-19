@@ -1,6 +1,5 @@
 import { useState } from 'react'
 import { save } from '@tauri-apps/plugin-dialog'
-import { exists } from '@tauri-apps/plugin-fs'
 import type { Connection } from '@studio/features/connections/types'
 import type { DataFileSourceEntry } from '@studio/features/connections/types/data-file-source'
 import {
@@ -75,16 +74,21 @@ export function SaveAsDuckDbButton({ connection, entries, className, onConnectio
 			})
 		} catch (error) {
 			const raw = error instanceof Error ? error.message : 'Save failed'
+			if (!params.overwrite && raw.includes('Destination already exists')) {
+				setPendingSave(params)
+				setShowSkippedDialog(false)
+				setShowOverwriteDialog(true)
+				return
+			}
 			toast({
 				title: 'Could not save as DuckDB',
 				description: mapSaveDataFileSessionError(raw),
 				variant: 'destructive'
 			})
-		} finally {
-			setPendingSave(null)
-			setShowOverwriteDialog(false)
-			setShowSkippedDialog(false)
 		}
+		setPendingSave(null)
+		setShowOverwriteDialog(false)
+		setShowSkippedDialog(false)
 	}
 
 	function queueSave(destinationPath: string, overwrite: boolean) {
@@ -105,12 +109,6 @@ export function SaveAsDuckDbButton({ connection, entries, className, onConnectio
 		})
 
 		if (!destinationPath) {
-			return
-		}
-
-		if (await exists(destinationPath)) {
-			setPendingSave({ destinationPath, overwrite: false })
-			setShowOverwriteDialog(true)
 			return
 		}
 
@@ -166,7 +164,7 @@ export function SaveAsDuckDbButton({ connection, entries, className, onConnectio
 						<AlertDialogAction
 							onClick={function () {
 								if (!pendingSave) return
-								queueSave(pendingSave.destinationPath, true)
+								void performSave({ ...pendingSave, overwrite: true })
 							}}
 						>
 							Overwrite file
