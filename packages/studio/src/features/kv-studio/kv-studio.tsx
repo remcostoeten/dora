@@ -255,14 +255,14 @@ export function KvStudio({
 					</div>
 					<div className='min-w-0'>
 						<div className='truncate text-sm font-medium'>{connectionName}</div>
-						<div className='flex items-center gap-1.5 text-[10px] uppercase tracking-widest text-muted-foreground'>
+						<div className='flex items-center gap-1.5 text-xs uppercase tracking-widest text-muted-foreground'>
 							<span className='size-1.5 rounded-full bg-emerald-500' /> Key-value
 							studio
 						</div>
 					</div>
 				</div>
 				<div className='flex items-center gap-1'>
-					<Badge variant='outline' className='font-mono text-[10px]'>
+					<Badge variant='outline' className='font-mono'>
 						{keys.length} scanned
 					</Badge>
 					<Button
@@ -306,12 +306,12 @@ export function KvStudio({
 							/>
 							<button
 								type='submit'
-								className='absolute right-1 top-1 rounded px-2 py-1 text-[10px] font-semibold uppercase text-muted-foreground hover:bg-accent hover:text-foreground'
+								className='absolute right-1 top-1 rounded px-2 py-1 text-xs font-semibold uppercase text-muted-foreground hover:bg-accent hover:text-foreground'
 							>
 								Scan
 							</button>
 						</div>
-						<p className='mt-1.5 px-1 text-[10px] text-muted-foreground'>
+						<p className='mt-1.5 px-1 text-xs text-muted-foreground'>
 							Glob pattern · cursor {cursor}
 						</p>
 					</form>
@@ -343,7 +343,7 @@ export function KvStudio({
 								return (
 									<section key={group.name || '__root'} className='mb-2'>
 										<div
-											className='flex items-center gap-1.5 px-3 py-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground'
+											className='flex items-center gap-1.5 px-3 py-1 text-xs font-semibold uppercase tracking-wider text-muted-foreground'
 											style={{ paddingLeft: `${12 + group.depth * 8}px` }}
 										>
 											<FolderTree className='size-3' />
@@ -382,12 +382,12 @@ export function KvStudio({
 													>
 														{leaf}
 													</span>
-													<span className='font-mono text-[9px] text-muted-foreground'>
+													<span className='font-mono text-xs text-muted-foreground'>
 														{formatTtl(key.ttlMs)}
 													</span>
 													<span
 														className={cn(
-															'rounded border px-1 py-0.5 font-mono text-[9px]',
+															'rounded border px-1 py-0.5 font-mono text-xs',
 															typeBadgeClass[key.type]
 														)}
 													>
@@ -434,7 +434,7 @@ export function KvStudio({
 											<KeyRound className='size-4 text-[#d82c20]' />
 											<span
 												className={cn(
-													'rounded border px-1.5 py-0.5 font-mono text-[10px]',
+													'rounded border px-1.5 py-0.5 font-mono text-xs',
 													selectedSummary &&
 														typeBadgeClass[selectedSummary.type]
 												)}
@@ -512,9 +512,7 @@ export function KvStudio({
 						<div className='flex h-11 items-center gap-2 border-b px-3'>
 							<Terminal className='size-4 text-muted-foreground' />
 							<span className='text-xs font-medium'>Command bar</span>
-							<span className='text-[10px] text-muted-foreground'>
-								Raw RESP commands
-							</span>
+							<span className='text-xs text-muted-foreground'>Raw RESP commands</span>
 							<Button
 								variant='ghost'
 								size='sm'
@@ -550,7 +548,7 @@ export function KvStudio({
 											)}
 										</Button>
 									</div>
-									<p className='mt-2 pl-5 text-[10px] text-muted-foreground'>
+									<p className='mt-2 pl-5 text-xs text-muted-foreground'>
 										FLUSHDB and FLUSHALL require typed confirmation.
 									</p>
 								</form>
@@ -572,14 +570,14 @@ export function KvStudio({
 													onClick={() => setCommand(item.command)}
 												>
 													<div className='flex items-center gap-2'>
-														<span className='font-mono text-[10px] font-semibold text-[#d82c20]'>
+														<span className='font-mono text-xs font-semibold text-[#d82c20]'>
 															{commandName(item.command)}
 														</span>
-														<span className='ml-auto font-mono text-[9px] text-muted-foreground'>
+														<span className='ml-auto font-mono text-xs text-muted-foreground'>
 															{item.durationMs?.toFixed(1)}ms
 														</span>
 													</div>
-													<pre className='mt-1 overflow-hidden text-ellipsis whitespace-nowrap font-mono text-[10px]'>
+													<pre className='mt-1 overflow-hidden text-ellipsis whitespace-nowrap font-mono text-xs'>
 														{typeof item.value === 'string'
 															? item.value
 															: JSON.stringify(item.value, null, 2)}
