@@ -15,6 +15,7 @@ export type SourceCaps = {
 	supportsSshTunnel: boolean
 	supportsLiveMonitor: boolean
 	canReadBlobs: boolean
+	canDump: boolean
 	isReadonly: boolean
 }
 
@@ -32,6 +33,7 @@ const ENGINE_CAPS: Record<DbEngine, SourceCaps> = {
 		supportsSshTunnel: true,
 		supportsLiveMonitor: true,
 		canReadBlobs: true,
+		canDump: true,
 		isReadonly: false
 	},
 	cockroach: {
@@ -47,6 +49,7 @@ const ENGINE_CAPS: Record<DbEngine, SourceCaps> = {
 		supportsSshTunnel: true,
 		supportsLiveMonitor: true,
 		canReadBlobs: true,
+		canDump: true,
 		isReadonly: false
 	},
 	mysql: {
@@ -62,6 +65,7 @@ const ENGINE_CAPS: Record<DbEngine, SourceCaps> = {
 		supportsSshTunnel: true,
 		supportsLiveMonitor: true,
 		canReadBlobs: true,
+		canDump: true,
 		isReadonly: false
 	},
 	mariadb: {
@@ -77,6 +81,7 @@ const ENGINE_CAPS: Record<DbEngine, SourceCaps> = {
 		supportsSshTunnel: true,
 		supportsLiveMonitor: true,
 		canReadBlobs: true,
+		canDump: true,
 		isReadonly: false
 	},
 	sqlite: {
@@ -92,6 +97,7 @@ const ENGINE_CAPS: Record<DbEngine, SourceCaps> = {
 		supportsSshTunnel: false,
 		supportsLiveMonitor: true,
 		canReadBlobs: true,
+		canDump: true,
 		isReadonly: false
 	},
 	duckdb: {
@@ -107,6 +113,7 @@ const ENGINE_CAPS: Record<DbEngine, SourceCaps> = {
 		supportsSshTunnel: false,
 		supportsLiveMonitor: false,
 		canReadBlobs: true,
+		canDump: true,
 		isReadonly: false
 	},
 	libsql: {
@@ -122,6 +129,7 @@ const ENGINE_CAPS: Record<DbEngine, SourceCaps> = {
 		supportsSshTunnel: false,
 		supportsLiveMonitor: false,
 		canReadBlobs: true,
+		canDump: true,
 		isReadonly: false
 	},
 	d1: {
@@ -139,6 +147,7 @@ const ENGINE_CAPS: Record<DbEngine, SourceCaps> = {
 		supportsSshTunnel: false,
 		supportsLiveMonitor: false,
 		canReadBlobs: false,
+		canDump: false,
 		isReadonly: false
 	},
 	posthog: {
@@ -157,6 +166,7 @@ const ENGINE_CAPS: Record<DbEngine, SourceCaps> = {
 		supportsSshTunnel: false,
 		supportsLiveMonitor: false,
 		canReadBlobs: false,
+		canDump: false,
 		isReadonly: true
 	},
 	mssql: {
@@ -172,6 +182,7 @@ const ENGINE_CAPS: Record<DbEngine, SourceCaps> = {
 		supportsSshTunnel: true,
 		supportsLiveMonitor: false,
 		canReadBlobs: true,
+		canDump: false,
 		isReadonly: false
 	}
 }

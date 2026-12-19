@@ -112,6 +112,7 @@ import { useWorkspaceState } from '@studio/core/workspace-state'
 import { EmptyState } from '@studio/shared/ui/empty-state'
 import { RecordIllustration } from '@studio/shared/ui/empty-state-illustrations'
 import { findSinglePrimaryKey } from './utils/primary-key'
+import { isSqlDumpTarget, resolveDumpTarget } from '../connections/dump-target'
 
 const NO_COLUMNS: ColumnDefinition[] = []
 const NO_STATEMENTS: string[] = []
@@ -194,6 +195,12 @@ export function DatabaseStudio({
 	const canExportFile =
 		(sourceCaps ? isUiActionVisible('export-data', sourceCaps) : true) && !privacyMaskData
 	const showLiveMonitor = sourceCaps ? isUiActionVisible('live-monitor', sourceCaps) : false
+	const canBackup = sourceCaps?.canDump ?? false
+	const canRestore =
+		canBackup &&
+		!sourceCaps?.isReadonly &&
+		activeConnection !== undefined &&
+		isSqlDumpTarget(resolveDumpTarget(activeConnection))
 	const existingTableNames = useMemo(
 		function () {
 			if (!schemaQuery.data) return []
@@ -1065,6 +1072,7 @@ export function DatabaseStudio({
 	} = useDatabaseStudioCommands({
 		adapter,
 		activeConnectionId,
+		activeConnection,
 		tableId,
 		tableName,
 		tableRefName,
@@ -1322,8 +1330,8 @@ export function DatabaseStudio({
 		exportJson: canExportFile ? requestJsonExport : noop,
 		exportCsv: canExportFile ? requestCsvExport : undefined,
 		exportSql: canExportFile ? requestSqlExport : undefined,
-		backup: handleBackupDatabase,
-		restore: handleRestoreDatabase,
+		backup: canBackup ? handleBackupDatabase : undefined,
+		restore: canRestore ? handleRestoreDatabase : undefined,
 		addRecord: canEditRows ? handleAddRecord : undefined,
 		importCsv: canImportFile ? openImportDialog : undefined,
 		toggleColumn: handleToggleColumn,

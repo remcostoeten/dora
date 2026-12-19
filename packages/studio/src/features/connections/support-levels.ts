@@ -40,7 +40,8 @@ const GAP_LABELS = {
 	canEditRows: 'Read-only, no row editing',
 	canImportFile: 'No CSV, JSON or Parquet import',
 	supportsLiveMonitor: 'No live monitoring',
-	canReadBlobs: 'No binary (blob) cell downloads'
+	canReadBlobs: 'No binary (blob) cell downloads',
+	canDump: 'No dump to file or backup'
 } as const satisfies Partial<Record<keyof SourceCaps, string>>
 
 /**
