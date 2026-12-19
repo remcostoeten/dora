@@ -9,7 +9,7 @@ export const LOCAL_FILE_ERRORS = {
 		'The destination folder does not exist. Create the folder or choose another path.',
 	fileImportFailed: (path: string, reason: string) => `Could not import ${path}: ${reason}`,
 	partialImportCompleted: (imported: number, failed: number) =>
-		`Imported ${imported} file${imported === 1 ? '' : 's'}. ${failed} failed — see details below.`,
+		`Imported ${imported} file${imported === 1 ? '' : 's'}. ${failed} failed, see details below.`,
 	schemaRefreshFailed:
 		'Files were imported, but the table list could not be refreshed. Reload the connection or switch away and back.',
 	saveFailed: (reason: string) => `Could not save as DuckDB: ${reason}`,

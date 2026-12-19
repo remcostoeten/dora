@@ -34,7 +34,7 @@ export const SQL_TO_DRIZZLE_FIXTURES: TConverterFixture[] = [
 		drizzle:
 			"import { bigint, char, date, doublePrecision, json, jsonb, pgTable, real, smallint, text, time, timestamp, uuid, vector } from 'drizzle-orm/pg-core'\n\nexport const documents = pgTable('documents', {\n\tid: uuid().primaryKey().defaultRandom(),\n\trevision: bigint({ mode: 'number' }).notNull(),\n\tweight: doublePrecision(),\n\tratio: real(),\n\tflags: smallint(),\n\tcode: char({ length: 3 }),\n\tpayload: jsonb().notNull(),\n\tmeta: json(),\n\tembedding: vector({ dimensions: 1536 }),\n\tchecksum: text(),\n\tstartsOn: date('starts_on'),\n\tstartsAt: time('starts_at'),\n\tupdatedAt: timestamp('updated_at', { withTimezone: true }),\n})\n",
 		warnings: [
-			'line 11: column "checksum": Postgres BYTEA has no drizzle-orm/pg-core builder; emitted text() — define a customType for binary data'
+			'line 11: column "checksum": Postgres BYTEA has no drizzle-orm/pg-core builder; emitted text(). Define a customType for binary data'
 		]
 	},
 	{
@@ -58,7 +58,7 @@ export const SQL_TO_DRIZZLE_FIXTURES: TConverterFixture[] = [
 		drizzle:
 			"import { bigint, boolean, datetime, index, int, mysqlTable, varchar } from 'drizzle-orm/mysql-core'\n\nexport const accounts = mysqlTable('accounts', {\n\tid: int().autoincrement().primaryKey(),\n\tlogin: varchar({ length: 120 }).notNull().unique(),\n\tverified: boolean().notNull().default(false),\n\tquota: bigint({ mode: 'number' }).default(10),\n\tcreatedAt: datetime('created_at').defaultNow(),\n}, (t) => [\n\tindex('accounts_created_idx').on(t.createdAt),\n])\n",
 		warnings: [
-			'line 10: table options (ENGINE = InnoDB DEFAULT CHARSET = utf8mb4) dropped — Drizzle has no IR for them'
+			'line 10: table options (ENGINE = InnoDB DEFAULT CHARSET = utf8mb4) dropped: Drizzle has no IR for them'
 		]
 	},
 	{
@@ -93,7 +93,7 @@ export const SQL_TO_DRIZZLE_FIXTURES: TConverterFixture[] = [
 		drizzle:
 			"import { integer, sqliteTable, text } from 'drizzle-orm/sqlite-core'\n\nexport const odd = sqliteTable('odd', {\n\tid: integer().primaryKey(),\n\tshape: text(),\n})\n",
 		warnings: [
-			'line 3: column "shape" has type GEOMETRY which has no Drizzle builder in the sqlite dialect; emitted text() — review it'
+			'line 3: column "shape" has type GEOMETRY which has no Drizzle builder in the sqlite dialect; emitted text(). Review it'
 		]
 	},
 	{

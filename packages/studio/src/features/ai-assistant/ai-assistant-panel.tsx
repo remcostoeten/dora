@@ -342,7 +342,7 @@ export function AiAssistantPanel({
 				<div className='border-t border-sidebar-border bg-sidebar/95 p-3'>
 					{!activeConnectionId && (
 						<div className='mb-2 rounded border border-amber-500/40 bg-amber-500/10 px-2 py-1 text-[10px] text-amber-500'>
-							No active connection — schema context disabled.
+							No active connection, schema context disabled.
 						</div>
 					)}
 					{isTauri && !keysAvailable && (

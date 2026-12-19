@@ -68,13 +68,13 @@ const POSTGRES: Record<string, TEntry> = {
 	BYTEA: {
 		builder: 'text',
 		type: 'text',
-		note: 'Postgres BYTEA has no drizzle-orm/pg-core builder; emitted text() — define a customType for binary data'
+		note: 'Postgres BYTEA has no drizzle-orm/pg-core builder; emitted text(). Define a customType for binary data'
 	},
 	VECTOR: { builder: 'vector', type: 'vector' }
 }
 
 const MYSQL_BLOB_NOTE =
-	'MySQL BLOB has no drizzle-orm/mysql-core builder; emitted text() — use varbinary({ length }) or a customType for binary data'
+	'MySQL BLOB has no drizzle-orm/mysql-core builder; emitted text(). Use varbinary({ length }) or a customType for binary data'
 
 const MYSQL: Record<string, TEntry> = {
 	TINYINT: { builder: 'tinyint', type: 'smallint' },

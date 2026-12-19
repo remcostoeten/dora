@@ -81,7 +81,7 @@ export function MockProviderConnectFlow({ config, onComplete }: Props) {
 				<div className='space-y-4'>
 					<p className='flex items-center gap-1.5 text-xs text-muted-foreground/75'>
 						<Check className='h-3.5 w-3.5 shrink-0 text-emerald-500' />
-						Connected — pick a {config.itemNoun} to preview.
+						Connected. Pick a {config.itemNoun} to preview.
 					</p>
 
 					<div className='max-h-44 space-y-2 overflow-y-auto pr-1'>

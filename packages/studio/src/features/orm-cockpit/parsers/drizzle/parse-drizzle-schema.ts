@@ -110,7 +110,7 @@ function parseFile(
 
 	if (sawReExport) {
 		warnings.push(
-			`${file.path}: re-export (\`export ... from\`) detected; tables defined in other modules are not followed — pass those files in directly`
+			`${file.path}: re-export (\`export ... from\`) detected; tables defined in other modules are not followed. Pass those files in directly`
 		)
 	}
 }

@@ -324,7 +324,7 @@ export const SelectionActionBar = forwardRef<HTMLDivElement, Props>(function Sel
 							size='sm'
 							className={getButtonClasses()}
 							title={action.ariaLabel}
-							aria-label={`${action.ariaLabel} — opens format menu`}
+							aria-label={`${action.ariaLabel}, opens format menu`}
 							aria-haspopup='menu'
 						>
 							{action.icon}

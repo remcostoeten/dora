@@ -254,7 +254,7 @@ function XataConnectFlowInner({ onComplete }: Props) {
 						</p>
 					) : (
 						<p className='mt-1 text-xs text-muted-foreground/75'>
-							Add an API key to pick a database — Dora mints its Postgres connection
+							Add an API key to pick a database. Dora mints its Postgres connection
 							string for you.
 						</p>
 					)}

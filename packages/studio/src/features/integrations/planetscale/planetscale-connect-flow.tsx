@@ -310,7 +310,7 @@ function PlanetscaleConnectFlowInner({ onComplete }: Props) {
 						</p>
 					) : (
 						<p className='mt-1 text-xs text-muted-foreground/75'>
-							Add a service token to pick a database — Dora mints the MySQL password
+							Add a service token to pick a database. Dora mints the MySQL password
 							for you.
 						</p>
 					)}

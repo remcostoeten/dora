@@ -1589,7 +1589,7 @@ export function CodeEditor({
 									label: 'leftJoin',
 									kind: monaco.languages.CompletionItemKind.Method,
 									insertText: 'leftJoin(',
-									detail: `Left join — ${rawSqlOnly}`,
+									detail: `Left join: ${rawSqlOnly}`,
 									range: range,
 									sortText: '5'
 								},
@@ -1597,7 +1597,7 @@ export function CodeEditor({
 									label: 'rightJoin',
 									kind: monaco.languages.CompletionItemKind.Method,
 									insertText: 'rightJoin(',
-									detail: `Right join — ${rawSqlOnly}`,
+									detail: `Right join: ${rawSqlOnly}`,
 									range: range,
 									sortText: '6'
 								},
@@ -1605,7 +1605,7 @@ export function CodeEditor({
 									label: 'innerJoin',
 									kind: monaco.languages.CompletionItemKind.Method,
 									insertText: 'innerJoin(',
-									detail: `Inner join — ${rawSqlOnly}`,
+									detail: `Inner join: ${rawSqlOnly}`,
 									range: range,
 									sortText: '7'
 								},
@@ -1613,7 +1613,7 @@ export function CodeEditor({
 									label: 'fullJoin',
 									kind: monaco.languages.CompletionItemKind.Method,
 									insertText: 'fullJoin(',
-									detail: `Full join — ${rawSqlOnly}`,
+									detail: `Full join: ${rawSqlOnly}`,
 									range: range,
 									sortText: '8'
 								},
@@ -1624,7 +1624,7 @@ export function CodeEditor({
 									insertTextRules:
 										monaco.languages.CompletionItemInsertTextRule
 											.InsertAsSnippet,
-									detail: `Group results — ${rawSqlOnly}`,
+									detail: `Group results: ${rawSqlOnly}`,
 									range: range,
 									sortText: '9'
 								},
@@ -1635,7 +1635,7 @@ export function CodeEditor({
 									insertTextRules:
 										monaco.languages.CompletionItemInsertTextRule
 											.InsertAsSnippet,
-									detail: `Filter groups — ${rawSqlOnly}`,
+									detail: `Filter groups: ${rawSqlOnly}`,
 									range: range,
 									sortText: '10'
 								},
@@ -1646,7 +1646,7 @@ export function CodeEditor({
 									insertTextRules:
 										monaco.languages.CompletionItemInsertTextRule
 											.InsertAsSnippet,
-									detail: `Union — ${rawSqlOnly}`,
+									detail: `Union: ${rawSqlOnly}`,
 									range: range,
 									sortText: '11'
 								},
@@ -1657,7 +1657,7 @@ export function CodeEditor({
 									insertTextRules:
 										monaco.languages.CompletionItemInsertTextRule
 											.InsertAsSnippet,
-									detail: `Union All — ${rawSqlOnly}`,
+									detail: `Union All: ${rawSqlOnly}`,
 									range: range,
 									sortText: '12'
 								},
@@ -1668,7 +1668,7 @@ export function CodeEditor({
 									insertTextRules:
 										monaco.languages.CompletionItemInsertTextRule
 											.InsertAsSnippet,
-									detail: `Intersect — ${rawSqlOnly}`,
+									detail: `Intersect: ${rawSqlOnly}`,
 									range: range,
 									sortText: '13'
 								},
@@ -1679,7 +1679,7 @@ export function CodeEditor({
 									insertTextRules:
 										monaco.languages.CompletionItemInsertTextRule
 											.InsertAsSnippet,
-									detail: `Except — ${rawSqlOnly}`,
+									detail: `Except: ${rawSqlOnly}`,
 									range: range,
 									sortText: '14'
 								}
@@ -1719,7 +1719,7 @@ export function CodeEditor({
 									'onConflictDoUpdate({ target: ${1:column}, set: { $0 } })',
 								insertTextRules:
 									monaco.languages.CompletionItemInsertTextRule.InsertAsSnippet,
-								detail: 'Upsert (update on conflict) — raw SQL only · use db.execute(sql``)',
+								detail: 'Upsert (update on conflict): raw SQL only · use db.execute(sql``)',
 								range: range,
 								sortText: '2'
 							},
@@ -1729,7 +1729,7 @@ export function CodeEditor({
 								insertText: 'onConflictDoNothing()',
 								insertTextRules:
 									monaco.languages.CompletionItemInsertTextRule.InsertAsSnippet,
-								detail: 'Ignore conflict — raw SQL only · use db.execute(sql``)',
+								detail: 'Ignore conflict: raw SQL only · use db.execute(sql``)',
 								range: range,
 								sortText: '3'
 							}

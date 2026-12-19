@@ -16,7 +16,7 @@ use crate::Error;
 
 fn read_only<T>() -> Result<T, Error> {
     Err(Error::Any(anyhow::anyhow!(
-        "PostHog is a read-only data source — it can be browsed and queried but not modified."
+        "PostHog is a read-only data source. It can be browsed and queried but not modified."
     )))
 }
 

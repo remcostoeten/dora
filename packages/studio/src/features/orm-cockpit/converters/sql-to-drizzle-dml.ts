@@ -324,7 +324,7 @@ function parseOrderBy(stream: TokenStream, state: TParseState): OrderBy {
 		stream.matchKeywordSequence('NULLS', 'LAST')
 	) {
 		state.warnings.push(
-			'NULLS FIRST/LAST is dropped — the query IR has no ordering nulls option'
+			'NULLS FIRST/LAST is dropped: the query IR has no ordering nulls option'
 		)
 	}
 	return { column, direction }
@@ -375,7 +375,7 @@ function parseInsert(stream: TokenStream, state: TParseState): InsertQuery {
 
 	if (!stream.isPunct('(')) {
 		unsupported(
-			'INSERT without an explicit column list is not supported — Drizzle .values() needs column names',
+			'INSERT without an explicit column list is not supported: Drizzle .values() needs column names',
 			stream.line
 		)
 	}

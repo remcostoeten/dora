@@ -10,11 +10,11 @@ export function StorageQuotaNotice() {
 	useEffect(function watchStorageQuota() {
 		return subscribeToStorageQuota(function onQuotaExceeded({ label, recovered }) {
 			if (recovered) {
-				notify.info(`Local storage is full — older ${label} was trimmed to make room.`)
+				notify.info(`Local storage is full, so older ${label} was trimmed to make room.`)
 				return
 			}
 			notify.error(
-				`Local storage is full — ${label} will not be saved. Clear query history or AI chats to free space.`
+				`Local storage is full, so ${label} will not be saved. Clear query history or AI chats to free space.`
 			)
 		})
 	}, [])

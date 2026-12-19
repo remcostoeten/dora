@@ -307,7 +307,7 @@ export function AiCmdK({ open, onClose, onApplySql, activeConnectionId, isTauri 
 						</span>
 						{!activeConnectionId && (
 							<span className='text-amber-500'>
-								No active connection — schema context disabled
+								No active connection, schema context disabled
 							</span>
 						)}
 					</div>

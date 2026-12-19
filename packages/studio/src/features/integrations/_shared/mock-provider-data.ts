@@ -31,7 +31,7 @@ function buildPostgresConnection(
 export const SUPABASE_MOCK: MockProviderConfig = {
 	label: 'Supabase',
 	accent: 'emerald',
-	blurb: 'Pick a project to preview it with demo data — no account needed in the web preview.',
+	blurb: 'Pick a project to preview it with demo data, no account needed in the web preview.',
 	connectLabel: 'Connect with Supabase',
 	itemNoun: 'project',
 	projects: [
@@ -48,7 +48,7 @@ export const SUPABASE_MOCK: MockProviderConfig = {
 export const NEON_MOCK: MockProviderConfig = {
 	label: 'Neon',
 	accent: 'sky',
-	blurb: 'Pick a branch to preview it with demo data — no account needed in the web preview.',
+	blurb: 'Pick a branch to preview it with demo data, no account needed in the web preview.',
 	connectLabel: 'Connect with Neon',
 	itemNoun: 'branch',
 	projects: [
@@ -67,7 +67,7 @@ export const NEON_MOCK: MockProviderConfig = {
 export const VERCEL_MOCK: MockProviderConfig = {
 	label: 'Vercel',
 	accent: 'violet',
-	blurb: 'Pick a Postgres store to preview it with demo data — no account needed in the web preview.',
+	blurb: 'Pick a Postgres store to preview it with demo data, no account needed in the web preview.',
 	connectLabel: 'Connect with Vercel',
 	itemNoun: 'store',
 	projects: [
@@ -80,7 +80,7 @@ export const VERCEL_MOCK: MockProviderConfig = {
 export const XATA_MOCK: MockProviderConfig = {
 	label: 'Xata',
 	accent: 'pink',
-	blurb: 'Pick a database to preview it with demo data — no account needed in the web preview.',
+	blurb: 'Pick a database to preview it with demo data, no account needed in the web preview.',
 	connectLabel: 'Connect with Xata',
 	itemNoun: 'database',
 	projects: [
@@ -93,7 +93,7 @@ export const XATA_MOCK: MockProviderConfig = {
 export const TURSO_MOCK: MockProviderConfig = {
 	label: 'Turso',
 	accent: 'emerald',
-	blurb: 'Pick a database to preview it with demo data — no account needed in the web preview.',
+	blurb: 'Pick a database to preview it with demo data, no account needed in the web preview.',
 	connectLabel: 'Connect with Turso',
 	itemNoun: 'database',
 	projects: [
@@ -113,7 +113,7 @@ export const TURSO_MOCK: MockProviderConfig = {
 export const PLANETSCALE_MOCK: MockProviderConfig = {
 	label: 'PlanetScale',
 	accent: 'orange',
-	blurb: 'Pick a branch to preview it with demo data — no account needed in the web preview.',
+	blurb: 'Pick a branch to preview it with demo data, no account needed in the web preview.',
 	connectLabel: 'Connect with PlanetScale',
 	itemNoun: 'branch',
 	projects: [
@@ -132,7 +132,7 @@ export const PLANETSCALE_MOCK: MockProviderConfig = {
 export const CLOUDFLARE_MOCK: MockProviderConfig = {
 	label: 'Cloudflare D1',
 	accent: 'amber',
-	blurb: 'Pick a D1 database to preview it with demo data — no account needed in the web preview.',
+	blurb: 'Pick a D1 database to preview it with demo data, no account needed in the web preview.',
 	connectLabel: 'Connect with Cloudflare',
 	itemNoun: 'database',
 	projects: [

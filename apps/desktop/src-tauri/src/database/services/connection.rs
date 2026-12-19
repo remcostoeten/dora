@@ -1630,7 +1630,7 @@ impl ConnectionService<'_> {
                             })
                             .unwrap_or_else(|| "no data files provided".to_string());
                         Err(Error::Any(anyhow::anyhow!(
-                            "Could not open data file source — {}",
+                            "Could not open data file source: {}",
                             detail
                         )))
                     } else {

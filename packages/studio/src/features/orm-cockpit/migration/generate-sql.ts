@@ -62,7 +62,7 @@ export type MigrationResult = {
 	statements: MigrationStatement[]
 }
 
-export const DESTRUCTIVE_BANNER = '-- ⚠ DESTRUCTIVE: drops or rewrites data — review before running'
+export const DESTRUCTIVE_BANNER = '-- ⚠ DESTRUCTIVE: drops or rewrites data. Review before running'
 export const REVIEW_HEADER =
 	'-- The following changes need review and are commented out. Enable them deliberately.'
 
@@ -306,7 +306,7 @@ function emitAlterColumn(
 		stmts.push({
 			section: 'additive',
 			sql: `ALTER TABLE ${quote(tableName, dialect)} /* ALTER COLUMN ${quote(after.name, dialect)} */`,
-			review: `SQLite cannot ALTER a column in place — rebuild the table (create new, copy, drop, rename). Change: ${reason}`
+			review: `SQLite cannot ALTER a column in place. Rebuild the table (create new, copy, drop, rename). Change: ${reason}`
 		})
 		warnings.push(
 			`"${tableName}.${after.name}": SQLite column change requires a table rebuild; emitted as REVIEW.`
@@ -441,7 +441,7 @@ function emitForeignKeyChange(
 		stmts.push({
 			section: 'additive',
 			sql: `-- foreign key change on ${quote(tableName, dialect)}`,
-			review: 'SQLite cannot add/drop a foreign key in place — rebuild the table to apply it.'
+			review: 'SQLite cannot add/drop a foreign key in place. Rebuild the table to apply it.'
 		})
 		return
 	}
@@ -564,7 +564,7 @@ function typeToken(col: ColumnIR, dialect: Dialect, warnings: string[]): string 
 			return `${SQL_TYPES[dialect][col.type]}(${col.typeParams})`
 		}
 		warnings.push(
-			`column "${col.name}": vector has no dimension; emitting "VECTOR" — add a dimension (e.g. vector(1536)) before applying.`
+			`column "${col.name}": vector has no dimension; emitting "VECTOR". Add a dimension (e.g. vector(1536)) before applying.`
 		)
 		return SQL_TYPES[dialect][col.type]
 	}
@@ -771,7 +771,7 @@ function resolvePrimaryKey(
 	const inferred = inferPrimaryKey(columns)
 	if (inferred.length > 0) {
 		warnings.push(
-			`table "${tableName}": no schema provided — inferred primary key (${inferred.join(', ')}) from autoIncrement column.`
+			`table "${tableName}": no schema provided; inferred primary key (${inferred.join(', ')}) from autoIncrement column.`
 		)
 	} else {
 		warnings.push(`table "${tableName}": no primary key could be determined from the diff.`)

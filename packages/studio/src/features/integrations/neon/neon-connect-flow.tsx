@@ -287,7 +287,7 @@ function NeonConnectFlowInner({ onComplete }: Props) {
 						</p>
 					) : (
 						<p className='mt-1 text-xs text-muted-foreground/75'>
-							Add an API key to pick a database — Dora builds the pooled connection
+							Add an API key to pick a database. Dora builds the pooled connection
 							for you.
 						</p>
 					)}

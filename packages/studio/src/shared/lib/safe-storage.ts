@@ -60,11 +60,11 @@ function reportOnce(key: string, label: string, recovered: boolean): void {
 
 	if (recovered) {
 		console.warn(
-			`[storage] Local storage is full — trimmed older ${label} to make room. Further trims are silent.`
+			`[storage] Local storage is full. Trimmed older ${label} to make room. Further trims are silent.`
 		)
 	} else {
 		console.warn(
-			`[storage] Local storage is full — ${label} will not be saved this session. Clear query history or AI chats to free space.`
+			`[storage] Local storage is full, so ${label} will not be saved this session. Clear query history or AI chats to free space.`
 		)
 	}
 
