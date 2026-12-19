@@ -31,4 +31,3 @@ recordings
 docs/assets
 
 # Desktop-only demo media — the Vercel build only touches apps/marketing.
-apps/desktop/docker.mp4

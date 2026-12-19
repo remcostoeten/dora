@@ -54,6 +54,7 @@ apps/marketing/src/core/content/changelog-data.ts
 .agents/skills/*
 !.agents/skills/dora-*/
 !.agents/skills/FINDINGS.md
+apps/*/.agents/
 
 # TypeScript
 *.tsbuildinfo
