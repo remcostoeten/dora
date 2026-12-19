@@ -6,7 +6,7 @@
 		localStorage.setItem('dora_perf_fixtures', '1')
 		localStorage.setItem('dora_has_seen_scroll_hint', 'true')
 		localStorage.setItem('dora_onboarding_tour_completed', '1')
-		sessionStorage.setItem('dora_demo_notice_dismissed', 'true')
+		sessionStorage.setItem('dora_demo_notice_dismissed_v2', 'true')
 	} catch (error) {
 		console.warn('[rig] storage unavailable', error)
 	}
