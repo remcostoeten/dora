@@ -213,11 +213,8 @@ async fn mysql_family_statement_pipeline(url: &str, dialect: MySqlDialect) {
     );
 
     drop(client);
-    Arc::try_unwrap(pool)
-        .expect("pool should have no other owner")
-        .disconnect()
-        .await
-        .unwrap();
+    // The executor thread can still hold its client clone for a moment after the status is set, so disconnect through a pool handle instead of unwrapping the Arc.
+    pool.as_ref().clone().disconnect().await.unwrap();
 }
 
 #[tokio::test]

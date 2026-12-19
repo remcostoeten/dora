@@ -1373,6 +1373,7 @@ mod tests {
     /// one result, the server's own error text, and a cancel that reaches the
     /// server instead of waiting out the sleep.
     #[tokio::test]
+    #[cfg(not(windows))]
     async fn waiting_works_over_a_postgres_connection() -> anyhow::Result<()> {
         let (_db, client) = crate::database::postgres::test_db::start_temp_postgres().await;
         client

@@ -2,8 +2,26 @@ name: Live DB Tests
 
 on:
     workflow_dispatch:
+    workflow_call:
     schedule:
         - cron: '17 5 * * 1'
+    pull_request:
+        paths: &live-db-paths
+            - apps/desktop/src-tauri/src/database/**
+            - apps/desktop/src-tauri/src/kv/**
+            - apps/desktop/src-tauri/tests/live_db_tests.rs
+            - docker-compose.databases.yml
+            - .github/workflows/live-db-tests.yml
+    push:
+        branches: [master]
+        paths: *live-db-paths
+
+permissions:
+    contents: read
+
+concurrency:
+    group: live-db-${{ github.event_name }}-${{ github.ref }}
+    cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
     FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: 'true'
@@ -12,6 +30,7 @@ jobs:
     live-db:
         name: Live DB Tests
         runs-on: ubuntu-latest
+        timeout-minutes: 45
         steps:
             - name: Checkout
               uses: actions/checkout@0c366fd6a839edf440554fa01a7085ccba70ac98
@@ -35,11 +54,18 @@ jobs:
               with:
                   workspaces: apps/desktop/src-tauri
 
+            - name: Build live adapter tests
+              working-directory: apps/desktop/src-tauri
+              run: cargo test --test live_db_tests --no-run
+
             - name: Start database containers
               run: docker compose -f docker-compose.databases.yml up -d --wait postgres mysql mariadb cockroach libsql redis valkey redis-tls redis-cluster
 
-            - name: Turn off Valkey snapshots so SCAN keeps paging during the tests
-              run: docker exec dora-valkey valkey-cli CONFIG SET save ""
+            # A background RDB save stops the key table from growing, so SCAN COUNT returns every key in one page and the pagination tests fail.
+            - name: Turn off Redis and Valkey snapshots
+              run: |
+                  docker exec dora-redis redis-cli CONFIG SET save ""
+                  docker exec dora-valkey valkey-cli CONFIG SET save ""
 
             - name: Run live adapter tests
               working-directory: apps/desktop/src-tauri
@@ -47,6 +73,38 @@ jobs:
                   DORA_LIVE_DB_TESTS: '1'
               run: cargo test --test live_db_tests -- --nocapture
 
+            - name: Show database logs
+              if: failure()
+              run: docker compose -f docker-compose.databases.yml logs --tail 100
+
             - name: Stop database containers
               if: always()
               run: docker compose -f docker-compose.databases.yml down -v
+
+    report-scheduled-failure:
+        name: Report scheduled failure
+        needs: live-db
+        if: ${{ failure() && github.event_name == 'schedule' }}
+        runs-on: ubuntu-latest
+        permissions:
+            issues: write
+        env:
+            GH_TOKEN: ${{ github.token }}
+            GH_REPO: ${{ github.repository }}
+            TITLE: Scheduled live DB tests are failing
+            RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        steps:
+            - name: Open or update the pinned issue
+              run: |
+                  set -euo pipefail
+                  number=$(gh issue list --state open --author app/github-actions --search "\"$TITLE\" in:title" --json number,title \
+                    --jq "map(select(.title == env.TITLE))[0].number // empty")
+                  if [ -n "$number" ]; then
+                    gh issue comment "$number" --body "The scheduled run failed again: $RUN_URL"
+                  else
+                    url=$(gh issue create --title "$TITLE" --label ci --body "The weekly live adapter tests (\`live-db-tests.yml\`) failed: $RUN_URL
+
+                  Close this issue once the tests pass again. Later failures comment here while it stays open.")
+                    number="${url##*/}"
+                  fi
+                  gh issue pin "$number"
