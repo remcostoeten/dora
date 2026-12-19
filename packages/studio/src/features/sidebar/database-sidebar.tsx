@@ -45,8 +45,12 @@ import { noop } from '@studio/shared/utils/noop'
 import {
 	getTableRefId,
 	getTableRefParts,
-	getTableSqlIdentifier
+	getTableSqlIdentifier,
+	buildRenameTableSql,
+	getColumnSqlIdentifier
 } from '@studio/shared/utils/table-ref'
+import { getSourceCaps } from '../connections/source-caps'
+import { toTableDialect } from '../database-studio/utils/pending-edits-sql'
 import { pickDefaultQueryTable } from '@studio/shared/utils/default-query-table'
 import { useStableHandlers } from '../database-studio/hooks/use-stable-handlers'
 import { memoWhileClosed } from '../database-studio/utils/memo-while-closed'
@@ -59,6 +63,13 @@ const DEFAULT_FILTERS: FilterState = {
 	showViews: true,
 	showMaterializedViews: true
 }
+
+const TABLE_WRITE_ACTIONS = new Set<TableRightClickAction>([
+	'edit-name',
+	'delete-table',
+	'duplicate-table',
+	'truncate'
+])
 
 const NO_SORTING_TABLES: string[] = []
 const NO_CONNECTIONS: Connection[] = []
@@ -423,6 +434,8 @@ const DatabaseSidebarView = memo(function DatabaseSidebarView({
 		},
 		[connections, activeConnectionId]
 	)
+	const tableDialect = toTableDialect(activeConnection?.type)
+	const canAlterTables = activeConnection ? !getSourceCaps(activeConnection).isReadonly : false
 
 	function handleTableSelect(tableId: string) {
 		if (onTableSelect) {
@@ -456,6 +469,7 @@ const DatabaseSidebarView = memo(function DatabaseSidebarView({
 	}
 
 	function handleRightClickAction(action: TableRightClickAction, tableId: string) {
+		if (!canAlterTables && TABLE_WRITE_ACTIONS.has(action)) return
 		if (action === 'delete-table') {
 			setTargetTableName(tableId)
 			setShowDropDialog(true)
@@ -497,11 +511,11 @@ const DatabaseSidebarView = memo(function DatabaseSidebarView({
 	}
 
 	async function handleRenameTable(currentTableName: string, newName: string) {
-		if (!activeConnectionId || !currentTableName) return
+		if (!activeConnectionId || !currentTableName || !canAlterTables) return
 
 		setIsDdlLoading(true)
 		try {
-			const sql = `ALTER TABLE ${getTableSqlIdentifier(currentTableName)} RENAME TO "${newName}"`
+			const sql = buildRenameTableSql(currentTableName, newName, tableDialect)
 			const result = await commands.executeBatch(activeConnectionId, [sql])
 			if (result.status === 'ok') {
 				setShowRenameDialog(false)
@@ -529,7 +543,7 @@ const DatabaseSidebarView = memo(function DatabaseSidebarView({
 	}
 
 	async function handleDropTable() {
-		if (!activeConnectionId || !targetTableName) return
+		if (!activeConnectionId || !targetTableName || !canAlterTables) return
 
 		setIsDdlLoading(true)
 		try {
@@ -562,12 +576,12 @@ const DatabaseSidebarView = memo(function DatabaseSidebarView({
 	}
 
 	async function handleTruncateTable() {
-		if (!activeConnectionId || !targetTableName) return
+		if (!activeConnectionId || !targetTableName || !canAlterTables) return
 
 		setIsDdlLoading(true)
 		try {
 			const result = await commands.executeBatch(activeConnectionId, [
-				`DELETE FROM ${getTableSqlIdentifier(targetTableName)}`
+				`DELETE FROM ${getTableSqlIdentifier(targetTableName, tableDialect)}`
 			])
 			if (result.status === 'ok') {
 				setShowTruncateDialog(false)
@@ -621,13 +635,13 @@ const DatabaseSidebarView = memo(function DatabaseSidebarView({
 
 	function buildInsertExport(tableName: string, rows: Record<string, unknown>[]): string {
 		if (rows.length === 0) {
-			return `-- No rows to export for ${getTableSqlIdentifier(tableName)}`
+			return `-- No rows to export for ${getTableSqlIdentifier(tableName, tableDialect)}`
 		}
 
 		const columns = Object.keys(rows[0])
 		const columnList = columns
 			.map(function (column) {
-				return `"${column}"`
+				return getColumnSqlIdentifier(column, tableDialect)
 			})
 			.join(', ')
 
@@ -643,7 +657,7 @@ const DatabaseSidebarView = memo(function DatabaseSidebarView({
 			})
 			.join(',\n')
 
-		return `INSERT INTO ${getTableSqlIdentifier(tableName)} (${columnList}) VALUES\n${valueGroups};`
+		return `INSERT INTO ${getTableSqlIdentifier(tableName, tableDialect)} (${columnList}) VALUES\n${valueGroups};`
 	}
 
 	async function handleDuplicateTable(tableName: string) {
@@ -709,7 +723,7 @@ const DatabaseSidebarView = memo(function DatabaseSidebarView({
 	}
 
 	function handleBulkAction(action: BulkAction) {
-		if (!activeConnectionId || selectedTableIds.length === 0) return
+		if (!activeConnectionId || selectedTableIds.length === 0 || !canAlterTables) return
 
 		if (action === 'drop' || action === 'truncate') {
 			setBulkActionConfirm({ open: true, action })
@@ -717,7 +731,7 @@ const DatabaseSidebarView = memo(function DatabaseSidebarView({
 	}
 
 	async function executeBulkAction() {
-		if (!activeConnectionId || !bulkActionConfirm.action) return
+		if (!activeConnectionId || !bulkActionConfirm.action || !canAlterTables) return
 
 		const action = bulkActionConfirm.action
 		setBulkActionConfirm({ open: false, action: null })
@@ -726,7 +740,7 @@ const DatabaseSidebarView = memo(function DatabaseSidebarView({
 			setIsDdlLoading(true)
 			try {
 				const drops = selectedTableIds.map(function (id) {
-					return `DROP TABLE IF EXISTS ${getTableSqlIdentifier(id)}`
+					return `DROP TABLE IF EXISTS ${getTableSqlIdentifier(id, tableDialect)}`
 				})
 				const result = await commands.executeBatch(activeConnectionId, drops)
 				if (result.status === 'ok') {
@@ -755,7 +769,7 @@ const DatabaseSidebarView = memo(function DatabaseSidebarView({
 			setIsDdlLoading(true)
 			try {
 				const deletes = selectedTableIds.map(function (id) {
-					return `DELETE FROM ${getTableSqlIdentifier(id)}`
+					return `DELETE FROM ${getTableSqlIdentifier(id, tableDialect)}`
 				})
 				const result = await commands.executeBatch(activeConnectionId, deletes)
 				if (result.status === 'ok') {
@@ -1018,6 +1032,7 @@ const DatabaseSidebarView = memo(function DatabaseSidebarView({
 								onContextAction={on.contextAction}
 								onRightClickAction={on.rightClickAction}
 								onTableRename={on.tableRename}
+								canAlterTables={canAlterTables}
 							/>
 							<SchemaRefreshingBadge connectionId={activeConnectionId} />
 						</div>
@@ -1027,7 +1042,7 @@ const DatabaseSidebarView = memo(function DatabaseSidebarView({
 				{schema ? <ActiveTablePanel schema={schema} /> : null}
 			</div>
 
-			{isMultiSelectMode && selectedTableIds.length > 0 && (
+			{isMultiSelectMode && canAlterTables && selectedTableIds.length > 0 && (
 				<ManageTablesDialog
 					selectedCount={selectedTableIds.length}
 					onAction={handleBulkAction}

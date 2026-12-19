@@ -8,6 +8,7 @@ import {
 	sendRowCopies
 } from '../utils/studio-data'
 import type { TableData } from '../types'
+import { findSinglePrimaryKey } from '../utils/primary-key'
 
 type EditingRowState = {
 	primaryKeyColumn: string
@@ -91,7 +92,7 @@ export function useDatabaseStudioRowActions(args: Args) {
 	const deleteRowIndexes = useCallback(
 		function deleteRowIndexes(rowIndexes: number[]) {
 			if (!activeConnectionId || !tableId || !tableData) return
-			const primaryKeyColumn = tableData.columns.find((c) => c.primaryKey)
+			const primaryKeyColumn = findSinglePrimaryKey(tableData.columns)
 			if (!primaryKeyColumn) {
 				notifyMissingPrimaryKey('delete rows')
 				return
@@ -216,7 +217,7 @@ export function useDatabaseStudioRowActions(args: Args) {
 			return
 		}
 
-		const primaryKeyColumn = tableData.columns.find((c) => c.primaryKey)
+		const primaryKeyColumn = findSinglePrimaryKey(tableData.columns)
 		if (!primaryKeyColumn) {
 			notifyMissingPrimaryKey('perform this row action')
 			return

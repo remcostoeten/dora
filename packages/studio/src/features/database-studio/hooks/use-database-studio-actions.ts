@@ -129,7 +129,8 @@ export function useDatabaseStudioActions(args: Args) {
 
 			toast({
 				title: `Cannot ${actionLabel}`,
-				description: 'This table has no primary key, so changes cannot be saved safely.',
+				description:
+					'This table has no single-column primary key, so changes cannot be saved safely.',
 				variant: 'destructive'
 			})
 		},

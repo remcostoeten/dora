@@ -73,6 +73,7 @@ type TableItemRowProps = {
 	isMultiSelectMode?: boolean
 	hasSorting?: boolean
 	isEditing?: boolean
+	canAlterTables: boolean
 	onEditStart: (tableId: string) => void
 	onEditSave: (tableId: string, newName: string) => void
 	onEditCancel: () => void
@@ -98,6 +99,7 @@ const TableItemRow = memo(function TableItemRow({
 	isMultiSelectMode,
 	hasSorting,
 	isEditing,
+	canAlterTables,
 	onEditStart,
 	onEditSave,
 	onEditCancel,
@@ -321,6 +323,7 @@ const TableItemRow = memo(function TableItemRow({
 					<TableContextMenu
 						open={showContextMenu}
 						onOpenChange={handleContextMenuOpenChange}
+						canAlterTables={canAlterTables}
 						onAction={(action) => onContextAction(item.id, action)}
 					>
 						{actionsButton}
@@ -355,10 +358,11 @@ function SortedColumnRow({ column }: SortedColumnRowProps) {
 }
 
 type TableRightClickMenuItemsProps = {
+	canAlterTables: boolean
 	onAction: (action: TableRightClickAction) => void
 }
 
-function TableRightClickMenuItems({ onAction }: TableRightClickMenuItemsProps) {
+function TableRightClickMenuItems({ canAlterTables, onAction }: TableRightClickMenuItemsProps) {
 	return (
 		<>
 			<ContextMenuItem onClick={() => onAction('view-table')}>
@@ -369,14 +373,18 @@ function TableRightClickMenuItems({ onAction }: TableRightClickMenuItemsProps) {
 				<Terminal />
 				<span>Open in SQL console</span>
 			</ContextMenuItem>
-			<ContextMenuItem onClick={() => onAction('edit-name')}>
-				<Pencil />
-				<span>Edit name</span>
-			</ContextMenuItem>
-			<ContextMenuItem onClick={() => onAction('duplicate-table')}>
-				<CopyPlus />
-				<span>Duplicate table</span>
-			</ContextMenuItem>
+			{canAlterTables && (
+				<>
+					<ContextMenuItem onClick={() => onAction('edit-name')}>
+						<Pencil />
+						<span>Edit name</span>
+					</ContextMenuItem>
+					<ContextMenuItem onClick={() => onAction('duplicate-table')}>
+						<CopyPlus />
+						<span>Duplicate table</span>
+					</ContextMenuItem>
+				</>
+			)}
 			<ContextMenuItem onClick={() => onAction('view-info')}>
 				<Info />
 				<span>View info</span>
@@ -406,11 +414,15 @@ function TableRightClickMenuItems({ onAction }: TableRightClickMenuItemsProps) {
 					</ContextMenuItem>
 				</ContextMenuSubContent>
 			</ContextMenuSub>
-			<ContextMenuSeparator />
-			<ContextMenuItem onClick={() => onAction('delete-table')} variant='destructive'>
-				<Trash2 />
-				<span>Delete table</span>
-			</ContextMenuItem>
+			{canAlterTables && (
+				<>
+					<ContextMenuSeparator />
+					<ContextMenuItem onClick={() => onAction('delete-table')} variant='destructive'>
+						<Trash2 />
+						<span>Delete table</span>
+					</ContextMenuItem>
+				</>
+			)}
 		</>
 	)
 }
@@ -427,6 +439,7 @@ type Props = {
 	onContextAction?: (tableId: string, action: string) => void
 	onRightClickAction?: (action: TableRightClickAction, tableId: string) => void
 	onTableRename?: (tableId: string, newName: string) => void
+	canAlterTables?: boolean
 }
 
 const NO_IDS: string[] = []
@@ -442,7 +455,8 @@ export const TableList = memo(function TableList({
 	onTableMultiSelect,
 	onContextAction,
 	onRightClickAction,
-	onTableRename
+	onTableRename,
+	canAlterTables = true
 }: Props) {
 	const [internalEditingId, setInternalEditingId] = useState<string | undefined>()
 	const effectiveEditingId = editingTableId ?? internalEditingId
@@ -450,9 +464,12 @@ export const TableList = memo(function TableList({
 	const [menuTableId, setMenuTableId] = useState<string | null>(null)
 	const armedTableIdRef = useRef<string | null>(null)
 
-	const handleEditStart = useCallback(function handleEditStart(tableId: string) {
-		setInternalEditingId(tableId)
-	}, [])
+	const handleEditStart = useCallback(
+		function handleEditStart(tableId: string) {
+			if (canAlterTables) setInternalEditingId(tableId)
+		},
+		[canAlterTables]
+	)
 
 	const handleEditSave = useStableCallback(function handleEditSave(
 		tableId: string,
@@ -523,6 +540,7 @@ export const TableList = memo(function TableList({
 							isMultiSelectMode={isMultiSelectMode}
 							hasSorting={activeSortingTableIds.includes(table.id)}
 							isEditing={effectiveEditingId === table.id}
+							canAlterTables={canAlterTables}
 							onEditStart={handleEditStart}
 							onEditSave={handleEditSave}
 							onEditCancel={handleEditCancel}
@@ -537,7 +555,10 @@ export const TableList = memo(function TableList({
 			</ContextMenuTrigger>
 			<ContextMenuContent className='w-[200px]'>
 				{menuTableId ? (
-					<TableRightClickMenuItems onAction={handleRightClickAction} />
+					<TableRightClickMenuItems
+						canAlterTables={canAlterTables}
+						onAction={handleRightClickAction}
+					/>
 				) : null}
 			</ContextMenuContent>
 		</ContextMenu>

@@ -161,6 +161,37 @@ export function getColumnSqlIdentifier(column: string, dialect?: TableDialect): 
 	return quoteIdentifier(column, '"')
 }
 
+/**
+ * @name buildRenameTableSql
+ * @description Builds the statement that renames a table in place for the
+ * given dialect. SQL Server has no ALTER TABLE rename and goes through
+ * sp_rename, which takes the new name unquoted.
+ *
+ * @example
+ * buildRenameTableSql('dbo.users', 'members', 'mssql')
+ * // "EXEC sp_rename N'[dbo].[users]', N'members'"
+ */
+export function buildRenameTableSql(
+	table: string,
+	newName: string,
+	dialect?: TableDialect
+): string {
+	const current = getTableSqlIdentifier(table, dialect)
+
+	if (dialect === 'mssql') {
+		const escape = (value: string) => value.split("'").join("''")
+		return `EXEC sp_rename N'${escape(current)}', N'${escape(newName.trim())}'`
+	}
+
+	if (dialect === 'mysql' || dialect === 'mariadb') {
+		const { schemaName } = getTableRefParts(table)
+		const target = getTableSqlIdentifier({ name: newName, schema: schemaName }, dialect)
+		return `RENAME TABLE ${current} TO ${target}`
+	}
+
+	return `ALTER TABLE ${current} RENAME TO ${getColumnSqlIdentifier(newName, dialect)}`
+}
+
 // Builds the `ALTER TABLE ... DROP COLUMN` statement for the given dialect.
 //
 // All dialects Dora supports run an engine new enough for native DROP COLUMN:
