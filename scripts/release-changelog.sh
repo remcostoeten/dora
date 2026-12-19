@@ -46,10 +46,11 @@ marker = "## [Unreleased]"
 idx = text.find(marker)
 if idx == -1:
 	raise SystemExit("CHANGELOG.md is missing an ## [Unreleased] section.")
-path.write_text(text[:idx] + new_section + text[idx:], encoding="utf-8")
+insert_at = idx + len(marker)
+path.write_text(text[:insert_at] + "\n\n" + new_section.rstrip() + text[insert_at:], encoding="utf-8")
 PY
 
-echo "Prepended ${NEXT_TAG} to CHANGELOG.md"
+echo "Added ${NEXT_TAG} below Unreleased in CHANGELOG.md"
 
 bun scripts/sync-changelog-data.ts
 echo "Synced in-app changelog data"

@@ -148,7 +148,7 @@ jobs:
                     xdg-utils
 
             - name: install frontend dependencies
-              run: bun install
+              run: bun install --frozen-lockfile
               working-directory: ./apps/desktop
 
             - uses: tauri-apps/tauri-action@v0
@@ -294,7 +294,7 @@ jobs:
                   echo "PATH=$VcpkgBin;$env:PATH" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
 
             - name: install frontend dependencies
-              run: bun install
+              run: bun install --frozen-lockfile
               working-directory: ./apps/desktop
 
             - uses: tauri-apps/tauri-action@v0
@@ -344,7 +344,7 @@ jobs:
                   workspaces: apps/desktop/src-tauri
 
             - name: install frontend dependencies
-              run: bun install
+              run: bun install --frozen-lockfile
               working-directory: ./apps/desktop
 
             - name: stage Apple signing and notarization credentials
