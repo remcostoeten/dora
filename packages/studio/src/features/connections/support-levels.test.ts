@@ -65,6 +65,13 @@ describe('capability gaps', () => {
 			expect.arrayContaining(['No live monitoring', 'Read-only, no row editing'])
 		)
 	})
+
+	it('reports the dump gap for engines whose backend cannot dump', () => {
+		for (const engine of ['mssql', 'd1', 'posthog'] as const) {
+			expect(getEngineGaps(engine)).toContain('No dump to file or backup')
+		}
+		expect(getEngineGaps('postgres')).not.toContain('No dump to file or backup')
+	})
 })
 
 describe('documented support levels', () => {
