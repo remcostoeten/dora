@@ -162,16 +162,52 @@ pub fn decrypt(hex_data: &str) -> Result<String> {
     let nonce = Nonce::from_slice(nonce_bytes);
 
     let key = get_or_create_key()?;
-    let cipher = Aes256Gcm::new(&key.into());
-
-    let plaintext_bytes = cipher
-        .decrypt(nonce, ciphertext)
-        .map_err(|e| anyhow::anyhow!("Decryption failed: {}", e))?;
+    let plaintext_bytes = match decrypt_with(&key, nonce, ciphertext) {
+        Ok(bytes) => bytes,
+        Err(error) => alternate_keys(&key)
+            .iter()
+            .find_map(|candidate| decrypt_with(candidate, nonce, ciphertext).ok())
+            .ok_or(error)?,
+    };
 
     let plaintext =
         String::from_utf8(plaintext_bytes).context("Decrypted data is not valid UTF-8")?;
 
     Ok(plaintext)
+}
+
+fn decrypt_with(
+    key: &[u8; 32],
+    nonce: &Nonce<aes_gcm::aead::consts::U12>,
+    ciphertext: &[u8],
+) -> Result<Vec<u8>> {
+    Aes256Gcm::new(key.into())
+        .decrypt(nonce, ciphertext)
+        .map_err(|e| anyhow::anyhow!("Decryption failed: {}", e))
+}
+
+/// A keyring error during one session makes Dora encrypt with the fallback
+/// key file, and a later session encrypts with the keyring key again. Rows
+/// written by either stay readable because decryption also tries the other
+/// key that already exists. Nothing is created here.
+fn alternate_keys(current: &[u8; 32]) -> Vec<[u8; 32]> {
+    let fallback = credential_storage::fallback_key_path()
+        .ok()
+        .filter(|path| path.exists())
+        .and_then(|path| fs::read_to_string(path).ok())
+        .and_then(|hex_key| decode_key_hex(&hex_key).ok());
+    let keyring = Entry::new(SERVICE_NAME, KEY_NAME)
+        .ok()
+        .and_then(|entry| entry.get_password().ok())
+        .and_then(|hex_key| decode_key_hex(&hex_key).ok());
+
+    let mut keys: Vec<[u8; 32]> = Vec::new();
+    for key in [fallback, keyring].into_iter().flatten() {
+        if key != *current && !keys.contains(&key) {
+            keys.push(key);
+        }
+    }
+    keys
 }
 
 #[cfg(test)]
