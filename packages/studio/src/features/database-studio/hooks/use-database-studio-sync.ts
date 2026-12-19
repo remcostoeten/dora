@@ -40,6 +40,7 @@ import type {
 	SortDescriptor,
 	TableData
 } from '../types'
+import { findSinglePrimaryKey } from '../utils/primary-key'
 
 type Args = {
 	adapter: DataAdapter
@@ -625,7 +626,7 @@ export function useDatabaseStudioSync(args: Args) {
 
 			if (!initialRowPK || selectedRows.size > 0 || initializedFromUrlRef.current) return
 
-			const primaryKeyColumn = tableData.columns.find((c) => c.primaryKey)
+			const primaryKeyColumn = findSinglePrimaryKey(tableData.columns)
 			if (!primaryKeyColumn) return
 
 			const rowIndex = tableData.rows.findIndex(

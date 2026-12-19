@@ -111,6 +111,7 @@ import { bytesToBase64, bytesToHex } from './components/cells/blob-utils'
 import { useWorkspaceState } from '@studio/core/workspace-state'
 import { EmptyState } from '@studio/shared/ui/empty-state'
 import { RecordIllustration } from '@studio/shared/ui/empty-state-illustrations'
+import { findSinglePrimaryKey } from './utils/primary-key'
 
 const NO_COLUMNS: ColumnDefinition[] = []
 const NO_STATEMENTS: string[] = []
@@ -734,9 +735,7 @@ export function DatabaseStudio({
 			row: Record<string, unknown>
 		) {
 			if (!activeConnectionId || !tableRefName) return
-			const pkColumn = tableData?.columns.find(function (c) {
-				return c.primaryKey
-			})
+			const pkColumn = tableData ? findSinglePrimaryKey(tableData.columns) : undefined
 			if (!pkColumn) {
 				notifyMissingPrimaryKey('fetch binary cell')
 				return

@@ -9,12 +9,12 @@ function unwrap<T>(result: CommandResult<T>): T {
 	throw new Error(formatBackendError(result.error))
 }
 
-function utf8(value: string) {
-	return { encoding: 'utf_8' as const, value }
-}
+type WireBytes = { encoding: 'utf_8' | 'base_64'; value: string }
 
-function text(value: { encoding: 'utf_8' | 'base_64'; value: string }): string {
-	return value.encoding === 'utf_8' ? value.value : `[base64] ${value.value}`
+const BASE64_PREFIX = '[base64] '
+
+function text(value: WireBytes): string {
+	return value.encoding === 'utf_8' ? value.value : `${BASE64_PREFIX}${value.value}`
 }
 
 function renderRawResult(value: unknown): unknown {
@@ -22,7 +22,7 @@ function renderRawResult(value: unknown): unknown {
 	const result = value as { type?: string; value?: unknown }
 	if (result.type === 'null') return null
 	if (result.type === 'bytes' && result.value && typeof result.value === 'object') {
-		return text(result.value as { encoding: 'utf_8' | 'base_64'; value: string })
+		return text(result.value as WireBytes)
 	}
 	if (result.type === 'array' || result.type === 'set') {
 		return Array.isArray(result.value) ? result.value.map(renderRawResult) : []
@@ -44,10 +44,22 @@ function toValueType(value: string): KvValueType | null {
 }
 
 export function createTauriKvAdapter(connectionId: string): KvAdapter {
+	const binaryByLabel = new Map<string, WireBytes>()
+
+	function label(value: WireBytes): string {
+		const shown = text(value)
+		if (shown.startsWith(BASE64_PREFIX)) binaryByLabel.set(shown, value)
+		return shown
+	}
+
+	function toWire(value: string): WireBytes {
+		return binaryByLabel.get(value) ?? { encoding: 'utf_8', value }
+	}
+
 	async function readValue(key: string, limit = 200) {
 		return unwrap(
 			await commands.kvRead(connectionId, {
-				key: utf8(key),
+				key: toWire(key),
 				cursor: null,
 				offset: 0,
 				limit
@@ -68,7 +80,7 @@ export function createTauriKvAdapter(connectionId: string): KvAdapter {
 				cursor: String(page.cursor),
 				keys: page.keys.flatMap(function (key) {
 					const type = toValueType(key.dataType)
-					return type ? [{ name: text(key.key), type, ttlMs: key.ttlMs }] : []
+					return type ? [{ name: label(key.key), type, ttlMs: key.ttlMs }] : []
 				})
 			}
 		},
@@ -79,35 +91,35 @@ export function createTauriKvAdapter(connectionId: string): KvAdapter {
 				case 'string':
 					return {
 						type: 'string',
-						value: text(result.value.value),
+						value: label(result.value.value),
 						truncated: result.value.truncated
 					}
 				case 'hash':
 					return {
 						type: 'hash',
 						entries: result.value.entries.map(function (entry) {
-							return { field: text(entry.field), value: text(entry.value) }
+							return { field: label(entry.field), value: label(entry.value) }
 						}),
 						truncated: result.value.cursor !== 0
 					}
 				case 'list':
 					return {
 						type: 'list',
-						items: result.value.items.map(text),
+						items: result.value.items.map(label),
 						total: result.value.total_items,
 						truncated: result.value.has_more
 					}
 				case 'set':
 					return {
 						type: 'set',
-						members: result.value.members.map(text),
+						members: result.value.members.map(label),
 						truncated: result.value.cursor !== 0
 					}
 				case 'sorted_set':
 					return {
 						type: 'zset',
 						members: result.value.members.map(function (member) {
-							return { member: text(member.member), score: member.score }
+							return { member: label(member.member), score: member.score }
 						}),
 						truncated: result.value.cursor !== 0
 					}
@@ -116,7 +128,9 @@ export function createTauriKvAdapter(connectionId: string): KvAdapter {
 
 		async setValue(key, value) {
 			if (value.type === 'string') {
-				unwrap(await commands.kvSetString(connectionId, utf8(key), utf8(value.value), true))
+				unwrap(
+					await commands.kvSetString(connectionId, toWire(key), toWire(value.value), true)
+				)
 				return
 			}
 			const previous = await this.getValue(key, { limit: 1_000 })
@@ -125,7 +139,11 @@ export function createTauriKvAdapter(connectionId: string): KvAdapter {
 				for (const entry of previous.entries) {
 					if (!nextFields.has(entry.field)) {
 						unwrap(
-							await commands.kvHashDelete(connectionId, utf8(key), utf8(entry.field))
+							await commands.kvHashDelete(
+								connectionId,
+								toWire(key),
+								toWire(entry.field)
+							)
 						)
 					}
 				}
@@ -133,9 +151,9 @@ export function createTauriKvAdapter(connectionId: string): KvAdapter {
 					unwrap(
 						await commands.kvHashSet(
 							connectionId,
-							utf8(key),
-							utf8(entry.field),
-							utf8(entry.value)
+							toWire(key),
+							toWire(entry.field),
+							toWire(entry.value)
 						)
 					)
 				}
@@ -148,9 +166,9 @@ export function createTauriKvAdapter(connectionId: string): KvAdapter {
 						unwrap(
 							await commands.kvListSet(
 								connectionId,
-								utf8(key),
+								toWire(key),
 								index,
-								utf8(value.items[index])
+								toWire(value.items[index])
 							)
 						)
 					}
@@ -160,10 +178,12 @@ export function createTauriKvAdapter(connectionId: string): KvAdapter {
 					index >= value.items.length;
 					index -= 1
 				) {
-					unwrap(await commands.kvListRemoveAt(connectionId, utf8(key), index))
+					unwrap(await commands.kvListRemoveAt(connectionId, toWire(key), index))
 				}
 				for (const item of value.items.slice(previous.items.length)) {
-					unwrap(await commands.kvListPush(connectionId, utf8(key), utf8(item), false))
+					unwrap(
+						await commands.kvListPush(connectionId, toWire(key), toWire(item), false)
+					)
 				}
 				return
 			}
@@ -172,11 +192,13 @@ export function createTauriKvAdapter(connectionId: string): KvAdapter {
 				const after = new Set<string>(value.members)
 				for (const member of before) {
 					if (!after.has(member))
-						unwrap(await commands.kvSetRemove(connectionId, utf8(key), utf8(member)))
+						unwrap(
+							await commands.kvSetRemove(connectionId, toWire(key), toWire(member))
+						)
 				}
 				for (const member of after) {
 					if (!before.has(member))
-						unwrap(await commands.kvSetAdd(connectionId, utf8(key), utf8(member)))
+						unwrap(await commands.kvSetAdd(connectionId, toWire(key), toWire(member)))
 				}
 				return
 			}
@@ -187,8 +209,8 @@ export function createTauriKvAdapter(connectionId: string): KvAdapter {
 						unwrap(
 							await commands.kvSortedSetRemove(
 								connectionId,
-								utf8(key),
-								utf8(member.member)
+								toWire(key),
+								toWire(member.member)
 							)
 						)
 					}
@@ -197,8 +219,8 @@ export function createTauriKvAdapter(connectionId: string): KvAdapter {
 					unwrap(
 						await commands.kvSortedSetAdd(
 							connectionId,
-							utf8(key),
-							utf8(member.member),
+							toWire(key),
+							toWire(member.member),
 							member.score
 						)
 					)
@@ -209,11 +231,11 @@ export function createTauriKvAdapter(connectionId: string): KvAdapter {
 		},
 
 		async setTtl(key, ttlMs) {
-			unwrap(await commands.kvSetTtl(connectionId, utf8(key), ttlMs))
+			unwrap(await commands.kvSetTtl(connectionId, toWire(key), ttlMs))
 		},
 
 		async deleteKey(key) {
-			unwrap(await commands.kvDeleteKey(connectionId, utf8(key)))
+			unwrap(await commands.kvDeleteKey(connectionId, toWire(key)))
 		},
 
 		async execute(command, confirmation): Promise<KvCommandResult> {

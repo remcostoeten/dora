@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
 	buildDropColumnSql,
+	buildRenameTableSql,
 	getColumnSqlIdentifier,
 	getTableRefParts,
 	getTableSqlIdentifier
@@ -172,6 +173,26 @@ describe('SQL Server identifiers', function () {
 		expect(getColumnSqlIdentifier('first name', 'mssql')).toBe('[first name]')
 		expect(buildDropColumnSql('dbo.users', 'a]b', 'mssql')).toBe(
 			'ALTER TABLE [dbo].[users] DROP COLUMN [a]]b]'
+		)
+	})
+})
+
+describe('buildRenameTableSql', function () {
+	it('renames with ALTER TABLE on postgres and escapes the new name', function () {
+		expect(buildRenameTableSql('public.users', 'mem"bers', 'postgres')).toBe(
+			'ALTER TABLE "public"."users" RENAME TO "mem""bers"'
+		)
+	})
+
+	it('uses RENAME TABLE with backticks on mysql and keeps the schema', function () {
+		expect(buildRenameTableSql('app.users', 'members', 'mysql')).toBe(
+			'RENAME TABLE `app`.`users` TO `app`.`members`'
+		)
+	})
+
+	it('uses sp_rename on SQL Server', function () {
+		expect(buildRenameTableSql("dbo.o'brien", 'members', 'mssql')).toBe(
+			"EXEC sp_rename N'[dbo].[o''brien]', N'members'"
 		)
 	})
 })
