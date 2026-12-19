@@ -354,7 +354,7 @@ pub async fn seed_system_snippets(state: State<'_, AppState>) -> Result<usize, E
         SavedQuery {
             id: 0,
             name: "Raw SQL (Prisma)".to_string(),
-            description: Some("Escape hatch — run raw SQL via $queryRaw".to_string()),
+            description: Some("Escape hatch: run raw SQL via $queryRaw".to_string()),
             query_text: "prisma.$queryRaw`SELECT * FROM {table_name} LIMIT 10`".to_string(),
             connection_id: None,
             tags: Some("raw,sql".to_string()),

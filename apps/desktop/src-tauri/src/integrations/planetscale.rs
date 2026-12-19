@@ -427,7 +427,7 @@ pub async fn create_password(
 
     if parsed.plain_text.trim().is_empty() {
         return Err(Error::Any(anyhow::anyhow!(
-            "PlanetScale returned a password without a plaintext value — it can't be used to connect."
+            "PlanetScale returned a password without a plaintext value, so it can't be used to connect."
         )));
     }
 
