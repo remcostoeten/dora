@@ -21,14 +21,3 @@ export function resolveDumpTarget(connection: Pick<Connection, 'type'>): DumpTar
 			return { kind: 'file', extension: 'sql', label: 'SQL dump' }
 	}
 }
-
-/**
- * @name isSqlDumpTarget
- * @description Whether a dump is a .sql file that a restore can run back as statements.
- *
- * @example
- * isSqlDumpTarget(resolveDumpTarget(connection))
- */
-export function isSqlDumpTarget(target: DumpTarget): boolean {
-	return target.kind === 'file' && target.extension === 'sql'
-}

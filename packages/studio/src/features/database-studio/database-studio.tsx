@@ -112,7 +112,6 @@ import { useWorkspaceState } from '@studio/core/workspace-state'
 import { EmptyState } from '@studio/shared/ui/empty-state'
 import { RecordIllustration } from '@studio/shared/ui/empty-state-illustrations'
 import { findSinglePrimaryKey } from './utils/primary-key'
-import { isSqlDumpTarget, resolveDumpTarget } from '../connections/dump-target'
 
 const NO_COLUMNS: ColumnDefinition[] = []
 const NO_STATEMENTS: string[] = []
@@ -196,11 +195,7 @@ export function DatabaseStudio({
 		(sourceCaps ? isUiActionVisible('export-data', sourceCaps) : true) && !privacyMaskData
 	const showLiveMonitor = sourceCaps ? isUiActionVisible('live-monitor', sourceCaps) : false
 	const canBackup = sourceCaps?.canDump ?? false
-	const canRestore =
-		canBackup &&
-		!sourceCaps?.isReadonly &&
-		activeConnection !== undefined &&
-		isSqlDumpTarget(resolveDumpTarget(activeConnection))
+	const canRestore = sourceCaps?.canRunSql && !sourceCaps.isReadonly
 	const existingTableNames = useMemo(
 		function () {
 			if (!schemaQuery.data) return []
