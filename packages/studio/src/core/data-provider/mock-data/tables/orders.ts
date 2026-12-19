@@ -1,5 +1,6 @@
 import { CUSTOMERS } from './customers'
 import { PRODUCTS } from './products'
+import { money, randomDate, randomFrom } from './utils'
 
 const ORDER_STATUSES = ['pending', 'processing', 'shipped', 'delivered', 'cancelled']
 const ADDRESSES = [
@@ -15,26 +16,41 @@ const ADDRESSES = [
 	'741 Ash Street'
 ]
 
-function randomFrom<T>(arr: T[]): T {
-	return arr[Math.floor(Math.random() * arr.length)]
-}
+type Order = Record<string, unknown>
+type OrderItem = Record<string, unknown>
 
-function randomDate(daysAgo: number): string {
-	const date = new Date(Date.now() - Math.random() * daysAgo * 86400000)
-	return date.toISOString()
-}
+function generateOrders(count: number): { orders: Order[]; items: OrderItem[] } {
+	const orders: Order[] = []
+	const items: OrderItem[] = []
+	let itemId = 1
 
-function generateOrders(count: number): Record<string, unknown>[] {
-	const orders: Record<string, unknown>[] = []
-
-	for (let i = 1; i <= count; i++) {
+	for (let id = 1; id <= count; id++) {
 		const customer = randomFrom(CUSTOMERS)
-		const total = Math.round((50 + Math.random() * 500) * 100) / 100
+		const usedProducts = new Set<unknown>()
+		const lineCount = 1 + Math.floor(Math.random() * 4)
+		let totalCents = 0
+
+		while (usedProducts.size < lineCount) {
+			const product = randomFrom(PRODUCTS)
+			if (usedProducts.has(product.id)) continue
+			usedProducts.add(product.id)
+
+			const quantity = 1 + Math.floor(Math.random() * 3)
+			const unitPrice = product.price as string
+			totalCents += Math.round(Number(unitPrice) * 100) * quantity
+			items.push({
+				id: itemId++,
+				order_id: id,
+				product_id: product.id,
+				quantity,
+				unit_price: unitPrice
+			})
+		}
 
 		orders.push({
-			id: i,
+			id,
 			customer_id: customer.id,
-			total,
+			total: money(totalCents / 100),
 			status: randomFrom(ORDER_STATUSES),
 			shipping_address:
 				randomFrom(ADDRESSES) + ', ' + customer.city + ', ' + customer.country,
@@ -42,37 +58,10 @@ function generateOrders(count: number): Record<string, unknown>[] {
 		})
 	}
 
-	return orders
+	return { orders, items }
 }
 
-function generateOrderItems(orders: Record<string, unknown>[]): Record<string, unknown>[] {
-	const items: Record<string, unknown>[] = []
-	let itemId = 1
+const GENERATED = generateOrders(100)
 
-	orders.forEach(function (order) {
-		const numItems = 1 + Math.floor(Math.random() * 4)
-		const usedProducts = new Set<number>()
-
-		for (let i = 0; i < numItems; i++) {
-			let product
-			do {
-				product = randomFrom(PRODUCTS)
-			} while (usedProducts.has(product.id as number) && usedProducts.size < PRODUCTS.length)
-
-			usedProducts.add(product.id as number)
-
-			items.push({
-				id: itemId++,
-				order_id: order.id,
-				product_id: product.id,
-				quantity: 1 + Math.floor(Math.random() * 3),
-				unit_price: product.price
-			})
-		}
-	})
-
-	return items
-}
-
-export const ORDERS = generateOrders(100)
-export const ORDER_ITEMS = generateOrderItems(ORDERS)
+export const ORDERS = GENERATED.orders
+export const ORDER_ITEMS = GENERATED.items

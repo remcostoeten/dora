@@ -1,4 +1,4 @@
-import { randomFrom, randomDate, randomInt, randomFloat } from './utils'
+import { money, randomFrom, randomDate, randomInt, randomFloat } from './utils'
 
 const EMPLOYEE_NAMES = [
 	'Alice Johnson',
@@ -88,11 +88,13 @@ const CURRENCIES = ['USD', 'EUR', 'GBP', 'CAD', 'AUD', 'JPY']
 function generateTransactions(): Record<string, unknown>[] {
 	const transactions: Record<string, unknown>[] = []
 	for (let i = 0; i < TRANSACTIONS_COUNT; i++) {
+		const amount = randomFloat(10, 5000)
+		const fee = randomFloat(0, Math.min(50, amount))
 		transactions.push({
 			id: i + 1,
 			transaction_id: `TXN-${generateId()}`.toUpperCase(),
 			type: randomFrom(TRANSACTION_TYPES),
-			amount: randomFloat(10, 5000),
+			amount: money(amount),
 			currency: randomFrom(CURRENCIES),
 			status: randomFrom(TRANSACTION_STATUSES),
 			payment_method: randomFrom(PAYMENT_METHODS),
@@ -106,8 +108,8 @@ function generateTransactions(): Record<string, unknown>[] {
 				'Withdrawal to bank',
 				'Transfer between accounts'
 			]),
-			fee_amount: randomFloat(0, 50),
-			net_amount: randomFloat(10, 4950),
+			fee_amount: money(fee),
+			net_amount: money(amount - fee),
 			ip_address: `${randomInt(1, 255)}.${randomInt(1, 255)}.${randomInt(1, 255)}.${randomInt(1, 255)}`,
 			created_at: randomDate(365),
 			processed_at: randomDate(365)
@@ -189,7 +191,7 @@ function generateInventory(): Record<string, unknown>[] {
 			quantity: randomInt(0, 1000),
 			reserved_quantity: randomInt(0, 50),
 			reorder_point: randomInt(10, 100),
-			unit_cost: randomFloat(5, 500),
+			unit_cost: money(randomFloat(5, 500)),
 			last_restocked: randomDate(180),
 			last_counted: randomDate(30),
 			location_aisle: randomFrom(['A', 'B', 'C', 'D', 'E']),
@@ -428,7 +430,7 @@ function generateSubscriptions(): Record<string, unknown>[] {
 			subscription_id: `sub_${generateId()}`,
 			customer_id: randomInt(1, 50),
 			plan_name: plan,
-			price: prices[plan],
+			price: money(prices[plan]),
 			billing_cycle: plan === 'Free' ? null : randomFrom(BILLING_CYCLES),
 			status: plan === 'Free' ? 'active' : randomFrom(SUBSCRIPTION_STATUSES),
 			current_period_start: randomDate(30),

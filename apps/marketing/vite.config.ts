@@ -8,6 +8,7 @@ import * as mdxConfig from './source.config'
 
 export default defineConfig({
     build: { sourcemap: false },
+    optimizeDeps: { exclude: ['@electric-sql/pglite'] },
     plugins: [
         mdx(mdxConfig),
         vinext({

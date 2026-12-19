@@ -285,7 +285,7 @@ import { backendToFrontendConnection } from '@studio/features/connections/utils/
  * rather than inferring it from a timing. Mock-only: the demo adapter is the
  * harness's target, and nothing ships this counter to the desktop app.
  */
-function withCallCounter(adapter: DataAdapter): DataAdapter {
+export function withCallCounter(adapter: DataAdapter): DataAdapter {
 	if (typeof window === 'undefined') return adapter
 
 	const counts: Record<string, number> = {}
@@ -305,7 +305,17 @@ function withCallCounter(adapter: DataAdapter): DataAdapter {
 }
 
 export function createMockAdapter(): DataAdapter {
-	return withCallCounter({
+	return withCallCounter(buildMockAdapter())
+}
+
+/**
+ * @name buildMockAdapter
+ * @description The in-memory demo adapter without the call counter, so the PGlite adapter can reuse its connection, snippet and bootstrap methods.
+ * @example
+ * const base = buildMockAdapter()
+ */
+export function buildMockAdapter(): DataAdapter {
+	return {
 		async bootstrap(): Promise<AdapterResult<BootstrapSnapshot>> {
 			await randomDelay()
 			if (store.connections.length === 0 && MOCK_CONNECTIONS.length > 0) {
@@ -1103,7 +1113,7 @@ CREATE TABLE posts (
 			await randomDelay()
 			return ok(undefined)
 		}
-	})
+	}
 }
 
 export function resetMockStore() {

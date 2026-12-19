@@ -5,7 +5,7 @@ export const MOCK_SCRIPTS: SavedQuery[] = [
 		id: 1,
 		name: 'Welcome Query',
 		description: 'A simple welcome query to get you started',
-		query_text: "SELECT 'Hello from Mock Adapter!' as message;",
+		query_text: "SELECT 'Hello from Postgres in your browser!' AS message, version();",
 		connection_id: null,
 		tags: 'intro,demo',
 		category: 'General',

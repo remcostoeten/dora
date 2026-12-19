@@ -28,10 +28,10 @@ export function resolveAdapter(forceMock = false): Promise<DataAdapter> {
 			return resolved
 		}
 
-		// The mock adapter (and its bundled demo dataset) is only for the web
+		// The demo adapter (and its bundled demo dataset) is only for the web
 		// demo — load it on demand so desktop startup never pays for it.
-		const mock = await import('./adapters/mock')
-		resolved = mock.createMockAdapter()
+		const demo = await import('./adapters/demo')
+		resolved = demo.createDemoAdapter()
 		return resolved
 	})()
 
