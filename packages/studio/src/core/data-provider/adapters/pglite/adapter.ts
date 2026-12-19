@@ -562,7 +562,7 @@ export function createPgliteAdapter(): DataAdapter {
 			return withDatabase(databaseId, async function (db) {
 				await db.exec(`DROP TABLE ${tableRef(tableName)} CASCADE`)
 				schemaChanged(databaseId)
-				return base.dropTable(databaseId, tableName)
+				return ok(undefined)
 			})
 		},
 
@@ -574,7 +574,6 @@ export function createPgliteAdapter(): DataAdapter {
 					`ALTER TABLE ${tableRef(tableName)} DROP COLUMN ${quoteIdent(columnName)}`
 				)
 				schemaChanged(databaseId)
-				await base.dropColumn(databaseId, tableName, columnName)
 				return ok(undefined)
 			})
 		}

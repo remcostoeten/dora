@@ -47,6 +47,7 @@ let store: InMemoryStore = {
 let nextMockQueryId = 1
 
 const STORAGE_KEY = 'dora_demo_store'
+const LEGACY_WELCOME_QUERY = "SELECT 'Hello from Mock Adapter!' as message;"
 
 function normalizeStoredStore(saved: unknown): InMemoryStore | null {
 	if (!saved || typeof saved !== 'object') return null
@@ -144,6 +145,14 @@ function initializeStore() {
 		if (store.scripts.length === 0) {
 			store.scripts = JSON.parse(JSON.stringify(MOCK_SCRIPTS))
 		}
+
+		store.scripts = store.scripts.map(function (script) {
+			if (script.query_text !== LEGACY_WELCOME_QUERY) return script
+			const current = MOCK_SCRIPTS.find(function (seed) {
+				return seed.id === script.id
+			})
+			return current ? { ...script, query_text: current.query_text } : script
+		})
 
 		saveToStorage()
 		return

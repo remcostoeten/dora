@@ -2,7 +2,7 @@ import { FlaskConical, X } from 'lucide-react'
 import { useCallback, useState } from 'react'
 import { useIsTauri } from '@studio/core/data-provider'
 
-const DISMISS_KEY = 'dora_demo_notice_dismissed'
+const DISMISS_KEY = 'dora_demo_notice_dismissed_v2'
 
 function wasDismissed(): boolean {
 	if (typeof window === 'undefined') return false
@@ -29,7 +29,7 @@ export function DemoNoticeBar() {
 	return (
 		<div className='flex shrink-0 items-center gap-2 border-b border-amber-500/30 bg-amber-500/10 px-4 py-1.5 text-xs text-amber-700 dark:text-amber-300'>
 			<FlaskConical className='h-3.5 w-3.5 shrink-0' />
-			<span className='min-w-0 flex-1 truncate'>
+			<span className='min-w-0 flex-1'>
 				<span className='font-semibold'>Demo view</span>: the PostgreSQL demos run real
 				Postgres in your browser, and their edits reset when you reload. Connections and
 				providers are simulated.
