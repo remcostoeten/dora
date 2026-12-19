@@ -8,6 +8,7 @@ Open work lives in [GitHub issues](https://github.com/remcostoeten/dora/issues).
 
 - [#172 Research: MongoDB support (local + cloud) as a document engine](https://github.com/remcostoeten/dora/issues/172) (effort:M)
 - [#173 Research: Firebase/Firestore support](https://github.com/remcostoeten/dora/issues/173) (effort:M)
+- [#316 SQLite iif() not working](https://github.com/remcostoeten/dora/issues/316)
 
 ## Enhancements
 
@@ -30,10 +31,3 @@ Open work lives in [GitHub issues](https://github.com/remcostoeten/dora/issues).
 [All `testing` issues](https://github.com/remcostoeten/dora/issues?q=is%3Aissue+is%3Aopen+label%3Atesting)
 
 - [#243 AI: test coverage gaps in the provider client layer](https://github.com/remcostoeten/dora/issues/243) (effort:M)
-
-## Unlabelled
-
-[All unlabelled issues](https://github.com/remcostoeten/dora/issues?q=is%3Aissue+is%3Aopen+no%3Alabel)
-
-- [#316 SQLite iif() not working](https://github.com/remcostoeten/dora/issues/316)
-
