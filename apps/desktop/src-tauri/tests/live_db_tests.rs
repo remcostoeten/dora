@@ -170,8 +170,11 @@ async fn mysql_statement(
 }
 
 async fn mysql_family_statement_pipeline(url: &str, dialect: MySqlDialect) {
+    const POOL_MAX: usize = 4;
+    const READS: usize = POOL_MAX * 3;
+
     let url = url::Url::parse(url).expect("invalid database URL");
-    let opts = mysql_opts_with_pool_constraints(&url, 4).expect("pool options should build");
+    let opts = mysql_opts_with_pool_constraints(&url, POOL_MAX).expect("pool options should build");
     let pool = Arc::new(mysql_async::Pool::new(opts));
     let client = DatabaseClient::MySQL {
         pool: pool.clone(),
@@ -180,7 +183,7 @@ async fn mysql_family_statement_pipeline(url: &str, dialect: MySqlDialect) {
     let manager = StatementManager::new();
 
     let mut session_ids = BTreeSet::new();
-    for _ in 0..5 {
+    for _ in 0..READS {
         let read = mysql_statement(&manager, &client, "SELECT CONNECTION_ID() AS id").await;
         assert_eq!(read.status, QueryStatus::Completed, "{:?}", read.error);
         assert_eq!(
@@ -192,10 +195,10 @@ async fn mysql_family_statement_pipeline(url: &str, dialect: MySqlDialect) {
         session_ids.insert(read.first_page.expect("a page of rows").get().to_string());
     }
     // Back-to-back reads can overlap the previous connection's return to the
-    // pool, so a second session may open. A pool that closed every returned
-    // connection would show five.
+    // pool, so more than one session may open, but never more than the pool
+    // holds. A pool that closed every returned connection would show one per read.
     assert!(
-        session_ids.len() <= 2,
+        session_ids.len() <= POOL_MAX,
         "reads should reuse pooled sessions, saw {session_ids:?}"
     );
 
