@@ -106,9 +106,9 @@ in the connection dialog and the sidebar, with their known gaps in a tooltip.
 | DuckDB | Supported | |
 | Data files | Supported | |
 | Redis / Valkey | Supported | |
-| SQL Server | Beta | No CSV, JSON or Parquet import; No live monitoring |
-| Cloudflare D1 | Beta | No CSV, JSON or Parquet import; No live monitoring; No binary (blob) cell downloads |
-| PostHog | Beta | Read-only, no row editing; No CSV, JSON or Parquet import; No live monitoring; No binary (blob) cell downloads |
+| SQL Server | Beta | No CSV, JSON or Parquet import; No live monitoring; No dump to file or backup |
+| Cloudflare D1 | Beta | No CSV, JSON or Parquet import; No live monitoring; No binary (blob) cell downloads; No dump to file or backup |
+| PostHog | Beta | Read-only, no row editing; No CSV, JSON or Parquet import; No live monitoring; No binary (blob) cell downloads; No dump to file or backup |
 
 ### Sign in instead of hunting for a connection string
 

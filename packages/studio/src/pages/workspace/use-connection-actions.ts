@@ -22,6 +22,7 @@ import { frontendToBackendDatabaseInfo } from '@studio/features/connections/util
 import { commands } from '@studio/lib/bindings'
 import { toast } from '@studio/shared/ui/use-toast'
 import { mapConnectionError } from '@studio/shared/utils/error-messages'
+import { resolveDumpTarget } from '@studio/features/connections/dump-target'
 import { requestAutoSelectFirstTable } from './auto-select'
 
 export type ConnectionActions = ReturnType<typeof createConnectionActions>
@@ -32,24 +33,6 @@ type Latest = {
 	isTauri: boolean
 	startupConnectionMode: SettingsState['startupConnectionMode']
 	mutations: Mutations
-}
-
-type DumpTarget = { kind: 'file'; extension: string; label: string } | { kind: 'directory' }
-
-/**
- * Where a dump of this engine lands: a single re-importable file, or — for
- * DuckDB, whose `EXPORT DATABASE` writes schema and Parquet/CSV side by side —
- * a folder.
- */
-function resolveDumpTarget(connection: Connection): DumpTarget {
-	switch (connection.type) {
-		case 'duckdb':
-			return { kind: 'directory' }
-		case 'sqlite':
-			return { kind: 'file', extension: 'sqlite', label: 'SQLite database' }
-		default:
-			return { kind: 'file', extension: 'sql', label: 'SQL dump' }
-	}
 }
 
 function sanitizeFileName(name: string): string {

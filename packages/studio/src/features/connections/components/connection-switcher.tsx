@@ -311,7 +311,7 @@ function ConnectionContextItems({
 					Edit Connection
 				</ContextMenuItem>
 			)}
-			{onDumpConnection && (
+			{onDumpConnection && getSourceCaps(connection).canDump && (
 				<ContextMenuItem
 					disabled={connection.status !== 'connected'}
 					onSelect={() => {
