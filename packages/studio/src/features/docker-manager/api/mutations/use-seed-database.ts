@@ -15,10 +15,7 @@ export function useSeedDatabase() {
 	const queryClient = useQueryClient()
 
 	return useMutation({
-		mutationFn: async function ({
-			containerId,
-			connectionConfig
-		}: SeedDatabaseOptions) {
+		mutationFn: async function ({ containerId, connectionConfig }: SeedDatabaseOptions) {
 			const result = await seedDatabase(containerId, connectionConfig)
 			if (!result.success) {
 				throw new Error(result.error)

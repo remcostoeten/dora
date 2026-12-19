@@ -10,7 +10,7 @@ import {
 	REDIS_IMAGE,
 	REDIS_CONTAINER_PORT,
 	VALKEY_IMAGE,
-	VALKEY_CONTAINER_PORT,
+	VALKEY_CONTAINER_PORT
 } from '../constants'
 import type {
 	DockerCreateDatabaseContainer,
@@ -183,7 +183,13 @@ export function getDatabaseImageConfig(config: DatabaseContainerConfig): Databas
 						: [])
 				]),
 				ports: [port(config.hostPort, MARIADB_CONTAINER_PORT)],
-				healthCheck: healthCheck('mariadb-admin ping -uroot -p${MARIADB_ROOT_PASSWORD}', 5, 5, 5, 20)
+				healthCheck: healthCheck(
+					'mariadb-admin ping -uroot -p${MARIADB_ROOT_PASSWORD}',
+					5,
+					5,
+					5,
+					20
+				)
 			}
 		case 'mysql':
 			return {
@@ -201,7 +207,13 @@ export function getDatabaseImageConfig(config: DatabaseContainerConfig): Databas
 						: [])
 				]),
 				ports: [port(config.hostPort, MYSQL_CONTAINER_PORT)],
-				healthCheck: healthCheck('mysqladmin ping -uroot -p${MYSQL_ROOT_PASSWORD}', 5, 5, 5, 20)
+				healthCheck: healthCheck(
+					'mysqladmin ping -uroot -p${MYSQL_ROOT_PASSWORD}',
+					5,
+					5,
+					5,
+					20
+				)
 			}
 		case 'cockroach':
 			return {
@@ -264,7 +276,13 @@ export function getDatabaseImageConfig(config: DatabaseContainerConfig): Databas
 					['POSTGRES_DB', config.database]
 				]),
 				ports: [port(config.hostPort, POSTGRES_CONTAINER_PORT)],
-				healthCheck: healthCheck('pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}', 5, 5, 5, 10)
+				healthCheck: healthCheck(
+					'pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}',
+					5,
+					5,
+					5,
+					10
+				)
 			}
 	}
 }

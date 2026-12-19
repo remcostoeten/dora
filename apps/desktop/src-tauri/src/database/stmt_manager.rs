@@ -120,14 +120,19 @@ impl ExecState {
     fn finish(&self, outcome: Result<usize, String>) -> bool {
         // The error lock doubles as the transition lock, so two finishers
         // cannot interleave their writes.
-        let mut error = self.error.write().expect("query error lock poisoned: a query thread panicked while holding it");
+        let mut error = self
+            .error
+            .write()
+            .expect("query error lock poisoned: a query thread panicked while holding it");
         if self.is_finished() {
             return false;
         }
 
         match outcome {
             Ok(affected_rows) => {
-                *self.rows_affected.write().expect("query rows_affected lock poisoned: a query thread panicked while holding it") = Some(affected_rows);
+                *self.rows_affected.write().expect(
+                    "query rows_affected lock poisoned: a query thread panicked while holding it",
+                ) = Some(affected_rows);
                 self.status
                     .store(QueryStatus::Completed as u8, Ordering::Relaxed);
             }
@@ -151,7 +156,9 @@ impl ExecState {
                 rows_received,
                 ..
             } => {
-                let pages = pages.read().expect("query result pages lock poisoned: a query thread panicked while holding it");
+                let pages = pages.read().expect(
+                    "query result pages lock poisoned: a query thread panicked while holding it",
+                );
                 (
                     true,
                     pages.first().cloned(),
@@ -166,16 +173,27 @@ impl ExecState {
             returns_values,
             status: self.status.load(Ordering::Relaxed).into(),
             first_page,
-            affected_rows: *self.rows_affected.read().expect("query rows_affected lock poisoned: a query thread panicked while holding it"),
+            affected_rows: *self.rows_affected.read().expect(
+                "query rows_affected lock poisoned: a query thread panicked while holding it",
+            ),
             page_count,
             rows_received,
-            error: self.error.read().expect("query error lock poisoned: a query thread panicked while holding it").clone(),
+            error: self
+                .error
+                .read()
+                .expect("query error lock poisoned: a query thread panicked while holding it")
+                .clone(),
         }
     }
 
     fn columns(&self) -> Option<Box<RawValue>> {
         match &self.result {
-            ExecResult::Rows { columns, .. } => columns.read().expect("query result columns lock poisoned: a query thread panicked while holding it").clone(),
+            ExecResult::Rows { columns, .. } => columns
+                .read()
+                .expect(
+                    "query result columns lock poisoned: a query thread panicked while holding it",
+                )
+                .clone(),
             ExecResult::NoRows => None,
         }
     }
@@ -190,13 +208,22 @@ fn signal_engine_cancel(entry: &ExecState) {
     if let Some(handle) = entry
         .sqlite_interrupt_handle
         .read()
-        .expect("query SQLite interrupt handle lock poisoned: a query thread panicked while holding it")
+        .expect(
+            "query SQLite interrupt handle lock poisoned: a query thread panicked while holding it",
+        )
         .as_ref()
     {
         handle.interrupt();
     }
 
-    if let Some(pg) = entry.pg_cancel.read().expect("query Postgres cancel token lock poisoned: a query thread panicked while holding it").as_ref() {
+    if let Some(pg) = entry
+        .pg_cancel
+        .read()
+        .expect(
+            "query Postgres cancel token lock poisoned: a query thread panicked while holding it",
+        )
+        .as_ref()
+    {
         let token = pg.token.clone();
         let ssl_mode = pg.ssl_mode;
         spawn(async move {
@@ -449,7 +476,9 @@ impl StatementManager {
         match &exec_state.result {
             ExecResult::Rows { pages, .. } => Ok(pages
                 .read()
-                .expect("query result pages lock poisoned: a query thread panicked while holding it")
+                .expect(
+                    "query result pages lock poisoned: a query thread panicked while holding it",
+                )
                 .get(page_idx)
                 .cloned()),
             ExecResult::NoRows => Ok(None),
@@ -465,7 +494,12 @@ impl StatementManager {
     pub fn get_page_count(&self, query_id: QueryId) -> Result<usize, Error> {
         let exec_state = self.get(query_id)?;
         match &exec_state.result {
-            ExecResult::Rows { pages, .. } => Ok(pages.read().expect("query result pages lock poisoned: a query thread panicked while holding it").len()),
+            ExecResult::Rows { pages, .. } => Ok(pages
+                .read()
+                .expect(
+                    "query result pages lock poisoned: a query thread panicked while holding it",
+                )
+                .len()),
             ExecResult::NoRows => Ok(0),
         }
     }

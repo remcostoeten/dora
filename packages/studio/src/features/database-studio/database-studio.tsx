@@ -771,7 +771,10 @@ export function DatabaseStudio({
 						bytes
 					)
 					if (saved.status !== 'ok') {
-						notifyActionFailure('Failed to save binary cell', new Error(saved.error.detail))
+						notifyActionFailure(
+							'Failed to save binary cell',
+							new Error(saved.error.detail)
+						)
 						return
 					}
 					if (!saved.data) return
