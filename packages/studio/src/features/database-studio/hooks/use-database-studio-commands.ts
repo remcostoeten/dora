@@ -1,4 +1,4 @@
-import { ask, save } from '@tauri-apps/plugin-dialog'
+import { ask, open, save } from '@tauri-apps/plugin-dialog'
 import { convertSchemaToDrizzle } from '@studio/core/data-generation/sql-to-drizzle'
 import { useIsTauri } from '@studio/core/data-provider'
 import { getAdapterError, type DataAdapter } from '@studio/core/data-provider/types'
@@ -6,6 +6,8 @@ import { clearTableSnapshots } from '@studio/core/workspace-store'
 import { commands } from '@studio/lib/bindings'
 import { useToast } from '@studio/shared/ui/use-toast'
 import { getTableRefParts } from '@studio/shared/utils/table-ref'
+import { resolveDumpTarget } from '../../connections/dump-target'
+import type { Connection } from '../../connections/types'
 import type { ColumnFormData } from '../components/add-column-dialog'
 import { rowsToCsv, rowsToSqlInsert, splitSqlStatements } from '../utils/studio-data'
 import type {
@@ -20,6 +22,7 @@ import type {
 type Args = {
 	adapter: DataAdapter
 	activeConnectionId?: string
+	activeConnection?: Connection
 	tableId: string | null
 	tableName: string | null
 	tableRefName: string | null
@@ -56,6 +59,7 @@ export function useDatabaseStudioCommands(args: Args) {
 	const {
 		adapter,
 		activeConnectionId,
+		activeConnection,
 		tableName,
 		tableRefName,
 		tableData,
@@ -136,7 +140,7 @@ export function useDatabaseStudioCommands(args: Args) {
 	}
 
 	async function handleBackupDatabase() {
-		if (!activeConnectionId) return
+		if (!activeConnectionId || !activeConnection) return
 		if (!isTauri) {
 			toast({
 				title: 'Backup unavailable',
@@ -146,11 +150,15 @@ export function useDatabaseStudioCommands(args: Args) {
 			return
 		}
 
-		const outputPath = await save({
-			filters: [{ name: 'SQL dump', extensions: ['sql'] }],
-			defaultPath: 'backup.sql'
-		})
-		if (!outputPath) return
+		const target = resolveDumpTarget(activeConnection)
+		const outputPath =
+			target.kind === 'directory'
+				? await open({ directory: true, title: 'Back up into folder' })
+				: await save({
+						filters: [{ name: target.label, extensions: [target.extension] }],
+						defaultPath: `backup.${target.extension}`
+					})
+		if (!outputPath || typeof outputPath !== 'string') return
 
 		setIsDdlLoading(true)
 		try {
