@@ -9,6 +9,7 @@
         "seo": "tools/seo/run.sh",
         "seo:setup": "tools/seo/setup-ci.sh",
         "seo:prod": "tools/seo/index.sh",
+        "prebuild": "bun ../../scripts/sync-changelog-data.ts",
         "build": "bun --bun next build",
         "build:ci": "bun --bun next build",
         "start": "bun --bun next start",
@@ -21,6 +22,7 @@
         "check": "bun run typecheck && bun run format:check && bun run lint && bun run build",
         "capture:features": "node tools/capture-feature-assets.mjs",
         "dev:vinext": "vite dev --port 3001",
+        "prebuild:vinext": "bun ../../scripts/sync-changelog-data.ts",
         "build:vinext": "vite build",
         "start:vinext": "vite preview",
         "deploy:vinext": "vinext-cloudflare deploy"

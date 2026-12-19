@@ -47,7 +47,7 @@ var releaseNotesScripts = []scriptDef{
 	},
 	{
 		label:       "Sync Changelog Data",
-		description: "Regenerate changelog JSON from git history",
+		description: "Regenerate in-app changelog data from CHANGELOG.md",
 		command:     "bun",
 		args:        []string{"scripts/sync-changelog-data.ts"},
 	},

@@ -1,8 +1,8 @@
 # Architecture and performance roadmap
 
-Status: living document, 2026-08-22. Tracks 0–3 and the Data Viewer
-navigation-frame follow-up are landed on `perf/track-2-workspace-store` (see
-`docs/benchmarks/`, latest `2026-08-22-navigation-frame.md`). High-level plan with independent sub-paths. Each track
+Status: living document, checked 2026-12-19. Tracks 0–3 and the Data Viewer
+navigation-frame follow-up are done and merged in #230 (see `docs/benchmarks/`,
+latest `2026-11-24-webkitgtk.md`). Tracks 4–8 are open. Track 9 is in progress. High-level plan with independent sub-paths. Each track
 lists the evidence in today's code, the steps, the first PR, and the exit
 criterion that proves it landed. Tracks are ordered by leverage; the dependency
 graph at the end shows what can run in parallel.
@@ -176,7 +176,7 @@ resets and pinned handlers. Navigation P95s went from 350–480 ms to 53–148 m
 in the dev build; budgets still open, to be judged against a production build
 (`docs/benchmarks/2026-08-22-navigation-frame.md`).
 
-### Track 4 — Adapter seam as the only door (ports)
+### Track 4 — Adapter seam as the only door (ports) — OPEN
 
 Steps
 
@@ -195,7 +195,7 @@ files) as the template.
 Exit: zero `lib/bindings` imports outside `core/`; contract suite green on both
 adapters.
 
-### Track 5 — Mutation pipeline
+### Track 5 — Mutation pipeline — OPEN
 
 Steps
 
@@ -215,7 +215,7 @@ edits.
 Exit: every write in the studio goes through `apply_mutations`; dry-run
 preview available everywhere.
 
-### Track 6 — Engine and provider registries
+### Track 6 — Engine and provider registries — OPEN
 
 Steps
 
@@ -233,7 +233,7 @@ First PR: registry + migrate SQLite and Postgres, leave others on the old path.
 Exit: adding an engine is one file plus one registry line; Redis/Valkey lands
 through it.
 
-### Track 7 — Rust workspace split
+### Track 7 — Rust workspace split — OPEN
 
 Not a runtime win (fat LTO already erases crate boundaries). Build-time,
 testability and reuse win; forces Track 4's "Tauri in one crate" rule.
@@ -249,7 +249,7 @@ First PR: extract `dora-types` + `dora-engine`; let compiler errors locate the
 Exit: `cargo test -p dora-engine` runs without Tauri; `tauri` appears in one
 crate.
 
-### Track 8 — Persistence consolidation
+### Track 8 — Persistence consolidation — OPEN
 
 Steps
 
@@ -262,9 +262,11 @@ First PR: schema + migrate appearance, zoom and sidebar width.
 
 Exit: zero direct `localStorage` writers outside `core/settings`.
 
-### Track 9 — Finish DuckDB out-of-process, then generalise
+### Track 9 — Finish DuckDB out-of-process, then generalise — IN PROGRESS
 
-Existing work on `feat/duckdb-helper-process`. Completing it gives bundle size,
+The `duckdb_helper` binary and the `DuckDbConn` trait are on master; DuckDB is
+still compiled in with the `bundled` feature. Remaining work on
+`feat/duckdb-helper-process`. Completing it gives bundle size,
 startup and crash isolation. The helper pattern then serves any heavy engine.
 
 ## Sequencing

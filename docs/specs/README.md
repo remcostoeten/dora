@@ -41,4 +41,4 @@ One spec per initiative, written so an individual agent can pick a file up and e
 - New providers follow the existing module shape: `apps/desktop/src-tauri/src/database/<provider>/{execute.rs, parser.rs, schema.rs}` plus an adapter write module `apps/desktop/src-tauri/src/database/adapter/write_<provider>.rs`.
 - The phased process for any new provider is documented in `docs/provider-support/` (WS1 plumbing → WS2 execution/parser → WS3 schema/metadata → WS4 mutations/export → WS5 frontend → WS6 tests → WS7 docs). Provider specs below reference those workstreams instead of repeating them.
 - TS bindings are generated from Rust (`apps/desktop/src-tauri/src/bindings.rs` → `apps/desktop/src/lib/bindings.ts`); never hand-edit the generated file.
-- Update `docs/product-roadmap.md` and `CHANGELOG.md` when a spec ships.
+- Close the spec's GitHub issue, update `docs/roadmap.md` and `CHANGELOG.md` when a spec ships.

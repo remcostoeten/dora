@@ -1,12 +1,15 @@
 # Improvement prompts
 
 Derived from the bundling/architecture audit (2026-08-01), verified against this repo.
+Status checked 2026-12-19: prompt 1 is done, prompts 2–8 are open.
 Each prompt is self-contained — run them one at a time, in order. Each one ends with
 acceptance criteria so the result is measurable, not vibes.
 
 ---
 
-## Prompt 1 — Fix the broken `manualChunks` matching (P0, trivial)
+## Prompt 1 — Fix the broken `manualChunks` matching (P0, trivial) — DONE
+
+Done in #301: `manualChunks` was removed from `apps/desktop/vite.config.ts`; the lazy `import()` boundaries do the splitting.
 
 > In `apps/desktop/vite.config.ts`, the `manualChunks` function matches vendor
 > packages by substring. The first check `id.includes("react")` runs before the

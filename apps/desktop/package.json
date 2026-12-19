@@ -5,6 +5,7 @@
 	"type": "module",
 	"scripts": {
 		"dev": "bun vite --port 1420 --strictPort",
+		"prebuild": "bun ../../scripts/sync-changelog-data.ts",
 		"build": "vite build",
 		"build:dev": "vite build --mode development",
 		"build:sidecar": "bun scripts/build-duckdb-helper.ts",
