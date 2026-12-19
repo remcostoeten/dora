@@ -28,15 +28,25 @@ type Props = {
 	open: boolean
 	onOpenChange: (open: boolean) => void
 	onAction: (action: TableAction) => void
+	canAlterTables: boolean
 	children: React.ReactNode
 }
 
-export function TableContextMenu({ open, onOpenChange, onAction, children }: Props) {
+export function TableContextMenu({
+	open,
+	onOpenChange,
+	onAction,
+	canAlterTables,
+	children
+}: Props) {
+	const items = canAlterTables
+		? CONTEXT_MENU_ITEMS
+		: CONTEXT_MENU_ITEMS.filter((item) => item.id === 'view-table' || item.id === 'view-info')
 	return (
 		<DropdownMenu open={open} onOpenChange={onOpenChange}>
 			<DropdownMenuTrigger asChild>{children}</DropdownMenuTrigger>
 			<DropdownMenuContent align='start' className='w-[180px]'>
-				{CONTEXT_MENU_ITEMS.map((item) => (
+				{items.map((item) => (
 					<div key={item.id}>
 						{item.id === 'truncate' && <DropdownMenuSeparator />}
 						<DropdownMenuItem

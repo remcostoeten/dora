@@ -11,6 +11,7 @@ import { resolveCellChanges, type RequestedCellEdit } from '../utils/cell-change
 import { patchSnapshotRows } from '../utils/table-snapshot'
 import { normalizeValueForInsert } from '../utils/studio-data'
 import type { TableData } from '../types'
+import { findSinglePrimaryKey } from '../utils/primary-key'
 
 type PendingEdit = {
 	primaryKeyColumn: string
@@ -126,9 +127,7 @@ export function useDatabaseStudioEdits(args: Args) {
 
 		if (areValuesEqual(row[columnName], normalizedNewValue)) return
 
-		const primaryKeyColumn = tableData.columns.find(function (c) {
-			return c.primaryKey
-		})
+		const primaryKeyColumn = findSinglePrimaryKey(tableData.columns)
 		if (!primaryKeyColumn) {
 			notifyMissingPrimaryKey('edit cell')
 			return
@@ -249,9 +248,7 @@ export function useDatabaseStudioEdits(args: Args) {
 	function handleRevertStaged(rowIndex: number, columnName: string | null): number {
 		if (!tableId || !tableData) return 0
 		const row = tableData.rows[rowIndex]
-		const primaryKeyColumn = tableData.columns.find(function (c) {
-			return c.primaryKey
-		})
+		const primaryKeyColumn = findSinglePrimaryKey(tableData.columns)
 		if (!row || !primaryKeyColumn) return 0
 
 		const columnNames = columnName
@@ -391,9 +388,7 @@ export function useDatabaseStudioEdits(args: Args) {
 	async function handleCellsEdit(edits: RequestedCellEdit[]) {
 		if (!tableId || !activeConnectionId || !tableData) return
 
-		const primaryKeyColumn = tableData.columns.find(function (c) {
-			return c.primaryKey
-		})
+		const primaryKeyColumn = findSinglePrimaryKey(tableData.columns)
 		if (!primaryKeyColumn) {
 			notifyMissingPrimaryKey('edit cells')
 			return

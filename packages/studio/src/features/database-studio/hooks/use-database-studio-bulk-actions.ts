@@ -7,6 +7,7 @@ import {
 	sendRowCopies
 } from '../utils/studio-data'
 import type { FilterDescriptor, TableData } from '../types'
+import { findSinglePrimaryKey } from '../utils/primary-key'
 
 type Args = {
 	activeConnectionId?: string
@@ -70,7 +71,7 @@ export function useDatabaseStudioBulkActions(args: Args) {
 	const handleBulkDelete = useCallback(
 		function () {
 			if (!activeConnectionId || !tableId || !tableData) return
-			const primaryKeyColumn = tableData.columns.find((c) => c.primaryKey)
+			const primaryKeyColumn = findSinglePrimaryKey(tableData.columns)
 			if (!primaryKeyColumn) {
 				notifyMissingPrimaryKey('delete rows')
 				return
