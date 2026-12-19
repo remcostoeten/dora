@@ -99,6 +99,43 @@ describe('PGlite demo adapter', { timeout: 30_000 }, () => {
 		)
 	})
 
+	it('reads the live schema after SQL changes it', async () => {
+		await query('ALTER TABLE products ADD COLUMN notes text')
+		await query(
+			'CREATE TABLE wishlists (id serial PRIMARY KEY, customer_id integer REFERENCES customers (id))'
+		)
+
+		const schema = await adapter.getSchema(SHOP)
+		if (!schema.ok) throw new Error(schema.error)
+		const products = schema.data.tables.find((table) => table.name === 'products')
+		const wishlists = schema.data.tables.find((table) => table.name === 'wishlists')
+		expect(products?.columns.map((column) => column.name)).toContain('notes')
+		expect(products?.row_count_estimate).toBe(PRODUCTS.length)
+		expect(wishlists?.primary_key_columns).toEqual(['id'])
+		expect(wishlists?.columns[1].foreign_key?.referenced_table).toBe('customers')
+
+		const page = await adapter.fetchTableData(SHOP, 'products', 0, 1)
+		expect(page.ok && page.data.columns.map((column) => column.name)).toContain('notes')
+	})
+
+	it('drops a column through a connection that borrows the shop database', async () => {
+		const dropped = await adapter.dropColumn('mock-conn-1', 'products', 'notes')
+
+		expect(dropped).toEqual({ ok: true, data: undefined })
+		const columns = await query(
+			"SELECT column_name FROM information_schema.columns WHERE table_name = 'products' AND column_name = 'notes'"
+		)
+		expect(columns.rows).toEqual([])
+	})
+
+	it('cancels a query that has not started running', async () => {
+		const pending = adapter.executeQuery('demo-analytics-003', 'SELECT 1 AS one', {
+			onStarted: (ids) => void adapter.cancelQueries(ids)
+		})
+
+		expect(await pending).toEqual({ ok: false, error: 'Query cancelled' })
+	})
+
 	it('prints snapshot timestamps the way Postgres does', () => {
 		expect(pgTimestamp('2026-06-01T12:34:56.780Z')).toBe('2026-06-01 12:34:56.78')
 		expect(pgTimestamp('2026-06-01T12:34:56.000Z')).toBe('2026-06-01 12:34:56')

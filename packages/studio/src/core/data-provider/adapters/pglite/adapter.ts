@@ -7,7 +7,7 @@ import type {
 	SortDescriptor,
 	TableData
 } from '@studio/features/database-studio/types'
-import type { JsonValue, MutationResult, TableInfo } from '@studio/lib/bindings'
+import type { DatabaseSchema, JsonValue, MutationResult, TableInfo } from '@studio/lib/bindings'
 import { getTableRefParts } from '@studio/shared/utils/table-ref'
 import { MOCK_SCHEMAS } from '../../mock-data'
 import { buildWhereClauseFrom } from '../../filter-sql'
@@ -28,6 +28,7 @@ import {
 	isDemoDatabaseReady,
 	openDemoDatabase
 } from './database'
+import { readLiveSchema } from './introspect'
 import { quoteIdent } from './seed'
 
 type Row = Record<string, unknown>
@@ -52,6 +53,25 @@ const TYPE_NAMES: Record<number, string> = {
 }
 
 let nextQueryId = 1
+const pendingQueries = new Map<number, string>()
+const cancelledQueries = new Set<number>()
+const liveSchemas = new Map<string, Promise<DatabaseSchema>>()
+
+function liveSchema(databaseId: string, db: DemoDatabase): Promise<DatabaseSchema> {
+	let schema = liveSchemas.get(databaseId)
+	if (!schema) {
+		schema = readLiveSchema(db)
+		schema.catch(function () {
+			liveSchemas.delete(databaseId)
+		})
+		liveSchemas.set(databaseId, schema)
+	}
+	return schema
+}
+
+function schemaChanged(databaseId: string) {
+	liveSchemas.delete(databaseId)
+}
 
 function ok<T>(data: T): AdapterResult<T> {
 	return { ok: true, data }
@@ -230,8 +250,12 @@ async function fetchFromDatabase(
 	const count = await db.query<{ count: number }>(
 		`SELECT count(*)::int AS count FROM ${tableRef(tableName)}${whereSql}`
 	)
+	const name = getTableRefParts(tableName).tableName
+	const table = (await liveSchema(databaseId, db)).tables.find(function (candidate) {
+		return candidate.name === name
+	})
 	return ok({
-		columns: columnsOf(findTable(databaseId, tableName), rows.rows),
+		columns: columnsOf(table ?? findTable(databaseId, tableName), rows.rows),
 		rows: rows.rows,
 		totalCount: count.rows[0]?.count ?? 0,
 		executionTime: Math.round(performance.now() - startedAt)
@@ -343,6 +367,14 @@ export function createPgliteAdapter(): DataAdapter {
 			})
 		},
 
+		async getSchema(connectionId) {
+			const databaseId = resolveDemoDatabaseId(connectionId)
+			if (!databaseId || !isDemoDatabaseReady(databaseId)) return base.getSchema(connectionId)
+			return withDatabase(databaseId, async function (db) {
+				return ok(await liveSchema(databaseId, db))
+			})
+		},
+
 		async executeQuery(
 			connectionId: string,
 			query: string,
@@ -350,13 +382,38 @@ export function createPgliteAdapter(): DataAdapter {
 		): Promise<AdapterResult<QueryResult>> {
 			const databaseId = resolveDemoDatabaseId(connectionId)
 			if (!databaseId) return base.executeQuery(connectionId, query, options)
-			options?.onStarted?.([nextQueryId++])
-			return withDatabase(databaseId, async function (db) {
-				const startedAt = performance.now()
-				const result = toQueryResult(lastResultWithFields(await db.exec(query)), startedAt)
-				options?.onRows?.(result)
-				return ok(result)
-			})
+			const queryId = nextQueryId++
+			pendingQueries.set(queryId, connectionId)
+			options?.onStarted?.([queryId])
+			try {
+				return await withDatabase(databaseId, async function (db) {
+					if (cancelledQueries.has(queryId)) return err('Query cancelled')
+					pendingQueries.delete(queryId)
+					const startedAt = performance.now()
+					const results = await db.exec(query)
+					schemaChanged(databaseId)
+					const result = toQueryResult(lastResultWithFields(results), startedAt)
+					options?.onRows?.(result)
+					return ok(result)
+				})
+			} finally {
+				pendingQueries.delete(queryId)
+				cancelledQueries.delete(queryId)
+			}
+		},
+
+		async cancelQueries(queryIds) {
+			for (const queryId of queryIds) {
+				if (pendingQueries.has(queryId)) cancelledQueries.add(queryId)
+			}
+			await base.cancelQueries(queryIds)
+		},
+
+		async cancelActiveQuery(connectionId) {
+			for (const [queryId, owner] of pendingQueries) {
+				if (owner === connectionId) cancelledQueries.add(queryId)
+			}
+			await base.cancelActiveQuery(connectionId)
 		},
 
 		async updateCell(
@@ -422,6 +479,7 @@ export function createPgliteAdapter(): DataAdapter {
 					`DELETE FROM ${tableRef(tableName)} WHERE ${quoteIdent(primaryKeyColumn)} IN (${placeholders(primaryKeyValues.length)})`,
 					primaryKeyValues.map(toParam)
 				)
+				schemaChanged(databaseId)
 				return mutation(result.affectedRows ?? 0, 'deleted')
 			})
 		},
@@ -444,6 +502,7 @@ export function createPgliteAdapter(): DataAdapter {
 						)
 						affected += result.affectedRows ?? 0
 					}
+					schemaChanged(databaseId)
 					return mutation(affected, 'inserted')
 				})
 			})
@@ -462,6 +521,7 @@ export function createPgliteAdapter(): DataAdapter {
 						return toParam(rowData[column])
 					})
 				)
+				schemaChanged(databaseId)
 				return mutation(result.affectedRows ?? 0, 'inserted')
 			})
 		},
@@ -491,6 +551,7 @@ export function createPgliteAdapter(): DataAdapter {
 					`INSERT INTO ${tableRef(tableName)} (${columns}) SELECT ${columns} FROM ${tableRef(tableName)} WHERE ${quoteIdent(primaryKeyColumn)} IN (${placeholders(primaryKeyValues.length)})`,
 					primaryKeyValues.map(toParam)
 				)
+				schemaChanged(databaseId)
 				return mutation(result.affectedRows ?? 0, 'inserted')
 			})
 		},
@@ -500,7 +561,8 @@ export function createPgliteAdapter(): DataAdapter {
 			if (!databaseId) return base.dropTable(connectionId, tableName)
 			return withDatabase(databaseId, async function (db) {
 				await db.exec(`DROP TABLE ${tableRef(tableName)} CASCADE`)
-				return base.dropTable(connectionId, tableName)
+				schemaChanged(databaseId)
+				return base.dropTable(databaseId, tableName)
 			})
 		},
 
@@ -511,7 +573,9 @@ export function createPgliteAdapter(): DataAdapter {
 				await db.exec(
 					`ALTER TABLE ${tableRef(tableName)} DROP COLUMN ${quoteIdent(columnName)}`
 				)
-				return base.dropColumn(connectionId, tableName, columnName)
+				schemaChanged(databaseId)
+				await base.dropColumn(databaseId, tableName, columnName)
+				return ok(undefined)
 			})
 		}
 	})

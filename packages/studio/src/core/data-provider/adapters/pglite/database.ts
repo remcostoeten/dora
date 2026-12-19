@@ -63,7 +63,28 @@ async function startPostgres(connectionId: string): Promise<DemoDatabase> {
 		const worker = new Worker(new URL('./pglite.worker.ts', import.meta.url), {
 			type: 'module'
 		})
-		return PGliteWorker.create(worker, { id: `${connectionId}-${crypto.randomUUID()}` })
+		const failed = new Promise<never>(function (_, reject) {
+			worker.addEventListener(
+				'error',
+				function (event) {
+					reject(
+						new Error(
+							`The Postgres worker failed to start: ${event.message || 'load error'}`
+						)
+					)
+				},
+				{ once: true }
+			)
+		})
+		try {
+			return await Promise.race([
+				PGliteWorker.create(worker, { id: `${connectionId}-${crypto.randomUUID()}` }),
+				failed
+			])
+		} catch (error) {
+			worker.terminate()
+			throw error
+		}
 	}
 	const { PGlite } = await import('@electric-sql/pglite')
 	return PGlite.create()
