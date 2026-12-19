@@ -1,0 +1,105 @@
+name: Bug report
+description: Something in Dora does not work as it should.
+labels: [bug]
+body:
+    - type: markdown
+      attributes:
+          value: |
+              Thanks for taking the time to report this. Security issues go through [private reporting](https://github.com/remcostoeten/dora/security/advisories/new) instead, see [SECURITY.md](https://github.com/remcostoeten/dora/blob/master/SECURITY.md).
+    - type: input
+      id: version
+      attributes:
+          label: Dora version
+          description: Settings > About shows it. Write "web demo" for doradb.app/app.
+          placeholder: 0.48.0
+      validations:
+          required: true
+    - type: dropdown
+      id: os
+      attributes:
+          label: Operating system
+          options:
+              - macOS (Apple Silicon)
+              - macOS (Intel)
+              - Windows x64
+              - Windows ARM64
+              - Linux x64
+              - Linux ARM64
+              - Browser (web demo)
+      validations:
+          required: true
+    - type: input
+      id: os-version
+      attributes:
+          label: OS version
+          description: For Linux, include the distribution and desktop environment.
+          placeholder: macOS 15.2, Windows 11 24H2, Ubuntu 24.04 with GNOME
+    - type: dropdown
+      id: install-method
+      attributes:
+          label: Install method
+          options:
+              - Direct download (dmg, exe, AppImage, deb, rpm or tar.gz)
+              - Homebrew
+              - winget
+              - Scoop
+              - AUR
+              - APT repository
+              - DNF repository
+              - Flatpak
+              - Snap
+              - Nix
+              - Built from source
+              - Web demo
+      validations:
+          required: true
+    - type: dropdown
+      id: engine
+      attributes:
+          label: Database engine
+          options:
+              - Not engine specific
+              - PostgreSQL
+              - MySQL
+              - MariaDB
+              - CockroachDB
+              - SQL Server
+              - SQLite
+              - libSQL / Turso
+              - Cloudflare D1
+              - DuckDB
+              - Redis
+              - Valkey
+              - CSV, JSON or Parquet files
+              - PostHog
+      validations:
+          required: true
+    - type: input
+      id: engine-version
+      attributes:
+          label: Engine version and host
+          description: The server version and where it runs, if relevant.
+          placeholder: PostgreSQL 17 on Neon, MySQL 8.4 in Docker
+    - type: textarea
+      id: steps
+      attributes:
+          label: Steps to reproduce
+          placeholder: |
+              1. Connect to ...
+              2. Open the table ...
+              3. Click ...
+      validations:
+          required: true
+    - type: textarea
+      id: expected
+      attributes:
+          label: Expected behavior
+      validations:
+          required: true
+    - type: textarea
+      id: actual
+      attributes:
+          label: Actual behavior
+          description: Include the error text, and screenshots or a recording if they help. Remove credentials and row data you cannot share.
+      validations:
+          required: true

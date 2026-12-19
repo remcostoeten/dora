@@ -226,9 +226,10 @@ the remote providers receive your prompt and the schema of the tables in scope,
 never row data. PostHog connections are read-only: Dora queries the HogQL API
 and never writes to it.
 
-Release builds report anonymous page views to a first-party endpoint. No query
-text, schema, credential, or row data is sent, and `Do Not Track` turns it off
-with no action. There is no in-app toggle for it yet.
+Release builds report anonymous page views and app events to a first-party
+endpoint. No query text, schema, credential, or row data is sent. Turn it off
+under **Settings > Privacy > Reporting > Share anonymous usage data**; `Do Not
+Track` turns it off too, with no action needed.
 
 ## Development
 

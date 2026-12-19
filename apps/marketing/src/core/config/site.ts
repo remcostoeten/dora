@@ -5,7 +5,7 @@ export const siteConfig = {
     seoTitle:
         'Dora: free, open source database client for PostgreSQL, MySQL, SQLite and more',
     description:
-        'Free, open source desktop database client for PostgreSQL, MySQL, MariaDB, CockroachDB, SQLite, libSQL/Turso, Cloudflare D1 and DuckDB on macOS, Windows and Linux. Browse and edit data, run SQL, and write Drizzle and Prisma queries against the live schema.',
+        'Free, open source desktop database client for PostgreSQL, MySQL, MariaDB, CockroachDB, SQL Server, SQLite, libSQL/Turso, Cloudflare D1, DuckDB, Redis and Valkey on macOS, Windows and Linux. Browse and edit data, run SQL, and write Drizzle and Prisma queries against the live schema.',
     author: {
         name: 'remco_stoeten',
         url: 'https://remcostoeten.com'

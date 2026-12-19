@@ -38,7 +38,7 @@ export function softwareSchema(version?: string) {
         featureList: [
             'Browse, filter, and inline-edit tables with a dry-run mode',
             'SQL console with autocomplete, query history, and Vim keybindings',
-            'Connect PostgreSQL, MySQL, MariaDB, CockroachDB, SQLite, libSQL/Turso, Cloudflare D1, and DuckDB',
+            'Connect PostgreSQL, MySQL, MariaDB, CockroachDB, SQL Server, SQLite, libSQL/Turso, Cloudflare D1, DuckDB, Redis, and Valkey',
             'Query CSV, JSON, Parquet, and NDJSON files as tables',
             'Sign in to Supabase, Neon, Turso, PlanetScale, Vercel, Xata, or Cloudflare to connect',
             'Write Drizzle and Prisma queries with schema-aware autocomplete',
