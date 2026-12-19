@@ -1,0 +1,38 @@
+name: Feature request
+description: Suggest something Dora should do.
+labels: [enhancement]
+body:
+    - type: textarea
+      id: problem
+      attributes:
+          label: What are you trying to do?
+          description: Describe the task and what gets in the way today.
+      validations:
+          required: true
+    - type: textarea
+      id: proposal
+      attributes:
+          label: What would help?
+          description: How you picture it working. Mockups and examples from other tools are welcome.
+      validations:
+          required: true
+    - type: dropdown
+      id: area
+      attributes:
+          label: Area
+          options:
+              - Connections and providers
+              - Data grid and editing
+              - SQL console
+              - Drizzle and Prisma
+              - Schema and migrations
+              - AI
+              - Agent access (MCP)
+              - Docker manager
+              - Files (CSV, JSON, Parquet)
+              - Install and updates
+              - Something else
+    - type: textarea
+      id: alternatives
+      attributes:
+          label: Alternatives you considered

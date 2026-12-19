@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+    - name: Questions and ideas
+      url: https://github.com/remcostoeten/dora/discussions
+      about: Ask how something works or talk through an idea in Discussions.
+    - name: Report a security issue
+      url: https://github.com/remcostoeten/dora/security/advisories/new
+      about: Report vulnerabilities privately, never in a public issue.
+    - name: Documentation
+      url: https://doradb.app/docs
+      about: Guides for every feature.
