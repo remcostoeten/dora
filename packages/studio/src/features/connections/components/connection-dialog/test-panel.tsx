@@ -27,7 +27,9 @@ function viewOf(phase: TestPhase, stale: boolean, savedUntouched: boolean): View
 			return {
 				tone: stale ? 'idle' : 'success',
 				title: stale ? 'Passed before your last change' : 'Connection successful',
-				sub: `Connected in ${phase.ms} ms`,
+				sub: phase.engine
+					? `Connected in ${phase.ms} ms · ${phase.engine}`
+					: `Connected in ${phase.ms} ms`,
 				label: 'Test again'
 			}
 		case 'error':

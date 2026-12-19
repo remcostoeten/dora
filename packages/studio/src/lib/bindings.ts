@@ -404,6 +404,14 @@ async testConnection(databaseInfo: DatabaseInfo, connectionId: string | null) : 
     else return { status: "error", error: e  as any };
 }
 },
+async getEngineVersion(databaseInfo: DatabaseInfo) : Promise<Result<string | null, { kind: string; detail: string }>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("get_engine_version", { databaseInfo }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
 async initializeConnections() : Promise<Result<null, { kind: string; detail: string }>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("initialize_connections") };

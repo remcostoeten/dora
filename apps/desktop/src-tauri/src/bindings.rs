@@ -56,6 +56,7 @@ pub fn generate_bindings() -> Builder<tauri::Wry> {
         db_commands::get_connections,
         db_commands::remove_connection,
         db_commands::test_connection,
+        db_commands::get_engine_version,
         db_commands::initialize_connections,
         db_commands::get_recent_connections,
         db_commands::get_connection_history,

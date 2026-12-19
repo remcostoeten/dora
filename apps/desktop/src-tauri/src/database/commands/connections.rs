@@ -219,6 +219,12 @@ pub async fn test_connection(
 
 #[tauri::command]
 #[specta::specta]
+pub async fn get_engine_version(database_info: DatabaseInfo) -> Result<Option<String>, Error> {
+    crate::database::engine_version::engine_version(database_info).await
+}
+
+#[tauri::command]
+#[specta::specta]
 pub async fn initialize_connections(state: State<'_, AppState>) -> Result<(), Error> {
     let svc = ConnectionService {
         connections: &state.connections,
