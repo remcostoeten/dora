@@ -31,3 +31,9 @@ Open work lives in [GitHub issues](https://github.com/remcostoeten/dora/issues).
 [All `testing` issues](https://github.com/remcostoeten/dora/issues?q=is%3Aissue+is%3Aopen+label%3Atesting)
 
 - [#243 AI: test coverage gaps in the provider client layer](https://github.com/remcostoeten/dora/issues/243) (effort:M)
+
+## Chores
+
+[All `chore` issues](https://github.com/remcostoeten/dora/issues?q=is%3Aissue+is%3Aopen+label%3Achore)
+
+- [#335 Decide on the license](https://github.com/remcostoeten/dora/issues/335) (effort:XS)
