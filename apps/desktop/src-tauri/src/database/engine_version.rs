@@ -27,17 +27,10 @@ pub fn engine_label(is_libsql: bool, sqlite_version: &str) -> String {
 
 async fn libsql_sqlite_version(url: String, auth_token: Option<String>) -> Result<String, Error> {
     let libsql_error = |error: libsql::Error| Error::Any(anyhow::anyhow!("libSQL: {error}"));
-    let database = if url.starts_with("libsql://") || url.starts_with("https://") {
-        libsql::Builder::new_remote(url, auth_token.unwrap_or_default())
-            .build()
-            .await
-    } else {
-        // Workaround: libsql asserts SQLite is uninitialized, but Storage already initialized it through rusqlite.
-        unsafe { libsql::Builder::new_local(&url).skip_safety_assert(true) }
-            .build()
-            .await
-    }
-    .map_err(libsql_error)?;
+    let database = libsql::Builder::new_remote(url, auth_token.unwrap_or_default())
+        .build()
+        .await
+        .map_err(libsql_error)?;
     let conn = database.connect().map_err(libsql_error)?;
     let mut rows = conn.query(VERSION_QUERY, ()).await.map_err(libsql_error)?;
     let row = rows
@@ -53,7 +46,7 @@ async fn libsql_sqlite_version(url: String, auth_token: Option<String>) -> Resul
 /// @example
 /// let label = engine_version(DatabaseInfo::SQLite { db_path }).await?;
 pub async fn engine_version(database_info: DatabaseInfo) -> Result<Option<String>, Error> {
-    match database_info {
+    match database_info.resolve_local_libsql() {
         DatabaseInfo::SQLite { db_path } => {
             let version = tokio::task::spawn_blocking(move || {
                 let conn = rusqlite::Connection::open_with_flags(

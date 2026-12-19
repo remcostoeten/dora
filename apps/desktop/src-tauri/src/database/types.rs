@@ -236,6 +236,21 @@ pub enum DatabaseInfo {
     },
 }
 
+impl DatabaseInfo {
+    /// @name resolve_local_libsql
+    /// @description Turns a libSQL connection that points at a local file into a SQLite one, since only remote libSQL databases use the libSQL client.
+    /// @example
+    /// let info = info.resolve_local_libsql();
+    pub fn resolve_local_libsql(self) -> Self {
+        match self {
+            Self::LibSQL { url, .. } if !crate::database::libsql::is_remote_url(&url) => {
+                Self::SQLite { db_path: url }
+            }
+            info => info,
+        }
+    }
+}
+
 #[derive(Debug)]
 pub struct DatabaseConnection {
     pub id: Uuid,

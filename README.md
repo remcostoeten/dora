@@ -78,7 +78,7 @@ the parts that differ handled per dialect rather than lowest-common-denominator.
 | CockroachDB | CockroachDB-aware introspection, live monitor auto-tuned |
 | SQL Server (beta) | SQL logins over TLS with a trust-server-certificate toggle, every schema in the database, `GO` batches, SSH tunneling. No live monitor or dump yet |
 | SQLite | Native file picker, no server needed |
-| libSQL / Turso | Local files and remote databases alike |
+| libSQL / Turso | Turso and self-hosted `sqld` over HTTP. Local files open as SQLite |
 | Cloudflare D1 | Over Cloudflare's HTTP query API, no local file |
 | DuckDB | Local `.duckdb` files, import CSV/JSON/Parquet as real tables |
 | Redis · Valkey | Key-value studio with TLS, cluster mode, and SSH tunneling |

@@ -198,7 +198,7 @@ export function buildRenameTableSql(
 //   - Postgres / Cockroach: `ALTER TABLE t DROP COLUMN "c"`
 //   - MySQL / MariaDB:       `ALTER TABLE t DROP COLUMN \`c\``
 //   - SQLite / LibSQL:       native since SQLite 3.35 (2021); the bundled
-//     `libsql-rusqlite` / `libsql` engines are well past that.
+//     SQLite and any libSQL server are well past that.
 //
 // `IF EXISTS` on the column is intentionally NOT emitted: Postgres supports it
 // but MySQL/SQLite do not, so a missing column surfaces as a clear error rather

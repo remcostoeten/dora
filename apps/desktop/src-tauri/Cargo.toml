@@ -66,15 +66,15 @@ rustls-native-certs = "0.8.1"
 webpki-roots = "1.0.2"
 tokio-postgres-rustls = "0.13.0"
 dirs = "6.0.0"
-rusqlite = { package = "libsql-rusqlite", version = "0.9.29", default-features = false, features = [
+rusqlite = { version = "0.44", default-features = false, features = [
 	"bundled",
 	"column_decltype",
+	"fallible_uint",
 	"functions",
 	"hooks",
 	"limits",
 	"modern_sqlite",
-	"trace",
-	"libsql-experimental"
+	"trace"
 ] }
 chrono = { version = "0.4", features = ["serde"] }
 futures-util = "0.3.31"
@@ -105,12 +105,8 @@ redis = { version = "0.27", default-features = false, features = [
 	"tls-rustls-insecure",
 	"cluster-async"
 ] }
-libsql = { version = "0.9", default-features = false, features = [
-	"core",
-	"remote",
-	"replication",
-	"tls"
-] }
+# Remote only: the "core" feature links a second copy of SQLite whose symbols clash with rusqlite's.
+libsql = { version = "0.9", default-features = false, features = ["remote", "tls"] }
 russh = "0.61"
 mysql_async = "0.36"
 tiberius = { version = "0.12", default-features = false, features = ["tds73", "rustls", "chrono"] }
@@ -153,6 +149,3 @@ strip = true
 [target.'cfg(not(windows))'.dev-dependencies]
 # pgtemp uses Unix signals and libc calls, so it does not compile on Windows.
 pgtemp = "0.6.0"
-
-[patch.crates-io]
-libsql-sys = { path = "vendor/libsql-sys" }

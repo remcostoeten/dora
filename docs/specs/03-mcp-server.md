@@ -438,7 +438,7 @@ If serialized SQL no longer parses to the same statement kind, refuse rather tha
 | Postgres, CockroachDB | `SET default_transaction_read_only = on`, `SET statement_timeout = 60000`, `SET idle_in_transaction_session_timeout = 10000` | `engine` |
 | MySQL | `SET SESSION TRANSACTION READ ONLY`, `SET SESSION MAX_EXECUTION_TIME = 60000` on every pooled connection | `engine` |
 | MariaDB | `SET SESSION TRANSACTION READ ONLY`, `SET SESSION max_statement_time = 60` on every pooled connection | `engine` |
-| SQLite, local libSQL | `PRAGMA query_only = ON`, `PRAGMA busy_timeout = 2000` | `engine` |
+| SQLite | `PRAGMA query_only = ON`, `PRAGMA busy_timeout = 2000` | `engine` |
 | DuckDB file | Open with read-only access | `engine` |
 | DuckDB file sources | In-memory views, existing `read_only` flag, policy refuses file access | `engine` |
 | Remote libSQL, D1 | Statement policy only | `policy_only` |
