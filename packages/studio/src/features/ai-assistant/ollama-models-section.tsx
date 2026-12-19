@@ -603,7 +603,7 @@ export function OllamaModelsSection() {
 				<div className='rounded border border-sidebar-border bg-background p-2'>
 					<p className='mb-2 text-xs text-muted-foreground'>
 						{starting
-							? 'Starting the Ollama server — this can take a few seconds.'
+							? 'Starting the Ollama server. This can take a few seconds.'
 							: 'Ollama is installed but not running. Start it to pull models and use the assistant.'}
 					</p>
 					<Button

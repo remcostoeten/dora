@@ -502,7 +502,7 @@ export function AiKeysSection({ activeProvider: assistantProvider }: Props) {
 				<label className='block space-y-1'>
 					<span className='text-[10px] text-muted-foreground'>Model to test against</span>
 					<p className='text-[10px] leading-snug text-muted-foreground/80'>
-						Cloud models your {activeProvider.label} API key can call — nothing is
+						Cloud models your {activeProvider.label} API key can call. Nothing is
 						installed on your device. Pick any model your account supports.
 					</p>
 					<Select
@@ -659,13 +659,13 @@ export function AiKeysSection({ activeProvider: assistantProvider }: Props) {
 							aria-pressed={key.is_active}
 							aria-label={
 								key.is_active
-									? `${key.label} provider key active — click to disable`
-									: `${key.label} provider key disabled — click to enable`
+									? `${key.label} provider key active, click to disable`
+									: `${key.label} provider key disabled, click to enable`
 							}
 							title={
 								key.is_active
-									? 'Active — click to disable'
-									: 'Disabled — click to enable'
+									? 'Active, click to disable'
+									: 'Disabled, click to enable'
 							}
 						/>
 						<div className='min-w-0 flex-1'>

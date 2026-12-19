@@ -262,7 +262,7 @@ function TursoConnectFlowInner({ onComplete }: Props) {
 			}
 			toast('Turso CLI installed', {
 				description: !probe.available
-					? 'CLI installed but not detected yet — click "Re-check" below, or restart Dora.'
+					? 'CLI installed but not detected yet. Click "Re-check" below, or restart Dora.'
 					: probe.loggedIn
 						? 'Click "Mint a token with the Turso CLI" to connect.'
 						: 'Next, click "Sign in to Turso" to authenticate.'
@@ -351,7 +351,7 @@ function TursoConnectFlowInner({ onComplete }: Props) {
 						</p>
 					) : (
 						<p className='mt-1 text-xs text-muted-foreground/75'>
-							Add an API token to pick a database — Dora mints the auth token for you.
+							Add an API token to pick a database. Dora mints the auth token for you.
 						</p>
 					)}
 				</div>
@@ -400,7 +400,7 @@ function TursoConnectFlowInner({ onComplete }: Props) {
 											: 'Mint a token with the Turso CLI'}
 									</Button>
 									<p className='text-xs text-muted-foreground/70'>
-										Dora runs the Turso CLI to mint a token for you — no
+										Dora runs the Turso CLI to mint a token for you, no
 										copy-paste needed.
 									</p>
 								</>
@@ -423,7 +423,7 @@ function TursoConnectFlowInner({ onComplete }: Props) {
 									</Button>
 									<p className='text-xs text-muted-foreground/70'>
 										{isLoggingIn
-											? "A browser window opened to finish sign-in — come back here once it's done."
+											? "A browser window opened to finish sign-in. Come back here once it's done."
 											: "You're not signed in to the Turso CLI. This opens a browser to authenticate, then Dora can mint a token for you."}
 									</p>
 								</>
@@ -453,8 +453,8 @@ function TursoConnectFlowInner({ onComplete }: Props) {
 								Opens{' '}
 								<span className='font-mono text-[11px]'>
 									app.turso.tech/settings/tokens
-								</span>{' '}
-								— create a token there, then paste it below.
+								</span>
+								. Create a token there, then paste it below.
 							</p>
 							<div className='space-y-1'>
 								<p className='text-xs text-muted-foreground/70'>

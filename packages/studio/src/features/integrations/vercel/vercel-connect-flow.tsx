@@ -247,7 +247,7 @@ function VercelConnectFlowInner({ onComplete }: Props) {
 						</p>
 					) : (
 						<p className='mt-1 text-xs text-muted-foreground/75'>
-							Add an access token to pick a store — Dora reads its connection string
+							Add an access token to pick a store. Dora reads its connection string
 							when it can.
 						</p>
 					)}

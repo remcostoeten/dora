@@ -140,7 +140,7 @@ uses that structure for safety gates; it does not infer semantics by re-parsing
 rendered SQL. `splitMigrationSections` still accepts legacy SQL text for
 compatibility and tests, using the exported marker constants below.
 
-- `DESTRUCTIVE_BANNER` = `-- ⚠ DESTRUCTIVE: drops or rewrites data — review before running`
+- `DESTRUCTIVE_BANNER` = `-- ⚠ DESTRUCTIVE: drops or rewrites data. Review before running`
 - `REVIEW_HEADER` = `-- The following changes need review and are commented out. Enable them deliberately.`
 - Empty script: `-- No changes.`
 - Everything gated off: `-- No changes selected.`

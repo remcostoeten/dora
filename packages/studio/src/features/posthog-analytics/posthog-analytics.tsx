@@ -308,7 +308,7 @@ export function PosthogAnalytics({ connectionId, connectionName, windowControls 
 					/>
 
 					<ChartCard
-						title={`Activity — last ${days} days`}
+						title={`Activity, last ${days} days`}
 						isLoading={activity.isLoading}
 						error={activity.error}
 						isEmpty={activityData.length === 0}
@@ -382,7 +382,7 @@ export function PosthogAnalytics({ connectionId, connectionName, windowControls 
 
 					<div className='grid grid-cols-1 gap-4 lg:grid-cols-2'>
 						<BreakdownBarCard
-							title={`Top events — last ${days} days`}
+							title={`Top events, last ${days} days`}
 							data={topEventsData}
 							state={topEvents}
 							color={SERIES_COLORS[0]}
@@ -390,7 +390,7 @@ export function PosthogAnalytics({ connectionId, connectionName, windowControls 
 							onDrill={(value) => drill('event', value)}
 						/>
 						<DonutCard
-							title={`Top browsers — last ${days} days`}
+							title={`Top browsers, last ${days} days`}
 							data={topBrowsersData}
 							state={topBrowsers}
 							onDrill={(value) => drill('browser', value)}
@@ -398,7 +398,7 @@ export function PosthogAnalytics({ connectionId, connectionName, windowControls 
 					</div>
 
 					<BreakdownBarCard
-						title={`Top pages — last ${days} days`}
+						title={`Top pages, last ${days} days`}
 						data={topPagesData}
 						state={topPages}
 						color={SERIES_COLORS[2]}
@@ -408,7 +408,7 @@ export function PosthogAnalytics({ connectionId, connectionName, windowControls 
 
 					<div className='grid grid-cols-1 gap-4 lg:grid-cols-2'>
 						<BreakdownBarCard
-							title={`Top referrers — last ${days} days`}
+							title={`Top referrers, last ${days} days`}
 							data={topReferrersData}
 							state={topReferrers}
 							color={SERIES_COLORS[3]}
@@ -416,7 +416,7 @@ export function PosthogAnalytics({ connectionId, connectionName, windowControls 
 							onDrill={(value) => drill('referrer', value)}
 						/>
 						<BreakdownBarCard
-							title={`Top countries — last ${days} days`}
+							title={`Top countries, last ${days} days`}
 							data={topCountriesData}
 							state={topCountries}
 							color={SERIES_COLORS[4]}
@@ -426,7 +426,7 @@ export function PosthogAnalytics({ connectionId, connectionName, windowControls 
 					</div>
 
 					<DonutCard
-						title={`Devices — last ${days} days`}
+						title={`Devices, last ${days} days`}
 						data={topDevicesData}
 						state={topDevices}
 						onDrill={(value) => drill('device', value)}

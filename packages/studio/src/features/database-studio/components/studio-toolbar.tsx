@@ -272,8 +272,8 @@ const ToolbarActions = memo(function ToolbarActions({
 					}}
 					tooltip={
 						isDryEditMode
-							? 'Dry Edit — disable (currently staging changes)'
-							: 'Dry Edit — stage changes before saving'
+							? 'Turn off Dry Edit (staging changes)'
+							: 'Dry Edit: stage changes before saving'
 					}
 				>
 					<Edit3 className='h-3.5 w-3.5' />
@@ -286,7 +286,7 @@ const ToolbarActions = memo(function ToolbarActions({
 					size='icon'
 					className='h-7 w-7'
 					onClick={onSeed}
-					tooltip='Seed Data — generate mock data using AI'
+					tooltip='Seed Data: generate mock data using AI'
 				>
 					<Sparkles className='h-3.5 w-3.5 text-blue-400' />
 				</TooltipButton>

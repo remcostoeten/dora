@@ -68,7 +68,7 @@ export function CredentialStorageNotice({ className }: { className?: string }) {
 
 		if (!plan.can_auto_install) {
 			copyToClipboard(plan.command)
-			notify.info('Install command copied — run it in a terminal, then restart Dora.')
+			notify.info('Install command copied. Run it in a terminal, then restart Dora.')
 			return
 		}
 

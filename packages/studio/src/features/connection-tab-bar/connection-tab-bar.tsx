@@ -171,7 +171,7 @@ const ConnectionTab = memo(function ConnectionTab({
 				onClick={() => onSelect(connection.id)}
 				className='flex items-center gap-1.5 h-full px-2 pl-3 text-xs font-medium'
 				data-tauri-drag-region='false'
-				title={`${fullLabel} — ${statusLabel(connection.status)}`}
+				title={`${fullLabel}, ${statusLabel(connection.status)}`}
 				aria-current={isActive ? 'page' : undefined}
 				aria-label={`${fullLabel}, ${statusLabel(connection.status)}`}
 			>

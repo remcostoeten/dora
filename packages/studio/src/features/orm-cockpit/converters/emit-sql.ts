@@ -229,7 +229,7 @@ function valueSql(value: QueryValue, dialect: Dialect, warnings: string[]): stri
 			return 'NULL'
 		case 'param':
 			warnings.push(
-				`"${value.name}" is a runtime value; emitted as the named placeholder ":${value.name}" — bind it before running.`
+				`"${value.name}" is a runtime value; emitted as the named placeholder ":${value.name}". Bind it before running.`
 			)
 			return `:${value.name}`
 	}

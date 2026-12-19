@@ -142,7 +142,7 @@ export function ConverterPanel() {
 				</Select>
 
 				<span className='ml-auto text-xs text-muted-foreground'>
-					Deterministic — no AI, nothing leaves this machine
+					Deterministic: no AI, nothing leaves this machine
 				</span>
 			</div>
 
@@ -174,7 +174,7 @@ export function ConverterPanel() {
 									failed ? 'text-red-500' : 'text-muted-foreground'
 								)}
 							>
-								{failed ? `${labels.output} — conversion failed` : labels.output}
+								{failed ? `${labels.output}: conversion failed` : labels.output}
 							</span>
 							<Button
 								variant='ghost'

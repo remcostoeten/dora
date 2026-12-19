@@ -170,7 +170,7 @@ function parseQualifiedName(
 		name = stream.identifier()
 		if (qualifier !== 'public' && qualifier !== 'main' && qualifier !== 'dbo') {
 			warnings.push(
-				`line ${line}: schema qualifier "${qualifier}" on "${name}" is dropped — the emitted ${builderName(dialect)} has no schema binding`
+				`line ${line}: schema qualifier "${qualifier}" on "${name}" is dropped: the emitted ${builderName(dialect)} has no schema binding`
 			)
 		}
 	}
@@ -206,7 +206,7 @@ function parseColumnDefinition(
 	const type = mapping?.type ?? 'unknown'
 	if (!mapping) {
 		warnings.push(
-			`line ${line}: column "${name}" has type ${token}${args.length > 0 ? `(${args.join(',')})` : ''} which has no Drizzle builder in the ${dialect} dialect; emitted text() — review it`
+			`line ${line}: column "${name}" has type ${token}${args.length > 0 ? `(${args.join(',')})` : ''} which has no Drizzle builder in the ${dialect} dialect; emitted text(). Review it`
 		)
 	} else if (mapping.note) {
 		warnings.push(`line ${line}: column "${name}": ${mapping.note}`)
@@ -268,7 +268,7 @@ function parseColumnDefinition(
 		if (stream.matchKeyword('CHECK')) {
 			skipBalancedParens(stream)
 			warnings.push(
-				`line ${modLine}: CHECK constraint on "${name}" dropped — Drizzle has no IR for it`
+				`line ${modLine}: CHECK constraint on "${name}" dropped: Drizzle has no IR for it`
 			)
 			continue
 		}
@@ -294,7 +294,7 @@ function parseColumnDefinition(
 		if (stream.matchKeywordSequence('ON', 'UPDATE')) {
 			parseDefaultExpression(stream, dialect)
 			warnings.push(
-				`line ${modLine}: ON UPDATE clause on "${name}" dropped — express it with .$onUpdate() in Drizzle`
+				`line ${modLine}: ON UPDATE clause on "${name}" dropped. Express it with .$onUpdate() in Drizzle`
 			)
 			continue
 		}
@@ -540,7 +540,7 @@ function parseFkActions(stream: TokenStream, fk: ForeignKeyIR, warnings: string[
 			stream.matchKeywordSequence('DEFERRABLE') ||
 			stream.matchKeywordSequence('NOT', 'DEFERRABLE')
 		) {
-			warnings.push(`line ${line}: DEFERRABLE clause dropped — Drizzle has no IR for it`)
+			warnings.push(`line ${line}: DEFERRABLE clause dropped: Drizzle has no IR for it`)
 			stream.matchKeywordSequence('INITIALLY', 'DEFERRED')
 			stream.matchKeywordSequence('INITIALLY', 'IMMEDIATE')
 			continue
@@ -549,7 +549,7 @@ function parseFkActions(stream: TokenStream, fk: ForeignKeyIR, warnings: string[
 			stream.matchKeywordSequence('MATCH', 'FULL') ||
 			stream.matchKeywordSequence('MATCH', 'SIMPLE')
 		) {
-			warnings.push(`line ${line}: MATCH clause dropped — Drizzle has no IR for it`)
+			warnings.push(`line ${line}: MATCH clause dropped: Drizzle has no IR for it`)
 			continue
 		}
 		return
@@ -615,7 +615,7 @@ function parseTableConstraint(
 	if (stream.matchKeyword('CHECK')) {
 		skipBalancedParens(stream)
 		warnings.push(
-			`line ${line}: CHECK constraint on "${draft.name}" dropped — Drizzle has no IR for it`
+			`line ${line}: CHECK constraint on "${draft.name}" dropped: Drizzle has no IR for it`
 		)
 		return
 	}
@@ -657,7 +657,7 @@ function skipTableOptions(stream: TokenStream, warnings: string[]): void {
 	}
 	if (skipped.length > 0) {
 		warnings.push(
-			`line ${line}: table options (${skipped.join(' ')}) dropped — Drizzle has no IR for them`
+			`line ${line}: table options (${skipped.join(' ')}) dropped: Drizzle has no IR for them`
 		)
 	}
 }
@@ -679,7 +679,7 @@ function parseCreateIndex(
 	if (stream.matchKeyword('USING')) {
 		const method = stream.identifier()
 		warnings.push(
-			`line ${line}: index method USING ${method} dropped — Drizzle has no IR for it`
+			`line ${line}: index method USING ${method} dropped: Drizzle has no IR for it`
 		)
 	}
 
@@ -705,7 +705,7 @@ function parseCreateIndex(
 			stream.next()
 		}
 		warnings.push(
-			`line ${line}: partial-index predicate on "${name}" dropped — the IR has no place for it`
+			`line ${line}: partial-index predicate on "${name}" dropped: the IR has no place for it`
 		)
 	}
 	stream.matchPunct(';')

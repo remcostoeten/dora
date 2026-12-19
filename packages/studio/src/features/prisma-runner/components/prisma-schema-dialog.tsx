@@ -58,7 +58,7 @@ export function PrismaSchemaDialog({ open, onOpenChange, code }: Props) {
 				<DialogHeader className='pr-8'>
 					<DialogTitle>Prisma schema</DialogTitle>
 					<DialogDescription>
-						Generated from the live database schema — read-only preview.
+						Generated from the live database schema. Read-only preview.
 					</DialogDescription>
 				</DialogHeader>
 

@@ -91,9 +91,9 @@ export function buildMockChatResponse(prompt: string, connectionId: string | nul
 		return [
 			`From the connected schema (${tables.join(', ')}), a quick review:`,
 			'',
-			'**Already reasonable** — normalized FK relationships and typical PK/index patterns are fine for an app database.',
-			'**Worth investigating** — run `EXPLAIN ANALYZE` on your slowest list/search queries before changing structure.',
-			'**Probably skip** — partitioning, message queues, removing denormalized summary columns, or splitting JSONB settings into many tables unless you have measured pain.',
+			'**Already reasonable**: normalized FK relationships and typical PK/index patterns are fine for an app database.',
+			'**Worth investigating**: run `EXPLAIN ANALYZE` on your slowest list/search queries before changing structure.',
+			'**Probably skip**: partitioning, message queues, removing denormalized summary columns, or splitting JSONB settings into many tables unless you have measured pain.',
 			'',
 			'In the web demo this is mocked; in desktop Dora the assistant sees indexes from your live schema and avoids duplicate index advice.'
 		].join('\n')

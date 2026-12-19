@@ -38,7 +38,7 @@ export const DRIZZLE_OPERATOR_SIGNATURES: Record<string, OperatorSignature> = {
 	like: {
 		name: 'like',
 		signature: 'like(column, pattern)',
-		documentation: 'SQL LIKE — case-sensitive pattern match. Use % and _ as wildcards.',
+		documentation: 'SQL LIKE: case-sensitive pattern match. Use % and _ as wildcards.',
 		parameters: [
 			{ label: 'column', documentation: 'Column reference, e.g. users.name' },
 			{ label: 'pattern', documentation: "Pattern string, e.g. '%alice%'" }
@@ -56,7 +56,7 @@ export const DRIZZLE_OPERATOR_SIGNATURES: Record<string, OperatorSignature> = {
 	inArray: {
 		name: 'inArray',
 		signature: 'inArray(column, values)',
-		documentation: 'SQL IN — matches rows whose column equals any of the values.',
+		documentation: 'SQL IN: matches rows whose column equals any of the values.',
 		parameters: [
 			{ label: 'column', documentation: 'Column reference, e.g. users.id' },
 			{ label: 'values', documentation: 'Array of values, e.g. [1, 2, 3]' }
@@ -65,7 +65,7 @@ export const DRIZZLE_OPERATOR_SIGNATURES: Record<string, OperatorSignature> = {
 	notInArray: {
 		name: 'notInArray',
 		signature: 'notInArray(column, values)',
-		documentation: 'SQL NOT IN — matches rows whose column equals none of the values.',
+		documentation: 'SQL NOT IN: matches rows whose column equals none of the values.',
 		parameters: [
 			{ label: 'column', documentation: 'Column reference, e.g. users.id' },
 			{ label: 'values', documentation: 'Array of values, e.g. [1, 2, 3]' }
@@ -74,7 +74,7 @@ export const DRIZZLE_OPERATOR_SIGNATURES: Record<string, OperatorSignature> = {
 	between: {
 		name: 'between',
 		signature: 'between(column, min, max)',
-		documentation: 'SQL BETWEEN — matches rows whose column is within [min, max].',
+		documentation: 'SQL BETWEEN: matches rows whose column is within [min, max].',
 		parameters: [
 			{ label: 'column', documentation: 'Column reference, e.g. orders.total' },
 			{ label: 'min', documentation: 'Inclusive lower bound' },
