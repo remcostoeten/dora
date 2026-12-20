@@ -20,6 +20,7 @@ export type SqlQueryResult = {
 	rowCount: number
 	executionTime: number
 	error?: string
+	cancelled?: boolean
 	affectedRows?: number
 	queryType: 'SELECT' | 'INSERT' | 'UPDATE' | 'DELETE' | 'OTHER'
 	columnDefinitions?: ColumnDefinition[]

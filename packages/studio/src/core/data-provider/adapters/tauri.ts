@@ -134,13 +134,20 @@ const STREAM_PAGE_CACHE_LIMIT = 8
 /**
  * Poll a started query to a terminal state. Distinguishes a real timeout (still
  * running) from completion and error, so callers never mistake "still running"
- * for "no columns".
+ * for "no columns". When `waitUntilSettled` or `onSlow` is passed, keeps polling
+ * past 30s and notifies `onSlow` once so the caller can keep Cancel live.
  */
-async function pollQueryToCompletion(queryId: number): Promise<QueryPollResult> {
-	const deadline = performance.now() + QUERY_POLL_TIMEOUT_MS
+async function pollQueryToCompletion(
+	queryId: number,
+	options?: Pick<ExecuteQueryOptions, 'onSlow' | 'waitUntilSettled'>
+): Promise<QueryPollResult> {
+	const start = performance.now()
+	const deadline = start + QUERY_POLL_TIMEOUT_MS
+	const keepWaiting = Boolean(options?.waitUntilSettled || options?.onSlow)
+	let slowNotified = false
 	let interval = QUERY_POLL_INITIAL_MS
 
-	while (performance.now() < deadline) {
+	while (keepWaiting || performance.now() < deadline) {
 		const fetchResult = await commands.fetchQuery(queryId)
 		if (fetchResult.status !== 'ok') {
 			console.error(
@@ -156,6 +163,10 @@ async function pollQueryToCompletion(queryId: number): Promise<QueryPollResult> 
 		}
 		if (pageInfo.status === 'Error') {
 			return { kind: 'error', message: pageInfo.error || 'Query failed' }
+		}
+		if (keepWaiting && !slowNotified && performance.now() >= deadline) {
+			slowNotified = true
+			options?.onSlow?.(Math.round(performance.now() - start))
 		}
 		await delay(interval)
 		interval = nextPollDelay(interval)
@@ -187,11 +198,20 @@ function getStreamStatement(
 	return statement
 }
 
-function waitForStreamStatement(statement: StreamStatement): Promise<void> {
+function waitForStreamStatement(
+	statement: StreamStatement,
+	options?: Pick<ExecuteQueryOptions, 'onSlow' | 'waitUntilSettled'>
+): Promise<void> {
 	if (statement.terminal) return Promise.resolve()
+
+	const keepWaiting = Boolean(options?.waitUntilSettled || options?.onSlow)
 
 	return new Promise((resolve, reject) => {
 		const timeout = window.setTimeout(() => {
+			if (keepWaiting) {
+				options?.onSlow?.(QUERY_POLL_TIMEOUT_MS)
+				return
+			}
 			reject(
 				new Error(
 					`Query is still running after ${QUERY_POLL_TIMEOUT_MS / 1000}s. Try again or reconnect.`
@@ -562,8 +582,20 @@ export function createTauriAdapter(): DataAdapter {
 			let finalColumnDefs: ColumnDefinition[] = []
 			let finalRowCount = 0
 
+			let slowNotified = false
+			const pollOptions = {
+				waitUntilSettled: options?.waitUntilSettled,
+				onSlow: options?.onSlow
+					? (elapsedMs: number) => {
+							if (slowNotified) return
+							slowNotified = true
+							options.onSlow?.(elapsedMs)
+						}
+					: undefined
+			}
+
 			for (const queryId of startResult.data) {
-				const poll = await pollQueryToCompletion(queryId)
+				const poll = await pollQueryToCompletion(queryId, pollOptions)
 				if (poll.kind === 'fetch-failed') {
 					return err('Failed to fetch query results')
 				}
@@ -967,8 +999,19 @@ async function executeStreamingQuery(
 	if (startResult.data.length === 0) return err('Backend returned no query ID')
 
 	options?.onStarted?.(startResult.data)
+	let slowNotified = false
+	const waitOptions = {
+		waitUntilSettled: options?.waitUntilSettled,
+		onSlow: options?.onSlow
+			? (elapsedMs: number) => {
+					if (slowNotified) return
+					slowNotified = true
+					options.onSlow?.(elapsedMs)
+				}
+			: undefined
+	}
 	for (const queryId of startResult.data) {
-		await waitForStreamStatement(getStreamStatement(statements, queryId))
+		await waitForStreamStatement(getStreamStatement(statements, queryId), waitOptions)
 	}
 
 	const queryId = startResult.data[startResult.data.length - 1]

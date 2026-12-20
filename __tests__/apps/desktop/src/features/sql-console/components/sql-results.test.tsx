@@ -216,4 +216,155 @@ describe('SqlResults', function () {
 			expect.objectContaining({ columnName: 'name', newValue: 'one\r\ntwo!' })
 		)
 	})
+
+	it('shows a running state instead of No results yet while the first query is executing', function () {
+		const onCancel = vi.fn()
+		render(
+			<TooltipProvider>
+				<dataProviderModule.DataProvider forceMock>
+					<SqlResults
+						result={null}
+						isExecuting
+						onCancel={onCancel}
+						viewMode='table'
+						onViewModeChange={function () {}}
+						onExport={function () {}}
+						chartConfig={null}
+						onChartConfigChange={function () {}}
+					/>
+				</dataProviderModule.DataProvider>
+			</TooltipProvider>
+		)
+
+		expect(screen.getByText('Running query...')).toBeInTheDocument()
+		expect(screen.queryByText('No results yet')).not.toBeInTheDocument()
+		expect(screen.queryByText('Success')).not.toBeInTheDocument()
+
+		fireEvent.click(screen.getByRole('button', { name: /cancel query/i }))
+		expect(onCancel).toHaveBeenCalledTimes(1)
+	})
+
+	it('keeps previous results visible while re-running and surfaces a slow-query banner past 30s', async function () {
+		const onCancel = vi.fn()
+		const previousResult = {
+			columns: ['id', 'name'],
+			rows: [{ id: 1, name: 'Alice' }],
+			rowCount: 1,
+			executionTime: 12,
+			queryType: 'SELECT'
+		} as any
+
+		render(
+			<TooltipProvider>
+				<dataProviderModule.DataProvider forceMock>
+					<SqlResults
+						result={previousResult}
+						isExecuting
+						isSlowQuery
+						onCancel={onCancel}
+						viewMode='table'
+						onViewModeChange={function () {}}
+						onExport={function () {}}
+						chartConfig={null}
+						onChartConfigChange={function () {}}
+					/>
+				</dataProviderModule.DataProvider>
+			</TooltipProvider>
+		)
+
+		expect(await screen.findByText('Alice')).toBeInTheDocument()
+		expect(screen.getByText('Still running (30s+)...')).toBeInTheDocument()
+		expect(screen.getByText(/Still running after 30s/i)).toBeInTheDocument()
+		expect(screen.queryByText('Success')).not.toBeInTheDocument()
+
+		fireEvent.click(screen.getAllByRole('button', { name: /^cancel$/i })[0])
+		expect(onCancel).toHaveBeenCalledTimes(1)
+	})
+
+	it('renders a cancelled query neutrally without Success or Fix with AI', function () {
+		const cancelledResult = {
+			columns: [],
+			rows: [],
+			rowCount: 0,
+			executionTime: 0,
+			cancelled: true,
+			queryType: 'OTHER'
+		} as any
+
+		render(
+			<TooltipProvider>
+				<dataProviderModule.DataProvider forceMock>
+					<SqlResults
+						result={cancelledResult}
+						viewMode='table'
+						onViewModeChange={function () {}}
+						onExport={function () {}}
+						chartConfig={null}
+						onChartConfigChange={function () {}}
+						query='SELECT pg_sleep(60)'
+					/>
+				</dataProviderModule.DataProvider>
+			</TooltipProvider>
+		)
+
+		expect(screen.getByText('Cancelled')).toBeInTheDocument()
+		expect(screen.getByText('Query cancelled.')).toBeInTheDocument()
+		expect(screen.queryByText('Success')).not.toBeInTheDocument()
+		expect(screen.queryByRole('button', { name: /fix with ai/i })).not.toBeInTheDocument()
+	})
+
+	it('distinguishes 0-row SELECT results from DML statements with 0 affected rows', function () {
+		const emptySelect = {
+			columns: ['id'],
+			rows: [],
+			rowCount: 0,
+			executionTime: 4,
+			queryType: 'SELECT'
+		} as any
+
+		const { rerender } = render(
+			<TooltipProvider>
+				<dataProviderModule.DataProvider forceMock>
+					<SqlResults
+						result={emptySelect}
+						viewMode='table'
+						onViewModeChange={function () {}}
+						onExport={function () {}}
+						chartConfig={null}
+						onChartConfigChange={function () {}}
+					/>
+				</dataProviderModule.DataProvider>
+			</TooltipProvider>
+		)
+
+		expect(screen.getByText('Query returned 0 rows.')).toBeInTheDocument()
+
+		const zeroAffectedUpdate = {
+			columns: [],
+			rows: [],
+			rowCount: 0,
+			affectedRows: 0,
+			executionTime: 4,
+			queryType: 'UPDATE'
+		} as any
+
+		rerender(
+			<TooltipProvider>
+				<dataProviderModule.DataProvider forceMock>
+					<SqlResults
+						result={zeroAffectedUpdate}
+						viewMode='table'
+						onViewModeChange={function () {}}
+						onExport={function () {}}
+						chartConfig={null}
+						onChartConfigChange={function () {}}
+					/>
+				</dataProviderModule.DataProvider>
+			</TooltipProvider>
+		)
+
+		expect(
+			screen.getByText('Statement executed successfully. 0 rows affected.')
+		).toBeInTheDocument()
+	})
 })

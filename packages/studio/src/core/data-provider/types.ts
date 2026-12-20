@@ -50,6 +50,15 @@ export type ExecuteQueryOptions = {
 	/** Called with the backend statement ids as soon as the query starts, so the caller can cancel just those statements. */
 	onStarted?: (queryIds: number[]) => void
 	onRows?: (result: QueryResult) => void
+	/**
+	 * Called once a query is still running past the slow-query threshold (30s).
+	 * When provided (or when `waitUntilSettled` is true), the adapter keeps
+	 * waiting for completion or cancellation instead of abandoning the running
+	 * statement.
+	 */
+	onSlow?: (elapsedMs: number) => void
+	/** Keep waiting past 30s until the statement completes, errors, or is cancelled. */
+	waitUntilSettled?: boolean
 }
 
 /**

@@ -46,7 +46,7 @@ import { clearTableSnapshots, useActiveTab } from '@studio/core/workspace-store'
 import { isConnectionUnavailableError } from '@studio/shared/utils/error-messages'
 import { Skeleton } from '@studio/shared/ui/skeleton'
 import { toast } from '@studio/shared/ui/notifier'
-import { SqlQueryResult, ResultViewMode, SqlSnippet, TableInfo } from './types'
+import { ResultViewMode, SqlSnippet, TableInfo } from './types'
 import type { ResultChartConfig } from '@studio/features/result-charts/types'
 import { SqlEditor } from './components/sql-editor'
 import { CodeEditor } from '@studio/features/drizzle-runner/components/code-editor'
@@ -148,12 +148,6 @@ function SqlConsoleInner({ activeConnectionId, getConnectionName }: Props) {
 	function setCurrentDrizzleQuery(v: string) {
 		tabStore.updateTabContent(activeTab.id, 'drizzleContent', v)
 	}
-	function setResult(r: SqlQueryResult | null) {
-		tabStore.setTabResult(activeTab.id, r)
-	}
-	function setIsExecuting(v: boolean) {
-		tabStore.setTabExecuting(activeTab.id, v)
-	}
 	function setViewMode(v: ResultViewMode) {
 		tabStore.setTabViewMode(activeTab.id, v)
 	}
@@ -215,7 +209,9 @@ function SqlConsoleInner({ activeConnectionId, getConnectionName }: Props) {
 	// statement ids and cancelled flag, so cancelling one tab's query never
 	// cancels or silences a query running in another tab.
 	const cancelledTabsRef = useRef<Set<string>>(new Set())
+	const executingTabsRef = useRef<Set<string>>(new Set())
 	const inFlightQueryIdsRef = useRef<Map<string, number[]>>(new Map())
+	const [slowTabs, setSlowTabs] = useState<Set<string>>(() => new Set())
 	const deletedSnippetIdsRef = useRef<Set<string>>(new Set())
 	const isSavingSnippetRef = useRef(false)
 	const [autoExpandFolder, setAutoExpandFolder] = useState<string | null>(null)
@@ -428,26 +424,51 @@ function SqlConsoleInner({ activeConnectionId, getConnectionName }: Props) {
 
 	const handleExecute = useCallback(
 		async (codeOverride?: string, modeOverride?: 'sql' | 'drizzle') => {
-			if (isExecuting) return
+			if (isExecuting || executingTabsRef.current.has(activeTab.id)) return
 			// Prisma mode is handled by the self-contained PrismaRunner.
 			if (!modeOverride && mode === 'prisma') return
 
 			const executingTabId = activeTab.id
 			cancelledTabsRef.current.delete(executingTabId)
+			executingTabsRef.current.add(executingTabId)
+			setSlowTabs((previous) => {
+				if (!previous.has(executingTabId)) return previous
+				const next = new Set(previous)
+				next.delete(executingTabId)
+				return next
+			})
+
 			const trackQueryIds = {
+				waitUntilSettled: true,
 				onStarted: (queryIds: number[]) => {
 					inFlightQueryIdsRef.current.set(executingTabId, queryIds)
+					// If the user clicked Cancel (or closed the tab) before the
+					// backend returned statement ids, cancel only these exact
+					// ids now rather than cancelling every running query globally.
+					if (cancelledTabsRef.current.has(executingTabId)) {
+						void adapter.cancelQueries(queryIds)
+					}
 				},
 				onRows: (preview: QueryResult) => {
+					if (cancelledTabsRef.current.has(executingTabId)) return
 					tabStore.setTabResult(executingTabId, {
 						...preview,
 						executionTime: preview.executionTime ?? 0,
 						queryType: 'SELECT'
 					})
+				},
+				onSlow: () => {
+					if (cancelledTabsRef.current.has(executingTabId)) return
+					setSlowTabs((previous) => {
+						if (previous.has(executingTabId)) return previous
+						const next = new Set(previous)
+						next.add(executingTabId)
+						return next
+					})
 				}
 			}
-			setIsExecuting(true)
-			setResult(null)
+
+			tabStore.setTabExecuting(executingTabId, true)
 			const nextMode = modeOverride || mode
 			const historyQuery =
 				codeOverride || (nextMode === 'sql' ? readLiveSql() : readLiveDrizzle())
@@ -463,6 +484,9 @@ function SqlConsoleInner({ activeConnectionId, getConnectionName }: Props) {
 						queryToRun,
 						trackQueryIds
 					)
+					if (cancelledTabsRef.current.has(executingTabId)) {
+						throw new Error('Query cancelled')
+					}
 					if (res.ok) {
 						const columns = Array.isArray(res.data.columns) ? res.data.columns : []
 						const columnDefinitions = res.data.columnDefinitions
@@ -489,7 +513,7 @@ function SqlConsoleInner({ activeConnectionId, getConnectionName }: Props) {
 
 						const queryType = getQueryType(queryToRun)
 
-						setResult({
+						tabStore.setTabResult(executingTabId, {
 							columns,
 							rows,
 							rowSource: res.data.rowSource,
@@ -501,7 +525,7 @@ function SqlConsoleInner({ activeConnectionId, getConnectionName }: Props) {
 							executedQuery: queryToRun
 						})
 						// Auto-title the tab from the query
-						tabStore.autoTitleTab(activeTab.id, queryToRun)
+						tabStore.autoTitleTab(executingTabId, queryToRun)
 
 						// Clear table viewer cache so it refetches when user switches to it.
 						if (queryType !== 'SELECT') {
@@ -530,7 +554,7 @@ function SqlConsoleInner({ activeConnectionId, getConnectionName }: Props) {
 							rowCount: res.data.rowCount,
 							chartConfig
 						})
-						tabStore.setTabHistoryEntry(activeTab.id, historyId)
+						tabStore.setTabHistoryEntry(executingTabId, historyId)
 					} else {
 						throw new Error(getAdapterError(res))
 					}
@@ -546,9 +570,12 @@ function SqlConsoleInner({ activeConnectionId, getConnectionName }: Props) {
 						sqlToRun,
 						trackQueryIds
 					)
+					if (cancelledTabsRef.current.has(executingTabId)) {
+						throw new Error('Query cancelled')
+					}
 
 					if (res.ok) {
-						setResult({
+						tabStore.setTabResult(executingTabId, {
 							columns: res.data.columns,
 							rows: res.data.rows,
 							rowSource: res.data.rowSource,
@@ -571,7 +598,7 @@ function SqlConsoleInner({ activeConnectionId, getConnectionName }: Props) {
 							rowCount: res.data.rowCount,
 							chartConfig
 						})
-						tabStore.setTabHistoryEntry(activeTab.id, historyId)
+						tabStore.setTabHistoryEntry(executingTabId, historyId)
 
 						// Drizzle queries may also mutate data (insert, update, delete).
 						const lowerQuery = queryToRun.toLowerCase()
@@ -597,22 +624,29 @@ function SqlConsoleInner({ activeConnectionId, getConnectionName }: Props) {
 					}
 				}
 			} catch (error) {
-				const wasCancelled = cancelledTabsRef.current.has(executingTabId)
-				const errorMsg = wasCancelled
-					? 'Query cancelled'
-					: error instanceof Error
-						? error.message
-						: 'An error occurred'
-				setResult({
-					columns: [],
-					rows: [],
-					rowCount: 0,
-					executionTime: 0,
-					error: errorMsg,
-					queryType: 'OTHER'
-				})
+				const wasCancelled =
+					cancelledTabsRef.current.has(executingTabId) ||
+					(error instanceof Error && error.message === 'Query cancelled')
+				if (wasCancelled) {
+					tabStore.setTabResult(executingTabId, {
+						columns: [],
+						rows: [],
+						rowCount: 0,
+						executionTime: 0,
+						cancelled: true,
+						queryType: 'OTHER'
+					})
+				} else {
+					const errorMsg = error instanceof Error ? error.message : 'An error occurred'
+					tabStore.setTabResult(executingTabId, {
+						columns: [],
+						rows: [],
+						rowCount: 0,
+						executionTime: 0,
+						error: errorMsg,
+						queryType: 'OTHER'
+					})
 
-				if (!wasCancelled) {
 					const historyId = addToHistory({
 						query: historyQuery,
 						mode: nextMode === 'sql' ? 'sql' : 'drizzle',
@@ -621,12 +655,19 @@ function SqlConsoleInner({ activeConnectionId, getConnectionName }: Props) {
 						success: false,
 						error: errorMsg
 					})
-					tabStore.setTabHistoryEntry(activeTab.id, historyId)
+					tabStore.setTabHistoryEntry(executingTabId, historyId)
 				}
 			} finally {
 				cancelledTabsRef.current.delete(executingTabId)
+				executingTabsRef.current.delete(executingTabId)
 				inFlightQueryIdsRef.current.delete(executingTabId)
-				setIsExecuting(false)
+				setSlowTabs((previous) => {
+					if (!previous.has(executingTabId)) return previous
+					const next = new Set(previous)
+					next.delete(executingTabId)
+					return next
+				})
+				tabStore.setTabExecuting(executingTabId, false)
 			}
 		},
 		[
@@ -649,18 +690,19 @@ function SqlConsoleInner({ activeConnectionId, getConnectionName }: Props) {
 		const queryIds = inFlightQueryIdsRef.current.get(tabId)
 		if (queryIds && queryIds.length > 0) {
 			await adapter.cancelQueries(queryIds)
-		} else if (activeConnectionId) {
-			// The query has not reported its statement ids yet (still starting);
-			// fall back to the connection-wide cancel.
-			await adapter.cancelActiveQuery(activeConnectionId)
 		}
-	}, [adapter, activeConnectionId, activeTab.id])
+		// If statement ids have not arrived yet, `onStarted` will cancel only
+		// this tab's ids as soon as they arrive. Never fall back to the
+		// global `cancelActiveQuery`, which cancels every connection's queries.
+	}, [adapter, activeTab.id])
 
 	const handleCloseQueryTab = useCallback(
 		async (tabId: string) => {
 			const queryIds = inFlightQueryIdsRef.current.get(tabId)
-			if (queryIds && queryIds.length > 0) {
+			if (executingTabsRef.current.has(tabId) || (queryIds && queryIds.length > 0)) {
 				cancelledTabsRef.current.add(tabId)
+			}
+			if (queryIds && queryIds.length > 0) {
 				await adapter.cancelQueries(queryIds)
 				inFlightQueryIdsRef.current.delete(tabId)
 			}
@@ -700,6 +742,9 @@ function SqlConsoleInner({ activeConnectionId, getConnectionName }: Props) {
 	useEffect(
 		function cancelQueriesWhenConsoleUnmounts() {
 			return function cleanup() {
+				for (const tabId of executingTabsRef.current) {
+					cancelledTabsRef.current.add(tabId)
+				}
 				const queryIds = Array.from(inFlightQueryIdsRef.current.values()).flat()
 				if (queryIds.length > 0) {
 					void adapter.cancelQueries(queryIds)
@@ -1435,6 +1480,9 @@ function SqlConsoleInner({ activeConnectionId, getConnectionName }: Props) {
 									bottomPanel={
 										<SqlResults
 											result={result}
+											isExecuting={isExecuting}
+											isSlowQuery={slowTabs.has(activeTab.id)}
+											onCancel={handleCancel}
 											viewMode={viewMode}
 											onViewModeChange={handleViewModeChange}
 											onExport={handleExport}
@@ -1444,7 +1492,7 @@ function SqlConsoleInner({ activeConnectionId, getConnectionName }: Props) {
 											showFilter={showFilter}
 											onRefresh={handleRefreshResults}
 											query={
-												!result?.error
+												!result?.error || result.cancelled
 													? undefined
 													: mode === 'sql'
 														? currentSqlQuery
