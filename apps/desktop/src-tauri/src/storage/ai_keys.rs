@@ -174,15 +174,32 @@ impl Storage {
     }
 
     /// Move legacy `gemini_api_key` app setting into encrypted `ai_api_keys` rows.
+    ///
+    /// When other Gemini keys already exist, compare against every existing
+    /// decrypted key before deleting the legacy setting:
+    /// - matching key already present → remove the redundant plaintext setting;
+    /// - distinct key → import it as `"Migrated"`, then remove the legacy setting;
+    /// - any existing row cannot be decrypted → leave the legacy setting intact
+    ///   so we neither silently lose a distinct key nor create duplicates.
     pub fn migrate_legacy_gemini_key(&self) -> Result<()> {
         let legacy = self.get_setting("gemini_api_key")?;
         let Some(key) = legacy.filter(|value| !value.trim().is_empty()) else {
             return Ok(());
         };
+        let trimmed = key.trim();
 
         let existing = self.ai_keys_list("gemini")?;
-        if existing.is_empty() {
-            self.ai_keys_add("gemini", "Migrated", key.trim())?;
+        let mut already_stored = false;
+        for record in &existing {
+            let decrypted = self.ai_keys_get_decrypted(record.id)?;
+            if decrypted.as_deref().map(str::trim) == Some(trimmed) {
+                already_stored = true;
+                break;
+            }
+        }
+
+        if !already_stored {
+            self.ai_keys_add("gemini", "Migrated", trimmed)?;
             tracing::info!("Migrated legacy Gemini API key into encrypted key store");
         }
 
@@ -209,5 +226,135 @@ impl Storage {
         } else {
             Ok(None)
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::path::PathBuf;
+    use uuid::Uuid;
+
+    struct TempDbPath(PathBuf);
+
+    impl Drop for TempDbPath {
+        fn drop(&mut self) {
+            for suffix in ["", "-wal", "-shm"] {
+                let _ = std::fs::remove_file(format!("{}{suffix}", self.0.display()));
+            }
+        }
+    }
+
+    struct TempStorage {
+        // Declared before `_cleanup` so Rust drops `storage` (closing SQLite)
+        // before removing the file on Windows.
+        storage: Storage,
+        _cleanup: TempDbPath,
+    }
+
+    impl TempStorage {
+        fn new() -> Self {
+            let path =
+                std::env::temp_dir().join(format!("dora-ai-keys-test-{}.sqlite", Uuid::new_v4()));
+            let storage = Storage::new(path.clone()).expect("init storage");
+            Self {
+                storage,
+                _cleanup: TempDbPath(path),
+            }
+        }
+    }
+
+    #[test]
+    fn migrate_legacy_gemini_key_preserves_distinct_key_when_another_exists() {
+        let temp = TempStorage::new();
+        temp.storage
+            .ai_keys_add("gemini", "Primary", "existing-gemini-key")
+            .expect("add existing key");
+        temp.storage
+            .set_setting("gemini_api_key", "different-legacy-key")
+            .expect("seed legacy setting");
+
+        temp.storage
+            .migrate_legacy_gemini_key()
+            .expect("migrate legacy key");
+
+        let decrypted = temp
+            .storage
+            .ai_keys_active_decrypted("gemini")
+            .expect("load active keys");
+        assert_eq!(
+            decrypted,
+            vec![
+                "existing-gemini-key".to_string(),
+                "different-legacy-key".to_string(),
+            ]
+        );
+        assert_eq!(
+            temp.storage
+                .get_setting("gemini_api_key")
+                .expect("read legacy setting"),
+            None
+        );
+    }
+
+    #[test]
+    fn migrate_legacy_gemini_key_deduplicates_when_same_key_already_exists() {
+        let temp = TempStorage::new();
+        temp.storage
+            .ai_keys_add("gemini", "Primary", "same-gemini-key")
+            .expect("add existing key");
+        temp.storage
+            .set_setting("gemini_api_key", "  same-gemini-key  ")
+            .expect("seed matching legacy setting");
+
+        temp.storage
+            .migrate_legacy_gemini_key()
+            .expect("migrate legacy key");
+
+        let records = temp
+            .storage
+            .ai_keys_list("gemini")
+            .expect("list gemini keys");
+        assert_eq!(records.len(), 1, "duplicate key must not be added");
+        assert_eq!(
+            temp.storage
+                .get_setting("gemini_api_key")
+                .expect("read legacy setting"),
+            None
+        );
+    }
+
+    #[test]
+    fn migrate_legacy_gemini_key_keeps_setting_when_existing_row_cannot_decrypt() {
+        let temp = TempStorage::new();
+        {
+            let conn = temp
+                .storage
+                .get_sqlite_connection()
+                .expect("lock sqlite conn");
+            conn.execute(
+                "INSERT INTO ai_api_keys (provider, label, ciphertext, is_active, created_at, updated_at)
+                 VALUES ('gemini', 'Corrupt', 'not-valid-hex', 1, 1700000000, 1700000000)",
+                [],
+            )
+            .expect("insert undecryptable row");
+        }
+        temp.storage
+            .set_setting("gemini_api_key", "legacy-key-to-protect")
+            .expect("seed legacy setting");
+
+        let result = temp.storage.migrate_legacy_gemini_key();
+        assert!(
+            result.is_err(),
+            "migration should fail when an existing key cannot be decrypted for comparison"
+        );
+        assert_eq!(
+            temp.storage
+                .get_setting("gemini_api_key")
+                .expect("read legacy setting")
+                .as_deref(),
+            Some("legacy-key-to-protect"),
+            "legacy setting must remain intact when comparison fails"
+        );
     }
 }

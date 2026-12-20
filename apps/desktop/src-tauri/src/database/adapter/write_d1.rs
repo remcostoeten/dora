@@ -204,11 +204,27 @@ impl WriteAdapter for D1Adapter {
         }
 
         // D1 autocommits each /query call, so there is no interactive
-        // transaction to wrap the batch in — run each statement in order.
+        // transaction to wrap the batch in — run each statement in order and
+        // report how much already committed if a later statement fails.
         let mut affected_rows = 0usize;
-        for stmt in &statements {
-            let (_rows, changes) = run(self, stmt, Vec::new()).await?;
-            affected_rows += changes;
+        for (index, stmt) in statements.iter().enumerate() {
+            match run(self, stmt, Vec::new()).await {
+                Ok((_rows, changes)) => {
+                    affected_rows += changes;
+                }
+                Err(error) => {
+                    if index == 0 {
+                        return Err(error);
+                    }
+                    return Err(Error::Any(anyhow::anyhow!(
+                        "D1 batch stopped at statement {} of {} ({} prior statement(s) already committed, {} row(s) affected — Cloudflare D1 does not support multi-statement rollback): {error}",
+                        index + 1,
+                        statements.len(),
+                        index,
+                        affected_rows
+                    )));
+                }
+            }
         }
 
         Ok(MutationResult {
@@ -216,5 +232,229 @@ impl WriteAdapter for D1Adapter {
             affected_rows,
             message: Some(format!("Executed {} statements", statements.len())),
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::database::d1::D1Http;
+    use std::sync::{Arc, Mutex};
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    use tokio::net::TcpListener;
+
+    /// Spins up a tiny local HTTP server that records each SQL statement sent
+    /// to D1 `/query` and replies with the corresponding scripted JSON payload.
+    async fn spawn_mock_d1(
+        responses: Vec<(u16, String)>,
+    ) -> (String, Arc<Mutex<Vec<String>>>, tokio::task::JoinHandle<()>) {
+        let listener = TcpListener::bind("127.0.0.1:0")
+            .await
+            .expect("bind local mock D1 listener");
+        let addr = listener.local_addr().expect("local addr");
+        let received = Arc::new(Mutex::new(Vec::new()));
+        let received_clone = received.clone();
+
+        let handle = tokio::spawn(async move {
+            for (status, body) in responses {
+                let Ok((mut stream, _)) = listener.accept().await else {
+                    break;
+                };
+
+                // Read HTTP headers + body using Content-Length so keep-alive or
+                // split TCP frames decode reliably on every OS.
+                let mut buf = Vec::new();
+                let mut header_end = None;
+                let mut content_len = 0usize;
+                let mut chunk = [0u8; 4096];
+
+                loop {
+                    let n = match stream.read(&mut chunk).await {
+                        Ok(0) | Err(_) => break,
+                        Ok(n) => n,
+                    };
+                    buf.extend_from_slice(&chunk[..n]);
+
+                    if header_end.is_none() {
+                        if let Some(pos) = buf.windows(4).position(|w| w == b"\r\n\r\n") {
+                            let end = pos + 4;
+                            header_end = Some(end);
+                            let headers = String::from_utf8_lossy(&buf[..pos]);
+                            for line in headers.lines() {
+                                if let Some((k, v)) = line.split_once(':') {
+                                    if k.eq_ignore_ascii_case("content-length") {
+                                        content_len = v.trim().parse().unwrap_or(0);
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    if let Some(end) = header_end {
+                        if buf.len() >= end + content_len {
+                            break;
+                        }
+                    }
+                }
+
+                if let Some(end) = header_end {
+                    let req_body = &buf[end..buf.len().min(end + content_len)];
+                    if let Ok(json) = serde_json::from_slice::<Value>(req_body) {
+                        if let Some(sql) = json.get("sql").and_then(Value::as_str) {
+                            received_clone.lock().unwrap().push(sql.to_string());
+                        }
+                    }
+                }
+
+                let reason = match status {
+                    200 => "OK",
+                    400 => "Bad Request",
+                    _ => "Error",
+                };
+                let reply = format!(
+                    "HTTP/1.1 {status} {reason}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                    body.len()
+                );
+                let _ = stream.write_all(reply.as_bytes()).await;
+                let _ = stream.shutdown().await;
+            }
+        });
+
+        (format!("http://{addr}"), received, handle)
+    }
+
+    #[tokio::test]
+    async fn execute_batch_reports_partial_commit_and_stops_after_mid_batch_failure() {
+        let (base_url, received, server) = spawn_mock_d1(vec![
+            (
+                200,
+                r#"{"success":true,"errors":[],"result":[{"results":[],"meta":{"changes":2}}]}"#
+                    .to_string(),
+            ),
+            (
+                200,
+                r#"{"success":false,"errors":[{"code":7500,"message":"UNIQUE constraint failed: users.email"}],"result":[]}"#
+                    .to_string(),
+            ),
+        ])
+        .await;
+
+        let adapter = D1Adapter::new(Arc::new(D1Http::with_base_url(
+            base_url,
+            "acct-1".to_string(),
+            "db-1".to_string(),
+            "tok-test".to_string(),
+        )));
+
+        let err = adapter
+            .execute_batch(vec![
+                "INSERT INTO users (email) VALUES ('a@example.com'), ('b@example.com')".to_string(),
+                "INSERT INTO users (email) VALUES ('a@example.com')".to_string(),
+                "INSERT INTO users (email) VALUES ('c@example.com')".to_string(),
+            ])
+            .await
+            .expect_err("mid-batch D1 failure should return an error");
+
+        let msg = err.to_string();
+        assert!(
+            msg.contains("statement 2 of 3"),
+            "error should identify failing statement: {msg}"
+        );
+        assert!(
+            msg.contains("1 prior statement(s) already committed"),
+            "error should report already-committed prior statements: {msg}"
+        );
+        assert!(
+            msg.contains("2 row(s) affected"),
+            "error should report rows affected before failure: {msg}"
+        );
+        assert!(
+            msg.contains("UNIQUE constraint failed: users.email"),
+            "error should preserve underlying D1 error: {msg}"
+        );
+
+        let sent = received.lock().unwrap().clone();
+        assert_eq!(
+            sent.len(),
+            2,
+            "batch must stop on failure and not send statement 3"
+        );
+        assert!(sent[0].contains("a@example.com"));
+        assert!(sent[1].contains("a@example.com"));
+
+        server.await.expect("mock D1 server should finish cleanly");
+    }
+
+    #[tokio::test]
+    async fn execute_batch_first_statement_failure_does_not_claim_prior_commit() {
+        let (base_url, received, server) = spawn_mock_d1(vec![(
+            200,
+            r#"{"success":false,"errors":[{"code":7500,"message":"no such table: missing"}],"result":[]}"#
+                .to_string(),
+        )])
+        .await;
+
+        let adapter = D1Adapter::new(Arc::new(D1Http::with_base_url(
+            base_url,
+            "acct-1".to_string(),
+            "db-1".to_string(),
+            "tok-test".to_string(),
+        )));
+
+        let err = adapter
+            .execute_batch(vec![
+                "DELETE FROM missing".to_string(),
+                "DELETE FROM users".to_string(),
+            ])
+            .await
+            .expect_err("first statement failure should error");
+
+        let msg = err.to_string();
+        assert!(msg.contains("no such table: missing"), "unexpected: {msg}");
+        assert!(
+            !msg.contains("already committed"),
+            "must not claim prior commits when statement 1 fails: {msg}"
+        );
+        assert_eq!(received.lock().unwrap().len(), 1);
+
+        server.await.expect("mock D1 server should finish cleanly");
+    }
+
+    #[tokio::test]
+    async fn execute_batch_sums_affected_rows_when_all_statements_succeed() {
+        let (base_url, received, server) = spawn_mock_d1(vec![
+            (
+                200,
+                r#"{"success":true,"errors":[],"result":[{"results":[],"meta":{"changes":1}}]}"#
+                    .to_string(),
+            ),
+            (
+                200,
+                r#"{"success":true,"errors":[],"result":[{"results":[],"meta":{"changes":3}}]}"#
+                    .to_string(),
+            ),
+        ])
+        .await;
+
+        let adapter = D1Adapter::new(Arc::new(D1Http::with_base_url(
+            base_url,
+            "acct-1".to_string(),
+            "db-1".to_string(),
+            "tok-test".to_string(),
+        )));
+
+        let outcome = adapter
+            .execute_batch(vec![
+                "UPDATE users SET active = 1 WHERE id = 1".to_string(),
+                "DELETE FROM sessions WHERE expired = 1".to_string(),
+            ])
+            .await
+            .expect("full D1 batch should succeed");
+
+        assert!(outcome.success);
+        assert_eq!(outcome.affected_rows, 4);
+        assert_eq!(received.lock().unwrap().len(), 2);
+
+        server.await.expect("mock D1 server should finish cleanly");
     }
 }
