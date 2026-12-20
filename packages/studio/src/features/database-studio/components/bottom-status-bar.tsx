@@ -1,8 +1,9 @@
-import { ChevronLeft, ChevronRight, Clock } from 'lucide-react'
+import { AlertCircle, Check, ChevronLeft, ChevronRight, Clock, Loader2, Lock } from 'lucide-react'
 import { memo, useState, useEffect, useRef } from 'react'
 import { Button } from '@studio/shared/ui/button'
 import { NumberInput } from '@studio/shared/ui/number-input'
 import { PaginationState } from '../types'
+import type { StatusBarEditState } from '../utils/edit-readiness'
 import { LiveMonitorStatus } from './live-monitor-controls'
 
 type Props = {
@@ -13,6 +14,8 @@ type Props = {
 	executionTime: number
 	showLiveMonitor?: boolean
 	isPending?: boolean
+	readOnlyReason?: string | null
+	editStatus?: StatusBarEditState
 }
 
 export const BottomStatusBar = memo(function BottomStatusBar({
@@ -22,7 +25,9 @@ export const BottomStatusBar = memo(function BottomStatusBar({
 	totalCount,
 	executionTime,
 	showLiveMonitor,
-	isPending = false
+	isPending = false,
+	readOnlyReason = null,
+	editStatus
 }: Props) {
 	const [limitInput, setLimitInput] = useState(String(pagination.limit))
 	const [offsetInput, setOffsetInput] = useState(String(pagination.offset))
@@ -99,6 +104,82 @@ export const BottomStatusBar = memo(function BottomStatusBar({
 						</>
 					)}
 				</span>
+				{!isPending && readOnlyReason && (
+					<>
+						<div className='h-3 w-px bg-sidebar-border shrink-0' />
+						<span
+							data-testid='status-readonly-reason'
+							title={readOnlyReason}
+							className='flex min-w-0 items-center gap-1.5 truncate text-muted-foreground'
+						>
+							<Lock className='h-3 w-3 shrink-0' aria-hidden='true' />
+							<span className='truncate'>{readOnlyReason}</span>
+						</span>
+					</>
+				)}
+				{!isPending && !readOnlyReason && editStatus && editStatus.state !== 'idle' && (
+					<>
+						<div className='h-3 w-px bg-sidebar-border shrink-0' />
+						<span
+							role='status'
+							aria-live='polite'
+							data-testid='status-edit-state'
+							title={editStatus.state === 'failed' ? editStatus.message : undefined}
+							className={
+								editStatus.state === 'failed'
+									? 'flex shrink-0 items-center gap-1.5 text-destructive font-medium'
+									: editStatus.state === 'staged'
+										? 'flex shrink-0 items-center gap-1.5 text-amber-600 dark:text-amber-400 font-medium'
+										: editStatus.state === 'saved'
+											? 'flex shrink-0 items-center gap-1.5 text-emerald-600 dark:text-emerald-400'
+											: 'flex shrink-0 items-center gap-1.5 text-foreground'
+							}
+						>
+							{editStatus.state === 'saving' && (
+								<>
+									<Loader2
+										className='h-3 w-3 shrink-0 animate-spin'
+										aria-hidden='true'
+									/>
+									<span>Saving…</span>
+								</>
+							)}
+							{editStatus.state === 'saved' && (
+								<>
+									<Check className='h-3 w-3 shrink-0' aria-hidden='true' />
+									<span>
+										{editStatus.count && editStatus.count > 1
+											? `Saved ${editStatus.count} edits`
+											: 'Saved'}
+									</span>
+								</>
+							)}
+							{editStatus.state === 'failed' && (
+								<>
+									<AlertCircle className='h-3 w-3 shrink-0' aria-hidden='true' />
+									<span>
+										Save failed
+										{editStatus.stagedCount > 0
+											? ` · ${editStatus.stagedCount} staged`
+											: ''}
+									</span>
+								</>
+							)}
+							{editStatus.state === 'staged' && (
+								<>
+									<span
+										className='h-2 w-2 rounded-full bg-amber-500 shrink-0'
+										aria-hidden='true'
+									/>
+									<span>
+										{editStatus.count} edit
+										{editStatus.count === 1 ? '' : 's'} staged
+									</span>
+								</>
+							)}
+						</span>
+					</>
+				)}
 			</div>
 
 			<div className='flex shrink-0 items-center gap-2'>

@@ -48,6 +48,8 @@ type UseCellEditingArgs = {
 	gridRef: React.RefObject<HTMLTableElement>
 	onBatchCellEdit?: (rowIndexes: number[], columnName: string, newValue: unknown) => void
 	onCellEdit?: (rowIndex: number, columnName: string, newValue: unknown) => void
+	readOnlyReason?: string | null
+	onReadOnlyAttempt?: (reason: string) => void
 	rows: Record<string, unknown>[]
 	selectedCellsSet: Set<string>
 	setAnchorCell: (cell: CellPosition | null) => void
@@ -60,6 +62,8 @@ export function useCellEditing({
 	gridRef,
 	onBatchCellEdit,
 	onCellEdit,
+	readOnlyReason,
+	onReadOnlyAttempt,
 	rows,
 	selectedCellsSet,
 	setAnchorCell,
@@ -99,6 +103,10 @@ export function useCellEditing({
 
 	const handleCellDoubleClick = useCallback(
 		function (rowIndex: number, columnName: string, currentValue: unknown) {
+			if (readOnlyReason) {
+				onReadOnlyAttempt?.(readOnlyReason)
+				return
+			}
 			if (!onCellEdit) return
 			const originalValue = valueToEditString(currentValue)
 			const nextEditingCell = {
@@ -112,7 +120,7 @@ export function useCellEditing({
 			originalEditValueRef.current = originalValue
 			setEditValue(originalValue)
 		},
-		[onCellEdit]
+		[onCellEdit, onReadOnlyAttempt, readOnlyReason]
 	)
 
 	// Start editing by typing a character into a focused cell. The typed char
@@ -120,6 +128,10 @@ export function useCellEditing({
 	// further typing appends (vs. select-all which would overwrite the seed).
 	const startTypeEdit = useCallback(
 		function (rowIndex: number, columnName: string, currentValue: unknown, char: string) {
+			if (readOnlyReason) {
+				onReadOnlyAttempt?.(readOnlyReason)
+				return
+			}
 			if (!onCellEdit) return
 			const nextEditingCell = { rowIndex, columnName, isMultiline: false }
 			editingCellRef.current = nextEditingCell
@@ -128,7 +140,7 @@ export function useCellEditing({
 			setEditingCell(nextEditingCell)
 			setEditValue(char)
 		},
-		[onCellEdit]
+		[onCellEdit, onReadOnlyAttempt, readOnlyReason]
 	)
 
 	const commitEdit = useCallback(

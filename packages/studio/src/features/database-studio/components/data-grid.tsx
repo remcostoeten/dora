@@ -21,8 +21,10 @@ import {
 	useStableCallback,
 	useStableOptionalCallback
 } from '@studio/shared/hooks/use-stable-callback'
+import { Lock, Pencil, X } from 'lucide-react'
 import { cn } from '@studio/shared/utils/cn'
 import { ColumnDefinition, SortDescriptor, FilterDescriptor } from '../types'
+import { getTableEditReadiness } from '../utils/edit-readiness'
 import { NoColumnsState } from './data-grid/empty-states'
 import { GoToCellPrompt } from './data-grid/go-to-cell-prompt'
 import { GridCheatSheetDialog } from './data-grid/grid-cheat-sheet-dialog'
@@ -125,6 +127,33 @@ type Props = {
 	onHideColumn?: (columnName: string) => void
 	onFilterColumn?: (columnName: string) => void
 	liveMessage?: GridLiveMessage
+	/** Reason inline editing is blocked, surfaced before the user tries to type. */
+	readOnlyReason?: string | null
+	/** True when edits are staged in dry-edit mode instead of saved immediately. */
+	isDryEditMode?: boolean
+}
+
+const EDIT_HINT_STORAGE_KEY = 'dora:grid-edit-hint-dismissed'
+
+function readEditHintDismissed(): boolean {
+	try {
+		return (
+			typeof sessionStorage !== 'undefined' &&
+			sessionStorage.getItem(EDIT_HINT_STORAGE_KEY) === '1'
+		)
+	} catch {
+		return false
+	}
+}
+
+function writeEditHintDismissed() {
+	try {
+		if (typeof sessionStorage !== 'undefined') {
+			sessionStorage.setItem(EDIT_HINT_STORAGE_KEY, '1')
+		}
+	} catch {
+		// Ignore storage restrictions
+	}
 }
 
 const HEADER_HEIGHT = 36
@@ -173,7 +202,9 @@ export const DataGrid = memo(function DataGrid({
 	onRevertStaged,
 	onHideColumn,
 	onFilterColumn,
-	liveMessage
+	liveMessage,
+	readOnlyReason,
+	isDryEditMode = false
 }: Props) {
 	const lastClickedRowRef = useRef<number | null>(null)
 	const gridId = `data-grid-${useId().replace(/:/g, '')}`
@@ -274,6 +305,30 @@ export const DataGrid = memo(function DataGrid({
 
 	const bodyHandleRef = useRef<GridBodyHandle>(null)
 
+	const effectiveReadOnlyReason = useMemo(() => {
+		if (readOnlyReason !== undefined) return readOnlyReason
+		return getTableEditReadiness({
+			columns,
+			canEditRows: canEditRows && Boolean(onCellEdit),
+			masked
+		}).reason
+	}, [readOnlyReason, columns, canEditRows, onCellEdit, masked])
+
+	const handleReadOnlyAttempt = useCallback(
+		function (reason: string) {
+			onNotify?.({ level: 'info', message: reason })
+		},
+		[onNotify]
+	)
+
+	const [editHintDismissed, setEditHintDismissed] = useState(readEditHintDismissed)
+	const [readOnlyHintDismissedKey, setReadOnlyHintDismissedKey] = useState<string | null>(null)
+
+	const dismissEditHint = useCallback(function () {
+		setEditHintDismissed(true)
+		writeEditHintDismissed()
+	}, [])
+
 	const shortcuts = useEffectiveShortcuts()
 	const {
 		editingCell,
@@ -291,12 +346,23 @@ export const DataGrid = memo(function DataGrid({
 		gridRef,
 		onBatchCellEdit,
 		onCellEdit,
+		readOnlyReason: effectiveReadOnlyReason,
+		onReadOnlyAttempt: handleReadOnlyAttempt,
 		rows,
 		selectedCellsSet,
 		setAnchorCell,
 		setFocusedCell,
 		updateCellSelection
 	})
+
+	useEffect(
+		function markEditHintSeenOnEdit() {
+			if (editingCell && !editHintDismissed) {
+				dismissEditHint()
+			}
+		},
+		[editingCell, editHintDismissed, dismissEditHint]
+	)
 
 	const { handleCellContextMenuChange, handleRowContextMenuChange, handleContextMenuCapture } =
 		useContextMenuReporting(onContextMenuChange)
@@ -637,7 +703,7 @@ export const DataGrid = memo(function DataGrid({
 						aria-rowcount={rows.length + 1}
 						aria-colcount={columns.length + 1}
 						aria-multiselectable='true'
-						aria-readonly={masked || !onCellEdit}
+						aria-readonly={masked || !onCellEdit || Boolean(effectiveReadOnlyReason)}
 						tabIndex={0}
 						onKeyDown={handleGridKeyDown}
 						data-dora-grid=''
@@ -740,6 +806,56 @@ export const DataGrid = memo(function DataGrid({
 				onReturnFocus={() => gridRef.current?.focus()}
 				shortcuts={shortcuts}
 			/>
+			{focusedCell &&
+				!isHeaderFocused &&
+				!editingCell &&
+				(effectiveReadOnlyReason
+					? readOnlyHintDismissedKey !== workspaceStateKey
+					: !editHintDismissed) && (
+					<div
+						role='note'
+						data-testid='grid-edit-hint'
+						className='pointer-events-auto absolute bottom-2 right-3 z-20 flex items-center gap-2 rounded-md border border-border bg-popover/95 px-2.5 py-1.5 text-xs text-popover-foreground shadow-sm backdrop-blur-xs'
+					>
+						{effectiveReadOnlyReason ? (
+							<>
+								<Lock
+									className='h-3.5 w-3.5 shrink-0 text-muted-foreground'
+									aria-hidden='true'
+								/>
+								<span>{effectiveReadOnlyReason}</span>
+							</>
+						) : (
+							<>
+								<Pencil
+									className='h-3.5 w-3.5 shrink-0 text-muted-foreground'
+									aria-hidden='true'
+								/>
+								<span>
+									Double-click or press{' '}
+									<kbd className='rounded border border-border bg-muted px-1 py-0.5 font-mono text-[11px]'>
+										{formatShortcutList(shortcuts.editCell.combo)}
+									</kbd>{' '}
+									to {isDryEditMode ? 'stage an edit' : 'edit'}
+								</span>
+							</>
+						)}
+						<button
+							type='button'
+							aria-label='Dismiss edit hint'
+							onClick={function () {
+								if (effectiveReadOnlyReason) {
+									setReadOnlyHintDismissedKey(workspaceStateKey)
+								} else {
+									dismissEditHint()
+								}
+							}}
+							className='ml-1 rounded p-0.5 text-muted-foreground hover:bg-accent hover:text-accent-foreground'
+						>
+							<X className='h-3 w-3' aria-hidden='true' />
+						</button>
+					</div>
+				)}
 			<ScrollHint containerRef={scrollContainerRef} />
 		</div>
 	)
