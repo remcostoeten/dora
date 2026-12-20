@@ -40,20 +40,20 @@ Ranked by user impact against effort. Size: S is under half a day, M is a day or
 
 | # | Topic | Size | Status |
 | ---: | --- | --- | --- |
-| 1 | Linux installer from any branch, without publishing | S | Next |
-| 2 | Editing a SQL result can run the editor again or hit the wrong row | M | Waits for #344 |
-| 3 | Failed writes shown as saved, and rollback by row position | M | Waits for #344 |
-| 4 | Postgres batch writes share a transaction with unrelated edits | M | Open |
+| 1 | Linux installer from any branch, without publishing | S | [#346](https://github.com/remcostoeten/dora/pull/346) open, waits for its installer build |
+| 2 | Editing a SQL result can run the editor again or hit the wrong row | M | Started, unfinished local branch `fix/sql-result-edits` |
+| 3 | Failed writes shown as saved, and rollback by row position | M | Open |
+| 4 | Postgres batch writes share a transaction with unrelated edits | M | [#347](https://github.com/remcostoeten/dora/pull/347) open |
 | 5 | Neon account flow misses the organization, and branch choice is incomplete | M | Open |
 | 6 | Keep the browser demo out of the desktop app | S | Open |
 | 7 | Desktop ships without its own fonts | S | Open |
-| 8 | Query states: keep the old result, cancel only this query, say what happened | M | Waits for #344 |
-| 9 | Connection and table states that mislead | M | Waits for #344 |
+| 8 | Query states: keep the old result, cancel only this query, say what happened | M | After [#348](https://github.com/remcostoeten/dora/pull/348) |
+| 9 | Connection and table states that mislead | M | Open |
 | 10 | CI checks that cannot fail | S | Open |
 | 11 | Contrast, focus tints and dark variants in every theme | M | Open |
 | 12 | CSV import and seeding in batches, with cancel and correct results | M | After 3 and 4 |
-| 13 | License text and identifiers ([#335](https://github.com/remcostoeten/dora/issues/335)) | S | Open, needs a decision |
-| 14 | README, website, docs and package texts | M | After #344 |
+| 13 | License text and identifiers ([#335](https://github.com/remcostoeten/dora/issues/335)) | S | [#349](https://github.com/remcostoeten/dora/pull/349) open, needs a decision |
+| 14 | README, website, docs and package texts | M | Open |
 | 15 | Artificial delays in the browser demo | S | Open |
 | 16 | Show that cells are editable and that a save worked | M | After 3 |
 | 17 | Keyboard access, control names, dialog focus, reduced motion | M | Open |
@@ -64,9 +64,9 @@ Ranked by user impact against effort. Size: S is under half a day, M is a day or
 | 22 | Remove redundant tests, test the untested risks | S | Open |
 | 23 | Cancel for import, export, dump, connect and provider calls | L | After 12 |
 | 24 | DuckDB as an optional download ([#343](https://github.com/remcostoeten/dora/issues/343), [#161](https://github.com/remcostoeten/dora/issues/161)) | L | Needs a decision |
-| 25 | Neon application and launch plan | S | After 14 |
+| 25 | Neon application and launch plan | S | Drafted outside the repository |
 
-[#344](https://github.com/remcostoeten/dora/pull/344) comes from another session. It fixes a long list of UI and data bugs and changes the SQL results, grid, Redis, connection and marketing files. Topics that touch the same files wait until it is merged.
+Another session fixes UI bugs at the same time: [#344](https://github.com/remcostoeten/dora/pull/344) is merged and [#348](https://github.com/remcostoeten/dora/pull/348) is open. Run `git fetch` and `gh pr list` before you start a topic. [#348](https://github.com/remcostoeten/dora/pull/348) does not change the problem in topic 2: editing a result still runs the editor.
 
 ## Findings
 
@@ -91,6 +91,7 @@ Fix: patch the result in place, never run the editor except on Run, and allow ed
 - Rust returns `success: false` with 0 affected rows when nothing matched (`rust/database/adapter/write_postgres.rs`, `write_sqlite.rs`). `core/data-provider/adapters/tauri.ts` passes it on as a success, and `core/data-provider/hooks.ts` only checks the transport. The edit stays on screen and gets an undo entry.
 - `use-database-studio-edits.ts` restores the old value at the original row index. After a sort, filter, page or table switch, that is another row. Bulk edit, delete, duplicate and insert restore the whole page.
 - The stored snapshot is rolled back as a whole array too, so a failed edit can undo a newer successful one.
+- Undo after an edit of the primary key itself still looks for the old key.
 - Undo and redo paint the last action of any table onto the table on screen. Redo of a delete adds the rows again until the reload (`core/undo/use-undo.ts`, `applyUndoOptimistically` in `database-studio.tsx`).
 
 Fix: check the mutation outcome in one place. Roll back by connection, table, primary key, column and revision. This is a step towards Track 5 of the [architecture roadmap](architecture-roadmap.md).
@@ -99,7 +100,9 @@ Fix: check the mutation outcome in one place. Roll back by connection, table, pr
 
 `insert_rows` and `duplicate_rows` in `write_postgres.rs` send `BEGIN` on a client that other commands share. An unrelated edit that arrives in between joins the transaction. If the batch fails, that edit is rolled back after Dora reported it as saved. SQLite takes its lock per statement and needs the same check. Every insert also looks up each column type with its own query, so ten columns cost ten extra round trips per row.
 
-Fix: give a transaction exclusive use of a connection, and read all column types of a table in one query.
+Fixed in [#347](https://github.com/remcostoeten/dora/pull/347): every grid batch is one statement on Postgres and CockroachDB, one lock on SQLite and one separate stream on libSQL. The write tests now run against real Postgres, CockroachDB, MySQL and MariaDB servers in CI, and they pass.
+
+Left over: the batch of free SQL statements on Postgres still opens a transaction on the shared connection.
 
 ### 5. Neon flow (confirmed)
 
@@ -260,6 +263,8 @@ We meet the activity requirement. Missing are a license that GitHub recognizes, 
 4. DuckDB: keep it in the installer, or make it a download and keep a complete offline installer next to it? (24)
 5. GitHub Discussions: turn it on, or remove the link?
 6. App icon ([#340](https://github.com/remcostoeten/dora/issues/340)): the current one shows a character from an existing franchise. Settle this before a public launch.
+
+7. Usage reporting: the README says release builds report usage. From the code they do not, because `core/env.ts` copies `import.meta` before it reads `env`, and Vite only fills in the direct form. Check whether your analytics shows events for `dora-desktop`. Then either correct the text or turn reporting on deliberately. Do not fix `env.ts` in passing, because that switches reporting on.
 
 ## Checked and fine
 

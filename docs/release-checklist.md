@@ -11,7 +11,24 @@ What to check in an installed build before a release. Riskiest first. Every item
 
 ## Checks
 
-No pull request is ready to check yet.
+### Batch writes, [#347](https://github.com/remcostoeten/dora/pull/347)
+
+| Step | Expected |
+| --- | --- |
+| Postgres: delete a few hundred rows, then undo | Every row is back, with the same values |
+| Postgres: paste several rows where one value has the wrong type, and edit another cell at the same moment | Nothing of the paste is saved, the other edit is |
+| Postgres: insert rows through import while a column has a default | Columns you left out get their default |
+| Neon through the pooled address: edit a cell, insert a row, duplicate a row | All three are still there after a reload |
+| SQLite: duplicate several rows, then undo a delete | The result is correct and the app stays responsive |
+| Turso: edit several cells at once | All of them are saved, or none when one fails |
+
+### Branch installer, [#346](https://github.com/remcostoeten/dora/pull/346)
+
+| Step | Expected |
+| --- | --- |
+| Actions, Linux branch build, Run workflow, pick a branch | One artifact with a deb and an AppImage, and a table with sizes in the summary |
+| Open Settings, About | The version shows the commit you built |
+| Open a `.duckdb` file | Tables appear, so the packaged helper works |
 
 ## Always check
 
