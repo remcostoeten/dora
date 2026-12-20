@@ -121,7 +121,6 @@ export const BottomStatusBar = memo(function BottomStatusBar({
 					<>
 						<div className='h-3 w-px bg-sidebar-border shrink-0' />
 						<span
-							role='status'
 							aria-live='polite'
 							data-testid='status-edit-state'
 							title={editStatus.state === 'failed' ? editStatus.message : undefined}
