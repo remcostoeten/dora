@@ -14,7 +14,7 @@ description: |
     Browse and inline-edit data, run SQL in a multi-tab console, write Drizzle and
     Prisma queries against the live schema, and sign in to Supabase, Neon or Turso
     instead of pasting a connection string.
-license: GPL-3.0-only
+license: GPL-3.0-or-later
 contact: https://github.com/remcostoeten/dora
 issues: https://github.com/remcostoeten/dora/issues
 source-code: https://github.com/remcostoeten/dora

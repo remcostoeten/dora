@@ -58,7 +58,7 @@ export function scoopManifest(version: string, architectures: Record<string, Ass
 		version,
 		description: DESCRIPTION,
 		homepage: `https://github.com/${REPO}`,
-		license: 'GPL-3.0-only',
+		license: 'GPL-3.0-or-later',
 		architecture: Object.fromEntries(
 			entries.map(([arch, asset]) => [
 				arch,

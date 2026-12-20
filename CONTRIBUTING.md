@@ -65,4 +65,4 @@ CI runs the same suite in `.github/workflows/live-db-tests.yml`.
 - Make sure `bun run lint`, `bun run test` and, for backend changes, `cargo test` pass.
 - **Label every pull request before it merges.** The label drives the release notes generated from `.github/release.yml`; an unlabelled pull request lands under "Other Changes". Use exactly one of `feat`, `fix`, `perf`, `refactor`, `deps`, `ci` or `docs`, whichever best describes the user-visible impact.
 
-By contributing you agree that your contribution is licensed under the [GPLv3](LICENSE), the license of this project.
+By contributing you agree that your contribution is licensed under [GPL-3.0-or-later](LICENSE), the license of this project.

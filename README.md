@@ -19,7 +19,7 @@
 <p align="center">
   <img src="https://shieldcn.dev/github/remcostoeten/dora/release.svg?font=jetbrains-mono" alt="release" />
   <img src="https://shieldcn.dev/github/remcostoeten/dora/ci.svg?font=jetbrains-mono" alt="CI" />
-  <img src="https://shieldcn.dev/badge/license-GPLv3-black.svg?font=jetbrains-mono" alt="license GPLv3" />
+  <img src="https://shieldcn.dev/badge/license-GPL--3.0--or--later-black.svg?font=jetbrains-mono" alt="license GPL-3.0-or-later" />
   <img src="https://shieldcn.dev/badge/core-Rust-black.svg?font=jetbrains-mono&logo=rust" alt="core Rust" />
   <img src="https://shieldcn.dev/badge/shell-Tauri-black.svg?font=jetbrains-mono&logo=tauri" alt="shell Tauri" />
   <img src="https://shieldcn.dev/badge/engines-11-black.svg?font=jetbrains-mono" alt="11 engines" />
@@ -284,4 +284,4 @@ exercising the adapters against real MySQL, MariaDB, Redis, and Valkey servers.
 
 xxx,<br/>
 [Remco Stoeten](https://remcostoeten.com)<br/>
-GPLv3
+GPL-3.0-or-later

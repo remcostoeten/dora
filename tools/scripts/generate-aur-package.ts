@@ -61,7 +61,7 @@ pkgrel=${config.pkgrel}
 pkgdesc="A native-feeling desktop database studio for PostgreSQL, MySQL, SQLite, and LibSQL"
 arch=('x86_64')
 url="${config.repoUrl}"
-license=('GPL-3.0-only')
+license=('GPL-3.0-or-later')
 depends=('fuse2' 'gtk3' 'libayatana-appindicator' 'libsecret' 'webkit2gtk-4.1')
 options=('!strip')
 source=("${config.appImageFile}::${config.appImageUrl}")
@@ -111,7 +111,7 @@ function createSrcInfo(config: Config): string {
 	pkgrel = ${config.pkgrel}
 	url = ${config.repoUrl}
 	arch = x86_64
-	license = GPL-3.0-only
+	license = GPL-3.0-or-later
 	depends = fuse2
 	depends = gtk3
 	depends = libayatana-appindicator

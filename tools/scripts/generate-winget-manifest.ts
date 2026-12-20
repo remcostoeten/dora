@@ -158,7 +158,7 @@ function main() {
 		shortDescription:
 			getFlagValue('short-description') ||
 			'Dora is a desktop database studio for PostgreSQL, SQLite, and LibSQL.',
-		license: getFlagValue('license') || 'GPL-3.0-only',
+		license: getFlagValue('license') || 'GPL-3.0-or-later',
 		licenseUrl:
 			getFlagValue('license-url') ||
 			'https://github.com/remcostoeten/dora/blob/master/LICENSE',

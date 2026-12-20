@@ -3,7 +3,7 @@ name = "dora"
 version = "0.48.0"
 description = ""
 authors = ["Remco Stoeten"]
-license = "GPLv3"
+license = "GPL-3.0-or-later"
 edition = "2021"
 default-run = "dora"
 
