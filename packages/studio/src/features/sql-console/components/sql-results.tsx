@@ -57,6 +57,10 @@ const ResultChartPanel = lazy(function () {
 })
 import type { ResultChartConfig } from '@studio/features/result-charts/types'
 import { formatCellValue as renderCellValue } from '@studio/features/database-studio/components/data-grid/cell-value'
+import {
+	hasLineBreak,
+	keepLineBreaks
+} from '@studio/features/database-studio/components/data-grid/use-cell-editing'
 import type { ColumnDefinition } from '@studio/features/database-studio/types'
 import { inferColumnDefinitions } from '../lib/infer-column-definitions'
 import { normalizeValueForInsert } from '@studio/features/database-studio/utils/studio-data'
@@ -126,7 +130,8 @@ type ResultRowProps = {
 	masked: boolean
 	editingColumn: string | null
 	editingValue: string
-	inputRef: React.RefObject<HTMLInputElement>
+	isEditingMultiline: boolean
+	inputRef: React.RefObject<HTMLInputElement | HTMLTextAreaElement>
 	onArmContextMenu: (row: Record<string, unknown>) => void
 	onStartEdit: (row: Record<string, unknown>, column: string, value: unknown) => void
 	onEditValueChange: (value: string) => void
@@ -143,6 +148,7 @@ const ResultRow = memo(function ResultRow({
 	masked,
 	editingColumn,
 	editingValue,
+	isEditingMultiline,
 	inputRef,
 	onArmContextMenu,
 	onStartEdit,
@@ -150,6 +156,18 @@ const ResultRow = memo(function ResultRow({
 	onSaveEdit,
 	onCancelEdit
 }: ResultRowProps) {
+	function handleEditKeyDown(e: React.KeyboardEvent) {
+		const isLineBreak =
+			isEditingMultiline && e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey
+		if (e.key === 'Enter' && !isLineBreak) {
+			e.preventDefault()
+			e.stopPropagation()
+			onSaveEdit()
+		} else if (e.key === 'Escape') {
+			onCancelEdit()
+		}
+	}
+
 	return (
 		<tr
 			className='hover:bg-sidebar-accent/50 transition-colors group'
@@ -160,6 +178,7 @@ const ResultRow = memo(function ResultRow({
 			</td>
 			{columns.map((col, colIndex) => {
 				const isEditing = editingColumn === col
+				const isFloatingEditor = isEditing && isEditingMultiline
 				const cellValue = row[col]
 
 				return (
@@ -174,22 +193,14 @@ const ResultRow = memo(function ResultRow({
 							onStartEdit(row, col, cellValue)
 						}}
 					>
-						{isEditing ? (
+						{isEditing && !isFloatingEditor ? (
 							<Input
-								ref={inputRef}
+								ref={inputRef as React.RefObject<HTMLInputElement>}
 								className='h-6 w-full min-w-[100px] px-1 py-0 text-sm font-mono bg-background border-primary absolute inset-0 rounded-none z-20'
 								value={editingValue}
 								onChange={(e) => onEditValueChange(e.target.value)}
 								onBlur={() => onSaveEdit()}
-								onKeyDown={(e) => {
-									if (e.key === 'Enter') {
-										e.preventDefault()
-										e.stopPropagation()
-										onSaveEdit()
-									} else if (e.key === 'Escape') {
-										onCancelEdit()
-									}
-								}}
+								onKeyDown={handleEditKeyDown}
 							/>
 						) : masked ? (
 							<div className='truncate max-w-[300px]'>
@@ -198,12 +209,27 @@ const ResultRow = memo(function ResultRow({
 								</span>
 							</div>
 						) : (
-							<div
-								className='truncate max-w-[300px]'
-								title={formatCellTitle(cellValue)}
-							>
-								{renderCellValue(cellValue, columnDefinitions[colIndex])}
-							</div>
+							<>
+								<div
+									className={cn(
+										'truncate max-w-[300px]',
+										isFloatingEditor && 'invisible'
+									)}
+									title={formatCellTitle(cellValue)}
+								>
+									{renderCellValue(cellValue, columnDefinitions[colIndex])}
+								</div>
+								{isFloatingEditor && (
+									<textarea
+										ref={inputRef as React.RefObject<HTMLTextAreaElement>}
+										className='absolute left-0 top-0 z-5 h-28 w-full min-w-[100px] resize-none border border-primary bg-background px-1 py-0 font-mono text-sm shadow-md'
+										value={editingValue}
+										onChange={(e) => onEditValueChange(e.target.value)}
+										onBlur={() => onSaveEdit()}
+										onKeyDown={handleEditKeyDown}
+									/>
+								)}
+							</>
 						)}
 					</td>
 				)
@@ -242,7 +268,7 @@ export const SqlResults = memo(function SqlResults({
 	const [loadedRows, setLoadedRows] = useState<Map<number, Record<string, unknown>>>(new Map())
 	const [menuRow, setMenuRow] = useState<Record<string, unknown> | null>(null)
 	const armedRowRef = useRef<Record<string, unknown> | null>(null)
-	const inputRef = useRef<HTMLInputElement>(null)
+	const inputRef = useRef<HTMLInputElement | HTMLTextAreaElement>(null)
 	const isSavingEditRef = useRef(false)
 
 	useEffect(() => {
@@ -377,7 +403,8 @@ export const SqlResults = memo(function SqlResults({
 	async function handleSaveCell() {
 		if (!editingCell || !result || !connectionId || !mutationContext) return
 		if (isSavingEditRef.current) return
-		if (editingCell.value === editingCell.originalText) {
+		const editedText = keepLineBreaks(editingCell.value, editingCell.originalText)
+		if (editedText === editingCell.originalText) {
 			setEditingCell(null)
 			return
 		}
@@ -393,7 +420,7 @@ export const SqlResults = memo(function SqlResults({
 		}
 
 		const pkValue = row[mutationContext.primaryKeyName]
-		const normalizedNewValue = normalizeCellValue(editingCell.column, editingCell.value)
+		const normalizedNewValue = normalizeCellValue(editingCell.column, editedText)
 
 		try {
 			if (pkValue === undefined) {
@@ -908,6 +935,10 @@ export const SqlResults = memo(function SqlResults({
 														}
 														editingValue={
 															isEditingRow ? editingCell.value : ''
+														}
+														isEditingMultiline={
+															isEditingRow &&
+															hasLineBreak(editingCell.originalText)
 														}
 														inputRef={inputRef}
 														onArmContextMenu={armRowMenu}

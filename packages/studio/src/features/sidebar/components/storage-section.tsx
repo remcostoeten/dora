@@ -1,9 +1,11 @@
 import { invoke } from '@tauri-apps/api/core'
 import { Database, FolderOpen, Plus, Trash2 } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
+import { useSettings } from '@studio/core/settings'
 import { Button } from '@studio/shared/ui/button'
 import { Input } from '@studio/shared/ui/input'
 import { Spinner } from '@studio/shared/ui/spinner'
+import { reopenWorkspace } from '../reopen-workspace'
 
 type DatabaseInfo = {
 	name: string
@@ -25,6 +27,7 @@ async function callCmd<T>(cmd: string, args?: Record<string, unknown>): Promise<
 }
 
 export function StorageSection() {
+	const { updateSettings } = useSettings()
 	const [dbs, setDbs] = useState<DatabaseInfo[]>([])
 	const [activePath, setActivePath] = useState('')
 	const [loading, setLoading] = useState(false)
@@ -75,10 +78,9 @@ export function StorageSection() {
 		setError(null)
 		try {
 			await callCmd('switch_storage', { name })
-			await load()
+			await reopenWorkspace({ updateSettings, reload: () => window.location.reload() })
 		} catch (e) {
 			setError(String(e))
-		} finally {
 			setSwitching('')
 		}
 	}
@@ -112,12 +114,9 @@ export function StorageSection() {
 		setError(null)
 		try {
 			await callCmd('reset_storage')
-			await load()
-			setConfirmReset(false)
-			setResetPhrase('')
+			await reopenWorkspace({ updateSettings, reload: () => window.location.reload() })
 		} catch (e) {
 			setError(String(e))
-		} finally {
 			setResetting(false)
 		}
 	}

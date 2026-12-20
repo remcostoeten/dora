@@ -41,8 +41,13 @@ pub fn clean_postgres_connection_string(connection_string: &str) -> (String, boo
                 Some((key.into_owned(), "require".to_string()))
             } else if key == "sslmode" {
                 has_sslmode = true;
-                Some((key.into_owned(), value.into_owned()))
-            } else if is_dora_postgres_option(&key) {
+                let mode = if value == "allow" {
+                    "prefer"
+                } else {
+                    value.as_ref()
+                };
+                Some((key.into_owned(), mode.to_string()))
+            } else if is_dora_postgres_option(&key) || is_foreign_client_option(&key) {
                 None
             } else {
                 Some((key.into_owned(), value.into_owned()))
@@ -56,6 +61,10 @@ pub fn clean_postgres_connection_string(connection_string: &str) -> (String, boo
     }
     if url.query().is_some_and(str::is_empty) {
         url.set_query(None);
+    }
+    // tokio_postgres percent-decodes the query but reads `+` literally.
+    if let Some(query) = url.query().map(|query| query.replace('+', "%20")) {
+        url.set_query(Some(&query));
     }
 
     (url.to_string(), disable_channel_binding, verify_tls)
@@ -104,6 +113,33 @@ fn is_dora_postgres_option(key: &str) -> bool {
     )
 }
 
+/// Options of other clients (Prisma, pgjdbc) that tokio_postgres rejects as
+/// unknown. TLS options are never skipped, so a certificate setting the driver
+/// cannot honour fails loudly instead of weakening the connection.
+fn is_foreign_client_option(key: &str) -> bool {
+    const SUPPORTED: [&str; 18] = [
+        "user",
+        "password",
+        "dbname",
+        "options",
+        "application_name",
+        "host",
+        "hostaddr",
+        "port",
+        "connect_timeout",
+        "tcp_user_timeout",
+        "keepalives",
+        "keepalives_idle",
+        "keepalives_interval",
+        "keepalives_retries",
+        "target_session_attrs",
+        "load_balance_hosts",
+        "sslnegotiation",
+        "require_auth",
+    ];
+    !SUPPORTED.contains(&key) && !key.to_ascii_lowercase().contains("ssl")
+}
+
 #[cfg(test)]
 mod tests {
     use super::{clean_postgres_connection_string, is_postgres_connection_url};
@@ -143,6 +179,16 @@ mod tests {
         let (cleaned, _, verify_tls) = clean_postgres_connection_string(url);
         assert!(cleaned.contains("sslmode=require"));
         assert!(verify_tls);
+    }
+
+    #[test]
+    fn skips_foreign_options_but_keeps_server_and_tls_options() {
+        let url = "postgres://user@host/db?schema=public&connection_limit=1&options=-c%20search_path%3Dapp&sslrootcert=ca.pem";
+        let (cleaned, _, _) = clean_postgres_connection_string(url);
+        assert_eq!(
+            cleaned,
+            "postgres://user@host/db?options=-c%20search_path%3Dapp&sslrootcert=ca.pem"
+        );
     }
 
     #[test]

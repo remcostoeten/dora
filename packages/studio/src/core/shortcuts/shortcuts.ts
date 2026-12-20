@@ -114,7 +114,7 @@ export const APP_SHORTCUTS = {
 		scope: 'global'
 	},
 	toggleFullscreen: {
-		combo: ['ctrl+enter', 'f11'],
+		combo: 'f11',
 		description: 'Toggle fullscreen',
 		scope: 'global'
 	},

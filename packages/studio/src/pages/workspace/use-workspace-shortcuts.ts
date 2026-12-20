@@ -1,6 +1,7 @@
-import { useIsTauri } from '@studio/core/data-provider'
+import { useAdapter, useIsTauri } from '@studio/core/data-provider'
+import { getAdapterError } from '@studio/core/data-provider/types'
 import { useSettings } from '@studio/core/settings'
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 import {
 	matchesAnyShortcut,
 	parseShortcuts,
@@ -8,6 +9,7 @@ import {
 	useShortcut
 } from '@studio/core/shortcuts'
 import {
+	clearTableSnapshots,
 	closeTab,
 	openSettingsView,
 	readWorkspace,
@@ -24,10 +26,19 @@ import { useAiAssistantStore } from '@studio/features/ai-assistant/store'
 import { getRailNavIds, useRailShortcuts } from '@studio/features/app-sidebar'
 import { resetZoom, toggleFullscreen, zoomIn, zoomOut } from '@studio/shared/lib/ui-zoom'
 import { commands } from '@studio/lib/bindings'
+import { toast } from '@studio/shared/ui/notifier'
+import { mapConnectionError } from '@studio/shared/utils/error-messages'
 import type { ConnectionActions } from './use-connection-actions'
 
 type Args = {
 	actions: ConnectionActions
+}
+
+function isInsideOpenDialog(event: KeyboardEvent): boolean {
+	return (
+		event.target instanceof Element &&
+		event.target.closest('[role="dialog"][data-state="open"]') !== null
+	)
 }
 
 export function useWorkspaceShortcuts({ actions }: Args) {
@@ -37,6 +48,37 @@ export function useWorkspaceShortcuts({ actions }: Args) {
 	const toggleAiAssistant = useAiAssistantStore(function (s) {
 		return s.toggleOpen
 	})
+
+	const adapter = useAdapter()
+	const reconnectingRef = useRef<Set<string>>(new Set())
+
+	async function reconnect(connectionId: string) {
+		if (reconnectingRef.current.has(connectionId)) return
+		reconnectingRef.current.add(connectionId)
+		const name = readWorkspace().connections.byId[connectionId]?.name ?? 'the database'
+		try {
+			const disconnected = await adapter.disconnectFromDatabase(connectionId)
+			if (!disconnected.ok) throw new Error(getAdapterError(disconnected))
+			const connected = await adapter.connectToDatabase(connectionId)
+			if (!connected.ok) throw new Error(getAdapterError(connected))
+			if (!connected.data.connected) {
+				throw new Error(connected.data.error ?? 'Could not connect to this database')
+			}
+			clearTableSnapshots()
+			window.dispatchEvent(
+				new CustomEvent('dora-schema-refresh', { detail: { connectionId } })
+			)
+			toast.success(`Reconnected to ${name}`)
+		} catch (error) {
+			toast.error(`Could not reconnect to ${name}`, {
+				description: mapConnectionError(
+					error instanceof Error ? error : new Error(String(error))
+				)
+			})
+		} finally {
+			reconnectingRef.current.delete(connectionId)
+		}
+	}
 
 	const inputShortcut = useShortcut({ ignoreInputs: false })
 	const $ = useShortcut()
@@ -100,7 +142,7 @@ export function useWorkspaceShortcuts({ actions }: Args) {
 	$.bind(shortcuts.reconnect.combo).on(
 		function () {
 			const activeConnectionId = readWorkspace().tabs.activeConnectionId
-			if (activeConnectionId) actions.handleConnectionSelect(activeConnectionId)
+			if (activeConnectionId) void reconnect(activeConnectionId)
 		},
 		{ description: shortcuts.reconnect.description }
 	)
@@ -207,8 +249,6 @@ export function useWorkspaceShortcuts({ actions }: Args) {
 			{ description: shortcuts.nextConnection.description }
 		)
 
-	// View: zoom + fullscreen. `except('typing')` lets the SQL editor keep
-	// mod+enter for "run query" and stops zoom keys firing inside inputs.
 	$.bind(shortcuts.zoomIn.combo).on(
 		function () {
 			zoomIn()
@@ -242,14 +282,12 @@ export function useWorkspaceShortcuts({ actions }: Args) {
 	)
 
 	$.bind(shortcuts.closeTab.combo)
-		.except('typing')
+		.except(['typing', isInsideOpenDialog])
 		.on(
 			function () {
 				const workspace = readWorkspace()
-				const activeTabId =
-					workspace.uiChrome.activeNavId === 'database-studio'
-						? selectActiveTabId(workspace)
-						: null
+				if (workspace.uiChrome.activeNavId !== 'database-studio') return
+				const activeTabId = selectActiveTabId(workspace)
 				if (activeTabId) {
 					closeTab(activeTabId)
 					return

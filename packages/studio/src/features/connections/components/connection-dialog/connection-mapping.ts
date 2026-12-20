@@ -4,7 +4,7 @@ import {
 	buildConnectionString,
 	sanitizeConnectionUrl
 } from '../../utils/providers'
-import { detect } from './detect'
+import { detect, type UrlDetection } from './detect'
 import {
 	blankForm,
 	isServerEngine,
@@ -116,6 +116,45 @@ export function buildConnectionStringFromForm(source: ServerEngine, form: FormSt
 }
 
 /**
+ * @name fieldsFromUrl
+ * @description Picks the parts of a detected connection URL that the separate
+ * form fields can hold.
+ *
+ * @example
+ * const form = { ...blankForm(), ...fieldsFromUrl(found) }
+ */
+export function fieldsFromUrl(found: UrlDetection): Partial<FormState> {
+	return {
+		host: found.host,
+		port: found.port,
+		user: found.user,
+		password: found.password,
+		database: found.database,
+		ssl: found.ssl
+	}
+}
+
+/**
+ * @name paramsLostInFields
+ * @description Names the URL parameters that disappear or change when a
+ * connection string is saved through the separate form fields.
+ *
+ * @example
+ * paramsLostInFields('postgres', 'postgres://u@db/shop?sslmode=verify-full')
+ * // ["sslmode=verify-full"]
+ */
+export function paramsLostInFields(source: ServerEngine, connStr: string): string[] {
+	const found = detect(connStr)
+	if (found?.kind !== 'url') return []
+	const form = { ...blankForm(), ...fieldsFromUrl(found), pooler: found.pooler }
+	const rebuilt = new URL(buildConnectionStringFromForm(source, form)).searchParams
+	const lost = [...new URL(found.raw).searchParams]
+		.filter(([key, value]) => !rebuilt.getAll(key).includes(value))
+		.map(([key, value]) => (key === 'sslmode' ? `${key}=${value}` : key))
+	return [...new Set(lost)]
+}
+
+/**
  * @name suggestName
  * @description Proposes a connection name from the details entered so far,
  * so the name never has to be typed for the common case.
@@ -158,7 +197,7 @@ export function formToConnection(
 
 	if (isServerEngine(source)) {
 		const ssh = sshConfigFrom(form)
-		const pooler = source === 'postgres' ? form.pooler : false
+		const pooler = source === 'postgres' ? form.pooler : undefined
 		const common = {
 			...base,
 			type: source,

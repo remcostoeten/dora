@@ -17,7 +17,8 @@ const COLUMNS: ColumnDefinition[] = [
 	{ name: 'meta', type: 'jsonb', nullable: true, primaryKey: false },
 	{ name: 'scores', type: 'integer[]', nullable: true, primaryKey: false },
 	{ name: 'big', type: 'int8', nullable: false, primaryKey: false },
-	{ name: 'price', type: 'numeric', nullable: true, primaryKey: false }
+	{ name: 'price', type: 'numeric', nullable: true, primaryKey: false },
+	{ name: 'body', type: 'text', nullable: true, primaryKey: false }
 ]
 const ROW = {
 	id: 1,
@@ -27,7 +28,8 @@ const ROW = {
 	meta: { a: 1 },
 	scores: [1, 2],
 	big: '9007199254740993',
-	price: '0.12345678901234567890'
+	price: '0.12345678901234567890',
+	body: 'one\r\ntwo'
 }
 
 function createMocks() {
@@ -192,6 +194,20 @@ describe('Edit row dialog', () => {
 			big: '9007199254740995',
 			price: '0.12345678901234567891'
 		})
+	})
+
+	it('keeps the line breaks of a multi-line value and saves on Enter', async () => {
+		const user = userEvent.setup()
+		const mocks = createMocks()
+		render(<Harness connectionId='edit-multiline' mocks={mocks} />)
+
+		await user.click(getField('body'))
+		await user.keyboard('{Control>}{End}{/Control}!{Shift>}{Enter}{/Shift}three')
+		expect(mocks.updateCells.mutateAsync).not.toHaveBeenCalled()
+		await user.keyboard('{Enter}')
+
+		await waitFor(() => expect(mocks.updateCells.mutateAsync).toHaveBeenCalledOnce())
+		expect(getSubmittedCells(mocks)).toEqual({ body: 'one\r\ntwo!\r\nthree' })
 	})
 
 	it('stages the change in dry edit mode', async () => {

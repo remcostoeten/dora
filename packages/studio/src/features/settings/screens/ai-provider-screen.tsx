@@ -59,6 +59,7 @@ type TestState = {
 
 type Props = {
 	onShowKeys: () => void
+	keysVersion: number
 }
 
 const CUSTOM_MODEL_VALUE = '__custom__'
@@ -234,7 +235,7 @@ function KeyBadge({ kind, hasKey }: { kind: ProviderKind; hasKey: boolean }) {
 	)
 }
 
-export function AiProviderScreen({ onShowKeys }: Props) {
+export function AiProviderScreen({ onShowKeys, keysVersion }: Props) {
 	const isTauri = useIsTauri()
 	const [config, setConfig] = useState<AiServiceConfig>(DEFAULT_CONFIG)
 	const [saved, setSaved] = useState<AiServiceConfig>(DEFAULT_CONFIG)
@@ -343,8 +344,11 @@ export function AiProviderScreen({ onShowKeys }: Props) {
 
 	useEffect(() => {
 		void load()
+	}, [load])
+
+	useEffect(() => {
 		void loadKeys()
-	}, [load, loadKeys])
+	}, [loadKeys, keysVersion])
 
 	function selectProvider(providerId: string) {
 		if (providerId === config.provider) return

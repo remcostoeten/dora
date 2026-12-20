@@ -207,12 +207,15 @@ export function frontendToBackendDatabaseInfo(conn: FrontendConnection): Databas
 			const ssl = conn.ssl ? '?sslmode=require' : ''
 			const protocol = isMySqlLike ? 'mysql' : 'postgresql'
 			const encodedUser = encodeURIComponent(user)
-			const encodedPassword = encodeURIComponent(password)
+			const encodedPassword = password ? `:${encodeURIComponent(password)}` : ''
 			const encodedDatabase = encodeURIComponent(database)
-			connectionString = `${protocol}://${encodedUser}:${encodedPassword}@${host}:${port}/${encodedDatabase}${ssl}`
+			connectionString = `${protocol}://${encodedUser}${encodedPassword}@${host}:${port}/${encodedDatabase}${ssl}`
 		}
-		if (conn.type === 'postgres' || conn.type === 'cockroach') {
-			connectionString = setPostgresPoolerMode(connectionString, conn.poolerMode ?? false)
+		if (
+			conn.poolerMode !== undefined &&
+			(conn.type === 'postgres' || conn.type === 'cockroach')
+		) {
+			connectionString = setPostgresPoolerMode(connectionString, conn.poolerMode)
 		}
 		if (conn.type === 'mysql') {
 			return {

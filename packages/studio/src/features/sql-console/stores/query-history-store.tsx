@@ -13,6 +13,7 @@ import type { ResultChartConfig } from '@studio/features/result-charts/types'
 export type QueryHistoryItem = {
 	id: string
 	query: string
+	mode?: 'sql' | 'drizzle'
 	connectionId: string | null
 	timestamp: number
 	executionTimeMs: number

@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect } from 'react'
 import { Plus, X, ChevronLeft, ChevronRight, Copy } from 'lucide-react'
 import { Spinner } from '@studio/shared/ui/spinner'
+import { formatShortcutList, useEffectiveShortcuts } from '@studio/core/shortcuts'
 import { useQueryTabs } from '../stores/tab-store'
 import { cn } from '@studio/shared/utils/cn'
 import {
@@ -17,6 +18,7 @@ type Props = {
 
 export function QueryTabBar({ onCloseTab }: Props) {
 	const { tabs, activeTabId, setActiveTab, addTab, renameTab, duplicateTab } = useQueryTabs()
+	const { closeTab } = useEffectiveShortcuts()
 
 	const [editingTabId, setEditingTabId] = useState<string | null>(null)
 	const [editValue, setEditValue] = useState('')
@@ -249,7 +251,7 @@ export function QueryTabBar({ onCloseTab }: Props) {
 												onCloseTab(tab.id)
 											}}
 											aria-hidden='true'
-											title='Close tab (Ctrl+W)'
+											title={`Close tab (${formatShortcutList(closeTab.combo)})`}
 											data-tauri-drag-region='false'
 										>
 											<X className='h-3 w-3' />

@@ -65,9 +65,41 @@ pub fn mysql_opts_with_pool_constraints(
 }
 
 /// Maps the SSL spellings other clients use (`sslmode`, `ssl-mode`, `sslaccept`,
-/// `ssl`) onto `require_ssl`, the only SSL parameter mysql_async accepts.
+/// `ssl`, `useSSL`, `tls`) onto `require_ssl`, and skips options of other
+/// clients that mysql_async rejects as unknown. Certificate options stay, so one
+/// the driver cannot honour fails loudly instead of weakening the connection.
 fn normalize_mysql_ssl_params(mysql_url: &url::Url) -> url::Url {
-    const SSL_KEYS: [&str; 4] = ["sslmode", "ssl-mode", "sslaccept", "ssl"];
+    const SSL_KEYS: [&str; 7] = [
+        "sslmode",
+        "ssl-mode",
+        "sslaccept",
+        "ssl",
+        "usessl",
+        "requiressl",
+        "tls",
+    ];
+    const SUPPORTED: [&str; 19] = [
+        "pool_min",
+        "pool_max",
+        "inactive_connection_ttl",
+        "ttl_check_interval",
+        "conn_ttl",
+        "abs_conn_ttl",
+        "abs_conn_ttl_jitter",
+        "tcp_keepalive",
+        "max_allowed_packet",
+        "wait_timeout",
+        "enable_cleartext_plugin",
+        "reset_connection",
+        "tcp_nodelay",
+        "stmt_cache_size",
+        "prefer_socket",
+        "secure_auth",
+        "client_found_rows",
+        "socket",
+        "compression",
+    ];
+    const TLS_OPTIONS: [&str; 3] = ["verify_ca", "verify_identity", "built_in_roots"];
     const DISABLED: [&str; 5] = ["disable", "disabled", "false", "0", "off"];
 
     let mut require_ssl = false;
@@ -83,7 +115,12 @@ fn normalize_mysql_ssl_params(mysql_url: &url::Url) -> url::Url {
             require_ssl = require_ssl || value == "true";
             continue;
         }
-        kept.push((key.into_owned(), value.into_owned()));
+        if SUPPORTED.contains(&key.as_ref())
+            || TLS_OPTIONS.contains(&key.as_ref())
+            || key.to_ascii_lowercase().contains("ssl")
+        {
+            kept.push((key.into_owned(), value.into_owned()));
+        }
     }
 
     let mut normalized = mysql_url.clone();
@@ -1851,6 +1888,14 @@ mod tests {
         assert_eq!(
             normalized("mysql://u:p@localhost:3306/db"),
             "mysql://u:p@localhost:3306/db"
+        );
+    }
+
+    #[test]
+    fn mysql_foreign_options_are_skipped_but_tls_options_kept() {
+        assert_eq!(
+            normalized("mysql://u:p@localhost:3306/db?charset=utf8mb4&useSSL=true&verify_ca=true"),
+            "mysql://u:p@localhost:3306/db?verify_ca=true&require_ssl=true"
         );
     }
 

@@ -1,3 +1,6 @@
+import { useState } from 'react'
+import { cn } from '@studio/shared/utils/cn'
+import { hasLineBreak, keepLineBreaks, valueToEditString } from './use-cell-editing'
 import { Check, X } from 'lucide-react'
 import type React from 'react'
 import { matchesShortcut, parseShortcut } from '@studio/core/shortcuts'
@@ -93,6 +96,8 @@ export function DraftRow({
 	)
 }
 
+type DraftField = HTMLInputElement | HTMLTextAreaElement
+
 type TProps = {
 	col: ColumnDefinition
 	colIndex: number
@@ -112,27 +117,32 @@ function DraftInput({
 	onDraftSave,
 	onDraftCancel
 }: TProps) {
-	return (
-		<input
-			type='text'
-			autoFocus={columns.findIndex(isEditableDraftColumn) === colIndex}
-			value={draftRow[col.name] === null ? '' : String(draftRow[col.name] ?? '')}
-			onChange={function (e) {
-				onDraftChange?.(col.name, e.target.value)
-			}}
-			onKeyDown={function (e) {
-				handleDraftKeyDown(e, col.name, columns, onDraftSave, onDraftCancel)
-			}}
-			data-draft-col={col.name}
-			data-no-shortcuts='true'
-			className='w-full h-full bg-transparent px-3 py-1.5 transition-colors duration-150 focus:bg-focus-strong font-mono text-sm'
-			placeholder={col.nullable ? 'NULL' : ''}
-		/>
-	)
+	const text = valueToEditString(draftRow[col.name])
+	const [initialText] = useState(text)
+	const fieldProps = {
+		autoFocus: columns.findIndex(isEditableDraftColumn) === colIndex,
+		value: text,
+		onChange: (e: React.ChangeEvent<DraftField>) => {
+			onDraftChange?.(col.name, keepLineBreaks(e.target.value, initialText))
+		},
+		onKeyDown: (e: React.KeyboardEvent<DraftField>) => {
+			handleDraftKeyDown(e, col.name, columns, onDraftSave, onDraftCancel)
+		},
+		'data-draft-col': col.name,
+		'data-no-shortcuts': 'true',
+		placeholder: col.nullable ? 'NULL' : ''
+	}
+	const className =
+		'w-full h-full bg-transparent px-3 py-1.5 transition-colors duration-150 focus:bg-focus-strong font-mono text-sm'
+
+	if (hasLineBreak(initialText)) {
+		return <textarea {...fieldProps} rows={3} className={cn(className, 'block resize-none')} />
+	}
+	return <input type='text' {...fieldProps} className={className} />
 }
 
 function handleDraftKeyDown(
-	e: React.KeyboardEvent<HTMLInputElement>,
+	e: React.KeyboardEvent<DraftField>,
 	columnName: string,
 	columns: ColumnDefinition[],
 	onDraftSave?: () => void,
@@ -167,9 +177,7 @@ function handleDraftKeyDown(
 			e.preventDefault()
 			const prev = e.currentTarget
 				.closest('tr')
-				?.querySelector<HTMLInputElement>(
-					`input[data-draft-col="${editableCols[curIdx - 1].name}"]`
-				)
+				?.querySelector<DraftField>(`[data-draft-col="${editableCols[curIdx - 1].name}"]`)
 			prev?.focus()
 		}
 		return
@@ -180,9 +188,7 @@ function handleDraftKeyDown(
 			e.preventDefault()
 			const next = e.currentTarget
 				.closest('tr')
-				?.querySelector<HTMLInputElement>(
-					`input[data-draft-col="${editableCols[curIdx + 1].name}"]`
-				)
+				?.querySelector<DraftField>(`[data-draft-col="${editableCols[curIdx + 1].name}"]`)
 			next?.focus()
 			return
 		}

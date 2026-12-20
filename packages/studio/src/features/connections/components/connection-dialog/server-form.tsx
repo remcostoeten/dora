@@ -2,6 +2,7 @@ import { memo, useMemo } from 'react'
 import { Check } from 'lucide-react'
 import { Button } from '@studio/shared/ui/button'
 import { PROVIDER_CONFIGS } from '../../utils/providers'
+import { paramsLostInFields } from './connection-mapping'
 import { detect } from './detect'
 import { CheckRow, MICRO_CLASS, Note, Segmented, SwitchRow, TextField } from './fields'
 import { isServerEngine, type ServerEngine } from './model'
@@ -71,9 +72,19 @@ type ModeProps = {
 function FieldsMode({ source }: ModeProps) {
 	const defaults = PROVIDER_CONFIGS[source]
 	const sslWhy = useDialog((state) => state.sslWhy)
+	const connStr = useDialog((state) => state.form.connStr)
+	const lostParams = useMemo(
+		() => paramsLostInFields(source, connStr).join(', '),
+		[source, connStr]
+	)
 
 	return (
 		<div className='grid grid-cols-6 gap-x-3 gap-y-4'>
+			{lostParams ? (
+				<Note tone='error' className='col-span-6'>
+					Saving from Fields drops {lostParams}.
+				</Note>
+			) : null}
 			<TextField
 				name='host'
 				label='Host'

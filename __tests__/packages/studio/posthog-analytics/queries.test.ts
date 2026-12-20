@@ -28,6 +28,13 @@ describe('drill-down predicates', () => {
 		expect(sql).toContain("event = 'back\\\\slash'")
 	})
 
+	it('filters on a missing value instead of its placeholder label', () => {
+		const sql = topEventsQuery(filters({ drills: { referrer: null } }))
+		expect(sql).toContain(
+			"(properties.$referring_domain IS NULL OR properties.$referring_domain = '')"
+		)
+	})
+
 	it('adds no predicate when no drills are active', () => {
 		expect(topEventsQuery(filters())).not.toContain(' AND ')
 	})

@@ -170,6 +170,7 @@ pub async fn disconnect_from_database(
     live_monitor.stop_monitors_for_connection(connection_id);
     state.stmt_manager.cancel_connection_queries(connection_id);
     refresher.cancel(connection_id);
+    state.schemas.remove(&connection_id);
 
     let svc = ConnectionService {
         connections: &state.connections,

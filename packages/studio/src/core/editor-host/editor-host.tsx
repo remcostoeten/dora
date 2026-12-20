@@ -4,7 +4,11 @@ import type { Monaco as MonacoApi } from '@monaco-editor/react'
 import { dropCostlyEditorFocusRule } from './focus-rule'
 
 export type EditorFamily = 'sql' | 'typescript'
-export type EditorMount = (editor: Monaco.editor.IStandaloneCodeEditor, monaco: MonacoApi) => void
+/** The editor outlives its view, so a mount returns a cleanup for the listeners it adds. */
+export type EditorMount = (
+	editor: Monaco.editor.IStandaloneCodeEditor,
+	monaco: MonacoApi
+) => void | (() => void)
 
 type HostedEditor = {
 	container: HTMLDivElement
@@ -164,6 +168,7 @@ export function PersistentEditor({
 	useLayoutEffect(() => {
 		let disposed = false
 		let contentListener: Monaco.IDisposable | null = null
+		let cleanUpMount: void | (() => void)
 		const ownerId = ownerIdRef.current
 
 		void preloadEditorHost().then((monaco) => {
@@ -182,7 +187,7 @@ export function PersistentEditor({
 			modelRef.current = model
 			if (theme) monaco.editor.setTheme(theme)
 			hostedEditor.editor.layout()
-			onMount?.(hostedEditor.editor, monaco)
+			cleanUpMount = onMount?.(hostedEditor.editor, monaco)
 
 			contentListener = model.onDidChangeContent(() => {
 				if (syncingValueRef.current) return
@@ -199,6 +204,7 @@ export function PersistentEditor({
 		return () => {
 			disposed = true
 			contentListener?.dispose()
+			cleanUpMount?.()
 			if (pendingChangeRef.current !== null) {
 				window.clearTimeout(pendingChangeRef.current)
 				pendingChangeRef.current = null

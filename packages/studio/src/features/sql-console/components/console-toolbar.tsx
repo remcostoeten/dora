@@ -312,10 +312,7 @@ export function EditorActionBar({
 					)}
 
 					{onExplainAnalyze && (
-						<ToolbarIconButton
-							label='Run with EXPLAIN ANALYZE'
-							onClick={onExplainAnalyze}
-						>
+						<ToolbarIconButton label='Show query plan' onClick={onExplainAnalyze}>
 							<Gauge className='h-3.5 w-3.5' />
 						</ToolbarIconButton>
 					)}
@@ -380,7 +377,7 @@ export function EditorActionBar({
 						{onExplainAnalyze && (
 							<DropdownMenuItem onClick={onExplainAnalyze}>
 								<Gauge className='h-4 w-4' />
-								Run with EXPLAIN ANALYZE
+								Show query plan
 							</DropdownMenuItem>
 						)}
 						{onToggleFilter && (

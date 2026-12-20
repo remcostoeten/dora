@@ -5,6 +5,7 @@ import {
 	buildConnectionStringFromForm,
 	connectionToForm,
 	formToConnection,
+	paramsLostInFields,
 	serverParams,
 	suggestName
 } from './connection-mapping'
@@ -163,6 +164,16 @@ describe('serverParams and connection strings', () => {
 		)
 		expect(url).toContain('sslmode=require')
 		expect(url).toContain('simple_query=true')
+	})
+})
+
+describe('paramsLostInFields', () => {
+	it('names what the fields cannot hold and nothing for a plain URL', () => {
+		expect(
+			paramsLostInFields('postgres', 'postgres://u@h/db?sslmode=verify-full&options=x')
+		).toEqual(['sslmode=verify-full', 'options'])
+		expect(paramsLostInFields('postgres', 'postgres://u@h/db?sslmode=require')).toEqual([])
+		expect(paramsLostInFields('postgres', 'postgres://u@h/db?simple_query=true')).toEqual([])
 	})
 })
 

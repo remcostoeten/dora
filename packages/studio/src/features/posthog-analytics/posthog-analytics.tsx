@@ -36,10 +36,12 @@ import {
 	DAY_RANGES,
 	DRILL_LABELS,
 	kpiQuery,
+	MISSING_LABELS,
 	percentChange,
 	sitesQuery,
 	toLabel,
 	toNumber,
+	toValue,
 	topBrowsersQuery,
 	topCountriesQuery,
 	topDevicesQuery,
@@ -80,8 +82,8 @@ const AXIS_TICK = { fill: 'hsl(var(--muted-foreground))', fontSize: 11 }
 
 /** One row of a "top values of a property" panel. */
 type BreakdownDatum = {
-	/** The raw property value, used when drilling. */
-	value: string
+	/** The raw property value, used when drilling. Null when it is missing. */
+	value: string | null
 	/** The display form (URLs are shortened for the axis). */
 	label: string
 	count: number
@@ -92,7 +94,7 @@ export function PosthogAnalytics({ connectionId, connectionName, windowControls 
 	const [refreshKey, setRefreshKey] = useState(0)
 	const [excludeLocalhost, setExcludeLocalhost] = useState(false)
 	const [days, setDays] = useState<number>(7)
-	const [drills, setDrills] = useState<Partial<Record<DrillKey, string>>>({})
+	const [drills, setDrills] = useState<AnalyticsFilters['drills']>({})
 
 	const filters = useMemo<AnalyticsFilters>(
 		function () {
@@ -101,7 +103,7 @@ export function PosthogAnalytics({ connectionId, connectionName, windowControls 
 		[excludeLocalhost, days, drills]
 	)
 
-	const drill = useCallback((key: DrillKey, value: string) => {
+	const drill = useCallback((key: DrillKey, value: string | null) => {
 		setDrills((current) => ({ ...current, [key]: value }))
 	}, [])
 
@@ -138,7 +140,7 @@ export function PosthogAnalytics({ connectionId, connectionName, windowControls 
 	const sitesData = useMemo(
 		function () {
 			return sites.rows.map((row) => ({
-				site: cellLabel(row, sites.columns, 0, '(unknown)'),
+				site: toValue(cellAt(row, sites.columns, 0)),
 				events: cellNumber(row, sites.columns, 1),
 				users: cellNumber(row, sites.columns, 2),
 				pageviews: cellNumber(row, sites.columns, 3),
@@ -158,17 +160,14 @@ export function PosthogAnalytics({ connectionId, connectionName, windowControls 
 		[activity.rows, activity.columns]
 	)
 
-	const topEventsData = useBreakdown(topEvents, '(unknown)')
-	const topPagesData = useBreakdown(topPages, '(direct)', shortenUrl)
-	const topBrowsersData = useBreakdown(topBrowsers, '(unknown)')
-	const topReferrersData = useBreakdown(topReferrers, '(direct)')
-	const topCountriesData = useBreakdown(topCountries, '(unknown)')
-	const topDevicesData = useBreakdown(topDevices, '(unknown)')
+	const topEventsData = useBreakdown(topEvents, MISSING_LABELS.event)
+	const topPagesData = useBreakdown(topPages, MISSING_LABELS.path, shortenUrl)
+	const topBrowsersData = useBreakdown(topBrowsers, MISSING_LABELS.browser)
+	const topReferrersData = useBreakdown(topReferrers, MISSING_LABELS.referrer)
+	const topCountriesData = useBreakdown(topCountries, MISSING_LABELS.country)
+	const topDevicesData = useBreakdown(topDevices, MISSING_LABELS.device)
 
-	const activeDrills = Object.entries(drills).filter(([, value]) => Boolean(value)) as [
-		DrillKey,
-		string
-	][]
+	const activeDrills = Object.entries(drills) as [DrillKey, string | null][]
 
 	return (
 		<div className='flex h-full min-h-0 flex-col bg-background'>
@@ -244,7 +243,7 @@ export function PosthogAnalytics({ connectionId, connectionName, windowControls 
 										{DRILL_LABELS[key]}
 									</span>
 									<span className='max-w-[220px] truncate font-medium'>
-										{value}
+										{value ?? MISSING_LABELS[key]}
 									</span>
 									<X className='h-3 w-3 text-muted-foreground group-hover:text-sidebar-foreground' />
 								</button>
@@ -457,10 +456,11 @@ function useBreakdown(
 	return useMemo(
 		function () {
 			return state.rows.map((row) => {
-				const value = cellLabel(row, state.columns, 0, fallback)
+				const cell = cellAt(row, state.columns, 0)
+				const label = toLabel(cell, fallback)
 				return {
-					value,
-					label: format ? format(value) : value,
+					value: toValue(cell),
+					label: format ? format(label) : label,
 					count: cellNumber(row, state.columns, 1),
 					users: cellNumber(row, state.columns, 2)
 				}
@@ -483,7 +483,7 @@ function BreakdownBarCard({
 	state: QueryState
 	color: string
 	labelWidth: number
-	onDrill: (value: string) => void
+	onDrill: (value: string | null) => void
 }) {
 	return (
 		<ChartCard
@@ -527,7 +527,7 @@ function BreakdownBarCard({
 						cursor='pointer'
 						onClick={(entry: unknown) => {
 							const value = drillValueOf(entry)
-							if (value) onDrill(value)
+							if (value !== undefined) onDrill(value)
 						}}
 					/>
 				</BarChart>
@@ -545,7 +545,7 @@ function DonutCard({
 	title: string
 	data: BreakdownDatum[]
 	state: QueryState
-	onDrill: (value: string) => void
+	onDrill: (value: string | null) => void
 }) {
 	return (
 		<ChartCard
@@ -574,7 +574,7 @@ function DonutCard({
 						cursor='pointer'
 						onClick={(entry: unknown) => {
 							const value = drillValueOf(entry)
-							if (value) onDrill(value)
+							if (value !== undefined) onDrill(value)
 						}}
 					>
 						{data.map((_entry, index) => (
@@ -588,7 +588,7 @@ function DonutCard({
 }
 
 type SiteRow = {
-	site: string
+	site: string | null
 	events: number
 	users: number
 	pageviews: number
@@ -607,8 +607,8 @@ function SitesCard({
 	days: number
 	isLoading: boolean
 	error: string | null
-	activeSite?: string
-	onDrill: (site: string) => void
+	activeSite?: string | null
+	onDrill: (site: string | null) => void
 }) {
 	return (
 		<div className='rounded-lg border border-sidebar-border bg-background'>
@@ -653,7 +653,7 @@ function SitesCard({
 							<tbody>
 								{sites.map((row) => (
 									<tr
-										key={row.site}
+										key={row.site ?? MISSING_LABELS.site}
 										onClick={() => onDrill(row.site)}
 										className={cn(
 											'cursor-pointer border-t border-sidebar-border/60 hover:bg-sidebar-accent/10',
@@ -667,7 +667,7 @@ function SitesCard({
 													aria-hidden
 												/>
 												<span className='truncate font-medium text-sidebar-foreground'>
-													{row.site}
+													{row.site ?? MISSING_LABELS.site}
 												</span>
 											</div>
 										</td>
@@ -817,11 +817,11 @@ function CardMessage({ kind, text }: { kind: 'error' | 'empty'; text: string }) 
  * the datum with its fields spread onto the entry, while `Pie` nests it under
  * `payload`, so both shapes are tried.
  */
-function drillValueOf(entry: unknown): string | undefined {
+function drillValueOf(entry: unknown): string | null | undefined {
 	if (!entry || typeof entry !== 'object') return undefined
 	const candidate = entry as { value?: unknown; payload?: { value?: unknown } }
-	const raw = candidate.payload?.value ?? candidate.value
-	return typeof raw === 'string' && raw.length > 0 ? raw : undefined
+	const raw = candidate.payload ? candidate.payload.value : candidate.value
+	return typeof raw === 'string' || raw === null ? raw : undefined
 }
 
 /** Compacts large axis/tooltip numbers (12500 → 12.5K, 3_400_000 → 3.4M). */

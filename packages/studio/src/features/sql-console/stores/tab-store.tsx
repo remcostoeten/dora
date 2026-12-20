@@ -10,7 +10,7 @@ import {
 } from 'react'
 import { readStorageItem, writeStorageItem } from '@studio/shared/lib/safe-storage'
 import type { ResultChartConfig } from '@studio/features/result-charts/types'
-import { QueryTab, SqlQueryResult, ResultViewMode } from '../types'
+import { QueryTab, SqlQueryResult, ResultViewMode, TabSnippet } from '../types'
 import { DEFAULT_SQL } from '../data'
 
 // ─── Constants ────────────────────────────────────────────────────────────────
@@ -37,6 +37,7 @@ function createDefaultTab(connectionId: string | null): QueryTab {
 		viewMode: 'table',
 		chartConfig: null,
 		historyEntryId: null,
+		snippet: null,
 		connectionId,
 		createdAt: Date.now(),
 		lastExecutedAt: null
@@ -111,6 +112,8 @@ type TabAction =
 	| { type: 'SET_TAB_VIEW_MODE'; tabId: string; viewMode: ResultViewMode }
 	| { type: 'SET_TAB_CHART_CONFIG'; tabId: string; chartConfig: ResultChartConfig | null }
 	| { type: 'SET_TAB_HISTORY_ENTRY'; tabId: string; historyEntryId: string | null }
+	| { type: 'SET_TAB_SNIPPET'; tabId: string; snippet: TabSnippet | null }
+	| { type: 'FORGET_SNIPPET'; snippetId: string }
 	| { type: 'AUTO_TITLE'; tabId: string; query: string }
 	| { type: 'REORDER_TABS'; fromIndex: number; toIndex: number }
 	| { type: 'DUPLICATE_TAB'; tabId: string }
@@ -237,6 +240,22 @@ function tabReducer(state: TabState, action: TabAction): TabState {
 				})
 			}
 
+		case 'SET_TAB_SNIPPET':
+			return {
+				...state,
+				tabs: state.tabs.map((tab) =>
+					tab.id === action.tabId ? { ...tab, snippet: action.snippet } : tab
+				)
+			}
+
+		case 'FORGET_SNIPPET':
+			return {
+				...state,
+				tabs: state.tabs.map((tab) =>
+					tab.snippet?.id === action.snippetId ? { ...tab, snippet: null } : tab
+				)
+			}
+
 		case 'AUTO_TITLE': {
 			return {
 				...state,
@@ -272,6 +291,7 @@ function tabReducer(state: TabState, action: TabAction): TabState {
 				result: null,
 				isExecuting: false,
 				historyEntryId: null,
+				snippet: null,
 				createdAt: Date.now(),
 				lastExecutedAt: null
 			}
@@ -311,6 +331,8 @@ type TabContextValue = {
 	setTabViewMode: (tabId: string, viewMode: ResultViewMode) => void
 	setTabChartConfig: (tabId: string, chartConfig: ResultChartConfig | null) => void
 	setTabHistoryEntry: (tabId: string, historyEntryId: string | null) => void
+	setTabSnippet: (tabId: string, snippet: TabSnippet | null) => void
+	forgetSnippet: (snippetId: string) => void
 	autoTitleTab: (tabId: string, query: string) => void
 	reorderTabs: (fromIndex: number, toIndex: number) => void
 	duplicateTab: (tabId: string) => void
@@ -342,7 +364,8 @@ function loadTabsFromStorage(connectionId: string | null): TabState | null {
 					viewMode:
 						t.viewMode === 'json' || t.viewMode === 'chart' ? t.viewMode : 'table',
 					chartConfig: t.chartConfig ?? null,
-					historyEntryId: t.historyEntryId ?? null
+					historyEntryId: t.historyEntryId ?? null,
+					snippet: t.snippet ?? null
 				}
 			})
 			return { tabs: sanitized, activeTabId: parsed.activeTabId }
@@ -562,6 +585,14 @@ export function QueryTabProvider({ children, connectionId }: TProps) {
 		dispatch({ type: 'SET_TAB_HISTORY_ENTRY', tabId, historyEntryId })
 	}, [])
 
+	const setTabSnippet = useCallback((tabId: string, snippet: TabSnippet | null) => {
+		dispatch({ type: 'SET_TAB_SNIPPET', tabId, snippet })
+	}, [])
+
+	const forgetSnippet = useCallback((snippetId: string) => {
+		dispatch({ type: 'FORGET_SNIPPET', snippetId })
+	}, [])
+
 	const autoTitleTab = useCallback(function (tabId: string, query: string) {
 		dispatch({ type: 'AUTO_TITLE', tabId, query })
 	}, [])
@@ -622,6 +653,8 @@ export function QueryTabProvider({ children, connectionId }: TProps) {
 			setTabViewMode,
 			setTabChartConfig,
 			setTabHistoryEntry,
+			setTabSnippet,
+			forgetSnippet,
 			autoTitleTab,
 			reorderTabs,
 			duplicateTab,
@@ -645,6 +678,8 @@ export function QueryTabProvider({ children, connectionId }: TProps) {
 			setTabViewMode,
 			setTabChartConfig,
 			setTabHistoryEntry,
+			setTabSnippet,
+			forgetSnippet,
 			autoTitleTab,
 			reorderTabs,
 			duplicateTab,

@@ -8,7 +8,7 @@ import { DraftRow } from './draft-row'
 import { NoRowsState } from './empty-states'
 import { FKNavigateIcon } from './fk-icon'
 import { getCellId } from './selection'
-import { EditingCell } from './types'
+import type { ActiveCellEdit } from './use-cell-editing'
 import { useRowVirtualizer } from './use-row-virtualizer'
 
 type GridRowProps = {
@@ -25,11 +25,13 @@ type GridRowProps = {
 	/** Column being edited in THIS row, null when this row has no active editor. */
 	editingColumnName: string | null
 	/** Only meaningful while `editingColumnName` is set. */
+	isEditingMultiline: boolean
+	/** Only meaningful while `editingColumnName` is set. */
 	editValue: string
 	pendingEdits?: Set<string>
 	primaryKeyColumnName?: string
 	getColumnWidth: (columnName: string) => number | undefined
-	editInputRef: React.RefObject<HTMLInputElement | HTMLSelectElement>
+	editInputRef: React.RefObject<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>
 	onCellContextMenu: (rowIndex: number, colIndex: number) => void
 	onRowContextMenu: (rowIndex: number) => void
 	handleCellDoubleClick: (rowIndex: number, columnName: string, currentValue: unknown) => void
@@ -62,6 +64,7 @@ const GridRow = memo(function GridRow({
 	rowSelectedCols,
 	focusedCol,
 	editingColumnName,
+	isEditingMultiline,
 	editValue,
 	pendingEdits,
 	primaryKeyColumnName,
@@ -162,6 +165,7 @@ const GridRow = memo(function GridRow({
 				const isDirty = primaryKeyColumnName
 					? pendingEdits?.has(`${row[primaryKeyColumnName]}:${col.name}`)
 					: false
+				const isFloatingEditor = isEditing && isEditingMultiline && !col.allowedValues
 				const needsCellLayer = isEditing || isFocused || isDirty
 
 				return (
@@ -170,7 +174,9 @@ const GridRow = memo(function GridRow({
 						key={col.name}
 						className={cn(
 							'border-b border-r border-sidebar-border last:border-r-0 font-mono text-sm cursor-cell px-3 py-1.5 whitespace-nowrap text-ellipsis max-w-[300px] group/cell',
-							needsCellLayer && 'relative overflow-hidden',
+							needsCellLayer && 'relative',
+							needsCellLayer && !isFloatingEditor && 'overflow-hidden',
+							isFloatingEditor && 'z-5',
 							isSelected && !isEditing && 'bg-muted-foreground/10',
 							isFocused &&
 								!isEditing &&
@@ -222,7 +228,7 @@ const GridRow = memo(function GridRow({
 									)
 								})}
 							</select>
-						) : isEditing ? (
+						) : isEditing && !isFloatingEditor ? (
 							<input
 								ref={editInputRef as React.RefObject<HTMLInputElement>}
 								type='text'
@@ -237,21 +243,43 @@ const GridRow = memo(function GridRow({
 								className='w-full h-full bg-focus-strong font-mono text-sm -mx-3 -my-1.5 px-3 py-1.5 box-content'
 							/>
 						) : (
-							<div className={cn('flex items-center min-w-0', isDirty && 'relative')}>
-								<span className='truncate flex-1 min-w-0 supports-[overflow:clip]:overflow-clip'>
-									{formatCellValue(row[col.name], col, masked)}
-								</span>
-								{col.foreignKey && onFKNavigate && !masked && (
-									<FKNavigateIcon
-										foreignKey={col.foreignKey}
-										cellValue={row[col.name]}
-										onNavigate={onFKNavigate}
+							<>
+								<div
+									className={cn(
+										'flex items-center min-w-0',
+										isDirty && 'relative',
+										isFloatingEditor && 'invisible'
+									)}
+								>
+									<span className='truncate flex-1 min-w-0 supports-[overflow:clip]:overflow-clip'>
+										{formatCellValue(row[col.name], col, masked)}
+									</span>
+									{col.foreignKey && onFKNavigate && !masked && (
+										<FKNavigateIcon
+											foreignKey={col.foreignKey}
+											cellValue={row[col.name]}
+											onNavigate={onFKNavigate}
+										/>
+									)}
+									{isDirty && (
+										<div className='absolute top-0 right-0 -mr-3 -mt-1.5 w-0 h-0 border-t-[6px] border-r-[6px] border-t-transparent border-r-amber-500' />
+									)}
+								</div>
+								{isFloatingEditor && (
+									<textarea
+										ref={editInputRef as React.RefObject<HTMLTextAreaElement>}
+										value={editValue}
+										onChange={function (e) {
+											setEditValue(e.target.value)
+										}}
+										onBlur={handleEditBlur}
+										onKeyDown={handleEditKeyDown}
+										data-no-shortcuts='true'
+										aria-label={`Edit ${col.name} in row ${rowIndex + 1}`}
+										className='absolute left-0 top-0 h-28 w-full resize-none border border-sidebar-border bg-popover px-3 py-1.5 font-mono text-sm shadow-md'
 									/>
 								)}
-								{isDirty && (
-									<div className='absolute top-0 right-0 -mr-3 -mt-1.5 w-0 h-0 border-t-[6px] border-r-[6px] border-t-transparent border-r-amber-500' />
-								)}
-							</div>
+							</>
 						)}
 					</td>
 				)
@@ -265,8 +293,8 @@ type GridBodyProps = {
 	columns: ColumnDefinition[]
 	draftInsertIndex?: number | null
 	draftRow?: Record<string, unknown> | null
-	editInputRef: React.RefObject<HTMLInputElement | HTMLSelectElement>
-	editingCell: EditingCell | null
+	editInputRef: React.RefObject<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>
+	editingCell: ActiveCellEdit | null
 	editValue: string
 	focusedCell: { row: number; col: number } | null
 	getColumnWidth: (columnName: string) => number | undefined
@@ -389,8 +417,13 @@ function GridBody({
 							isRowSelected={selectedRows.has(rowIndex)}
 							isRowRecentlyAdded={highlightedRows?.has(rowIndex) ?? false}
 							rowSelectedCols={selectedCellsByRow.get(rowIndex)}
-							focusedCol={focusedCell?.row === rowIndex ? focusedCell.col : null}
+							focusedCol={
+								focusedCell?.row === rowIndex && !editingCell?.isMultiline
+									? focusedCell.col
+									: null
+							}
 							editingColumnName={isEditingRow ? editingCell.columnName : null}
+							isEditingMultiline={isEditingRow && editingCell.isMultiline}
 							editValue={isEditingRow ? editValue : ''}
 							pendingEdits={pendingEdits}
 							primaryKeyColumnName={primaryKeyColumnName}

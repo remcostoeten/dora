@@ -55,14 +55,54 @@ function showKeys() {
 	node.focus({ preventScroll: true })
 }
 
+type ConfirmClearProps = {
+	label: string
+	disabled: boolean
+	onClear: () => void
+}
+
+function ConfirmClearButton({ label, disabled, onClear }: ConfirmClearProps) {
+	const [armed, setArmed] = useState(false)
+	return (
+		<Button
+			variant={armed ? 'destructive' : 'outline'}
+			size='sm'
+			disabled={disabled}
+			aria-label={armed ? `Confirm clear ${label}` : `Clear ${label}`}
+			onClick={(event) => {
+				if (!armed) {
+					event.currentTarget.focus({ preventScroll: true })
+					setArmed(true)
+					return
+				}
+				setArmed(false)
+				onClear()
+			}}
+			onBlur={() => setArmed(false)}
+			onKeyDown={(event) => {
+				if (event.key === 'Escape') setArmed(false)
+			}}
+			className='h-6 gap-1 px-2 text-[11px]'
+		>
+			<Trash2 className='h-3 w-3' />
+			{armed ? 'Confirm clear' : 'Clear'}
+		</Button>
+	)
+}
+
 export function AiProvidersScreen() {
 	const selection = useAiSelection()
+	const [keysVersion, setKeysVersion] = useState(0)
+	const handleKeysChange = useCallback(() => setKeysVersion((version) => version + 1), [])
 	return (
 		<>
-			<AiProviderScreen onShowKeys={showKeys} />
+			<AiProviderScreen onShowKeys={showKeys} keysVersion={keysVersion} />
 			<SettingGroup>
 				<Embedded focusId='ai-keys'>
-					<AiKeysSection activeProvider={selection.provider} />
+					<AiKeysSection
+						activeProvider={selection.provider}
+						onKeysChange={handleKeysChange}
+					/>
 				</Embedded>
 			</SettingGroup>
 		</>
@@ -275,16 +315,11 @@ export function MaintenanceScreen() {
 									<span className='font-mono text-[11px] tabular-nums text-muted-foreground'>
 										{formatStorageBytes(cacheMetrics.queryHistory)}
 									</span>
-									<Button
-										variant='outline'
-										size='sm'
+									<ConfirmClearButton
+										label='SQL query history'
 										disabled={cacheMetrics.queryHistory === 0}
-										onClick={handleClearQueryHistory}
-										className='h-6 gap-1 px-2 text-[11px]'
-									>
-										<Trash2 className='h-3 w-3' />
-										Clear
-									</Button>
+										onClear={handleClearQueryHistory}
+									/>
 								</div>
 							</div>
 
@@ -301,16 +336,11 @@ export function MaintenanceScreen() {
 									<span className='font-mono text-[11px] tabular-nums text-muted-foreground'>
 										{formatStorageBytes(cacheMetrics.aiChats)}
 									</span>
-									<Button
-										variant='outline'
-										size='sm'
+									<ConfirmClearButton
+										label='AI chat threads'
 										disabled={cacheMetrics.aiChats === 0}
-										onClick={handleClearAiChats}
-										className='h-6 gap-1 px-2 text-[11px]'
-									>
-										<Trash2 className='h-3 w-3' />
-										Clear
-									</Button>
+										onClear={handleClearAiChats}
+									/>
 								</div>
 							</div>
 						</div>

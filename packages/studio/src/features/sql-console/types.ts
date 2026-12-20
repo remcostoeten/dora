@@ -56,6 +56,11 @@ export type ConsoleState = {
 	showRightSidebar: boolean
 }
 
+export type TabSnippet = {
+	id: string
+	mode: 'sql' | 'drizzle'
+}
+
 export type QueryTab = {
 	id: string
 	title: string
@@ -68,6 +73,8 @@ export type QueryTab = {
 	viewMode: ResultViewMode
 	chartConfig: ResultChartConfig | null
 	historyEntryId: string | null
+	/** The saved snippet this tab edits, in the mode it was opened or saved from. */
+	snippet: TabSnippet | null
 	connectionId: string | null
 	createdAt: number
 	lastExecutedAt: number | null

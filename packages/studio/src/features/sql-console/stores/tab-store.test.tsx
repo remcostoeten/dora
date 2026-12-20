@@ -153,3 +153,64 @@ describe('restoring a closed tab', () => {
 		expect(readStoredQuery('a')).toBe('SELECT 1 FROM a')
 	})
 })
+
+describe('snippets on query tabs', () => {
+	let store: ReturnType<typeof useQueryTabs>
+
+	function Capture() {
+		store = useQueryTabs()
+		return null
+	}
+
+	function renderStore() {
+		return render(
+			<QueryTabProvider connectionId='a'>
+				<Capture />
+			</QueryTabProvider>
+		)
+	}
+
+	beforeEach(() => {
+		localStorage.clear()
+	})
+
+	it('keeps a snippet on its own tab and not on new or duplicated ones', () => {
+		renderStore()
+		const firstId = store.activeTabId
+		act(() => store.setTabSnippet(firstId, { id: '7', mode: 'sql' }))
+
+		act(() => store.addTab())
+		expect(store.activeTab.snippet).toBeNull()
+
+		act(() => store.duplicateTab(firstId))
+		expect(store.activeTab.title).toContain('(copy)')
+		expect(store.activeTab.snippet).toBeNull()
+		expect(store.tabs[0].snippet).toEqual({ id: '7', mode: 'sql' })
+	})
+
+	it('survives a reload and closing and restoring the tab', () => {
+		const view = renderStore()
+		act(() => store.setTabSnippet(store.activeTabId, { id: '7', mode: 'sql' }))
+		view.unmount()
+
+		renderStore()
+		const tab = store.activeTab
+		expect(tab.snippet).toEqual({ id: '7', mode: 'sql' })
+
+		act(() => store.addTab())
+		act(() => store.closeTab(tab.id))
+		act(() => store.restoreTab(tab, 0))
+		expect(store.activeTab.snippet).toEqual({ id: '7', mode: 'sql' })
+	})
+
+	it('lets go of a deleted snippet everywhere', () => {
+		renderStore()
+		act(() => store.setTabSnippet(store.activeTabId, { id: '7', mode: 'sql' }))
+		act(() => store.addTab())
+		act(() => store.setTabSnippet(store.activeTabId, { id: '8', mode: 'sql' }))
+
+		act(() => store.forgetSnippet('7'))
+
+		expect(store.tabs.map((tab) => tab.snippet?.id)).toEqual([undefined, '8'])
+	})
+})
