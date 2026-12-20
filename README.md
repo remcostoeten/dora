@@ -43,7 +43,7 @@ keyboard-first.
 - A multi-tab SQL console on Monaco, with autocomplete, Vim keybindings, and tabs that survive a relaunch
 - **Schema-grounded AI SQL** on `⌘I` / `Ctrl+I`, through OpenAI, Anthropic, Gemini, Groq, DeepSeek, Kimi, GLM, Qwen, OpenRouter, or a fully offline Ollama
 - Write **Drizzle and Prisma queries** natively, with schema-aware autocomplete and a SQL preview
-- Diff a Drizzle or Prisma schema against the live database and generate the reconciling migration, destructive statements gated behind an explicit toggle
+- Compare a Drizzle or Prisma schema with the live database and get the SQL that reconciles them, destructive statements gated behind an explicit toggle
 - Query CSV, JSON, Parquet, TSV, and NDJSON as tables, join across files, and materialize a session into a real DuckDB file
 - Point it at a PostHog project and it becomes a desktop **HogQL client** with an analytics dashboard on top
 

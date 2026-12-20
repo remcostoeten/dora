@@ -1055,7 +1055,7 @@ async function performThemingTour(page) {
 async function waitForOrmCockpit(page) {
     await waitForCaptureReady(page)
     await page
-        .getByText(/tables differ/i)
+        .getByText('What this SQL does')
         .first()
         .waitFor({ state: 'visible', timeout: 30000 })
     await pause(600)
@@ -1077,23 +1077,6 @@ async function performOrmCockpitTour(page) {
     await pause(1100)
     await page.mouse.wheel(0, -360)
     await pause(900)
-
-    await curveClick(
-        page,
-        page.getByRole('button', { name: /generate migration/i })
-    ).catch(function () {})
-    await page
-        .waitForFunction(
-            function () {
-                return !document.body.innerText.includes(
-                    'No migration generated yet'
-                )
-            },
-            undefined,
-            { timeout: 20000 }
-        )
-        .catch(function () {})
-    await pause(2400)
 
     await page.mouse.wheel(0, 320)
     await pause(1300)

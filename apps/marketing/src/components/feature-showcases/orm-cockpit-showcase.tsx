@@ -1,6 +1,6 @@
 'use client'
 
-import { FolderGit2, RefreshCw, Wand2 } from 'lucide-react'
+import { FolderGit2, RefreshCw, TerminalSquare } from 'lucide-react'
 
 import { FeatureShowcaseRail } from '@/components/feature-showcases/feature-showcase-rail'
 import { useCycleIndex } from '@/components/feature-showcases/use-showcase-motion'
@@ -81,7 +81,7 @@ const SQL_LINES: { text: string; drift: number; comment?: boolean }[] = [
     { text: 'ALTER TABLE "posts" ALTER COLUMN "status" TYPE text;', drift: 2 },
     { text: '', drift: -1 },
     {
-        text: '-- ⚠ destructive · review before running',
+        text: '-- destructive, held back until you allow it',
         drift: 3,
         comment: true
     },
@@ -114,16 +114,15 @@ export function OrmCockpitShowcase() {
                         Refresh
                     </span>
                     <span className="inline-flex items-center gap-1.5 rounded-[2px] bg-emerald-600/90 px-2.5 py-1 text-[10px] text-white">
-                        <Wand2 className="h-3 w-3" />
-                        Generate migration
+                        <TerminalSquare className="h-3 w-3" />
+                        Open in SQL console
                     </span>
                 </div>
 
                 <div className="grid min-w-0 flex-1 grid-cols-2">
-                    {/* Schema drift */}
                     <div className="flex min-h-0 flex-col border-r border-sidebar-border">
                         <div className="flex items-center justify-between border-b border-sidebar-border px-3 py-2 text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
-                            <span>Schema drift</span>
+                            <span>Differences</span>
                             <span>{DRIFT.length} changes</span>
                         </div>
                         <div className="flex-1 divide-y divide-sidebar-border/60">
@@ -174,10 +173,9 @@ export function OrmCockpitShowcase() {
                         </div>
                     </div>
 
-                    {/* Migration preview */}
                     <div className="flex min-h-0 flex-col bg-surface-base">
                         <div className="border-b border-sidebar-border px-3 py-2 text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
-                            Migration preview · postgres
+                            SQL preview · postgres
                         </div>
                         <div className="flex-1 overflow-hidden p-3 font-mono text-[11px] leading-relaxed">
                             {SQL_LINES.map((line, index) => {

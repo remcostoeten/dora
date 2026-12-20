@@ -6,10 +6,6 @@ import {
 	type ProjectReader
 } from '@studio/features/orm-cockpit/link/detect-orm'
 import {
-	readJournalWithReader,
-	type JournalEntry
-} from '@studio/features/orm-cockpit/migration/read-journal'
-import {
 	resolveProjectTarget,
 	type DbTarget
 } from '@studio/features/orm-cockpit/link/connection-target'
@@ -66,25 +62,6 @@ export async function detectProjectOrm(folder: string): Promise<DetectOrmResult>
 		return { kind: 'linked', link: demoDrizzleLink() }
 	}
 	return detectOrm(folder, createTauriProjectReader())
-}
-
-/**
- * Read the Drizzle migration journal under a linked folder, honoring a custom
- * `out` dir from the given drizzle.config path when available.
- *
- * Drizzle resolves `out` relative to the config file's own directory, so in a
- * monorepo (config at `<root>/apps/api/drizzle.config.ts`, `out: './drizzle'`)
- * the journal lives under `apps/api/drizzle` — not the linked repo root. We base
- * the lookup on the config's directory whenever a config path is known.
- */
-export async function readDrizzleJournal(
-	folder: string,
-	configPath?: string
-): Promise<{ entries: JournalEntry[]; journalPath: string | null }> {
-	const reader = createTauriProjectReader()
-	const configText = configPath ? await reader.readFile(configPath) : null
-	const base = configPath ? dirname(configPath) : folder
-	return readJournalWithReader(base, configText, reader)
 }
 
 function dirname(path: string): string {

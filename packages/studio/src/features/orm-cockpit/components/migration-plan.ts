@@ -115,18 +115,23 @@ export function buildMigrationPlan(
 		blocks.push(controlBlock('begin', 'BEGIN;'))
 	}
 	let group = ''
-	chosen.forEach(function (s, index) {
+	const seen = new Map<string, number>()
+	chosen.forEach((s) => {
+		const ref = `${s.table}:${s.target ?? ''}:${s.section}`
+		const occurrence = seen.get(ref) ?? 0
+		seen.set(ref, occurrence + 1)
+		const key = `${ref}:${occurrence}`
 		const nextGroup = s.review !== null ? 'review' : isDestructive(s) ? 'destructive' : 'safe'
 		if (nextGroup !== group) {
-			if (blocks.length > 0) blocks.push(gapBlock(`gap:${index}`))
+			if (blocks.length > 0) blocks.push(gapBlock(`gap:${key}`))
 			if (nextGroup === 'destructive') {
-				blocks.push(controlBlock(`banner:${index}`, DESTRUCTIVE_BANNER))
+				blocks.push(controlBlock(`banner:${key}`, DESTRUCTIVE_BANNER))
 			}
 			group = nextGroup
 		}
 		const sql = s.review !== null ? `-- REVIEW: ${s.review}\n${s.sql}` : s.sql
 		blocks.push({
-			key: `${s.table}:${s.target ?? ''}:${index}`,
+			key,
 			kind: 'statement',
 			sql,
 			table: s.table,

@@ -332,38 +332,37 @@ export const FEATURES: TFeatureConfig[] = [
     {
         slug: 'orm-cockpit',
         demo: 'orm-cockpit',
-        menuLabel: 'ORM Cockpit',
-        menuDescription: 'Diff Drizzle/Prisma schema, preview migrations',
+        menuLabel: 'Schema Diff',
+        menuDescription: 'Compare Drizzle or Prisma with the database',
         icon: GitCompare,
         inNav: true,
         homepageAnchor: 'feature-orm-cockpit',
-        title: 'ORM Cockpit in Dora',
+        title: 'Schema Diff in Dora',
         description:
-            'Link a Drizzle or Prisma project in Dora, diff its schema against the live database, and preview a confidence-graded migration before any SQL runs.',
-        lead: 'See exactly how your code schema has drifted from the live database, then generate the migration that reconciles them, with destructive changes flagged and gated.',
+            'Compare a Drizzle or Prisma schema with the live database in Dora, see every difference by risk, and get the SQL that reconciles them.',
+        lead: 'See where your database differs from your code, table by table, with the SQL to reconcile them.',
         paragraphs: [
-            'The ORM Cockpit links a project folder, detects whether it uses Drizzle or Prisma, and parses the schema directly, with no codegen, no generated client, and no Node runtime to manage. It then introspects the database you are connected to and compares the two, table by table and column by column.',
-            'Every change in the drift is graded by confidence. Adding a nullable column or an index is safe; a lossy type change is flagged for review; dropping a table or column is marked destructive. You can read the whole diff before deciding anything.',
-            'When you generate a migration, Dora emits dialect-correct SQL for Postgres, MySQL, or SQLite, with destructive operations commented out behind an explicit opt-in. Nothing is applied from the cockpit: the SQL hands off to the SQL console, where Dora’s normal production guardrails apply.'
+            'Link a project folder and Dora detects whether it uses Drizzle or Prisma, then parses the schema directly, with no codegen, no generated client, and no Node runtime to manage. It reads the structure of the database you are connected to and compares the two, table by table and column by column.',
+            'Every difference is graded by risk. Adding a nullable column or an index is safe, a type change that can lose data is marked for review, and dropping a table or column is marked destructive.',
+            'Dora writes the SQL to reconcile them for Postgres, MySQL, or SQLite. You pick the tables to include, and destructive statements stay out until you allow them. Nothing runs from this view: the SQL opens in the SQL console. Dora does not write migration files or update migration history, so keep using Drizzle Kit or Prisma Migrate for tracked migrations.'
         ],
         highlights: [
-            'Link a Drizzle or Prisma project, schema parsed in place, no codegen',
-            'Live-database introspection diffed against your code schema',
-            'Every change graded safe, review, or destructive',
-            'Dialect-correct migration SQL for Postgres, MySQL & SQLite',
-            'Destructive operations commented out and gated behind opt-in',
-            'Preview-only: generated SQL hands off to the SQL console'
+            'Reads Drizzle and Prisma schemas in place, no codegen',
+            'Compares your code with the live database, column by column',
+            'Every difference graded safe, review, or destructive',
+            'Reconciling SQL for Postgres, MySQL and SQLite',
+            'Destructive statements held back until you allow them',
+            'Built-in converter between Drizzle and SQL'
         ],
         keywords: [
-            'drizzle migration tool',
-            'prisma migration preview',
             'schema diff tool',
             'database drift detection',
-            'orm schema sync',
+            'drizzle schema diff',
+            'prisma schema diff',
             'drizzle vs database diff',
-            'prisma db pull alternative',
-            'generate migration sql',
-            'schema migration gui'
+            'orm schema sync',
+            'compare schema with database',
+            'drizzle to sql converter'
         ]
     },
     {

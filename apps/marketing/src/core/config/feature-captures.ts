@@ -29,15 +29,16 @@ export const FEATURE_SHOWCASE_LABELS: Record<TFeatureDemo, string> = {
     'prisma-runner':
         'Prisma runner translating Prisma Client queries to SQL before they run',
     'orm-cockpit':
-        'ORM Cockpit diffing a Drizzle/Prisma schema against the live database and previewing a migration',
+        'Schema Diff comparing a Drizzle schema with the live database, next to the SQL that reconciles them',
     theming: 'Custom theming and look-and-feel settings in Dora',
-    'posthog-analytics': 'PostHog analytics query surface with HogQL, schema, and data grid'
+    'posthog-analytics':
+        'PostHog analytics query surface with HogQL, schema, and data grid'
 }
 
 export const FEATURE_CAPTURE_SEEK_SEC = 0
 
 /** Feature pages that use the animated mock only — no captured WebM. */
-export const FEATURE_SLUGS_WITHOUT_VIDEO: TFeatureSlug[] = []
+export const FEATURE_SLUGS_WITHOUT_VIDEO: TFeatureSlug[] = ['orm-cockpit']
 
 export function featureUsesCaptureVideo(slug: TFeatureSlug) {
     return !FEATURE_SLUGS_WITHOUT_VIDEO.includes(slug)

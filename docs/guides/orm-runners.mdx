@@ -39,14 +39,14 @@ The Prisma runner mirrors the Drizzle experience: completions come from your
 models, and Dora previews the SQL the Prisma query translates to before
 execution.
 
-## Runner vs Cockpit
+## Runners and Schema Diff
 
-The runners and the cockpit are complementary:
+The two are complementary:
 
 - **ORM Runners** (this page): _query_ the database using Drizzle or Prisma
   syntax.
-- **[ORM Cockpit](/docs/guides/orm-cockpit)**: compare your ORM _schema_ to the
-  live database and preview a migration for any drift.
+- **[Schema Diff](/docs/guides/orm-cockpit)**: compare your ORM _schema_ to the
+  live database and get the SQL that reconciles them.
 
 <Callout type='info'>
 	Both runners show the compiled SQL before anything executes, so you always know exactly what is

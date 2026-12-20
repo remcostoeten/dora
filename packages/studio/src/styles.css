@@ -1071,7 +1071,7 @@ html[data-reduce-motion='true'] *::after {
 			transparent 70%
 		);
 		transform: translateX(-130%);
-		animation: cockpitSkeletonSheen 1.5s var(--ease-out) 300ms 2;
+		animation: cockpitSkeletonSheen 1.5s var(--ease-in-out) 300ms 2;
 	}
 }
 

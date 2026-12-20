@@ -1,14 +1,6 @@
-import { useEffect, useRef } from 'react'
-import {
-	Check,
-	ChevronRight,
-	ChevronsDownUp,
-	ChevronsUpDown,
-	Eye,
-	EyeOff,
-	Info
-} from 'lucide-react'
+import { ChevronRight, ChevronsDownUp, ChevronsUpDown, Eye, EyeOff, Info } from 'lucide-react'
 import { cn } from '@studio/shared/utils/cn'
+import { DiffCheckbox } from '@studio/features/orm-cockpit/components/diff-checkbox'
 import type { Confidence, SchemaDiff, TableDiff } from '@studio/features/orm-cockpit/diff/types'
 import {
 	riskLabel,
@@ -53,41 +45,6 @@ function joinList(items: string[]): string {
 
 function sameRef(a: DiffRef | null, b: DiffRef | null): boolean {
 	return Boolean(a && b && a.table === b.table && a.target === b.target)
-}
-
-function IncludeBox({
-	checked,
-	indeterminate,
-	label,
-	onChange
-}: {
-	checked: boolean
-	indeterminate?: boolean
-	label: string
-	onChange: (checked: boolean) => void
-}) {
-	const ref = useRef<HTMLInputElement>(null)
-	useEffect(
-		function () {
-			if (ref.current) ref.current.indeterminate = Boolean(indeterminate)
-		},
-		[indeterminate]
-	)
-	return (
-		<label className='sd-ck' title={label}>
-			<input
-				ref={ref}
-				type='checkbox'
-				checked={checked}
-				aria-label={label}
-				onChange={(event) => onChange(event.target.checked)}
-			/>
-			<span className='sd-ck-box'>
-				<Check className='sd-ck-tick' strokeWidth={3.5} />
-				<span className='sd-ck-mid' />
-			</span>
-		</label>
-	)
 }
 
 function PlanSummary({
@@ -135,7 +92,7 @@ function PlanSummary({
 	return (
 		<div className='sd-plan'>
 			<div className='sd-plan-h'>
-				<span className='sd-eyebrow'>What this migration does</span>
+				<span className='sd-eyebrow'>What this SQL does</span>
 				<span className='sd-plan-from'>code → {connectionName}</span>
 			</div>
 			<p className='sd-plan-say'>
@@ -143,7 +100,7 @@ function PlanSummary({
 					<>
 						Nothing included yet.{' '}
 						<span className='sd-quiet'>
-							Tick a table below to add its changes to the migration.
+							Tick a table below to add its changes to the SQL.
 						</span>
 					</>
 				) : (
@@ -240,9 +197,9 @@ function TableRow({ table, props }: { table: TableDiff; props: Props }) {
 				onMouseEnter={() => props.onHover(tableRef)}
 				onMouseLeave={() => props.onHover(null)}
 			>
-				<IncludeBox
+				<DiffCheckbox
 					checked={on}
-					label={`Include ${table.name} in the migration`}
+					label={`Include ${table.name} in the SQL`}
 					onChange={(checked) => props.onIncludeChange([table], checked)}
 				/>
 				<button
@@ -270,9 +227,7 @@ function TableRow({ table, props }: { table: TableDiff; props: Props }) {
 						</span>
 					) : (
 						<span className='sd-offtag'>
-							{table.kind === 'removed'
-								? 'kept, not in migration'
-								: 'not in migration'}
+							{table.kind === 'removed' ? 'kept in database' : 'not included'}
 						</span>
 					)}
 					<span className={cn('sd-risk', `is-${table.confidence}`)}>
@@ -393,7 +348,7 @@ export function DriftView(props: Props) {
 				includedTables={includedTables}
 			/>
 			<div className='sd-toolbar'>
-				<IncludeBox
+				<DiffCheckbox
 					checked={includedVisible === visible.length && includedVisible > 0}
 					indeterminate={includedVisible > 0 && includedVisible < visible.length}
 					label='Include all visible tables'
@@ -434,7 +389,7 @@ export function DriftView(props: Props) {
 						type='button'
 						className='sd-btn is-ghost'
 						onClick={props.systemTables.onToggle}
-						title='Migration bookkeeping and provider/system tables (e.g. Supabase auth, storage) are hidden by default.'
+						title='Migration history and provider tables, such as Supabase auth and storage, are hidden by default.'
 					>
 						{props.systemTables.shown ? <EyeOff /> : <Eye />}
 						{props.systemTables.shown
@@ -452,15 +407,15 @@ export function DriftView(props: Props) {
 				</button>
 			</div>
 			<Section
-				title='In your code, not in the database'
-				hint='the migration creates or alters these'
+				title='New or changed in your code'
+				hint='the SQL creates or alters these'
 				tables={visible.filter((t) => t.kind !== 'removed')}
 				total={toApply}
 				props={props}
 			/>
 			<Section
 				title='In the database, not in your code'
-				hint='excluded by default, dropping them deletes data'
+				hint='kept by default, dropping them deletes data'
 				tables={visible.filter((t) => t.kind === 'removed')}
 				total={onlyInDb}
 				props={props}

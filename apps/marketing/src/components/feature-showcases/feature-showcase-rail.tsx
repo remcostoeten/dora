@@ -29,7 +29,7 @@ const RAIL_ITEMS: { id: TRailId; icon: LucideIcon; label: string }[] = [
     { id: 'docker', icon: Container, label: 'Docker Manager' },
     { id: 'drizzle', icon: Terminal, label: 'Drizzle Runner' },
     { id: 'prisma', icon: Braces, label: 'Prisma Runner' },
-    { id: 'orm-cockpit', icon: GitCompare, label: 'ORM Cockpit' }
+    { id: 'orm-cockpit', icon: GitCompare, label: 'Schema Diff' }
 ]
 
 const DEMO_ACTIVE: Record<TFeatureDemo, TRailId> = {

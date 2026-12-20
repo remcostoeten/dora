@@ -1,17 +1,16 @@
 ---
-title: ORM Cockpit
-description: Link a Drizzle or Prisma project, see how its schema has drifted from the live database, and preview a migration before you run it.
+title: Schema Diff
+description: Link a Drizzle or Prisma project, see where its schema differs from the live database, and get the SQL that reconciles them.
 ---
 
-The ORM Cockpit connects your code to your running database. Link a project
-folder, and Dora reads its Drizzle or Prisma schema, compares it against the
-live database, and shows you exactly where the two have drifted apart. When
-there is drift, Dora generates a dialect-correct migration you can review before
-anything touches the database.
+Schema Diff compares the schema in your code with the database you are connected
+to. Link a project folder, and Dora reads its Drizzle or Prisma schema, compares
+it with the live database, and shows where the two differ. Next to the
+differences it writes the SQL that brings the database in line with your code.
 
 <Callout type='info'>
-	The cockpit is read-first. It never alters your database on its own. It shows drift and
-	generates SQL, and you decide what to run.
+	Schema Diff never changes your database. The SQL opens in the SQL console, and you decide what
+	to run.
 </Callout>
 
 ## What it does
@@ -20,47 +19,49 @@ anything touches the database.
    Drizzle or Prisma.
 2. **Detect the ORM and parse the schema.** Dora finds the Drizzle schema
    (`drizzle.config.*` / schema files) or Prisma schema (`prisma/schema.prisma`)
-   and parses it into an internal schema model.
-3. **Diff against the live database.** Dora introspects the connected database's
-   real schema and compares it to what your code declares.
-4. **Preview a migration.** For any drift, Dora generates the SQL to bring the
-   database in line with your schema, written for the connected database's
-   dialect.
+   and parses it.
+3. **Compare with the live database.** Dora reads the connected database's
+   structure and compares it with what your code declares.
+4. **Write the SQL.** For every difference you include, Dora writes the statement
+   that reconciles it, in the connected database's dialect.
 
-## Reading the drift
+## Reading the differences
 
-Drift is grouped per table so you can scan it quickly. Each change is classified
-by how risky it is to apply:
+Differences are grouped per table. Each one is graded by how risky it is to
+apply:
 
-| Classification  | Meaning                    | Examples                               |
+| Grade           | Meaning                    | Examples                               |
 | --------------- | -------------------------- | -------------------------------------- |
 | **Safe**        | Additive, non-destructive  | Add a new table, add a nullable column |
 | **Review**      | Could affect existing data | Change a column type, add a constraint |
 | **Destructive** | Removes or rewrites data   | Drop a column, drop a table            |
 
-This lets you see at a glance whether a migration is a routine additive change or
-something that needs care.
+Hover a difference to find its statement in the SQL, or click to pin it.
 
-## Previewing and running a migration
+## Running the SQL
 
-When you open the migration preview, Dora shows the generated SQL statements in
-order. Safe statements are ready to go. **Review and destructive statements are
-gated behind an explicit opt-in**: you have to consciously include them before
-they become part of the SQL handed to the query console.
-
-From there you run the SQL in Dora's console like any other query, with the
-generated statements in front of you the whole time. Nothing is applied silently.
+Tick the tables you want to include and the SQL preview follows. Statements that
+need a check and destructive statements are held back until you allow them.
+**Open in SQL console** hands the SQL to the console, where you run it like any
+other query.
 
 <Callout type='warn'>
-	Destructive statements (dropping columns or tables) permanently remove data. Review the
-	generated SQL and take a backup before running anything in the destructive group.
+	Destructive statements (dropping columns or tables) permanently remove data. Read the SQL and
+	take a backup before running them.
 </Callout>
+
+## Schema Diff and migrations
+
+Schema Diff is not a migration tool. It does not write migration files, and
+running its SQL does not update the history that Drizzle Kit or Prisma Migrate
+keeps in your database. If your project tracks migrations, create one with
+`drizzle-kit generate` or `prisma migrate dev` instead, and use Schema Diff to
+check that the database matches your code.
 
 ## Supported ORMs
 
 - **Drizzle**: schema files and `drizzle.config.*`
 - **Prisma**: `prisma/schema.prisma`
 
-If you write type-safe queries with these ORMs, see the
-[ORM Runners](/docs/guides/orm-runners) guide for running Drizzle and Prisma
-Client queries directly inside Dora.
+To run Drizzle and Prisma Client queries inside Dora, see the
+[ORM Runners](/docs/guides/orm-runners) guide.

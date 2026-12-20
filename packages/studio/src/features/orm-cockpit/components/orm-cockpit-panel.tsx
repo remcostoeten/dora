@@ -1,191 +1,46 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import {
 	AlertCircle,
 	ArrowLeftRight,
-	Check,
 	CheckCircle2,
 	ChevronDown,
 	Database,
 	FolderGit2,
-	FolderPlus,
 	GitCompareArrows,
-	ListChecks,
-	RefreshCw,
-	ShieldCheck
+	RefreshCw
 } from 'lucide-react'
 import { Spinner } from '@studio/shared/ui/spinner'
-import { Button } from '@studio/shared/ui/button'
-import {
-	DropdownMenu,
-	DropdownMenuContent,
-	DropdownMenuItem,
-	DropdownMenuLabel,
-	DropdownMenuSeparator,
-	DropdownMenuTrigger
-} from '@studio/shared/ui/dropdown-menu'
 import { EmptyState } from '@studio/shared/ui/empty-state'
 import { IconStack } from '@studio/shared/ui/empty-state-illustrations'
 import { SchemaDiffBodySkeleton } from '@studio/shared/ui/view-loading-shell'
 import { useColorScheme } from '@studio/shared/hooks/use-color-scheme'
 import { cn } from '@studio/shared/utils/cn'
 import { useConnections } from '@studio/core/data-provider'
-import type { Connection } from '@studio/features/connections/types'
 import type { TableDiff } from '@studio/features/orm-cockpit/diff/types'
-import { CockpitEmptySkeleton } from '@studio/features/orm-cockpit/components/cockpit-empty-skeleton'
+import { relativePath } from '@studio/features/orm-cockpit/link/project-labels'
+import {
+	ConnectionPicker,
+	FolderPicker
+} from '@studio/features/orm-cockpit/components/compare-pickers'
+import { LinkPrompt } from '@studio/features/orm-cockpit/components/link-prompt'
+import { SchemaChoice } from '@studio/features/orm-cockpit/components/schema-choice'
 import { useOrmCockpit } from '@studio/features/orm-cockpit/components/use-orm-cockpit'
-import { useMigrationStatus } from '@studio/features/orm-cockpit/components/use-migration-status'
 import {
 	DriftView,
 	type DiffRef,
 	type RiskFilter
 } from '@studio/features/orm-cockpit/components/drift-view'
 import { MigrationPreview } from '@studio/features/orm-cockpit/components/migration-preview'
-import { MigrationStatusView } from '@studio/features/orm-cockpit/components/migration-status-view'
 import { ConverterPanel } from '@studio/features/orm-cockpit/components/converter-panel'
 import { buildMigrationPlan } from '@studio/features/orm-cockpit/components/migration-plan'
 import '@studio/features/orm-cockpit/orm-cockpit.css'
 
-type CockpitTab = 'drift' | 'migrations' | 'converter'
+type CockpitTab = 'drift' | 'converter'
 
 type Props = {
 	activeConnectionId: string | undefined
 	onOpenInSqlConsole?: (sql: string) => void
-	windowControls?: React.ReactNode
-}
-
-function shortFolder(path: string): string {
-	const parts = path.replace(/\/+$/, '').split('/')
-	return parts.slice(-2).join('/') || path
-}
-
-function relativeWorkspace(linkedFolder: string | null, rootDir: string): string | null {
-	if (!linkedFolder) {
-		return null
-	}
-	const base = linkedFolder.replace(/\/+$/, '')
-	const root = rootDir.replace(/\/+$/, '')
-	if (root === base) {
-		return null
-	}
-	return root.startsWith(`${base}/`) ? root.slice(base.length + 1) : shortFolder(root)
-}
-
-function relativeFile(folder: string, path: string): string {
-	const base = folder.replace(/\/+$/, '')
-	return path.startsWith(`${base}/`) ? path.slice(base.length + 1) : shortFolder(path)
-}
-
-function ormLabel(orm: string): string {
-	return orm === 'prisma' ? 'Prisma' : 'Drizzle'
-}
-
-function connectionDetail(connection: Connection): string {
-	const where = connection.host ?? connection.database ?? ''
-	return where ? `${connection.type} · ${where}` : connection.type
-}
-
-function ConnectionPicker({
-	connections,
-	selectedId,
-	onSelect,
-	disabled
-}: {
-	connections: Connection[] | undefined
-	selectedId: string | undefined
-	onSelect: (id: string) => void
-	disabled?: boolean
-}) {
-	const selected = connections?.find((c) => c.id === selectedId)
-	if (!connections || connections.length === 0) {
-		return null
-	}
-	return (
-		<DropdownMenu>
-			<DropdownMenuTrigger asChild>
-				<button type='button' className='sd-chip' disabled={disabled}>
-					<Database className='sd-chip-ic' />
-					<span className='sd-chip-k'>database</span>
-					<span className='sd-chip-v'>{selected?.name ?? 'Select connection'}</span>
-					{selected ? <span className='sd-chip-s'>{selected.type}</span> : null}
-					<ChevronDown className='sd-chip-chev' />
-				</button>
-			</DropdownMenuTrigger>
-			<DropdownMenuContent align='start' className='max-h-[320px] w-72 overflow-y-auto'>
-				<DropdownMenuLabel className='sd-eyebrow'>Compare against</DropdownMenuLabel>
-				{connections.map(function (connection) {
-					return (
-						<DropdownMenuItem
-							key={connection.id}
-							onClick={() => onSelect(connection.id)}
-							className='gap-2.5'
-						>
-							<Database className='h-3.5 w-3.5 shrink-0 text-muted-foreground' />
-							<span className='flex min-w-0 flex-1 flex-col'>
-								<span className='truncate text-xs font-medium text-foreground'>
-									{connection.name}
-								</span>
-								<span className='truncate font-mono text-[11px] text-muted-foreground'>
-									{connectionDetail(connection)}
-								</span>
-							</span>
-							{connection.id === selectedId ? (
-								<Check className='h-3.5 w-3.5 shrink-0 text-foreground' />
-							) : null}
-						</DropdownMenuItem>
-					)
-				})}
-			</DropdownMenuContent>
-		</DropdownMenu>
-	)
-}
-
-function FolderPicker({
-	folder,
-	orm,
-	schemaFile,
-	onLink,
-	disabled
-}: {
-	folder: string
-	orm: string
-	schemaFile: string | null
-	onLink: () => void
-	disabled?: boolean
-}) {
-	return (
-		<DropdownMenu>
-			<DropdownMenuTrigger asChild>
-				<button type='button' className='sd-chip' disabled={disabled} title={folder}>
-					<FolderGit2 className='sd-chip-ic' />
-					<span className='sd-chip-k'>code</span>
-					<span className='sd-chip-v'>{shortFolder(folder)}</span>
-					<span className='sd-chip-s'>{ormLabel(orm)}</span>
-					<ChevronDown className='sd-chip-chev' />
-				</button>
-			</DropdownMenuTrigger>
-			<DropdownMenuContent align='start' className='w-72'>
-				<DropdownMenuLabel className='sd-eyebrow'>Linked folder</DropdownMenuLabel>
-				<div className='flex items-center gap-2.5 px-2 py-1.5'>
-					<FolderGit2 className='h-3.5 w-3.5 shrink-0 text-muted-foreground' />
-					<span className='flex min-w-0 flex-1 flex-col'>
-						<span className='truncate text-xs font-medium text-foreground'>
-							{shortFolder(folder)}
-						</span>
-						<span className='truncate font-mono text-[11px] text-muted-foreground'>
-							{schemaFile ? `${schemaFile} · ` : ''}
-							{ormLabel(orm)}
-						</span>
-					</span>
-					<Check className='h-3.5 w-3.5 shrink-0 text-foreground' />
-				</div>
-				<DropdownMenuSeparator />
-				<DropdownMenuItem onClick={onLink} className='gap-2.5 text-xs'>
-					<FolderPlus className='h-3.5 w-3.5 text-muted-foreground' />
-					Link different folder…
-				</DropdownMenuItem>
-			</DropdownMenuContent>
-		</DropdownMenu>
-	)
+	windowControls?: ReactNode
 }
 
 function MismatchBanner({
@@ -204,72 +59,6 @@ function MismatchBanner({
 				the diff below is likely meaningless. Switch the database above, or proceed if you
 				know what you're doing.
 			</span>
-		</div>
-	)
-}
-
-function Code({ children }: { children: React.ReactNode }) {
-	return (
-		<code className='rounded bg-muted px-1 py-px font-mono text-[11px] text-foreground/80'>
-			{children}
-		</code>
-	)
-}
-
-function HowItWorks() {
-	const items = [
-		{
-			icon: GitCompareArrows,
-			label: 'Differences',
-			body: (
-				<>
-					reads your <Code>schema.ts</Code> / <Code>schema.prisma</Code> and the live
-					database, then generates fresh SQL, like <Code>drizzle-kit push</Code>.
-				</>
-			)
-		},
-		{
-			icon: ListChecks,
-			label: 'Migrations',
-			body: (
-				<>
-					reads your <Code>drizzle/</Code> journal and shows which generated migrations
-					this database has applied vs. pending.
-				</>
-			)
-		},
-		{
-			icon: ShieldCheck,
-			label: 'Read-only',
-			body: (
-				<>
-					generated SQL opens in the SQL console, where the usual guardrails apply.
-					Nothing is ever applied from here.
-				</>
-			)
-		}
-	]
-	return (
-		<div className='mt-8 w-full border-t border-border/50 pt-6 text-left'>
-			<p className='mb-4 text-[11px] font-medium uppercase tracking-wider text-muted-foreground/70'>
-				How this works
-			</p>
-			<ul className='space-y-3.5'>
-				{items.map(function (item) {
-					const Icon = item.icon
-					return (
-						<li key={item.label} className='flex gap-3'>
-							<span className='mt-px flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-border/60 bg-muted/40 text-muted-foreground'>
-								<Icon className='h-3.5 w-3.5' />
-							</span>
-							<p className='text-xs leading-relaxed text-muted-foreground'>
-								<span className='font-medium text-foreground/90'>{item.label}</span>{' '}
-								{item.body}
-							</p>
-						</li>
-					)
-				})}
-			</ul>
 		</div>
 	)
 }
@@ -301,19 +90,7 @@ export function OrmCockpitPanel({ activeConnectionId, onOpenInSqlConsole, window
 	const [includeDestructive, setIncludeDestructive] = useState(false)
 	const [includeReview, setIncludeReview] = useState(false)
 
-	const migrationStatus = useMigrationStatus({
-		folder: cockpit.linked?.folder ?? null,
-		configPath: cockpit.linked?.link.configPath,
-		orm: cockpit.linked?.orm ?? null,
-		connectionId: compareConnectionId,
-		dialect: cockpit.dialect
-	})
-
 	const busy = cockpit.phase === 'linking' || cockpit.phase === 'analyzing'
-
-	function isIncluded(table: TableDiff): boolean {
-		return includeOverrides.get(table.name) ?? table.kind !== 'removed'
-	}
 
 	function isOpen(table: TableDiff): boolean {
 		return (
@@ -323,47 +100,35 @@ export function OrmCockpitPanel({ activeConnectionId, onOpenInSqlConsole, window
 	}
 
 	const includedNames = useMemo(
-		function () {
-			const names = new Set<string>()
-			for (const table of cockpit.diff?.tables ?? []) {
-				if (includeOverrides.get(table.name) ?? table.kind !== 'removed') {
-					names.add(table.name)
-				}
-			}
-			return names
-		},
+		() =>
+			new Set(
+				(cockpit.diff?.tables ?? [])
+					.filter((table) => includeOverrides.get(table.name) ?? table.kind !== 'removed')
+					.map((table) => table.name)
+			),
 		[cockpit.diff, includeOverrides]
 	)
 
 	const plan = useMemo(
-		function () {
-			return buildMigrationPlan(cockpit.migration?.statements ?? [], {
+		() =>
+			buildMigrationPlan(cockpit.migration?.statements ?? [], {
 				included: includedNames,
 				includeDestructive,
 				includeReview,
 				wrapped: cockpit.dialect === 'postgres'
-			})
-		},
+			}),
 		[cockpit.migration, includedNames, includeDestructive, includeReview, cockpit.dialect]
 	)
 
 	const [sqlHovered, setSqlHovered] = useState<DiffRef | null>(null)
-	const linkedTables = useMemo(
-		function () {
-			return new Set(sqlHovered ? [sqlHovered.table] : [])
-		},
-		[sqlHovered]
-	)
+	const linkedTables = useMemo(() => new Set(sqlHovered ? [sqlHovered.table] : []), [sqlHovered])
 
-	useEffect(
-		function () {
-			setPinned(null)
-			setHovered(null)
-		},
-		[cockpit.diff]
-	)
+	useEffect(() => {
+		setPinned(null)
+		setHovered(null)
+	}, [cockpit.diff])
 
-	useEffect(function () {
+	useEffect(() => {
 		function onKey(event: KeyboardEvent) {
 			if (event.key === 'Escape') setPinned(null)
 		}
@@ -372,9 +137,8 @@ export function OrmCockpitPanel({ activeConnectionId, onOpenInSqlConsole, window
 	}, [])
 
 	const schemaFile = cockpit.linked?.link.schemaFiles[0]
-		? relativeFile(cockpit.linked.folder, cockpit.linked.link.schemaFiles[0].path)
+		? relativePath(cockpit.linked.folder, cockpit.linked.link.schemaFiles[0].path)
 		: null
-	const analyzed = Boolean(cockpit.linked && cockpit.diff)
 
 	return (
 		<div className='orm-cockpit flex h-full w-full flex-col text-sm' data-scheme={colorScheme}>
@@ -468,45 +232,12 @@ export function OrmCockpitPanel({ activeConnectionId, onOpenInSqlConsole, window
 		}
 
 		if (cockpit.phase === 'choice' && cockpit.choices) {
-			const distinctOrms = new Set(cockpit.choices.map((o) => o.orm)).size
-			const heading =
-				distinctOrms > 1 && cockpit.choices.length === distinctOrms
-					? 'This project has both Drizzle and Prisma'
-					: 'This project has more than one schema'
 			return (
-				<div className='mx-auto flex max-w-md flex-col gap-3 p-8'>
-					<h3 className='text-base font-medium text-foreground'>{heading}</h3>
-					<p className='text-sm text-muted-foreground'>
-						Pick which schema to compare against the live database.
-					</p>
-					{cockpit.choices.map(function (option) {
-						const workspace = relativeWorkspace(cockpit.choiceFolder, option.rootDir)
-						return (
-							<Button
-								key={`${option.orm}:${option.rootDir}`}
-								variant='outline'
-								className='h-auto justify-start py-2 capitalize'
-								onClick={() => void cockpit.chooseOrm(option)}
-							>
-								<FolderGit2 className='mr-2 h-4 w-4 shrink-0' />
-								<span className='flex flex-col items-start'>
-									<span>
-										{option.orm}
-										{workspace ? (
-											<span className='ml-2 font-mono text-xs lowercase text-muted-foreground'>
-												{workspace}
-											</span>
-										) : null}
-									</span>
-									<span className='text-xs normal-case text-muted-foreground'>
-										{option.schemaFiles.length} file
-										{option.schemaFiles.length === 1 ? '' : 's'}
-									</span>
-								</span>
-							</Button>
-						)
-					})}
-				</div>
+				<SchemaChoice
+					folder={cockpit.choiceFolder}
+					choices={cockpit.choices}
+					onChoose={(choice) => void cockpit.chooseOrm(choice)}
+				/>
 			)
 		}
 
@@ -522,31 +253,7 @@ export function OrmCockpitPanel({ activeConnectionId, onOpenInSqlConsole, window
 		}
 
 		if (!cockpit.linked || !cockpit.diff) {
-			return (
-				<div className='h-full overflow-auto'>
-					<div className='mx-auto flex min-h-full w-full max-w-md flex-col items-center justify-center px-6 py-12'>
-						<CockpitEmptySkeleton />
-						<h3 className='mt-7 text-balance text-lg font-semibold text-foreground'>
-							Does this database match your code?
-						</h3>
-						<p className='mt-2 text-pretty text-center text-sm leading-relaxed text-muted-foreground'>
-							Link your Drizzle or Prisma project and Schema Diff shows exactly how
-							your code schema differs from{' '}
-							<span className='font-medium text-foreground/80'>{connectionName}</span>
-							, plus the SQL to reconcile them.
-						</p>
-						<Button onClick={cockpit.link} className='mt-6 gap-1.5'>
-							<FolderGit2 className='h-4 w-4' />
-							Link project
-						</Button>
-						<HowItWorks />
-					</div>
-				</div>
-			)
-		}
-
-		if (tab === 'migrations') {
-			return <MigrationStatusView state={migrationStatus} connectionName={connectionName} />
+			return <LinkPrompt connectionName={connectionName} onLink={cockpit.link} />
 		}
 
 		return (
@@ -558,11 +265,10 @@ export function OrmCockpitPanel({ activeConnectionId, onOpenInSqlConsole, window
 	}
 
 	function renderTabBar() {
-		const pending = migrationStatus.status?.pendingCount ?? 0
 		const tabs: Array<{
 			id: CockpitTab
 			label: string
-			icon: React.ReactNode
+			icon: ReactNode
 			count?: string
 		}> = [
 			{
@@ -571,43 +277,25 @@ export function OrmCockpitPanel({ activeConnectionId, onOpenInSqlConsole, window
 				icon: <GitCompareArrows />,
 				count: cockpit.diff?.hasChanges ? String(cockpit.diff.tables.length) : undefined
 			},
-			...(analyzed
-				? [
-						{
-							id: 'migrations' as CockpitTab,
-							label: 'Migrations',
-							icon: <ListChecks />,
-							count: pending > 0 ? `${pending} pending` : undefined
-						}
-					]
-				: []),
 			{ id: 'converter', label: 'Converter', icon: <ArrowLeftRight /> }
 		]
 		return (
 			<div className='sd-tabs' role='tablist' aria-label='Schema Diff'>
-				{tabs.map(function (t) {
-					return (
-						<button
-							key={t.id}
-							type='button'
-							role='tab'
-							aria-selected={tab === t.id}
-							className='sd-tab'
-							onClick={() => setTab(t.id)}
-						>
-							{t.icon}
-							{t.label}
-							{t.count ? <span className='sd-tab-cnt'>{t.count}</span> : null}
-						</button>
-					)
-				})}
-				{cockpit.linked && schemaFile ? (
-					<span className='sd-tabs-r'>
-						<span className='sd-mono'>{schemaFile}</span>
-						<span>·</span>
-						<span>{ormLabel(cockpit.linked.orm)}</span>
-					</span>
-				) : null}
+				{tabs.map((t) => (
+					<button
+						key={t.id}
+						type='button'
+						role='tab'
+						aria-selected={tab === t.id}
+						className='sd-tab'
+						onClick={() => setTab(t.id)}
+					>
+						{t.icon}
+						{t.label}
+						{t.count ? <span className='sd-tab-cnt'>{t.count}</span> : null}
+					</button>
+				))}
+				{schemaFile ? <span className='sd-tabs-r sd-mono'>{schemaFile}</span> : null}
 			</div>
 		)
 	}
@@ -640,7 +328,7 @@ export function OrmCockpitPanel({ activeConnectionId, onOpenInSqlConsole, window
 					diff={diff}
 					plan={plan}
 					connectionName={connectionName}
-					included={isIncluded}
+					included={(table) => includedNames.has(table.name)}
 					onIncludeChange={(tables, include) =>
 						setIncludeOverrides((prev) => toggleInMap(prev, tables, include))
 					}
@@ -666,6 +354,7 @@ export function OrmCockpitPanel({ activeConnectionId, onOpenInSqlConsole, window
 				/>
 				<MigrationPreview
 					plan={plan}
+					orm={cockpit.linked?.orm ?? 'drizzle'}
 					sourceLabel={`code → ${connectionName}`}
 					hovered={hovered}
 					pinned={pinned}
@@ -697,14 +386,12 @@ export function OrmCockpitPanel({ activeConnectionId, onOpenInSqlConsole, window
 				</button>
 				{notesOpen ? (
 					<ul className='sd-notes-list'>
-						{cockpit.notes.map(function (note, i) {
-							return (
-								<li key={i}>
-									<span className='sd-notes-src'>{note.source}</span>
-									<span className='min-w-0'>{note.message}</span>
-								</li>
-							)
-						})}
+						{cockpit.notes.map((note, index) => (
+							<li key={index}>
+								<span className='sd-notes-src'>{note.source}</span>
+								<span className='min-w-0'>{note.message}</span>
+							</li>
+						))}
 					</ul>
 				) : null}
 			</div>

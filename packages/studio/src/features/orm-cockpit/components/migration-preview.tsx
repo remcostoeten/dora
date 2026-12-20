@@ -1,15 +1,18 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { Check, Copy, FileCode2, TerminalSquare } from 'lucide-react'
+import { Check, Copy, FileCode2, History, TerminalSquare } from 'lucide-react'
 import { toast } from '@studio/shared/ui/notifier'
 import { cn } from '@studio/shared/utils/cn'
 import {
 	statementMatchesRef,
 	type MigrationPlan
 } from '@studio/features/orm-cockpit/components/migration-plan'
+import { DiffCheckbox } from '@studio/features/orm-cockpit/components/diff-checkbox'
+import type { DetectedOrm } from '@studio/features/orm-cockpit/link/detect-orm'
 import type { DiffRef } from '@studio/features/orm-cockpit/components/drift-view'
 
 type Props = {
 	plan: MigrationPlan
+	orm: DetectedOrm
 	sourceLabel: string
 	hovered: DiffRef | null
 	pinned: DiffRef | null
@@ -19,6 +22,11 @@ type Props = {
 	onIncludeReviewChange: (include: boolean) => void
 	onStatementHover: (ref: DiffRef | null) => void
 	onOpenInSqlConsole?: (sql: string) => void
+}
+
+const MIGRATE_COMMAND: Record<DetectedOrm, string> = {
+	drizzle: 'drizzle-kit generate',
+	prisma: 'prisma migrate dev'
 }
 
 const KEYWORDS = new Set(
@@ -60,6 +68,7 @@ function highlightLine(line: string): ReactNode[] {
 
 export function MigrationPreview({
 	plan,
+	orm,
 	sourceLabel,
 	hovered,
 	pinned,
@@ -122,10 +131,6 @@ export function MigrationPreview({
 		<div className='sd-sql'>
 			<div className='sd-sql-h'>
 				<span className='sd-eyebrow'>SQL preview</span>
-				<span className='sd-live'>
-					<span key={plan.text} className='sd-dot' />
-					live
-				</span>
 				<span className='sd-fn'>
 					<FileCode2 />
 					<span>{sourceLabel}</span>
@@ -133,7 +138,7 @@ export function MigrationPreview({
 				<span className='sd-grow' />
 				<button
 					type='button'
-					className='sd-btn is-ghost'
+					className='sd-btn is-ghost sd-copy'
 					onClick={handleCopy}
 					disabled={statementCount === 0}
 				>
@@ -210,10 +215,9 @@ export function MigrationPreview({
 				<div className='sd-gate'>
 					{plan.heldBackReview > 0 || includeReview ? (
 						<label className='sd-gate-opt'>
-							<input
-								type='checkbox'
+							<DiffCheckbox
 								checked={includeReview}
-								onChange={(event) => onIncludeReviewChange(event.target.checked)}
+								onChange={onIncludeReviewChange}
 							/>
 							<span>
 								Enable statements that need a check
@@ -228,12 +232,9 @@ export function MigrationPreview({
 					) : null}
 					{plan.heldBackDestructive > 0 || includeDestructive ? (
 						<label className='sd-gate-opt'>
-							<input
-								type='checkbox'
+							<DiffCheckbox
 								checked={includeDestructive}
-								onChange={(event) =>
-									onIncludeDestructiveChange(event.target.checked)
-								}
+								onChange={onIncludeDestructiveChange}
 							/>
 							<span>
 								Allow destructive statements
@@ -247,6 +248,15 @@ export function MigrationPreview({
 						</label>
 					) : null}
 				</div>
+			) : null}
+			{statementCount > 0 ? (
+				<p className='sd-history'>
+					<History />
+					<span>
+						Running this skips your migration history. If you track migrations, use{' '}
+						<code>{MIGRATE_COMMAND[orm]}</code> instead.
+					</span>
+				</p>
 			) : null}
 			<div className='sd-sql-f'>
 				<span className='sd-info'>
