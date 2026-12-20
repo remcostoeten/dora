@@ -40,7 +40,7 @@ export function FKNavigateIcon({
 				)
 			}}
 			className={cn(
-				'opacity-0 group-hover/cell:opacity-100 group-focus-within/cell:opacity-100 focus-visible:opacity-100 ml-1 shrink-0 rounded p-0.5 text-primary/60 hover:text-primary hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring transition-opacity',
+				'opacity-0 group-hover/cell:opacity-100 group-focus-within/cell:opacity-100 focus-visible:opacity-100 ml-1 shrink-0 rounded p-0.5 text-primary/60 hover:text-primary hover:bg-primary/10 focus-visible:bg-focus transition-opacity',
 				isCellFocused && 'opacity-100'
 			)}
 		>

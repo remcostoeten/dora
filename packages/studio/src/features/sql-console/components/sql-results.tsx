@@ -195,7 +195,7 @@ const ResultRow = memo(function ResultRow({
 						className={cn(
 							'px-3 py-1.5 text-sidebar-foreground border-b border-r border-sidebar-border last:border-r-0 font-mono whitespace-nowrap relative min-h-[30px]',
 							canEditCell
-								? 'cursor-cell focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-primary'
+								? 'cursor-cell focus-visible:bg-focus'
 								: 'cursor-default'
 						)}
 						onDoubleClick={() => {

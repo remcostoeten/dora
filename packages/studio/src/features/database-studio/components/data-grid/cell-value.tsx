@@ -24,7 +24,7 @@ function JsonCell({ value, tabIndex = 0 }: { value: object; tabIndex?: number })
 				aria-expanded={false}
 				aria-label={`Expand JSON ${summary}`}
 				data-cell-action='json'
-				className='flex items-center gap-1 rounded-sm text-warning-text hover:text-warning/80 font-mono text-xs transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring'
+				className='flex items-center gap-1 rounded-sm text-warning-text hover:text-warning/80 font-mono text-xs transition-colors focus-visible:bg-focus'
 				onClick={function (e) {
 					e.stopPropagation()
 					setExpanded(true)
@@ -49,7 +49,7 @@ function JsonCell({ value, tabIndex = 0 }: { value: object; tabIndex?: number })
 				aria-expanded={true}
 				aria-label={`Collapse JSON ${summary}`}
 				data-cell-action='json'
-				className='flex items-center gap-1 rounded-sm text-warning-text hover:text-warning/80 transition-colors mb-1 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring'
+				className='flex items-center gap-1 rounded-sm text-warning-text hover:text-warning/80 transition-colors mb-1 focus-visible:bg-focus'
 				onClick={function () {
 					setExpanded(false)
 				}}

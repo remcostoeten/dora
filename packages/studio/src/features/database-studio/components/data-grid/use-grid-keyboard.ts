@@ -177,20 +177,6 @@ export function useGridKeyboard({
 						return
 					}
 				}
-				if (
-					event.key === 'Enter' &&
-					(event.altKey || event.ctrlKey || event.metaKey) &&
-					!event.shiftKey
-				) {
-					const actionButton = (
-						e.currentTarget as HTMLElement
-					).querySelector<HTMLButtonElement>(`${cellSelector} [data-cell-action]`)
-					if (actionButton) {
-						e.preventDefault()
-						actionButton.click()
-						return
-					}
-				}
 			}
 
 			function cancelPendingNavigation() {
