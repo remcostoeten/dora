@@ -82,13 +82,6 @@ const nextConfig: NextConfig = {
         ]
     },
     transpilePackages: ['@dora/studio'],
-    typescript: {
-        // The @dora/studio source is consumed raw and is type-checked under its
-        // own (loose) tsconfig via the desktop app. Marketing is strict, so the
-        // Next build gate would spuriously fail on the vendored package internals.
-        // Marketing's own code is still type-checked via `bun run typecheck`.
-        ignoreBuildErrors: true
-    },
     turbopack: {
         root: rootDir,
         resolveAlias: {

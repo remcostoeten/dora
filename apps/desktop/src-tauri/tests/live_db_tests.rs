@@ -1,4 +1,5 @@
-//! Live-database adapter tests, gated behind `DORA_LIVE_DB_TESTS=1`.
+//! Live-database adapter tests, marked `#[ignore]` and run explicitly with
+//! `cargo test --test live_db_tests -- --ignored --nocapture`.
 //!
 //! These run the full grid mutation sequence (insert → update → delete →
 //! truncate) through the real [`app_lib::database::adapter`] write adapters
@@ -8,9 +9,8 @@
 //! Servers come from `docker-compose.databases.yml` at the repo root
 //! (`docker compose -f docker-compose.databases.yml up -d --wait mysql mariadb`).
 //! Note the non-default port mapping: **MySQL is on 3307**, MariaDB on 3306.
-//! Override with `DORA_MYSQL_URL` / `DORA_MARIADB_URL`. Without
-//! `DORA_LIVE_DB_TESTS=1` every test here is a silent pass so plain
-//! `cargo test` stays fast and offline.
+//! Override with `DORA_MYSQL_URL` / `DORA_MARIADB_URL`. Plain `cargo test`
+//! reports these tests as ignored instead of silently passing.
 //!
 //! The `*_kv_*` tests drive the Redis/Valkey key-value service the way the
 //! Tauri `kv_*` commands do. Redis is on 6379 and Valkey on 6380 (override with
@@ -35,10 +35,6 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::future::Future;
 use std::sync::Arc;
 use std::time::Duration;
-
-fn live_enabled() -> bool {
-    std::env::var("DORA_LIVE_DB_TESTS").ok().as_deref() == Some("1")
-}
 
 fn install_crypto_provider() {
     // The app installs ring at startup; test binaries skip that path, and rediss:// needs a provider.
@@ -128,22 +124,16 @@ async fn mysql_family_lifecycle(url: &str, dialect: MySqlDialect) {
 }
 
 #[tokio::test]
+#[ignore = "requires live database containers from docker-compose.databases.yml"]
 async fn mysql_full_mutation_lifecycle() {
-    if !live_enabled() {
-        eprintln!("skipping mysql_full_mutation_lifecycle: DORA_LIVE_DB_TESTS != 1");
-        return;
-    }
     let url = std::env::var("DORA_MYSQL_URL")
         .unwrap_or_else(|_| "mysql://root:rootpass@127.0.0.1:3307/dora".into());
     mysql_family_lifecycle(&url, MySqlDialect::MySql).await;
 }
 
 #[tokio::test]
+#[ignore = "requires live database containers from docker-compose.databases.yml"]
 async fn mariadb_full_mutation_lifecycle() {
-    if !live_enabled() {
-        eprintln!("skipping mariadb_full_mutation_lifecycle: DORA_LIVE_DB_TESTS != 1");
-        return;
-    }
     let url = std::env::var("DORA_MARIADB_URL")
         .unwrap_or_else(|_| "mysql://root:rootpass@127.0.0.1:3306/dora".into());
     mysql_family_lifecycle(&url, MySqlDialect::MariaDb).await;
@@ -221,22 +211,16 @@ async fn mysql_family_statement_pipeline(url: &str, dialect: MySqlDialect) {
 }
 
 #[tokio::test]
+#[ignore = "requires live database containers from docker-compose.databases.yml"]
 async fn mysql_statement_pipeline_live() {
-    if !live_enabled() {
-        eprintln!("skipping mysql_statement_pipeline_live: DORA_LIVE_DB_TESTS != 1");
-        return;
-    }
     let url = std::env::var("DORA_MYSQL_URL")
         .unwrap_or_else(|_| "mysql://root:rootpass@127.0.0.1:3307/dora".into());
     mysql_family_statement_pipeline(&url, MySqlDialect::MySql).await;
 }
 
 #[tokio::test]
+#[ignore = "requires live database containers from docker-compose.databases.yml"]
 async fn mariadb_statement_pipeline_live() {
-    if !live_enabled() {
-        eprintln!("skipping mariadb_statement_pipeline_live: DORA_LIVE_DB_TESTS != 1");
-        return;
-    }
     let url = std::env::var("DORA_MARIADB_URL")
         .unwrap_or_else(|_| "mysql://root:rootpass@127.0.0.1:3306/dora".into());
     mysql_family_statement_pipeline(&url, MySqlDialect::MariaDb).await;
@@ -317,11 +301,8 @@ async fn pg_introspection_roundtrip(url: &str, dialect: app_lib::database::diale
 }
 
 #[tokio::test]
+#[ignore = "requires live database containers from docker-compose.databases.yml"]
 async fn postgres_introspection_roundtrip() {
-    if !live_enabled() {
-        eprintln!("skipping postgres_introspection_roundtrip: DORA_LIVE_DB_TESTS != 1");
-        return;
-    }
     let url = std::env::var("DORA_POSTGRES_URL")
         .unwrap_or_else(|_| "postgres://postgres:rootpass@127.0.0.1:5432/dora".into());
     pg_introspection_roundtrip(&url, app_lib::database::dialect::PgDialect::Postgres).await;
@@ -331,11 +312,8 @@ async fn postgres_introspection_roundtrip() {
 /// clean batch commits as a whole and a batch with one bad write leaves no
 /// trace and no open transaction behind.
 #[tokio::test]
+#[ignore = "requires live database containers from docker-compose.databases.yml"]
 async fn postgres_batched_writes_are_atomic() {
-    if !live_enabled() {
-        eprintln!("skipping postgres_batched_writes_are_atomic: DORA_LIVE_DB_TESTS != 1");
-        return;
-    }
     use app_lib::database::adapter::PostgresAdapter;
     use app_lib::database::services::mutation::CellUpdate;
 
@@ -438,11 +416,8 @@ async fn postgres_batched_writes_are_atomic() {
 }
 
 #[tokio::test]
+#[ignore = "requires live database containers from docker-compose.databases.yml"]
 async fn postgres_reltuples_estimates_after_analyze() {
-    if !live_enabled() {
-        eprintln!("skipping postgres_reltuples_estimates_after_analyze: DORA_LIVE_DB_TESTS != 1");
-        return;
-    }
     let url = std::env::var("DORA_POSTGRES_URL")
         .unwrap_or_else(|_| "postgres://postgres:rootpass@127.0.0.1:5432/dora".into());
     let client = pg_client(&url).await;
@@ -480,11 +455,8 @@ async fn postgres_reltuples_estimates_after_analyze() {
 }
 
 #[tokio::test]
+#[ignore = "requires live database containers from docker-compose.databases.yml"]
 async fn cockroach_introspection_roundtrip() {
-    if !live_enabled() {
-        eprintln!("skipping cockroach_introspection_roundtrip: DORA_LIVE_DB_TESTS != 1");
-        return;
-    }
     let url = std::env::var("DORA_COCKROACH_URL")
         .unwrap_or_else(|_| "postgres://root@127.0.0.1:26257/defaultdb?sslmode=disable".into());
     pg_introspection_roundtrip(&url, app_lib::database::dialect::PgDialect::CockroachDb).await;
@@ -566,35 +538,24 @@ async fn mysql_introspection_roundtrip(url: &str, dialect: MySqlDialect) {
 }
 
 #[tokio::test]
+#[ignore = "requires live database containers from docker-compose.databases.yml"]
 async fn mysql_introspection_roundtrip_live() {
-    if !live_enabled() {
-        eprintln!("skipping mysql_introspection_roundtrip_live: DORA_LIVE_DB_TESTS != 1");
-        return;
-    }
     let url = std::env::var("DORA_MYSQL_URL")
         .unwrap_or_else(|_| "mysql://root:rootpass@127.0.0.1:3307/dora".into());
     mysql_introspection_roundtrip(&url, MySqlDialect::MySql).await;
 }
 
 #[tokio::test]
+#[ignore = "requires live database containers from docker-compose.databases.yml"]
 async fn mariadb_introspection_roundtrip_live() {
-    if !live_enabled() {
-        eprintln!("skipping mariadb_introspection_roundtrip_live: DORA_LIVE_DB_TESTS != 1");
-        return;
-    }
     let url = std::env::var("DORA_MARIADB_URL")
         .unwrap_or_else(|_| "mysql://root:rootpass@127.0.0.1:3306/dora".into());
     mysql_introspection_roundtrip(&url, MySqlDialect::MariaDb).await;
 }
 
 #[tokio::test]
+#[ignore = "requires live database containers from docker-compose.databases.yml"]
 async fn libsql_failed_grid_batch_rolls_back_against_sqld() {
-    if !live_enabled() {
-        eprintln!(
-            "skipping libsql_failed_grid_batch_rolls_back_against_sqld: DORA_LIVE_DB_TESTS != 1"
-        );
-        return;
-    }
     let url = std::env::var("DORA_LIBSQL_URL").unwrap_or_else(|_| "http://127.0.0.1:8081".into());
     let db = libsql::Builder::new_remote(url, String::new())
         .build()
@@ -643,11 +604,8 @@ async fn libsql_failed_grid_batch_rolls_back_against_sqld() {
 /// collapsed path directly so a sqld parser rejection fails the test instead
 /// of silently taking the per-table fallback.
 #[tokio::test]
+#[ignore = "requires live database containers from docker-compose.databases.yml"]
 async fn libsql_collapsed_introspection_against_sqld() {
-    if !live_enabled() {
-        eprintln!("skipping libsql_collapsed_introspection_against_sqld: DORA_LIVE_DB_TESTS != 1");
-        return;
-    }
     let url = std::env::var("DORA_LIBSQL_URL").unwrap_or_else(|_| "http://127.0.0.1:8081".into());
 
     let db = libsql::Builder::new_remote(url, String::new())
@@ -724,11 +682,8 @@ async fn libsql_collapsed_introspection_against_sqld() {
 }
 
 #[tokio::test]
+#[ignore = "requires live database containers from docker-compose.databases.yml"]
 async fn libsql_statement_pipeline_against_sqld() {
-    if !live_enabled() {
-        eprintln!("skipping libsql_statement_pipeline_against_sqld: DORA_LIVE_DB_TESTS != 1");
-        return;
-    }
     let url = std::env::var("DORA_LIBSQL_URL").unwrap_or_else(|_| "http://127.0.0.1:8081".into());
 
     let label = app_lib::database::engine_version::engine_version(
@@ -780,13 +735,8 @@ async fn libsql_statement_pipeline_against_sqld() {
 
 /// Another session creating and dropping tables must not fail introspection.
 #[tokio::test]
+#[ignore = "requires live database containers from docker-compose.databases.yml"]
 async fn postgres_introspection_survives_concurrent_drops() {
-    if !live_enabled() {
-        eprintln!(
-            "skipping postgres_introspection_survives_concurrent_drops: DORA_LIVE_DB_TESTS != 1"
-        );
-        return;
-    }
     let url = std::env::var("DORA_POSTGRES_URL")
         .unwrap_or_else(|_| "postgres://postgres:rootpass@127.0.0.1:5432/dora".into());
     let client = pg_client(&url).await;
@@ -828,13 +778,8 @@ async fn postgres_introspection_survives_concurrent_drops() {
 /// timestamps, uuid, jsonb, arrays, bytea, numeric — plus text carrying the
 /// quote and backslash characters that break naive escaping.
 #[tokio::test]
+#[ignore = "requires live database containers from docker-compose.databases.yml"]
 async fn postgres_dump_restores_into_an_empty_database() {
-    if !live_enabled() {
-        eprintln!(
-            "skipping postgres_dump_restores_into_an_empty_database: DORA_LIVE_DB_TESTS != 1"
-        );
-        return;
-    }
     let url = std::env::var("DORA_POSTGRES_URL")
         .unwrap_or_else(|_| "postgres://postgres:rootpass@127.0.0.1:5432/dora".into());
     let client = pg_client(&url).await;
@@ -1003,11 +948,8 @@ async fn postgres_dump_restores_into_an_empty_database() {
 /// columns, quotes and backslashes, dates — and about the statements around it
 /// letting a table load before the table it references exists.
 #[tokio::test]
+#[ignore = "requires live database containers from docker-compose.databases.yml"]
 async fn mysql_dump_restores_into_an_empty_database() {
-    if !live_enabled() {
-        eprintln!("skipping mysql_dump_restores_into_an_empty_database: DORA_LIVE_DB_TESTS != 1");
-        return;
-    }
     let url = std::env::var("DORA_MYSQL_URL")
         .unwrap_or_else(|_| "mysql://root:rootpass@127.0.0.1:3307/dora".into());
     let pool = mysql_async::Pool::new(url.as_str());
@@ -1355,10 +1297,6 @@ where
     Scenario: FnOnce(KvConnection, KvContext) -> Outcome,
     Outcome: Future<Output = ()> + Send + 'static,
 {
-    if !live_enabled() {
-        eprintln!("skipping {test}: DORA_LIVE_DB_TESTS != 1");
-        return;
-    }
     install_crypto_provider();
     let url = std::env::var(target.url_env).unwrap_or_else(|_| target.default_url.into());
     let mut service = KvConnection::connect(&KvConnectionConfig {
@@ -2109,6 +2047,7 @@ macro_rules! kv_live_tests {
     ($target:expr, { $($name:ident => $scenario:ident),+ $(,)? }) => {
         $(
             #[tokio::test]
+            #[ignore = "requires live database containers from docker-compose.databases.yml"]
             async fn $name() {
                 run_kv_scenario(stringify!($name), &$target, $scenario).await;
             }
@@ -2193,11 +2132,8 @@ async fn kv_scan_spans_every_primary(mut service: KvConnection, context: KvConte
 }
 
 #[tokio::test]
+#[ignore = "requires live database containers from docker-compose.databases.yml"]
 async fn redis_tls_rejects_an_untrusted_certificate() {
-    if !live_enabled() {
-        eprintln!("skipping redis_tls_rejects_an_untrusted_certificate: DORA_LIVE_DB_TESTS != 1");
-        return;
-    }
     install_crypto_provider();
     let url = std::env::var(REDIS_TLS_TARGET.url_env)
         .unwrap_or_else(|_| REDIS_TLS_TARGET.default_url.into());

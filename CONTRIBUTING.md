@@ -25,7 +25,7 @@ Format with oxfmt and lint with oxlint; the project does not use ESLint or Prett
 
 ## Live database tests
 
-`apps/desktop/src-tauri/tests/live_db_tests.rs` runs the adapters against real servers. Without `DORA_LIVE_DB_TESTS=1` every test there is a silent pass, so plain `cargo test` stays fast.
+`apps/desktop/src-tauri/tests/live_db_tests.rs` and `apps/desktop/src-tauri/tests/write_matrix_tests.rs` run the adapters against real servers. The live server tests are marked `#[ignore]`, so plain `cargo test` reports them as ignored instead of silently passing.
 
 Start the servers you need from `docker-compose.databases.yml` at the repository root:
 
@@ -37,7 +37,8 @@ Then run the tests:
 
 ```bash
 cd apps/desktop/src-tauri
-DORA_LIVE_DB_TESTS=1 cargo test --test live_db_tests -- --nocapture
+cargo test --test live_db_tests -- --ignored --nocapture
+cargo test --test write_matrix_tests -- --ignored --nocapture
 ```
 
 Stop the servers with `docker compose -f docker-compose.databases.yml down -v`.

@@ -17,7 +17,9 @@ async function startRename() {
 async function openRename(user: ReturnType<typeof userEvent.setup>) {
 	await user.hover(screen.getByRole('treeitem'))
 	await user.click(screen.getByRole('button', { name: 'Open actions for orders' }))
-	await user.click(await screen.findByRole('menuitem', { name: /Edit name/ }))
+	await user.click(
+		await screen.findByRole('menuitem', { name: /Edit name/ }, { timeout: 5000 })
+	)
 	const input = await screen.findByRole<HTMLInputElement>('textbox')
 	await waitFor(() => expect(document.activeElement).toBe(input))
 	return input

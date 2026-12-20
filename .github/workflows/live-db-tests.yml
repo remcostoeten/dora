@@ -70,9 +70,7 @@ jobs:
 
             - name: Run live adapter tests
               working-directory: apps/desktop/src-tauri
-              env:
-                  DORA_LIVE_DB_TESTS: '1'
-              run: cargo test --test live_db_tests --test write_matrix_tests --no-fail-fast -- --nocapture
+              run: cargo test --test live_db_tests --test write_matrix_tests --no-fail-fast -- --ignored --nocapture
 
             - name: Show database logs
               if: failure()
