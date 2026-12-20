@@ -190,9 +190,13 @@ jobs:
             - name: Install dependencies
               run: bun install --frozen-lockfile
 
-            - name: Build desktop app
+            - name: Build desktop app (browser demo)
               working-directory: apps/desktop
               run: bun run build
+
+            - name: Build packaged desktop frontend (without browser demo)
+              working-directory: apps/desktop
+              run: bun run build:desktop
 
     boot-smoke:
         name: Boot Smoke

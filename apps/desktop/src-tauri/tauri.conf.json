@@ -7,7 +7,7 @@
 		"frontendDist": "../dist",
 		"devUrl": "http://localhost:1420",
 		"beforeDevCommand": "bun vite --port 1420 --strictPort",
-		"beforeBuildCommand": "bun run build:sidecar && bun run build",
+		"beforeBuildCommand": "bun run build:sidecar && bun run build:desktop",
 		"removeUnusedCommands": true
 	},
 	"app": {

@@ -11,6 +11,8 @@ interface Window {
 	__DORA_CAPTURE_RUN_DRIZZLE?: (code: string) => void
 }
 
+declare const __DORA_INCLUDE_DEMO__: boolean | undefined
+
 declare module '*.worker?worker' {
 	const WorkerFactory: {
 		new (): Worker
