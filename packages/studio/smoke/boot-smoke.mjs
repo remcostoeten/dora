@@ -105,6 +105,7 @@ async function main() {
 		try {
 			sessionStorage.setItem('dora_demo_notice_dismissed_v2', 'true')
 			localStorage.setItem('dora_has_seen_scroll_hint', 'true')
+			localStorage.setItem('dora_onboarding_tour_completed', '1')
 		} catch {
 			// Storage unavailable; the demo notice will just be visible.
 		}
