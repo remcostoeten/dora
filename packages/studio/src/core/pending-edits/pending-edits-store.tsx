@@ -70,6 +70,20 @@ function getConnectionEditState(connectionId: string): ConnectionEditState {
 	return connectionEditStates.get(connectionId) ?? createEmptyEditState()
 }
 
+/**
+ * @name countStagedEdits
+ * @description Counts the staged edits of every connection. They live in memory
+ * only, so anything that reloads the window loses them.
+ *
+ * @example
+ * if (countStagedEdits() > 0) askBeforeReload()
+ */
+export function countStagedEdits(): number {
+	let count = 0
+	for (const state of connectionEditStates.values()) count += state.pendingEdits.size
+	return count
+}
+
 function updateConnectionEditState(
 	connectionId: string,
 	update: (state: ConnectionEditState) => ConnectionEditState

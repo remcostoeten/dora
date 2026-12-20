@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
 	listSchemaNames,
+	listSidebarTables,
 	resolveVisibleSchema,
 	tablesInSchema
 } from '@studio/features/sidebar/visible-schema'
@@ -35,6 +36,34 @@ describe('visible schema', () => {
 	it('opens on a schema that has tables when the main one is empty', () => {
 		const schema = schemaOf(['dbo', 'sales', 'app'], ['sales.orders'])
 		expect(resolveVisibleSchema(schema, undefined)).toBe('sales')
+	})
+
+	it('skips a main schema that only holds internal tables', () => {
+		for (const internal of ['_prisma_migrations', 'spatial_ref_sys']) {
+			const schema = schemaOf(['app', 'public'], ['app.orders', `public.${internal}`])
+			expect(resolveVisibleSchema(schema, undefined)).toBe('app')
+		}
+	})
+
+	it('lists every schema when that was chosen', () => {
+		expect(resolveVisibleSchema(shop, null)).toBeNull()
+		expect(listSidebarTables(shop, null, '').map((table) => table.schemaName)).toEqual([
+			'audit',
+			'public',
+			'sales'
+		])
+	})
+
+	it('searches every schema and names the ones that are not visible', () => {
+		const rows = (search: string) =>
+			listSidebarTables(shop, 'public', search).map((table) => [table.id, table.schemaName])
+		expect(rows(' ')).toEqual([['public.users', undefined]])
+		expect(rows('USER')).toEqual([
+			['public.users', undefined],
+			['sales.users', 'sales']
+		])
+		const single = schemaOf(['shop'], ['shop.users'])
+		expect(listSidebarTables(single, null, 'users')[0].schemaName).toBeUndefined()
 	})
 
 	it('shows every table when there is nothing to choose between', () => {

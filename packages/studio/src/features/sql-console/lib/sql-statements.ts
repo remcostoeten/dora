@@ -1,13 +1,14 @@
 import type { DatabaseType } from '@studio/features/connections/types'
 import type { StatementLookup } from './run-statement'
+import {
+	findObjectKind,
+	hasSecondStatement,
+	isOperandPosition,
+	type SqlToken
+} from './second-statement'
 
-type TokenKind = 'word' | 'quoted' | 'literal' | 'symbol'
-
-type SqlToken = {
-	kind: TokenKind
-	value: string
-	depth: number
-}
+type TokenKind = SqlToken['kind']
+type Block = 'BEGIN' | 'CASE'
 
 export type SqlStatement = {
 	text: string
@@ -22,7 +23,8 @@ type Draft = {
 	startLine: number
 	endLine: number
 	tokens: SqlToken[]
-	blockDepth: number
+	blocks: Block[]
+	bodyStart: number | null
 	bodyEnd: number | null
 	batch: number
 }
@@ -39,118 +41,20 @@ const DOLLAR_TAG = /\$(?:[\p{L}_][\p{L}\p{N}_]*)?\$/uy
 const ROUTINE_KINDS = new Set(['TRIGGER', 'PROCEDURE', 'PROC', 'FUNCTION', 'EVENT'])
 // `END IF;` and friends close a control statement, not the routine body.
 const CONTROL_END = /\s+(?:IF|WHILE|LOOP|REPEAT|FOR)\b/iy
-const CONTROL_START = /^(?:IF|WHILE|LOOP|REPEAT|CASE)$/
-const NOT_CONTROL = /\s*(?:\(|EXISTS\b|NOT\b)/iy
+const CONTROL_START = /^(?:IF|WHILE|LOOP|REPEAT|CASE|FOR)$/
 const BATCH_WORDS = new Set(['DECLARE', 'BEGIN', 'IF', 'WHILE', 'GOTO', 'TRY'])
 
-const QUERY_VERBS = new Set([
-	'SELECT',
-	'INSERT',
-	'UPDATE',
-	'DELETE',
-	'MERGE',
-	'REPLACE',
-	'WITH',
-	'VALUES',
-	'TABLE',
-	'EXPLAIN'
-])
-const MAIN_VERBS = new Set([
-	'SELECT',
-	'INSERT',
-	'UPDATE',
-	'DELETE',
-	'MERGE',
-	'REPLACE',
-	'VALUES',
-	'TABLE'
-])
-const INSERT_SOURCES = new Set(['SELECT', 'WITH', 'VALUES', 'TABLE', 'SET'])
-const STARTERS = new Set([
-	'SELECT',
-	'INSERT',
-	'UPDATE',
-	'DELETE',
-	'MERGE',
-	'REPLACE',
-	'WITH',
-	'CREATE',
-	'ALTER',
-	'DROP',
-	'TRUNCATE',
-	'GRANT',
-	'REVOKE',
-	'CALL',
-	'EXEC',
-	'EXECUTE',
-	'DO',
+const BLOCK_OPENERS = new Set([
+	';',
+	':',
 	'BEGIN',
-	'COMMIT',
-	'ROLLBACK',
-	'VACUUM',
-	'ANALYZE',
-	'ATTACH',
-	'DETACH',
-	'PRAGMA',
-	'COPY',
-	'SET',
-	'RENAME',
-	'EXPLAIN'
-])
-const STARTERS_AFTER_DDL = new Set([
-	'SELECT',
-	'INSERT',
-	'UPDATE',
-	'DELETE',
-	'MERGE',
-	'TRUNCATE',
-	'CREATE'
-])
-const SCHEMA_OBJECTS = new Set(['TABLE', 'VIEW', 'DATABASE', 'SCHEMA', 'FUNCTION', 'PROCEDURE'])
-const CANNOT_END_STATEMENT = new Set([
-	'SELECT',
-	'FROM',
-	'WHERE',
-	'AND',
-	'OR',
-	'NOT',
-	'ON',
-	'BY',
-	'IN',
-	'AS',
-	'SET',
-	'INTO',
-	'JOIN',
-	'UNION',
-	'ALL',
-	'DISTINCT',
-	'EXCEPT',
-	'INTERSECT',
-	'MINUS',
 	'THEN',
 	'ELSE',
-	'WHEN',
-	'CASE',
 	'DO',
-	'FOR',
-	'KEY',
-	'OF',
-	'BEFORE',
-	'AFTER',
-	'INSTEAD',
-	'GRANT',
-	'REVOKE',
-	'LIKE',
-	'ILIKE',
-	'BETWEEN',
-	'IS',
-	'HAVING',
-	'USING',
-	'WITH',
-	'RECURSIVE',
-	'LIMIT',
-	'OFFSET',
-	'INTERVAL'
+	'LOOP',
+	'REPEAT',
+	'AS',
+	'IS'
 ])
 
 function matchAt(pattern: RegExp, text: string, index: number): string | null {
@@ -177,7 +81,8 @@ function createDraft(batch: number): Draft {
 		startLine: 0,
 		endLine: 0,
 		tokens: [],
-		blockDepth: 0,
+		blocks: [],
+		bodyStart: null,
 		bodyEnd: null,
 		batch
 	}
@@ -186,87 +91,14 @@ function createDraft(batch: number): Draft {
 function isRoutine(tokens: SqlToken[]): boolean {
 	const first = tokens[0]?.value
 	if (first !== 'CREATE' && first !== 'ALTER') return false
-	return tokens
-		.slice(1, 12)
-		.some((token) => token.kind === 'word' && ROUTINE_KINDS.has(token.value))
+	return ROUTINE_KINDS.has(tokens[findObjectKind(tokens)]?.value ?? '')
 }
 
-function canEndStatement(tokens: SqlToken[], index: number): boolean {
-	const token = tokens[index]
-	if (token.kind === 'symbol')
-		return token.value === ')' || token.value === ']' || token.value === '*'
-	if (token.kind !== 'word') return true
-	if (token.value === 'ON') {
-		const before = tokens[index - 1]?.value
-		return before === '=' || before === 'TO'
-	}
-	return !CANNOT_END_STATEMENT.has(token.value)
-}
-
-function isStarter(tokens: SqlToken[], index: number, starters: Set<string>): boolean {
-	const { value } = tokens[index]
-	const next = tokens[index + 1]
-	if ((value === 'DROP' || value === 'ALTER') && starters === STARTERS_AFTER_DDL) {
-		return next !== undefined && SCHEMA_OBJECTS.has(next.value)
-	}
-	if (!starters.has(value)) return false
-	if (value === 'SELECT') return true
-	if (next?.value === '(') return false
-	if (value === 'DO') return next?.kind === 'literal'
-	if (value === 'WITH') {
-		if (next?.value === 'RECURSIVE') return true
-		const following = tokens[index + 2]?.value
-		return next?.value !== 'ORDINALITY' && (following === 'AS' || following === '(')
-	}
-	return true
-}
-
-/**
- * The backend runs statements back to back even without a `;` between them, so
- * a second statement hiding in the same text has to be noticed here.
- */
-function hasSecondStatement(tokens: SqlToken[]): boolean {
-	const first = tokens[0]
-	const isQuery = first.value === '(' || QUERY_VERBS.has(first.value)
-	const starters = isQuery ? STARTERS : STARTERS_AFTER_DDL
-	let awaitsMain = first.value === 'WITH' || first.value === 'EXPLAIN'
-	let awaitsSource = first.value === 'INSERT' || first.value === 'REPLACE'
-	let awaitsSet = first.value === 'UPDATE'
-
-	for (let index = 1; index < tokens.length; index += 1) {
-		const { kind, value, depth } = tokens[index]
-		if (kind !== 'word' || depth !== 0) continue
-
-		const startsClause =
-			(awaitsMain && (MAIN_VERBS.has(value) || value === 'WITH')) ||
-			(awaitsSource && INSERT_SOURCES.has(value)) ||
-			(awaitsSet && value === 'SET')
-		if (
-			!startsClause &&
-			isStarter(tokens, index, starters) &&
-			canEndStatement(tokens, index - 1)
-		) {
-			return true
-		}
-
-		if (startsClause && value !== 'SET') {
-			awaitsMain = false
-			awaitsSource = value === 'INSERT' || value === 'REPLACE'
-		}
-		if (startsClause && value === 'SET') {
-			awaitsSource = false
-			awaitsSet = false
-		}
-		if (value === 'WITH' && isStarter(tokens, index, STARTERS)) awaitsMain = true
-		if (value === 'UPDATE') awaitsSet = true
-	}
-	return false
-}
-
-function finishDraft(draft: Draft, isReliable: boolean): SqlStatement {
-	const bodyTokens = draft.bodyEnd === null ? draft.tokens : draft.tokens.slice(draft.bodyEnd)
+function finishDraft(draft: Draft, isReliable: boolean, type: DatabaseType): SqlStatement {
+	const { tokens, bodyStart, bodyEnd } = draft
+	const isBodyLast = bodyStart === null || bodyEnd === tokens.length
 	const isSingle =
-		draft.bodyEnd === null ? !hasSecondStatement(draft.tokens) : bodyTokens.length === 0
+		isBodyLast && !hasSecondStatement(tokens.slice(0, bodyStart ?? undefined), type)
 	return {
 		text: draft.text.trim(),
 		startLine: draft.startLine,
@@ -310,7 +142,7 @@ export function readSqlStatements(sql: string, databaseType?: DatabaseType): Sql
 
 	function addToken(kind: TokenKind, end: number, value = sql.slice(index, end)): void {
 		if (draft.tokens.length === 0) draft.startLine = line
-		draft.tokens.push({ kind, value, depth })
+		draft.tokens.push({ kind, value, depth, isLineStart: line > draft.endLine })
 		draft.text += sql.slice(index, end)
 		advance(end)
 		draft.endLine = line
@@ -318,7 +150,7 @@ export function readSqlStatements(sql: string, databaseType?: DatabaseType): Sql
 
 	function closeStatement(isReliable = true): void {
 		if (draft.tokens.length > 0) {
-			statements.push(finishDraft(draft, isReliable))
+			statements.push(finishDraft(draft, isReliable, type))
 			batches.push(draft.batch)
 		}
 		draft = createDraft(batch)
@@ -342,20 +174,42 @@ export function readSqlStatements(sql: string, databaseType?: DatabaseType): Sql
 
 	function trackRoutineBody(word: string, end: number): boolean {
 		if (!isRoutine(draft.tokens)) return true
-		const previous = draft.tokens[draft.tokens.length - 1]?.value
-		if (word === 'BEGIN' && depth === 0) {
-			draft.blockDepth += 1
-			return true
+		const { blocks, tokens } = draft
+		const position = tokens.length
+		const previous = tokens[position - 1].value
+		const isName = previous === '.' || (previous !== ':' && isOperandPosition(tokens, position))
+		const isAssigned = /^\s*[=,]/.test(sql.slice(end))
+
+		if (blocks.length === 0) {
+			if (word === 'BEGIN' && depth === 0 && (!isName || previous === 'AS')) {
+				const isAtomic = /^\s+ATOMIC\b/i.test(sql.slice(end))
+				if (hasDollarQuotes && !isAtomic) return true
+				if (draft.bodyStart !== null) return false
+				draft.bodyStart = position
+				blocks.push('BEGIN')
+			}
+			if (!hasBackslashes || depth !== 0) return true
+			const isIfExists = word === 'IF' && position - 1 === findObjectKind(tokens)
+			const isForEachRow = word === 'FOR' && /^\s+EACH\b/i.test(sql.slice(end))
+			const opensControl = CONTROL_START.test(word) && !isIfExists && !isForEachRow
+			const hasDeclarations =
+				(previous === 'AS' || previous === 'IS') && !/^(?:BEGIN|NULL|NOT)$/.test(word)
+			return !(opensControl && !isName) && !hasDeclarations
 		}
-		if (draft.blockDepth === 0) {
-			const opensControl = CONTROL_START.test(word) && !matchAt(NOT_CONTROL, sql, end)
-			return !(hasBackslashes && opensControl)
+
+		const opensBlock = BLOCK_OPENERS.has(previous) || previous === 'ATOMIC'
+		if (word === 'BEGIN') {
+			if (opensBlock) blocks.push('BEGIN')
+			return opensBlock || isName || isAssigned
 		}
-		if (word === 'CASE' && previous !== 'END') draft.blockDepth += 1
-		if (word === 'END' && !matchAt(CONTROL_END, sql, end)) {
-			draft.blockDepth -= 1
-			if (draft.blockDepth === 0) draft.bodyEnd = draft.tokens.length + 1
-		}
+		if (word === 'CASE' && previous !== 'END' && previous !== '.') blocks.push('CASE')
+		if (word !== 'END' || matchAt(CONTROL_END, sql, end)) return true
+
+		const isStatementEnd = previous === ';' || previous === 'BEGIN' || previous === 'ATOMIC'
+		if (!isStatementEnd && (isName || isAssigned)) return true
+		if (!isStatementEnd && blocks.at(-1) === 'BEGIN') return false
+		blocks.pop()
+		if (blocks.length === 0) draft.bodyEnd = position + 1
 		return true
 	}
 
@@ -442,21 +296,22 @@ export function readSqlStatements(sql: string, databaseType?: DatabaseType): Sql
 			const lineEnd = sql.indexOf('\n', index)
 			const lineTail = sql.slice(end, lineEnd === -1 ? sql.length : lineEnd)
 			const isFirst = draft.tokens.length === 0
+			const isLineStart = !sql.slice(lineStart, index).trim()
+			const isPackage =
+				value === 'PACKAGE' &&
+				draft.tokens[0]?.value === 'CREATE' &&
+				findObjectKind(draft.tokens) === -1
 
-			if (
-				isMssql &&
-				value === 'GO' &&
-				!sql.slice(lineStart, index).trim() &&
-				/^\s*\d*\s*(?:--.*)?$/.test(lineTail)
-			) {
+			if (isMssql && value === 'GO' && isLineStart && /^\s*\d*\s*(?:--.*)?$/.test(lineTail)) {
 				batch += 1
-				closeStatement()
+				closeStatement(depth === 0 && draft.blocks.length === 0)
 				advance(end + lineTail.length)
 				continue
 			}
 			if (
-				(isFirst && hasBackslashes && value === 'DELIMITER') ||
-				(isFirst && value === 'BEGIN' && /^\s*NOT\b/i.test(lineTail)) ||
+				(isLineStart && hasBackslashes && value === 'DELIMITER') ||
+				(isFirst && value === 'BEGIN' && /^\s*NOT\b/i.test(sql.slice(end))) ||
+				(isPackage && hasBackslashes) ||
 				!trackRoutineBody(value, end)
 			) {
 				giveUp()
@@ -477,7 +332,7 @@ export function readSqlStatements(sql: string, databaseType?: DatabaseType): Sql
 			continue
 		}
 
-		if (char === ';' && draft.blockDepth === 0) {
+		if (char === ';' && draft.blocks.length === 0) {
 			if (depth !== 0) {
 				giveUp()
 				break
@@ -500,7 +355,7 @@ export function readSqlStatements(sql: string, databaseType?: DatabaseType): Sql
 		if (char === '(') depth += 1
 	}
 
-	closeStatement(depth === 0 && draft.blockDepth === 0)
+	closeStatement(depth === 0 && draft.blocks.length === 0)
 	return statements.map((statement, position) => ({
 		...statement,
 		isReliable: statement.isReliable && !unsafeBatches.has(batches[position])

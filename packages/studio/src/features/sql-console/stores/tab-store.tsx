@@ -10,7 +10,7 @@ import {
 } from 'react'
 import { readStorageItem, writeStorageItem } from '@studio/shared/lib/safe-storage'
 import type { ResultChartConfig } from '@studio/features/result-charts/types'
-import { QueryTab, SqlQueryResult, ResultViewMode, TabSnippet } from '../types'
+import { QueryTab, SqlQueryResult, ResultViewMode, SnippetMode, TabSnippetIds } from '../types'
 import { DEFAULT_SQL } from '../data'
 
 // ─── Constants ────────────────────────────────────────────────────────────────
@@ -19,6 +19,8 @@ const STORAGE_KEY_PREFIX = 'dora-query-tabs'
 const MAX_TABS = 20
 const PERSIST_DEBOUNCE_MS = 400
 const NON_PERSISTED_TAB_FIELDS = new Set(['result', 'isExecuting'])
+
+const NO_SNIPPETS: TabSnippetIds = { sql: null, drizzle: null }
 
 function generateTabId(): string {
 	return `tab-${Date.now()}-${Math.random().toString(36).substring(2, 8)}`
@@ -37,7 +39,7 @@ function createDefaultTab(connectionId: string | null): QueryTab {
 		viewMode: 'table',
 		chartConfig: null,
 		historyEntryId: null,
-		snippet: null,
+		snippetIds: NO_SNIPPETS,
 		connectionId,
 		createdAt: Date.now(),
 		lastExecutedAt: null
@@ -112,12 +114,35 @@ type TabAction =
 	| { type: 'SET_TAB_VIEW_MODE'; tabId: string; viewMode: ResultViewMode }
 	| { type: 'SET_TAB_CHART_CONFIG'; tabId: string; chartConfig: ResultChartConfig | null }
 	| { type: 'SET_TAB_HISTORY_ENTRY'; tabId: string; historyEntryId: string | null }
-	| { type: 'SET_TAB_SNIPPET'; tabId: string; snippet: TabSnippet | null }
+	| {
+			type: 'SET_TAB_SNIPPET'
+			tabId: string
+			mode: SnippetMode
+			snippetId: string | null
+	  }
 	| { type: 'FORGET_SNIPPET'; snippetId: string }
 	| { type: 'AUTO_TITLE'; tabId: string; query: string }
 	| { type: 'REORDER_TABS'; fromIndex: number; toIndex: number }
 	| { type: 'DUPLICATE_TAB'; tabId: string }
 	| { type: 'LOAD_TABS'; tabs: QueryTab[]; activeTabId: string }
+
+/**
+ * @name dropSnippets
+ * @description Unlinks the snippets that match from both modes of a tab. A tab
+ * without a match comes back unchanged.
+ *
+ * @example
+ * dropSnippets(tab, (id) => deletedIds.has(id))
+ */
+export function dropSnippets(tab: QueryTab, isDropped: (snippetId: string) => boolean): QueryTab {
+	const { sql, drizzle } = tab.snippetIds
+	const snippetIds = {
+		sql: sql !== null && isDropped(sql) ? null : sql,
+		drizzle: drizzle !== null && isDropped(drizzle) ? null : drizzle
+	}
+	if (snippetIds.sql === sql && snippetIds.drizzle === drizzle) return tab
+	return { ...tab, snippetIds }
+}
 
 function insertTab(state: TabState, tab: QueryTab, index: number): TabState {
 	if (state.tabs.some((existing) => existing.id === tab.id)) return state
@@ -244,16 +269,19 @@ function tabReducer(state: TabState, action: TabAction): TabState {
 			return {
 				...state,
 				tabs: state.tabs.map((tab) =>
-					tab.id === action.tabId ? { ...tab, snippet: action.snippet } : tab
+					tab.id === action.tabId
+						? {
+								...tab,
+								snippetIds: { ...tab.snippetIds, [action.mode]: action.snippetId }
+							}
+						: tab
 				)
 			}
 
 		case 'FORGET_SNIPPET':
 			return {
 				...state,
-				tabs: state.tabs.map((tab) =>
-					tab.snippet?.id === action.snippetId ? { ...tab, snippet: null } : tab
-				)
+				tabs: state.tabs.map((tab) => dropSnippets(tab, (id) => id === action.snippetId))
 			}
 
 		case 'AUTO_TITLE': {
@@ -291,7 +319,7 @@ function tabReducer(state: TabState, action: TabAction): TabState {
 				result: null,
 				isExecuting: false,
 				historyEntryId: null,
-				snippet: null,
+				snippetIds: NO_SNIPPETS,
 				createdAt: Date.now(),
 				lastExecutedAt: null
 			}
@@ -331,7 +359,7 @@ type TabContextValue = {
 	setTabViewMode: (tabId: string, viewMode: ResultViewMode) => void
 	setTabChartConfig: (tabId: string, chartConfig: ResultChartConfig | null) => void
 	setTabHistoryEntry: (tabId: string, historyEntryId: string | null) => void
-	setTabSnippet: (tabId: string, snippet: TabSnippet | null) => void
+	setTabSnippet: (tabId: string, mode: SnippetMode, snippetId: string | null) => void
 	forgetSnippet: (snippetId: string) => void
 	autoTitleTab: (tabId: string, query: string) => void
 	reorderTabs: (fromIndex: number, toIndex: number) => void
@@ -349,6 +377,11 @@ function getStorageKey(connectionId: string | null): string {
 	return `${STORAGE_KEY_PREFIX}-${connectionId || 'global'}`
 }
 
+type StoredTab = Omit<QueryTab, 'snippetIds'> & {
+	snippetIds?: TabSnippetIds
+	snippet?: { id: string; mode: SnippetMode } | null
+}
+
 function loadTabsFromStorage(connectionId: string | null): TabState | null {
 	try {
 		const raw = readStorageItem(getStorageKey(connectionId))
@@ -356,7 +389,11 @@ function loadTabsFromStorage(connectionId: string | null): TabState | null {
 		const parsed = JSON.parse(raw)
 		if (parsed && Array.isArray(parsed.tabs) && parsed.tabs.length > 0 && parsed.activeTabId) {
 			// Strip non-serializable data (results, executing state)
-			const sanitized = parsed.tabs.map(function (t: QueryTab) {
+			const sanitized = parsed.tabs.map(function ({
+				snippet,
+				snippetIds,
+				...t
+			}: StoredTab): QueryTab {
 				return {
 					...t,
 					result: null,
@@ -365,7 +402,9 @@ function loadTabsFromStorage(connectionId: string | null): TabState | null {
 						t.viewMode === 'json' || t.viewMode === 'chart' ? t.viewMode : 'table',
 					chartConfig: t.chartConfig ?? null,
 					historyEntryId: t.historyEntryId ?? null,
-					snippet: t.snippet ?? null
+					snippetIds:
+						snippetIds ??
+						(snippet ? { ...NO_SNIPPETS, [snippet.mode]: snippet.id } : NO_SNIPPETS)
 				}
 			})
 			return { tabs: sanitized, activeTabId: parsed.activeTabId }
@@ -585,9 +624,12 @@ export function QueryTabProvider({ children, connectionId }: TProps) {
 		dispatch({ type: 'SET_TAB_HISTORY_ENTRY', tabId, historyEntryId })
 	}, [])
 
-	const setTabSnippet = useCallback((tabId: string, snippet: TabSnippet | null) => {
-		dispatch({ type: 'SET_TAB_SNIPPET', tabId, snippet })
-	}, [])
+	const setTabSnippet = useCallback(
+		(tabId: string, mode: SnippetMode, snippetId: string | null) => {
+			dispatch({ type: 'SET_TAB_SNIPPET', tabId, mode, snippetId })
+		},
+		[]
+	)
 
 	const forgetSnippet = useCallback((snippetId: string) => {
 		dispatch({ type: 'FORGET_SNIPPET', snippetId })

@@ -1,5 +1,8 @@
 import { toast } from '@studio/shared/ui/notifier'
 
+export const UNCLEAR_STATEMENT_MESSAGE =
+	'Cannot tell where this statement ends. End each statement with a semicolon, or select the part to run.'
+
 export type StatementLookup =
 	| { status: 'found'; text: string }
 	| { status: 'none' | 'several' | 'unclear' }
@@ -23,6 +26,6 @@ export function runStatement(lookup: StatementLookup, run: (code: string) => voi
 	toast.error(
 		lookup.status === 'several'
 			? 'More than one statement on this line. Select the one to run.'
-			: 'Cannot tell where this statement ends. Select the part to run.'
+			: UNCLEAR_STATEMENT_MESSAGE
 	)
 }

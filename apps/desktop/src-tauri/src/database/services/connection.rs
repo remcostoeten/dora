@@ -14,7 +14,10 @@ use crate::{
             save_session::{self, SaveDataFileSessionResult},
         },
         mssql::connect as mssql_connect,
-        postgres::{connect::connect, connection_string::clean_postgres_connection_string},
+        postgres::{
+            connect::connect,
+            connection_string::{clean_postgres_connection_string, is_security_option},
+        },
         types::{
             ConnectionInfo, Database, DatabaseConnectResult, DatabaseConnection, DatabaseInfo,
         },
@@ -66,17 +69,20 @@ pub fn mysql_opts_with_pool_constraints(
 
 /// Maps the SSL spellings other clients use (`sslmode`, `ssl-mode`, `sslaccept`,
 /// `ssl`, `useSSL`, `tls`) onto `require_ssl`, and skips options of other
-/// clients that mysql_async rejects as unknown. Certificate options stay, so one
-/// the driver cannot honour fails loudly instead of weakening the connection.
+/// clients that mysql_async rejects as unknown. Other security options stay, so
+/// one the driver cannot honour fails loudly instead of weakening the connection.
 fn normalize_mysql_ssl_params(mysql_url: &url::Url) -> url::Url {
-    const SSL_KEYS: [&str; 7] = [
+    const SSL_KEYS: [&str; 10] = [
+        "require_ssl",
         "sslmode",
         "ssl-mode",
+        "ssl_mode",
         "sslaccept",
         "ssl",
         "usessl",
         "requiressl",
         "tls",
+        "verifyservercertificate",
     ];
     const SUPPORTED: [&str; 19] = [
         "pool_min",
@@ -100,7 +106,7 @@ fn normalize_mysql_ssl_params(mysql_url: &url::Url) -> url::Url {
         "compression",
     ];
     const TLS_OPTIONS: [&str; 3] = ["verify_ca", "verify_identity", "built_in_roots"];
-    const DISABLED: [&str; 5] = ["disable", "disabled", "false", "0", "off"];
+    const DISABLED: [&str; 6] = ["disable", "disabled", "false", "0", "off", "no"];
 
     let mut require_ssl = false;
     let mut kept: Vec<(String, String)> = Vec::new();
@@ -111,13 +117,9 @@ fn normalize_mysql_ssl_params(mysql_url: &url::Url) -> url::Url {
             }
             continue;
         }
-        if key == "require_ssl" {
-            require_ssl = require_ssl || value == "true";
-            continue;
-        }
         if SUPPORTED.contains(&key.as_ref())
             || TLS_OPTIONS.contains(&key.as_ref())
-            || key.to_ascii_lowercase().contains("ssl")
+            || is_security_option(&key)
         {
             kept.push((key.into_owned(), value.into_owned()));
         }
@@ -1867,7 +1869,18 @@ mod tests {
             "mysql://u:p@aws.connect.psdb.cloud:3306/db?sslaccept=strict",
             "mysql://u:p@aws.connect.psdb.cloud:3306/db?ssl-mode=REQUIRED",
             "mysql://u:p@aws.connect.psdb.cloud:3306/db?ssl={\"rejectUnauthorized\":true}",
+            "mysql://u:p@aws.connect.psdb.cloud:3306/db?ssl_mode=REQUIRED",
+            "mysql://u:p@aws.connect.psdb.cloud:3306/db?ssl-mode=VERIFY_IDENTITY",
+            "mysql://u:p@aws.connect.psdb.cloud:3306/db?SSLMODE=require",
+            "mysql://u:p@aws.connect.psdb.cloud:3306/db?ssl=true",
+            "mysql://u:p@aws.connect.psdb.cloud:3306/db?sslaccept=accept_invalid_certs",
+            "mysql://u:p@aws.connect.psdb.cloud:3306/db?useSSL=true",
+            "mysql://u:p@aws.connect.psdb.cloud:3306/db?requireSSL=true",
+            "mysql://u:p@aws.connect.psdb.cloud:3306/db?tls=true",
+            "mysql://u:p@aws.connect.psdb.cloud:3306/db?verifyServerCertificate=true",
+            "mysql://u:p@aws.connect.psdb.cloud:3306/db?useSSL=true&verifyServerCertificate=false",
             "mysql://u:p@aws.connect.psdb.cloud:3306/db?require_ssl=true",
+            "mysql://u:p@aws.connect.psdb.cloud:3306/db?require_ssl=1",
         ] {
             assert_eq!(
                 normalized(raw),
@@ -1885,6 +1898,22 @@ mod tests {
             normalized("mysql://u:p@localhost:3306/db?sslmode=disable&pool_min=1"),
             "mysql://u:p@localhost:3306/db?pool_min=1"
         );
+        for query in [
+            "ssl-mode=DISABLED",
+            "ssl=false",
+            "ssl=0",
+            "ssl=no",
+            "tls=off",
+            "useSSL=false",
+            "require_ssl=false",
+            "charset=utf8mb4",
+        ] {
+            assert_eq!(
+                normalized(&format!("mysql://u:p@localhost:3306/db?{query}")),
+                "mysql://u:p@localhost:3306/db",
+                "{query}"
+            );
+        }
         assert_eq!(
             normalized("mysql://u:p@localhost:3306/db"),
             "mysql://u:p@localhost:3306/db"
@@ -1897,6 +1926,23 @@ mod tests {
             normalized("mysql://u:p@localhost:3306/db?charset=utf8mb4&useSSL=true&verify_ca=true"),
             "mysql://u:p@localhost:3306/db?verify_ca=true&require_ssl=true"
         );
+    }
+
+    #[test]
+    fn mysql_security_options_the_driver_cannot_honour_fail_loudly() {
+        for query in [
+            "ssl-ca=ca.pem",
+            "sslcert=client.pem",
+            "enabledTLSProtocols=TLSv1.3",
+            "encrypt=true",
+            "trustCertificateKeyStoreUrl=file:ca.jks",
+        ] {
+            let url = url::Url::parse(&format!("mysql://u:p@localhost:3306/db?{query}")).unwrap();
+            assert!(
+                mysql_opts_with_pool_constraints(&url, MYSQL_POOL_MAX).is_err(),
+                "{query}"
+            );
+        }
     }
 
     #[test]

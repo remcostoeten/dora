@@ -253,7 +253,7 @@ const TableItemRow = memo(function TableItemRow({
 				tabIndex={0}
 				aria-current={isActive ? 'page' : undefined}
 				aria-selected={isMultiSelectMode ? isSelected : undefined}
-				aria-label={`${item.name}, ${item.type}, ${formatRowCount(item.rowCount)} rows`}
+				aria-label={`${item.name}, ${item.schemaName ? `schema ${item.schemaName}, ` : ''}${item.type}, ${formatRowCount(item.rowCount)} rows`}
 				onClick={() => onSelect(item.id)}
 				onMouseEnter={() => {
 					setIsEngaged(true)
@@ -322,6 +322,15 @@ const TableItemRow = memo(function TableItemRow({
 				) : (
 					<span className='flex-1 text-sm text-sidebar-foreground truncate'>
 						{item.name}
+					</span>
+				)}
+
+				{item.schemaName && !isEditing && (
+					<span
+						title={item.schemaName}
+						className='max-w-20 shrink-0 truncate text-xs text-muted-foreground'
+					>
+						{item.schemaName}
 					</span>
 				)}
 

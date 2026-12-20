@@ -1,4 +1,5 @@
 import type { DatabaseType } from '@studio/features/connections/types'
+import { UNCLEAR_STATEMENT_MESSAGE } from './run-statement'
 import { readSqlStatements, type SqlStatement } from './sql-statements'
 
 type ExplainRequest = { ok: true; sql: string } | { ok: false; message: string }
@@ -80,7 +81,7 @@ export function buildExplainSql(sql: string, databaseType?: DatabaseType): Expla
 
 	const statements = readSqlStatements(sql, databaseType)
 	if (statements.length === 0) return { ok: false, message: 'There is no statement to explain' }
-	if (statements.length > 1 || !statements[0].isReliable) {
+	if (statements.length > 1) {
 		return {
 			ok: false,
 			message: 'Only one statement can be explained. Leave just that one in the editor.'
@@ -88,6 +89,7 @@ export function buildExplainSql(sql: string, databaseType?: DatabaseType): Expla
 	}
 
 	const [statement] = statements
+	if (!statement.isReliable) return { ok: false, message: UNCLEAR_STATEMENT_MESSAGE }
 	if (!EXPLAINABLE.has(statement.tokens[0].value)) {
 		return { ok: false, message: 'This kind of statement has no query plan' }
 	}

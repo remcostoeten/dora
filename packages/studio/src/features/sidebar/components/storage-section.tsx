@@ -1,16 +1,26 @@
 import { invoke } from '@tauri-apps/api/core'
 import { Database, FolderOpen, Plus, Trash2 } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
+import { countStagedEdits } from '@studio/core/pending-edits'
 import { useSettings } from '@studio/core/settings'
 import { Button } from '@studio/shared/ui/button'
 import { Input } from '@studio/shared/ui/input'
 import { Spinner } from '@studio/shared/ui/spinner'
+import { formatCount } from '@studio/shared/utils/format-count'
 import { reopenWorkspace } from '../reopen-workspace'
 
 type DatabaseInfo = {
 	name: string
 	path: string
 	active: boolean
+}
+
+function StagedEditsWarning({ count }: { count: number }) {
+	return (
+		<div role='status' className='text-xs text-destructive'>
+			{formatCount(count, 'staged edit')} will be lost.
+		</div>
+	)
 }
 
 function isTauriRuntime(): boolean {
@@ -32,6 +42,8 @@ export function StorageSection() {
 	const [activePath, setActivePath] = useState('')
 	const [loading, setLoading] = useState(false)
 	const [switching, setSwitching] = useState('')
+	const [armedSwitch, setArmedSwitch] = useState('')
+	const [stagedEditCount, setStagedEditCount] = useState(0)
 	const [showAdd, setShowAdd] = useState<'register' | 'create' | null>(null)
 	const [newName, setNewName] = useState('')
 	const [newPath, setNewPath] = useState('')
@@ -74,6 +86,13 @@ export function StorageSection() {
 
 	async function handleSwitch(name: string) {
 		if (switching) return
+		const stagedEdits = countStagedEdits()
+		if (stagedEdits > 0 && armedSwitch !== name) {
+			setStagedEditCount(stagedEdits)
+			setArmedSwitch(name)
+			return
+		}
+		setArmedSwitch('')
 		setSwitching(name)
 		setError(null)
 		try {
@@ -105,6 +124,7 @@ export function StorageSection() {
 
 	async function handleReset() {
 		if (!confirmReset) {
+			setStagedEditCount(countStagedEdits())
 			setConfirmReset(true)
 			setResetPhrase('')
 			return
@@ -149,21 +169,31 @@ export function StorageSection() {
 									<div className='text-xs text-muted-foreground truncate'>
 										{db.path}
 									</div>
+									{armedSwitch === db.name && (
+										<StagedEditsWarning count={stagedEditCount} />
+									)}
 								</div>
 								{db.active ? (
 									<span className='text-xs text-green-500 shrink-0'>active</span>
 								) : (
 									<Button
-										variant='ghost'
+										variant={armedSwitch === db.name ? 'destructive' : 'ghost'}
 										size='sm'
 										className='h-6 px-2 text-xs shrink-0'
 										disabled={!!switching}
-										onClick={function () {
+										onClick={(event) => {
+											event.currentTarget.focus({ preventScroll: true })
 											handleSwitch(db.name)
+										}}
+										onBlur={() => setArmedSwitch('')}
+										onKeyDown={(event) => {
+											if (event.key === 'Escape') setArmedSwitch('')
 										}}
 									>
 										{switching === db.name ? (
 											<Spinner className='h-3 w-3' />
+										) : armedSwitch === db.name ? (
+											'Confirm switch'
 										) : (
 											'Switch'
 										)}
@@ -275,6 +305,7 @@ export function StorageSection() {
 							Type <code className='font-mono font-semibold'>RESET</code> to wipe the
 							active storage database.
 						</div>
+						{stagedEditCount > 0 && <StagedEditsWarning count={stagedEditCount} />}
 						<Input
 							className='h-7 font-mono text-xs'
 							placeholder='RESET'

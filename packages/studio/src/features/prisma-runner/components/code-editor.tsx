@@ -639,6 +639,13 @@ export function CodeEditor({
 			triggerExecution(editor)
 		})
 
+		editor.addCommand(
+			monaco.KeyMod.CtrlCmd | monaco.KeyMod.Shift | monaco.KeyCode.Enter,
+			function () {
+				triggerExecution(editor)
+			}
+		)
+
 		editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyS, function () {
 			onSaveRef.current?.()
 		})

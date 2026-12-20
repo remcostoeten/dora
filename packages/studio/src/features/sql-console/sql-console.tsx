@@ -41,7 +41,7 @@ import {
 } from './sidebar-state'
 import { buildExplainSql } from './lib/explain-sql'
 import { useQueryHistory } from './stores/query-history-store'
-import { QueryTabProvider, useQueryTabs } from './stores/tab-store'
+import { QueryTabProvider, dropSnippets, useQueryTabs } from './stores/tab-store'
 import { clearTableSnapshots, useActiveTab } from '@studio/core/workspace-store'
 import { isConnectionUnavailableError } from '@studio/shared/utils/error-messages'
 import { Skeleton } from '@studio/shared/ui/skeleton'
@@ -137,7 +137,7 @@ function SqlConsoleInner({ activeConnectionId, getConnectionName }: Props) {
 	const viewMode = activeTab.viewMode
 	const chartConfig = activeTab.chartConfig
 	const historyEntryId = activeTab.historyEntryId
-	const activeSnippetId = activeTab.snippet?.mode === mode ? activeTab.snippet.id : null
+	const activeSnippetId = mode === 'prisma' ? null : activeTab.snippetIds[mode]
 
 	function setMode(m: 'sql' | 'drizzle' | 'prisma') {
 		tabStore.setTabMode(activeTab.id, m)
@@ -407,7 +407,7 @@ function SqlConsoleInner({ activeConnectionId, getConnectionName }: Props) {
 					'sqlContent',
 					buildDefaultSqlQuery(tableName, connectionType)
 				)
-				tabStore.setTabSnippet(activeTab.id, null)
+				tabStore.setTabSnippet(activeTab.id, 'sql', null)
 			})
 		},
 		[activeTab.id, tabStore, connections, activeConnectionId]
@@ -420,7 +420,7 @@ function SqlConsoleInner({ activeConnectionId, getConnectionName }: Props) {
 			return receiveInSqlConsole('dora-open-sql-content', ({ sql }) => {
 				tabStore.setTabMode(activeTab.id, 'sql')
 				tabStore.updateTabContent(activeTab.id, 'sqlContent', sql)
-				tabStore.setTabSnippet(activeTab.id, null)
+				tabStore.setTabSnippet(activeTab.id, 'sql', null)
 			})
 		},
 		[activeTab.id, tabStore]
@@ -686,15 +686,11 @@ function SqlConsoleInner({ activeConnectionId, getConnectionName }: Props) {
 				duration: 8000,
 				action: {
 					label: 'Undo',
-					onClick: () => {
-						const isSnippetDeleted =
-							closedTab.snippet !== null &&
-							deletedSnippetIdsRef.current.has(closedTab.snippet.id)
+					onClick: () =>
 						tabStore.restoreTab(
-							isSnippetDeleted ? { ...closedTab, snippet: null } : closedTab,
+							dropSnippets(closedTab, (id) => deletedSnippetIdsRef.current.has(id)),
 							index
 						)
-					}
 				}
 			})
 		},
@@ -802,7 +798,11 @@ function SqlConsoleInner({ activeConnectionId, getConnectionName }: Props) {
 					} else {
 						setCurrentDrizzleQuery(detail.query)
 					}
-					tabStore.setTabSnippet(activeTab.id, null)
+					tabStore.setTabSnippet(
+						activeTab.id,
+						targetMode === 'sql' ? 'sql' : 'drizzle',
+						null
+					)
 
 					if (detail.execute) {
 						requestAnimationFrame(function () {
@@ -925,10 +925,7 @@ function SqlConsoleInner({ activeConnectionId, getConnectionName }: Props) {
 		(id: string) => {
 			const snippet = snippets.find((s) => s.id === id)
 			if (snippet) {
-				tabStore.setTabSnippet(activeTab.id, {
-					id,
-					mode: mode === 'sql' ? 'sql' : 'drizzle'
-				})
+				tabStore.setTabSnippet(activeTab.id, mode === 'sql' ? 'sql' : 'drizzle', id)
 				// Load content into the current mode's editor
 				if (mode === 'sql') {
 					setCurrentSqlQuery(snippet.content)
@@ -964,10 +961,7 @@ function SqlConsoleInner({ activeConnectionId, getConnectionName }: Props) {
 						parentFolderId
 					)
 				).toString()
-				tabStore.setTabSnippet(tabId, {
-					id: newId,
-					mode: mode === 'sql' ? 'sql' : 'drizzle'
-				})
+				tabStore.setTabSnippet(tabId, mode === 'sql' ? 'sql' : 'drizzle', newId)
 				await loadSnippets()
 				if (parentId) setAutoExpandFolder(parentId)
 			} catch (error) {
@@ -1320,7 +1314,11 @@ function SqlConsoleInner({ activeConnectionId, getConnectionName }: Props) {
 									} else {
 										setCurrentDrizzleQuery(item.query)
 									}
-									tabStore.setTabSnippet(activeTab.id, null)
+									tabStore.setTabSnippet(
+										activeTab.id,
+										targetMode === 'sql' ? 'sql' : 'drizzle',
+										null
+									)
 									tabStore.setTabChartConfig(
 										activeTab.id,
 										item.chartConfig ?? null
