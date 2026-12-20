@@ -6,6 +6,7 @@ import {
 	DropdownMenuSeparator,
 	DropdownMenuTrigger
 } from '@studio/shared/ui/dropdown-menu'
+import { useMenuKeys } from '@studio/shared/hooks/use-menu-keys'
 
 type TableAction = 'view-table' | 'view-info' | 'truncate' | 'delete-table'
 
@@ -21,7 +22,7 @@ const CONTEXT_MENU_ITEMS: ContextMenuItem[] = [
 	{ id: 'view-table', label: 'View table', icon: Eye, shortcut: 'V' },
 	{ id: 'view-info', label: 'View info', icon: Info, shortcut: 'I' },
 	{ id: 'truncate', label: 'Truncate', icon: Scissors, shortcut: 'T' },
-	{ id: 'delete-table', label: 'Drop', icon: Trash2, variant: 'destructive' }
+	{ id: 'delete-table', label: 'Drop', icon: Trash2, variant: 'destructive', shortcut: 'A' }
 ]
 
 type Props = {
@@ -39,17 +40,19 @@ export function TableContextMenu({
 	canAlterTables,
 	children
 }: Props) {
+	const handleMenuKeyDown = useMenuKeys()
 	const items = canAlterTables
 		? CONTEXT_MENU_ITEMS
 		: CONTEXT_MENU_ITEMS.filter((item) => item.id === 'view-table' || item.id === 'view-info')
 	return (
 		<DropdownMenu open={open} onOpenChange={onOpenChange}>
 			<DropdownMenuTrigger asChild>{children}</DropdownMenuTrigger>
-			<DropdownMenuContent align='start' className='w-[180px]'>
+			<DropdownMenuContent align='start' className='w-[180px]' onKeyDown={handleMenuKeyDown}>
 				{items.map((item) => (
 					<div key={item.id}>
 						{item.id === 'truncate' && <DropdownMenuSeparator />}
 						<DropdownMenuItem
+							data-menu-key={item.shortcut?.toLowerCase()}
 							onClick={() => {
 								// Let the dropdown commit its close before running the
 								// action, which may switch views and trigger a heavy
