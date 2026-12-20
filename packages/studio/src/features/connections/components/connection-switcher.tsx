@@ -159,7 +159,7 @@ const ConnectionMenuRow = memo(function ConnectionMenuRow({
 				}
 			}}
 			className={cn(
-				'group/row gap-2.5 p-2 cursor-pointer overflow-hidden',
+				'group/row relative gap-2.5 p-2 cursor-pointer overflow-hidden',
 				'flex items-center outline-hidden',
 				'transition-[background-color,color] duration-150 ease-[var(--ease-out)]',
 				'focus:bg-sidebar-accent data-[highlighted]:bg-sidebar-accent',
@@ -188,6 +188,7 @@ const ConnectionMenuRow = memo(function ConnectionMenuRow({
 			</div>
 			<div className='flex-1 min-w-0'>
 				<div
+					title={connection.name}
 					className={cn(
 						'truncate text-sm',
 						isActive ? 'font-medium text-foreground' : 'text-foreground/90'
@@ -204,7 +205,7 @@ const ConnectionMenuRow = memo(function ConnectionMenuRow({
 					{rowHealth && <DataFileHealthIndicator health={rowHealth} compact />}
 				</div>
 			</div>
-			<div className='relative ml-auto flex items-center'>
+			<div className='pointer-events-none absolute inset-y-0 right-0 flex items-center bg-gradient-to-l from-sidebar-accent from-70% to-transparent pl-6 pr-2 opacity-0 transition-opacity duration-150 ease-[var(--ease-out)] focus-within:opacity-100 group-hover/row:opacity-100 group-data-[highlighted]/row:opacity-100'>
 				<div className='flex items-center'>
 					{onEditConnection && (
 						<button

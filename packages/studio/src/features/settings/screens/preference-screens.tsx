@@ -1,3 +1,4 @@
+import { formatShortcut } from '@studio/core/shortcuts'
 import {
 	useSettings,
 	type GridDateFormat,
@@ -64,7 +65,7 @@ export function GeneralScreen() {
 						focusId='general-hide-ai'
 						label='Hide AI'
 						labelId='general-hide-ai-label'
-						help='Removes every AI entry point: the assistant panel and its corner button, Cmd+K generation in the SQL console, AI explain and fix actions, and the AI sections in these settings.'
+						help={`Removes every AI entry point: the assistant panel and its corner button, ${formatShortcut('mod+i')} generation in the SQL console, AI explain and fix actions, and the AI sections in these settings.`}
 					>
 						<Switch
 							aria-labelledby='general-hide-ai-label'

@@ -79,7 +79,7 @@ export const BottomStatusBar = memo(function BottomStatusBar({
 	const endRow = Math.min(pagination.offset + rowCount, totalCount)
 
 	return (
-		<div className='flex items-center justify-between gap-3 whitespace-nowrap h-10 px-3 bg-sidebar border-t border-sidebar-border shrink-0'>
+		<div className='@container flex items-center justify-between gap-3 whitespace-nowrap h-10 px-3 bg-sidebar border-t border-sidebar-border shrink-0'>
 			<div className='flex min-w-0 items-center gap-3 overflow-hidden text-xs text-muted-foreground'>
 				<div className='flex items-center gap-1.5'>
 					<Clock className='h-3.5 w-3.5' />
@@ -94,7 +94,8 @@ export const BottomStatusBar = memo(function BottomStatusBar({
 						'No rows'
 					) : (
 						<>
-							Showing {startRow}-{endRow} of {totalCount.toLocaleString()} rows
+							<span className='hidden @3xl:inline'>Showing </span>
+							{startRow}-{endRow} of {totalCount.toLocaleString()} rows
 						</>
 					)}
 				</span>
@@ -125,7 +126,7 @@ export const BottomStatusBar = memo(function BottomStatusBar({
 					/>
 				</div>
 
-				<div className='flex items-center gap-1 text-xs text-muted-foreground'>
+				<div className='hidden items-center gap-1 text-xs text-muted-foreground @3xl:flex'>
 					<span>
 						Page {currentPage} of {totalPages || 1}
 					</span>

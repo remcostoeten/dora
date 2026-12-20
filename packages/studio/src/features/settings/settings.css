@@ -164,6 +164,7 @@
 	overflow-y: auto;
 	padding: 2px 8px 12px;
 	scrollbar-width: thin;
+	scrollbar-color: hsl(var(--foreground) / 0.2) transparent;
 }
 
 .settings-nav-item {
@@ -238,7 +239,9 @@
 }
 
 .settings-body {
+	scrollbar-gutter: stable;
 	scrollbar-width: thin;
+	scrollbar-color: hsl(var(--foreground) / 0.2) transparent;
 }
 
 .settings-page,
@@ -397,18 +400,6 @@
 
 .settings-button:active {
 	transform: scale(0.97);
-}
-
-.settings-view [role='switch'][data-state='checked'] {
-	background: hsl(var(--foreground));
-}
-
-.settings-view [role='switch'][data-state='checked']:focus-visible {
-	background: hsl(var(--foreground) / 0.75);
-}
-
-.settings-view [role='switch'][data-state='checked'] > span {
-	background: hsl(var(--background));
 }
 
 [data-settings-searching] .settings-group:not(:has([data-settings-focus])) {

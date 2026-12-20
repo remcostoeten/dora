@@ -107,6 +107,7 @@ function ModeTab({
 			<span>{children}</span>
 			<Kbd
 				className={cn(
+					'hidden @xl:inline-flex',
 					active && 'border-sidebar-border/80 bg-background/35 text-sidebar-foreground/70'
 				)}
 			>
@@ -133,11 +134,11 @@ export function ConsoleHeader({
 }: HeaderProps) {
 	return (
 		<div
-			className='flex h-10 shrink-0 items-center justify-between gap-3 border-b border-sidebar-border bg-sidebar px-3'
+			className='@container flex h-10 shrink-0 items-center justify-between gap-3 border-b border-sidebar-border bg-sidebar px-3'
 			data-tauri-drag-region='true'
 		>
 			<div className='flex min-w-0 items-center gap-2' data-tauri-drag-region='true'>
-				<div className='hidden min-w-0 items-center gap-2 rounded-md border border-sidebar-border/60 bg-sidebar-accent/35 px-2.5 py-1 text-xs text-muted-foreground sm:flex'>
+				<div className='hidden min-w-0 items-center gap-2 rounded-md border border-sidebar-border/60 bg-sidebar-accent/35 px-2.5 py-1 text-xs text-muted-foreground @sm:flex'>
 					<Database className='h-3.5 w-3.5 shrink-0' />
 					<span className='max-w-48 truncate font-medium text-sidebar-foreground'>
 						{connectionName || 'No connection'}
@@ -154,7 +155,7 @@ export function ConsoleHeader({
 					</ToolbarIconButton>
 				)}
 
-				<div className='flex items-center gap-1 rounded-lg border border-sidebar-border/70 bg-background/25 p-0.5'>
+				<div className='flex shrink-0 items-center gap-1 rounded-lg border border-sidebar-border/70 bg-background/25 p-0.5'>
 					<ModeTab
 						active={mode === 'sql'}
 						onClick={() => onModeChange?.('sql')}
