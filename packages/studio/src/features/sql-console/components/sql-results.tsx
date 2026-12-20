@@ -301,7 +301,9 @@ export const SqlResults = memo(function SqlResults({
 		if (!result || result.error || isCancelled) return null
 
 		if (result.queryType === 'SELECT') {
-			return result.rowCount === 0 ? 'Query returned 0 rows.' : 'Query executed successfully.'
+			return result.rowCount === 0
+				? 'Query returned 0 rows.'
+				: 'Query executed successfully.'
 		}
 
 		const affected = result.affectedRows ?? result.rowCount
