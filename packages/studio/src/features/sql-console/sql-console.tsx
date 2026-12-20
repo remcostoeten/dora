@@ -1,3 +1,4 @@
+import { receiveInSqlConsole } from './console-handoff'
 import { Suspense, useState, useCallback, useEffect, useMemo, useRef } from 'react'
 import { useStableCallback } from '@studio/shared/hooks/use-stable-callback'
 import { Panel, PanelGroup, PanelResizeHandle } from 'react-resizable-panels'
@@ -357,8 +358,7 @@ function SqlConsoleInner({ activeConnectionId, getConnectionName }: Props) {
 
 	useEffect(
 		function listenForOpenTableInSql() {
-			function onOpenTable(event: Event) {
-				const { tableName } = (event as CustomEvent<{ tableName: string }>).detail
+			return receiveInSqlConsole('dora-open-table-in-sql', ({ tableName }) => {
 				tabStore.setTabMode(activeTab.id, 'sql')
 				const connectionType = connections?.find(function (c) {
 					return c.id === activeConnectionId
@@ -368,12 +368,7 @@ function SqlConsoleInner({ activeConnectionId, getConnectionName }: Props) {
 					'sqlContent',
 					buildDefaultSqlQuery(tableName, connectionType)
 				)
-			}
-
-			window.addEventListener('dora-open-table-in-sql', onOpenTable as EventListener)
-			return function () {
-				window.removeEventListener('dora-open-table-in-sql', onOpenTable as EventListener)
-			}
+			})
 		},
 		[activeTab.id, tabStore, connections, activeConnectionId]
 	)
@@ -382,17 +377,10 @@ function SqlConsoleInner({ activeConnectionId, getConnectionName }: Props) {
 	// (e.g. the ORM cockpit's generated migration). Mirrors the table-open event.
 	useEffect(
 		function listenForOpenSqlContent() {
-			function onOpenSql(event: Event) {
-				const { sql } = (event as CustomEvent<{ sql?: string }>).detail ?? {}
-				if (typeof sql !== 'string') return
+			return receiveInSqlConsole('dora-open-sql-content', ({ sql }) => {
 				tabStore.setTabMode(activeTab.id, 'sql')
 				tabStore.updateTabContent(activeTab.id, 'sqlContent', sql)
-			}
-
-			window.addEventListener('dora-open-sql-content', onOpenSql as EventListener)
-			return function () {
-				window.removeEventListener('dora-open-sql-content', onOpenSql as EventListener)
-			}
+			})
 		},
 		[activeTab.id, tabStore]
 	)

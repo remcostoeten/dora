@@ -1,3 +1,4 @@
+import { sendToSqlConsole } from '@studio/features/sql-console/console-handoff'
 import { formatCount } from '@studio/shared/utils/format-count'
 import { Plus, Database as DatabaseIcon } from 'lucide-react'
 import { memo, useState, useMemo, useEffect, useCallback } from 'react'
@@ -489,11 +490,10 @@ const DatabaseSidebarView = memo(function DatabaseSidebarView({
 			handleNavSelect('database-studio')
 		} else if (action === 'open-in-sql-console') {
 			handleNavSelect('sql-console')
-			window.setTimeout(function () {
-				window.dispatchEvent(
-					new CustomEvent('dora-open-table-in-sql', { detail: { tableName: tableId } })
-				)
-			}, 0)
+			window.setTimeout(
+				() => sendToSqlConsole('dora-open-table-in-sql', { tableName: tableId }),
+				0
+			)
 		} else if (action === 'duplicate-table') {
 			handleDuplicateTable(tableId)
 		} else if (action === 'view-info') {

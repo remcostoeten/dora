@@ -130,6 +130,7 @@ const WorkspaceNavigationSidebar = memo(function WorkspaceNavigationSidebar({
 function openTableInActiveConnection(tableId: string, tableName: string) {
 	const connectionId = readWorkspace().tabs.activeConnectionId
 	if (!connectionId) return
+	clearAutoSelectFirstTable()
 	openTab({ connectionId, tableId, tableName, label: tableName })
 }
 
