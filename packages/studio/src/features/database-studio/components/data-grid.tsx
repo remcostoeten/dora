@@ -402,18 +402,6 @@ export const DataGrid = memo(function DataGrid({
 			{ description: shortcuts.selectAll.description }
 		)
 
-	$.bind(shortcuts.deselect.combo)
-		.in('data-grid')
-		.except(['typing', isDataGridEvent])
-		.on(
-			function () {
-				if (selectedRows.size > 0) {
-					onSelectAll(false)
-				}
-			},
-			{ description: shortcuts.deselect.description }
-		)
-
 	const handleSort = useStableCallback(function handleSort(columnName: string) {
 		if (!onSortChange) return
 
