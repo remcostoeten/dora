@@ -12,7 +12,8 @@ import {
 	SlidersHorizontal,
 	X
 } from 'lucide-react'
-import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
+import * as DialogPrimitive from '@radix-ui/react-dialog'
+import { AnimatePresence, MotionConfig, motion } from 'framer-motion'
 import { useQueryClient } from '@tanstack/react-query'
 import { useState, useMemo, useRef, useEffect, useCallback } from 'react'
 import type { ReactNode } from 'react'
@@ -20,6 +21,7 @@ import { useNavigate } from 'react-router-dom'
 import { useToast } from '@studio/shared/ui/use-toast'
 import { Spinner } from '@studio/shared/ui/spinner'
 import { useColorScheme } from '@studio/shared/hooks/use-color-scheme'
+import { useReducedMotionPreference } from '@studio/shared/hooks/use-reduced-motion'
 import {
 	DOCKER_PALETTE_EVENT,
 	type DockerPaletteCommand
@@ -202,11 +204,12 @@ export function DockerView({ onOpenInDataViewer, windowControls }: Props) {
 	const [containersToRemove, setContainersToRemove] = useState<{ id: string; name: string }[]>([])
 	const [isRemoving, setIsRemoving] = useState(false)
 
+	const dockerRootRef = useRef<HTMLDivElement>(null)
 	const searchInputRef = useRef<HTMLInputElement>(null)
 	const isSubmittedPanelOpenRef = useRef(false)
 	const isViewActive = useActiveNavId() === 'docker'
 	const colorScheme = useColorScheme()
-	const reduceMotion = useReducedMotion()
+	const reduceMotion = useReducedMotionPreference()
 	const { toast } = useToast()
 	const queryClient = useQueryClient()
 	const navigate = useNavigate()
@@ -587,344 +590,374 @@ export function DockerView({ onOpenInDataViewer, windowControls }: Props) {
 	}
 
 	return (
-		<div className='dk' data-scheme={colorScheme}>
-			<header className='dk-hd' data-tauri-drag-region='true'>
-				<Container className='h-4 w-4 shrink-0 text-muted-foreground' aria-hidden='true' />
-				<h1>Docker</h1>
-				<span className='dk-sum dk-mono'>
-					<b>{summary.total}</b> {summary.total === 1 ? 'container' : 'containers'} ·{' '}
-					<b>{summary.running}</b> running · <b>{summary.healthy}</b> healthy
-					{summary.hiddenExternal > 0 && ` · ${summary.hiddenExternal} external hidden`}
-				</span>
+		<MotionConfig reducedMotion={reduceMotion ? 'always' : 'user'}>
+			<div ref={dockerRootRef} className='dk' data-scheme={colorScheme}>
+				<header className='dk-hd' data-tauri-drag-region='true'>
+					<Container
+						className='h-4 w-4 shrink-0 text-muted-foreground'
+						aria-hidden='true'
+					/>
+					<h1>Docker</h1>
+					<span className='dk-sum dk-mono'>
+						<b>{summary.total}</b> {summary.total === 1 ? 'container' : 'containers'} ·{' '}
+						<b>{summary.running}</b> running · <b>{summary.healthy}</b> healthy
+						{summary.hiddenExternal > 0 &&
+							` · ${summary.hiddenExternal} external hidden`}
+					</span>
 
-				<div className='dk-hd-r' data-tauri-drag-region='false'>
-					<button
-						type='button'
-						className='dk-ibtn'
-						onClick={() => void refetchContainers()}
-						disabled={isFetchingContainers}
-						aria-label='Refresh'
-						title='Refresh'
-					>
-						{isFetchingContainers ? (
-							<Spinner className='h-3.5 w-3.5' />
-						) : (
-							<RefreshCw className='h-3.5 w-3.5' aria-hidden='true' />
-						)}
-					</button>
-
-					<div className='dk-split'>
+					<div className='dk-hd-r' data-tauri-drag-region='false'>
 						<button
 							type='button'
-							className='dk-btn'
-							data-variant='primary'
-							onClick={() => openCreatePanel({ provider: 'postgres' })}
+							className='dk-ibtn'
+							onClick={() => void refetchContainers()}
+							disabled={isFetchingContainers}
+							aria-label='Refresh'
+							title='Refresh'
 						>
-							<Plus className='h-3.5 w-3.5' aria-hidden='true' />
-							New container
+							{isFetchingContainers ? (
+								<Spinner className='h-3.5 w-3.5' />
+							) : (
+								<RefreshCw className='h-3.5 w-3.5' aria-hidden='true' />
+							)}
 						</button>
-						<DropdownMenu>
-							<DropdownMenuTrigger asChild>
-								<button
-									type='button'
-									className='dk-btn'
-									data-variant='primary'
-									aria-label='Container templates'
-								>
-									<ChevronDown className='h-3.5 w-3.5' aria-hidden='true' />
-								</button>
-							</DropdownMenuTrigger>
-							<DropdownMenuContent align='end' className='dk-menu'>
-								<DropdownMenuLabel className='dk-eyebrow'>
-									Quick start
-								</DropdownMenuLabel>
-								{CONTAINER_TEMPLATES.map((template) => (
-									<DropdownMenuItem
-										key={template.id}
-										onSelect={() =>
-											openCreatePanel({
-												provider: template.provider,
-												version: template.version
-											})
-										}
-									>
-										<span className='flex flex-col'>
-											{template.title}
-											<span className='dk-menu-s dk-mono'>
-												{template.image}
-											</span>
-										</span>
-									</DropdownMenuItem>
-								))}
-								<DropdownMenuSeparator />
-								<DropdownMenuItem
-									onSelect={() => openCreatePanel({ provider: 'postgres' })}
-								>
-									<Plus className='mr-2 h-3.5 w-3.5' aria-hidden='true' />
-									Custom container
-								</DropdownMenuItem>
-							</DropdownMenuContent>
-						</DropdownMenu>
-					</div>
 
-					{windowControls}
-				</div>
-			</header>
-
-			<div className='dk-body'>
-				<section className='dk-lc' aria-label='Containers'>
-					<div className='dk-lc-tb'>
-						<label className='dk-search'>
-							<Search className='h-3.5 w-3.5 shrink-0' aria-hidden='true' />
-							<input
-								id='container-search'
-								ref={searchInputRef}
-								type='search'
-								placeholder='Search name, image or port'
-								name='container_search'
-								autoComplete='off'
-								spellCheck={false}
-								aria-label='Search containers'
-								value={searchQuery}
-								onChange={(event) => setSearchQuery(event.target.value)}
-							/>
-							<kbd>/</kbd>
-						</label>
-						<DropdownMenu>
-							<DropdownMenuTrigger asChild>
-								<button type='button' className='dk-fbtn'>
-									<SlidersHorizontal className='h-3.5 w-3.5' aria-hidden='true' />
-									View
-									{activeFilterCount > 0 && (
-										<span className='dk-count'>{activeFilterCount}</span>
-									)}
-								</button>
-							</DropdownMenuTrigger>
-							<DropdownMenuContent align='end' className='dk-menu'>
-								<DropdownMenuLabel className='dk-eyebrow'>Status</DropdownMenuLabel>
-								{STATUS_FILTER_OPTIONS.map((option) => (
-									<DropdownMenuItem
-										key={option.value}
-										onSelect={() => setStatusFilter(option.value)}
-									>
-										<span className='dk-menu-row'>
-											{option.tone ? (
-												<StatusDot tone={option.tone} />
-											) : (
-												<span className='w-[7px]' />
-											)}
-											{option.label}
-											<span className='dk-menu-x'>
-												{statusCounts[option.value]}
-											</span>
-											<Check
-												className='h-3.5 w-3.5'
-												style={{
-													opacity: statusFilter === option.value ? 1 : 0
-												}}
-												aria-hidden='true'
-											/>
-										</span>
-									</DropdownMenuItem>
-								))}
-								<DropdownMenuSeparator />
-								<DropdownMenuLabel className='dk-eyebrow flex items-center'>
-									Sort by
+						<div className='dk-split'>
+							<button
+								type='button'
+								className='dk-btn'
+								data-variant='primary'
+								onClick={() => openCreatePanel({ provider: 'postgres' })}
+							>
+								<Plus className='h-3.5 w-3.5' aria-hidden='true' />
+								New container
+							</button>
+							<DropdownMenu>
+								<DropdownMenuTrigger asChild>
 									<button
 										type='button'
-										className='dk-dirbtn'
-										onClick={() =>
-											setSortDirection((current) =>
-												current === 'asc' ? 'desc' : 'asc'
-											)
-										}
-										aria-label={
-											sortDirection === 'asc'
-												? 'Sorting ascending. Activate to sort descending'
-												: 'Sorting descending. Activate to sort ascending'
-										}
+										className='dk-btn'
+										data-variant='primary'
+										aria-label='Container templates'
 									>
-										{sortDirection === 'asc' ? (
-											<ArrowUp className='h-3 w-3' aria-hidden='true' />
-										) : (
-											<ArrowDown className='h-3 w-3' aria-hidden='true' />
-										)}
-										{sortDirection === 'asc' ? 'Asc' : 'Desc'}
+										<ChevronDown className='h-3.5 w-3.5' aria-hidden='true' />
 									</button>
-								</DropdownMenuLabel>
-								{SORT_OPTIONS.map((option) => (
+								</DropdownMenuTrigger>
+								<DropdownMenuContent align='end' className='dk-menu'>
+									<DropdownMenuLabel className='dk-eyebrow'>
+										Quick start
+									</DropdownMenuLabel>
+									{CONTAINER_TEMPLATES.map((template) => (
+										<DropdownMenuItem
+											key={template.id}
+											onSelect={() =>
+												openCreatePanel({
+													provider: template.provider,
+													version: template.version
+												})
+											}
+										>
+											<span className='flex flex-col'>
+												{template.title}
+												<span className='dk-menu-s dk-mono'>
+													{template.image}
+												</span>
+											</span>
+										</DropdownMenuItem>
+									))}
+									<DropdownMenuSeparator />
 									<DropdownMenuItem
-										key={option.value}
-										onSelect={() => setSortBy(option.value)}
+										onSelect={() => openCreatePanel({ provider: 'postgres' })}
+									>
+										<Plus className='mr-2 h-3.5 w-3.5' aria-hidden='true' />
+										Custom container
+									</DropdownMenuItem>
+								</DropdownMenuContent>
+							</DropdownMenu>
+						</div>
+
+						{windowControls}
+					</div>
+				</header>
+
+				<div className='dk-body'>
+					<section className='dk-lc' aria-label='Containers'>
+						<div className='dk-lc-tb'>
+							<label className='dk-search'>
+								<Search className='h-3.5 w-3.5 shrink-0' aria-hidden='true' />
+								<input
+									id='container-search'
+									ref={searchInputRef}
+									type='search'
+									placeholder='Search name, image or port'
+									name='container_search'
+									autoComplete='off'
+									spellCheck={false}
+									aria-label='Search containers'
+									value={searchQuery}
+									onChange={(event) => setSearchQuery(event.target.value)}
+								/>
+								<kbd>/</kbd>
+							</label>
+							<DropdownMenu>
+								<DropdownMenuTrigger asChild>
+									<button type='button' className='dk-fbtn'>
+										<SlidersHorizontal
+											className='h-3.5 w-3.5'
+											aria-hidden='true'
+										/>
+										View
+										{activeFilterCount > 0 && (
+											<span className='dk-count'>{activeFilterCount}</span>
+										)}
+									</button>
+								</DropdownMenuTrigger>
+								<DropdownMenuContent align='end' className='dk-menu'>
+									<DropdownMenuLabel className='dk-eyebrow'>
+										Status
+									</DropdownMenuLabel>
+									{STATUS_FILTER_OPTIONS.map((option) => (
+										<DropdownMenuItem
+											key={option.value}
+											onSelect={() => setStatusFilter(option.value)}
+										>
+											<span className='dk-menu-row'>
+												{option.tone ? (
+													<StatusDot tone={option.tone} />
+												) : (
+													<span className='w-[7px]' />
+												)}
+												{option.label}
+												<span className='dk-menu-x'>
+													{statusCounts[option.value]}
+												</span>
+												<Check
+													className='h-3.5 w-3.5'
+													style={{
+														opacity:
+															statusFilter === option.value ? 1 : 0
+													}}
+													aria-hidden='true'
+												/>
+											</span>
+										</DropdownMenuItem>
+									))}
+									<DropdownMenuSeparator />
+									<DropdownMenuLabel className='dk-eyebrow flex items-center'>
+										Sort by
+										<button
+											type='button'
+											className='dk-dirbtn'
+											onClick={() =>
+												setSortDirection((current) =>
+													current === 'asc' ? 'desc' : 'asc'
+												)
+											}
+											aria-label={
+												sortDirection === 'asc'
+													? 'Sorting ascending. Activate to sort descending'
+													: 'Sorting descending. Activate to sort ascending'
+											}
+										>
+											{sortDirection === 'asc' ? (
+												<ArrowUp className='h-3 w-3' aria-hidden='true' />
+											) : (
+												<ArrowDown className='h-3 w-3' aria-hidden='true' />
+											)}
+											{sortDirection === 'asc' ? 'Asc' : 'Desc'}
+										</button>
+									</DropdownMenuLabel>
+									{SORT_OPTIONS.map((option) => (
+										<DropdownMenuItem
+											key={option.value}
+											onSelect={() => setSortBy(option.value)}
+										>
+											<span className='dk-menu-row'>
+												{option.label}
+												<Check
+													className='ml-auto h-3.5 w-3.5'
+													style={{
+														opacity: sortBy === option.value ? 1 : 0
+													}}
+													aria-hidden='true'
+												/>
+											</span>
+										</DropdownMenuItem>
+									))}
+									<DropdownMenuSeparator />
+									<DropdownMenuItem
+										onSelect={(event) => {
+											event.preventDefault()
+											setShowExternal((value) => !value)
+										}}
 									>
 										<span className='dk-menu-row'>
-											{option.label}
+											<span className='flex flex-col'>
+												Show external
+												<span className='dk-menu-s'>
+													Containers not created by Dora
+												</span>
+											</span>
 											<Check
 												className='ml-auto h-3.5 w-3.5'
-												style={{ opacity: sortBy === option.value ? 1 : 0 }}
+												style={{ opacity: showExternal ? 1 : 0 }}
 												aria-hidden='true'
 											/>
 										</span>
 									</DropdownMenuItem>
-								))}
-								<DropdownMenuSeparator />
-								<DropdownMenuItem
-									onSelect={(event) => {
-										event.preventDefault()
-										setShowExternal((value) => !value)
-									}}
-								>
-									<span className='dk-menu-row'>
-										<span className='flex flex-col'>
-											Show external
-											<span className='dk-menu-s'>
-												Containers not created by Dora
-											</span>
-										</span>
-										<Check
-											className='ml-auto h-3.5 w-3.5'
-											style={{ opacity: showExternal ? 1 : 0 }}
-											aria-hidden='true'
-										/>
-									</span>
-								</DropdownMenuItem>
-							</DropdownMenuContent>
-						</DropdownMenu>
-					</div>
-
-					{activeFilterCount > 0 && (
-						<div className='dk-chips'>
-							{statusFilter !== 'all' && (
-								<button
-									type='button'
-									className='dk-chip'
-									onClick={() => setStatusFilter('all')}
-									aria-label={`Clear ${statusFilter} filter`}
-								>
-									{
-										STATUS_FILTER_OPTIONS.find(
-											(option) => option.value === statusFilter
-										)?.label
-									}
-									<X className='h-3 w-3' aria-hidden='true' />
-								</button>
-							)}
-							{!showExternal && (
-								<button
-									type='button'
-									className='dk-chip'
-									onClick={() => setShowExternal(true)}
-									aria-label='Show external containers'
-								>
-									External hidden
-									<X className='h-3 w-3' aria-hidden='true' />
-								</button>
-							)}
+								</DropdownMenuContent>
+							</DropdownMenu>
 						</div>
-					)}
 
-					<div className='dk-lh dk-eyebrow' aria-hidden='true'>
-						<span />
-						<span>Container</span>
-						<span>Port</span>
-						<span>Age</span>
-					</div>
+						{activeFilterCount > 0 && (
+							<div className='dk-chips'>
+								{statusFilter !== 'all' && (
+									<button
+										type='button'
+										className='dk-chip'
+										onClick={() => setStatusFilter('all')}
+										aria-label={`Clear ${statusFilter} filter`}
+									>
+										{
+											STATUS_FILTER_OPTIONS.find(
+												(option) => option.value === statusFilter
+											)?.label
+										}
+										<X className='h-3 w-3' aria-hidden='true' />
+									</button>
+								)}
+								{!showExternal && (
+									<button
+										type='button'
+										className='dk-chip'
+										onClick={() => setShowExternal(true)}
+										aria-label='Show external containers'
+									>
+										External hidden
+										<X className='h-3 w-3' aria-hidden='true' />
+									</button>
+								)}
+							</div>
+						)}
 
-					<ContainerList
-						containers={filteredContainers}
-						selectedContainerId={selectedContainer?.id ?? null}
-						selectedIds={selectedIds}
-						onSelectContainer={handleSelectContainer}
-						onContextMenuContainer={handleContextMenuContainer}
-						contextMenu={
-							<ContainerContextMenu
-								targets={selectionTargets}
-								onAction={handleBulkAction}
-								onRemove={() => openRemoveDialog(selectionTargets)}
-							/>
-						}
-						pendingAction={pendingAction}
-						isLoading={isLoadingContainers}
-						searchQuery={searchQuery}
-						onClearSearch={handleClearSearch}
-						onResetFilters={handleResetFilters}
-						hasActiveFilters={statusFilter !== 'all' || !showExternal}
-						groupByStatus={sortBy === 'status'}
-						pendingContainer={visiblePendingContainer}
-					/>
-				</section>
+						<div className='dk-lh dk-eyebrow' aria-hidden='true'>
+							<span />
+							<span>Container</span>
+							<span>Port</span>
+							<span>Age</span>
+						</div>
 
-				<section className='dk-dc' aria-label='Container details'>
-					<ContainerDetailsPanel
-						container={selectedContainer}
-						pendingAction={
-							pendingAction && pendingAction.containerId === selectedContainer?.id
-								? pendingAction.action
-								: null
-						}
-						onAction={handleContainerAction}
-						onRemove={handleRemoveContainer}
-						onOpenInDataViewer={onOpenInDataViewer}
-						outputTab={outputTab}
-						onOutputTabChange={setOutputTab}
-					/>
-				</section>
-			</div>
-
-			<footer className='dk-sbar dk-mono'>
-				<span className='dk-sbar-l'>
-					<StatusDot tone={dockerStatus?.available ? 'ok' : 'off'} />
-					{dockerStatus?.version ? `Docker ${dockerStatus.version}` : 'Docker engine'}
-				</span>
-				{dataUpdatedAt > 0 && (
-					<span className='dk-sbar-r'>
-						Synced {new Date(dataUpdatedAt).toTimeString().slice(0, 8)}
-					</span>
-				)}
-			</footer>
-
-			<AnimatePresence>
-				{isCreatePanelOpen && (
-					<motion.div
-						key='scrim'
-						className='dk-scrim'
-						onClick={closeCreatePanel}
-						{...FADE_MOTION}
-					/>
-				)}
-				{isCreatePanelOpen && (
-					<motion.aside
-						key='drawer'
-						className='dk-drawer'
-						role='dialog'
-						aria-modal='true'
-						aria-labelledby='dk-create-title'
-						{...(reduceMotion ? FADE_MOTION : DRAWER_MOTION)}
-					>
-						<CreateContainerPanel
-							key={`${createPreset.provider}-${createPreset.version ?? ''}`}
-							onClose={closeCreatePanel}
-							onSubmit={handleCreateContainer}
-							existingContainers={allContainers}
-							isSubmitting={createContainer.isPending}
-							initialProvider={createPreset.provider}
-							initialVersion={createPreset.version}
+						<ContainerList
+							containers={filteredContainers}
+							selectedContainerId={selectedContainer?.id ?? null}
+							selectedIds={selectedIds}
+							onSelectContainer={handleSelectContainer}
+							onContextMenuContainer={handleContextMenuContainer}
+							contextMenu={
+								<ContainerContextMenu
+									targets={selectionTargets}
+									onAction={handleBulkAction}
+									onRemove={() => openRemoveDialog(selectionTargets)}
+								/>
+							}
+							pendingAction={pendingAction}
+							isLoading={isLoadingContainers}
+							searchQuery={searchQuery}
+							onClearSearch={handleClearSearch}
+							onResetFilters={handleResetFilters}
+							hasActiveFilters={statusFilter !== 'all' || !showExternal}
+							groupByStatus={sortBy === 'status'}
+							pendingContainer={visiblePendingContainer}
 						/>
-					</motion.aside>
-				)}
-			</AnimatePresence>
+					</section>
 
-			<RemoveContainerDialog
-				containerNames={containersToRemove.map((container) => container.name)}
-				open={showRemoveDialog}
-				onOpenChange={(open) => {
-					if (isRemoving) return
-					setShowRemoveDialog(open)
-					if (!open) setContainersToRemove([])
-				}}
-				onConfirm={handleConfirmRemoveContainer}
-				isRemoving={isRemoving}
-			/>
-		</div>
+					<section className='dk-dc' aria-label='Container details'>
+						<ContainerDetailsPanel
+							container={selectedContainer}
+							pendingAction={
+								pendingAction && pendingAction.containerId === selectedContainer?.id
+									? pendingAction.action
+									: null
+							}
+							onAction={handleContainerAction}
+							onRemove={handleRemoveContainer}
+							onOpenInDataViewer={onOpenInDataViewer}
+							outputTab={outputTab}
+							onOutputTabChange={setOutputTab}
+						/>
+					</section>
+				</div>
+
+				<footer className='dk-sbar dk-mono'>
+					<span className='dk-sbar-l'>
+						<StatusDot tone={dockerStatus?.available ? 'ok' : 'off'} />
+						{dockerStatus?.version ? `Docker ${dockerStatus.version}` : 'Docker engine'}
+					</span>
+					{dataUpdatedAt > 0 && (
+						<span className='dk-sbar-r'>
+							Synced {new Date(dataUpdatedAt).toTimeString().slice(0, 8)}
+						</span>
+					)}
+				</footer>
+
+				<DialogPrimitive.Root
+					open={isCreatePanelOpen}
+					onOpenChange={(open) => {
+						if (!open) closeCreatePanel()
+					}}
+				>
+					<AnimatePresence>
+						{isCreatePanelOpen && (
+							<DialogPrimitive.Portal
+								forceMount
+								container={dockerRootRef.current ?? undefined}
+							>
+								<motion.div
+									key='scrim'
+									className='dk-scrim'
+									onClick={closeCreatePanel}
+									{...FADE_MOTION}
+								/>
+								<DialogPrimitive.Content
+									asChild
+									forceMount
+									aria-describedby={undefined}
+								>
+									<motion.aside
+										key='drawer'
+										className='dk-drawer'
+										{...(reduceMotion ? FADE_MOTION : DRAWER_MOTION)}
+									>
+										<DialogPrimitive.Title className='sr-only'>
+											Create local database container
+										</DialogPrimitive.Title>
+										<CreateContainerPanel
+											key={`${createPreset.provider}-${createPreset.version ?? ''}`}
+											onClose={closeCreatePanel}
+											onSubmit={handleCreateContainer}
+											existingContainers={allContainers}
+											isSubmitting={createContainer.isPending}
+											initialProvider={createPreset.provider}
+											initialVersion={createPreset.version}
+										/>
+									</motion.aside>
+								</DialogPrimitive.Content>
+							</DialogPrimitive.Portal>
+						)}
+					</AnimatePresence>
+				</DialogPrimitive.Root>
+
+				<RemoveContainerDialog
+					containerNames={containersToRemove.map((container) => container.name)}
+					open={showRemoveDialog}
+					onOpenChange={(open) => {
+						if (isRemoving) return
+						setShowRemoveDialog(open)
+						if (!open) setContainersToRemove([])
+					}}
+					onConfirm={handleConfirmRemoveContainer}
+					isRemoving={isRemoving}
+				/>
+			</div>
+		</MotionConfig>
 	)
 }

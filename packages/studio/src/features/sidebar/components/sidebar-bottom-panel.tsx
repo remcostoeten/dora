@@ -106,12 +106,15 @@ export function SidebarBottomPanel({ table }: Props) {
 
 			<Popover>
 				<PopoverTrigger asChild>
-					<div className='flex h-10 shrink-0 items-center border-t border-sidebar-border px-3 bg-sidebar/50 cursor-pointer hover:bg-sidebar-accent/50 transition-colors'>
+					<button
+						type='button'
+						className='flex h-10 w-full shrink-0 items-center border-t border-sidebar-border bg-sidebar/50 px-3 text-left transition-colors hover:bg-sidebar-accent/50 focus-visible:bg-focus focus-visible:outline-none'
+					>
 						<span className='text-xs font-medium text-muted-foreground'>INDEXES</span>
 						<span className='ml-auto text-xs text-subtle-foreground'>
 							{table.indexes?.length || table.primary_key_columns?.length || 0}
 						</span>
-					</div>
+					</button>
 				</PopoverTrigger>
 				<PopoverContent side='top' align='start' className='w-80 p-0'>
 					<div className='flex flex-col'>

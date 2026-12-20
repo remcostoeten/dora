@@ -144,6 +144,55 @@ export function useGridKeyboard({
 			}
 			if (isTextEntryEvent(event)) return
 
+			const targetEl = event.target instanceof HTMLElement ? event.target : null
+			const activeCellAction = targetEl?.closest<HTMLButtonElement>('[data-cell-action]')
+			if (activeCellAction) {
+				if (event.key === 'Enter' || event.key === ' ') return
+				if (event.key === 'Escape' || (event.key === 'Tab' && event.shiftKey)) {
+					e.preventDefault()
+					;(e.currentTarget as HTMLElement).focus()
+					return
+				}
+				if (event.key === 'Tab') {
+					;(e.currentTarget as HTMLElement).focus()
+				}
+			}
+
+			if (focusedCell && !isHeaderFocused && !masked) {
+				const cellSelector = `[data-cell-key="${focusedCell.row}:${focusedCell.col}"]`
+				if (
+					event.key === 'Tab' &&
+					!event.shiftKey &&
+					!event.ctrlKey &&
+					!event.metaKey &&
+					!event.altKey &&
+					!activeCellAction
+				) {
+					const actionButton = (
+						e.currentTarget as HTMLElement
+					).querySelector<HTMLButtonElement>(`${cellSelector} [data-cell-action]`)
+					if (actionButton) {
+						e.preventDefault()
+						actionButton.focus()
+						return
+					}
+				}
+				if (
+					event.key === 'Enter' &&
+					(event.altKey || event.ctrlKey || event.metaKey) &&
+					!event.shiftKey
+				) {
+					const actionButton = (
+						e.currentTarget as HTMLElement
+					).querySelector<HTMLButtonElement>(`${cellSelector} [data-cell-action]`)
+					if (actionButton) {
+						e.preventDefault()
+						actionButton.click()
+						return
+					}
+				}
+			}
+
 			function cancelPendingNavigation() {
 				if (pendingNavFrameRef.current === null) return
 				cancelAnimationFrame(pendingNavFrameRef.current)

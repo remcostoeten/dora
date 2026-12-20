@@ -148,6 +148,7 @@ export function ImportCsvDialog({ open, onOpenChange, columns, onImport }: Props
 							ref={fileInputRef}
 							type='file'
 							accept='.csv,.tsv'
+							aria-label='Select CSV file'
 							className='hidden'
 							onChange={handleFileChange}
 						/>
@@ -208,6 +209,7 @@ export function ImportCsvDialog({ open, onOpenChange, columns, onImport }: Props
 										</span>
 										<span className='text-muted-foreground'>→</span>
 										<select
+											aria-label={`Map CSV column ${header}`}
 											value={dbCol ?? ''}
 											onChange={(e) =>
 												setMapping((prev) => ({

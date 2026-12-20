@@ -1,5 +1,6 @@
 import { useInternalNode, type Edge, type EdgeProps, type InternalNode } from '@xyflow/react'
 import { memo, type CSSProperties } from 'react'
+import { useReducedMotionPreference } from '@studio/shared/hooks/use-reduced-motion'
 import { cn } from '@studio/shared/utils/cn'
 import {
 	NODE_HEADER_HEIGHT,
@@ -79,6 +80,7 @@ function getGeometry(
 function RelationshipEdgeInner({ id, source, target, data }: Props) {
 	const sourceNode = useInternalNode(source)
 	const targetNode = useInternalNode(target)
+	const reduceMotion = useReducedMotionPreference()
 	if (!sourceNode || !targetNode || !data) return null
 
 	const geometry = getGeometry(sourceNode, targetNode, data)
@@ -109,7 +111,7 @@ function RelationshipEdgeInner({ id, source, target, data }: Props) {
 				r={2.5}
 			/>
 			<circle className='sv-edge__end' cx={geometry.end[0]} cy={geometry.end[1]} r={2.5} />
-			{data.isActive && (
+			{data.isActive && !reduceMotion && (
 				<circle className='sv-edge__packet' r={3}>
 					<animateMotion
 						dur={`${duration}s`}

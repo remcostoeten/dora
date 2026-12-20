@@ -374,10 +374,29 @@ export function SettingsProvider({ children }: SettingsProviderProps) {
 	useEffect(
 		function syncReduceMotion() {
 			if (typeof document === 'undefined') return
-			if (settings.reduceMotion) {
-				document.documentElement.dataset.reduceMotion = 'true'
-			} else {
-				delete document.documentElement.dataset.reduceMotion
+			const mediaQuery =
+				typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+					? window.matchMedia('(prefers-reduced-motion: reduce)')
+					: null
+
+			function apply() {
+				if (settings.reduceMotion || Boolean(mediaQuery?.matches)) {
+					document.documentElement.dataset.reduceMotion = 'true'
+				} else {
+					delete document.documentElement.dataset.reduceMotion
+				}
+			}
+
+			apply()
+
+			if (!mediaQuery) return
+			if (typeof mediaQuery.addEventListener === 'function') {
+				mediaQuery.addEventListener('change', apply)
+				return () => mediaQuery.removeEventListener('change', apply)
+			}
+			if (typeof mediaQuery.addListener === 'function') {
+				mediaQuery.addListener(apply)
+				return () => mediaQuery.removeListener(apply)
 			}
 		},
 		[settings.reduceMotion]

@@ -1,6 +1,7 @@
 import { useReactFlow, useStoreApi } from '@xyflow/react'
 import { Maximize, Minus, Plus } from 'lucide-react'
 import { useEffect, useState } from 'react'
+import { useReducedMotionPreference } from '@studio/shared/hooks/use-reduced-motion'
 
 export type EdgeStyle = 'flow' | 'dashed' | 'solid'
 
@@ -56,6 +57,8 @@ export function SchemaZoombar({
 }: Props) {
 	const zoomPercent = useSettledZoomPercent()
 	const reactFlow = useReactFlow()
+	const reduceMotion = useReducedMotionPreference()
+	const zoomDuration = reduceMotion ? 0 : 200
 
 	return (
 		<div className='sv-zoombar'>
@@ -64,7 +67,7 @@ export function SchemaZoombar({
 				className='sv-ibtn sv-ibtn--sm'
 				title='Zoom out (-)'
 				aria-label='Zoom out'
-				onClick={() => reactFlow.zoomOut({ duration: 200 })}
+				onClick={() => reactFlow.zoomOut({ duration: zoomDuration })}
 			>
 				<Minus className='h-3.5 w-3.5' />
 			</button>
@@ -72,7 +75,7 @@ export function SchemaZoombar({
 				type='button'
 				className='sv-zoombar__pct'
 				title='Reset to 100% (0)'
-				onClick={() => reactFlow.zoomTo(1, { duration: 200 })}
+				onClick={() => reactFlow.zoomTo(1, { duration: zoomDuration })}
 			>
 				{zoomPercent}%
 			</button>
@@ -81,7 +84,7 @@ export function SchemaZoombar({
 				className='sv-ibtn sv-ibtn--sm'
 				title='Zoom in (+)'
 				aria-label='Zoom in'
-				onClick={() => reactFlow.zoomIn({ duration: 200 })}
+				onClick={() => reactFlow.zoomIn({ duration: zoomDuration })}
 			>
 				<Plus className='h-3.5 w-3.5' />
 			</button>
