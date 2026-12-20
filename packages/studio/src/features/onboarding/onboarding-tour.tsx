@@ -11,16 +11,28 @@ import {
 	shouldShowTour
 } from './launch-state'
 
+type DictionaryEntry = {
+	pronunciation: string
+	partOfSpeech: string
+	definition: string
+}
+
 type TourStep = {
 	title: string
 	description: string
+	entry?: DictionaryEntry
 	/** CSS selector of the element to spotlight; omit for a centered step. */
 	anchor?: string
 }
 
 const TOUR_STEPS: TourStep[] = [
 	{
-		title: 'Welcome to Dora',
+		title: 'Dora',
+		entry: {
+			pronunciation: '/ˈdo.ra/',
+			partOfSpeech: 'noun',
+			definition: 'The database explorer.'
+		},
 		description:
 			'A 30-second tour of the essentials. Skip any time, everything here is discoverable later.'
 	},
@@ -95,6 +107,27 @@ function placeCard(spotlight: Rect | null, cardWidth: number, cardHeight: number
 	const x = fitsRight ? rightX : Math.max(VIEWPORT_MARGIN, spotlight.left - CARD_GAP - cardWidth)
 	const arrowY = Math.min(Math.max(anchorCenterY - y, 16), cardHeight - 16)
 	return { x, y, arrowY: fitsRight ? arrowY : null }
+}
+
+function DictionaryHeading({ title, entry }: { title: string; entry: DictionaryEntry }) {
+	return (
+		<div className='mb-4 mt-3'>
+			<div className='flex items-baseline gap-2.5'>
+				<DialogPrimitive.Title className='text-3xl font-semibold leading-none tracking-tight text-popover-foreground'>
+					{title}
+				</DialogPrimitive.Title>
+				<span className='font-mono text-xs text-muted-foreground'>
+					{entry.pronunciation}
+				</span>
+				<span className='text-[13px] italic text-muted-foreground'>
+					{entry.partOfSpeech}
+				</span>
+			</div>
+			<p className='mt-2.5 text-[15px] leading-snug text-popover-foreground'>
+				{entry.definition}
+			</p>
+		</div>
+	)
 }
 
 export function OnboardingTour() {
@@ -251,9 +284,13 @@ export function OnboardingTour() {
 								<div className='mb-1.5 text-[11px] font-medium uppercase tracking-wider text-muted-foreground'>
 									Step {stepIndex + 1} of {TOUR_STEPS.length}
 								</div>
-								<DialogPrimitive.Title className='mb-1 text-sm font-semibold text-popover-foreground'>
-									{step.title}
-								</DialogPrimitive.Title>
+								{step.entry ? (
+									<DictionaryHeading title={step.title} entry={step.entry} />
+								) : (
+									<DialogPrimitive.Title className='mb-1 text-sm font-semibold text-popover-foreground'>
+										{step.title}
+									</DialogPrimitive.Title>
+								)}
 								<DialogPrimitive.Description className='text-[13px] leading-relaxed text-muted-foreground'>
 									{step.description}
 								</DialogPrimitive.Description>
