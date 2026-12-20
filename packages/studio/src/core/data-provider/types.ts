@@ -171,6 +171,7 @@ export type DataAdapter = {
 
 	// Schema Management
 	getDatabaseDDL(connectionId: string): Promise<AdapterResult<string>>
+	executeBatch(connectionId: string, statements: string[]): Promise<AdapterResult<void>>
 	dropTable(connectionId: string, tableName: string): Promise<AdapterResult<void>>
 	dropColumn(
 		connectionId: string,

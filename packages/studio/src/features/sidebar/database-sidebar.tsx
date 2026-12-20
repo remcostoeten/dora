@@ -1,3 +1,5 @@
+import { sendToSqlConsole } from '@studio/features/sql-console/console-handoff'
+import { formatCount } from '@studio/shared/utils/format-count'
 import { Plus, Database as DatabaseIcon } from 'lucide-react'
 import { memo, useState, useMemo, useEffect, useCallback } from 'react'
 import { useIsFetching } from '@tanstack/react-query'
@@ -5,7 +7,7 @@ import { SidebarTableSkeleton } from '@studio/shared/ui/skeleton'
 import { useToast } from '@studio/shared/ui/use-toast'
 import { toast as appToast } from '@studio/shared/ui/notifier'
 import { useAdapter, useSchema } from '@studio/core/data-provider'
-import { useActiveTableId } from '@studio/core/workspace-store'
+import { renameTabTable, useActiveTableId } from '@studio/core/workspace-store'
 import { useIsTauri } from '@studio/core/data-provider/context'
 import { getAdapterError } from '@studio/core/data-provider/types'
 import type { DatabaseSchema, TableInfo } from '@studio/lib/bindings'
@@ -488,11 +490,10 @@ const DatabaseSidebarView = memo(function DatabaseSidebarView({
 			handleNavSelect('database-studio')
 		} else if (action === 'open-in-sql-console') {
 			handleNavSelect('sql-console')
-			window.setTimeout(function () {
-				window.dispatchEvent(
-					new CustomEvent('dora-open-table-in-sql', { detail: { tableName: tableId } })
-				)
-			}, 0)
+			window.setTimeout(
+				() => sendToSqlConsole('dora-open-table-in-sql', { tableName: tableId }),
+				0
+			)
 		} else if (action === 'duplicate-table') {
 			handleDuplicateTable(tableId)
 		} else if (action === 'view-info') {
@@ -516,8 +517,8 @@ const DatabaseSidebarView = memo(function DatabaseSidebarView({
 		setIsDdlLoading(true)
 		try {
 			const sql = buildRenameTableSql(currentTableName, newName, tableDialect)
-			const result = await commands.executeBatch(activeConnectionId, [sql])
-			if (result.status === 'ok') {
+			const result = await adapter.executeBatch(activeConnectionId, [sql])
+			if (result.ok) {
 				setShowRenameDialog(false)
 				if (targetTableName === currentTableName) {
 					setTargetTableName('')
@@ -526,10 +527,11 @@ const DatabaseSidebarView = memo(function DatabaseSidebarView({
 				// returns (flash). The refetch keeps the current tree visible and
 				// swaps in the renamed table when it lands.
 				refreshSchema()
+				renameTabTable(activeConnectionId, currentTableName, newName)
 			} else {
-				console.error('Failed to rename table:', result.error)
+				console.error('Failed to rename table:', getAdapterError(result))
 				appToast.error('Failed to rename table', {
-					description: formatBackendError(result.error)
+					description: getAdapterError(result)
 				})
 			}
 		} catch (error) {
@@ -580,10 +582,10 @@ const DatabaseSidebarView = memo(function DatabaseSidebarView({
 
 		setIsDdlLoading(true)
 		try {
-			const result = await commands.executeBatch(activeConnectionId, [
+			const result = await adapter.executeBatch(activeConnectionId, [
 				`DELETE FROM ${getTableSqlIdentifier(targetTableName, tableDialect)}`
 			])
-			if (result.status === 'ok') {
+			if (result.ok) {
 				setShowTruncateDialog(false)
 				refreshSchema()
 				toast({
@@ -592,7 +594,7 @@ const DatabaseSidebarView = memo(function DatabaseSidebarView({
 					variant: 'success'
 				})
 			} else {
-				throw new Error(formatBackendError(result.error))
+				throw new Error(getAdapterError(result))
 			}
 		} catch (error) {
 			appToast.error('Failed to truncate table', {
@@ -663,14 +665,6 @@ const DatabaseSidebarView = memo(function DatabaseSidebarView({
 	async function handleDuplicateTable(tableName: string) {
 		if (!activeConnectionId) return
 		const tableRef = getTableRefParts(tableName)
-		if (!isTauri) {
-			toast({
-				title: 'Duplicate table not available',
-				description: 'Table duplication is not available in the web demo.',
-				variant: 'destructive'
-			})
-			return
-		}
 		if (activeConnection?.type !== 'postgres') {
 			toast({
 				title: 'Duplicate table not available',
@@ -698,9 +692,9 @@ const DatabaseSidebarView = memo(function DatabaseSidebarView({
 			const sqlCreate = `CREATE TABLE ${getTableSqlIdentifier({ name: newName, schema: tableRef.schemaName })} (LIKE ${getTableSqlIdentifier(tableName)} INCLUDING ALL)`
 			const sqlData = `INSERT INTO ${getTableSqlIdentifier({ name: newName, schema: tableRef.schemaName })} SELECT * FROM ${getTableSqlIdentifier(tableName)}`
 
-			const result = await commands.executeBatch(activeConnectionId, [sqlCreate, sqlData])
+			const result = await adapter.executeBatch(activeConnectionId, [sqlCreate, sqlData])
 
-			if (result.status === 'ok') {
+			if (result.ok) {
 				toast({
 					title: 'Table duplicated',
 					description: `Table "${tableName}" duplicated as "${newName}".`,
@@ -710,7 +704,7 @@ const DatabaseSidebarView = memo(function DatabaseSidebarView({
 				// table appears when the fresh schema lands, no empty-tree flash.
 				refreshSchema()
 			} else {
-				throw new Error(formatBackendError(result.error))
+				throw new Error(getAdapterError(result))
 			}
 		} catch (error) {
 			console.error('Failed to duplicate table:', error)
@@ -742,11 +736,11 @@ const DatabaseSidebarView = memo(function DatabaseSidebarView({
 				const drops = selectedTableIds.map(function (id) {
 					return `DROP TABLE IF EXISTS ${getTableSqlIdentifier(id, tableDialect)}`
 				})
-				const result = await commands.executeBatch(activeConnectionId, drops)
-				if (result.status === 'ok') {
+				const result = await adapter.executeBatch(activeConnectionId, drops)
+				if (result.ok) {
 					toast({
 						title: 'Tables dropped',
-						description: `Successfully dropped ${selectedTableIds.length} tables.`,
+						description: `Successfully dropped ${formatCount(selectedTableIds.length, 'table')}.`,
 						variant: 'success'
 					})
 					setSelectedTableIds([])
@@ -755,7 +749,7 @@ const DatabaseSidebarView = memo(function DatabaseSidebarView({
 					// when the fresh schema arrives, instead of flashing an empty list.
 					refreshSchema()
 				} else {
-					throw new Error(formatBackendError(result.error))
+					throw new Error(getAdapterError(result))
 				}
 			} catch (e) {
 				console.error(e)
@@ -771,18 +765,18 @@ const DatabaseSidebarView = memo(function DatabaseSidebarView({
 				const deletes = selectedTableIds.map(function (id) {
 					return `DELETE FROM ${getTableSqlIdentifier(id, tableDialect)}`
 				})
-				const result = await commands.executeBatch(activeConnectionId, deletes)
-				if (result.status === 'ok') {
+				const result = await adapter.executeBatch(activeConnectionId, deletes)
+				if (result.ok) {
 					toast({
 						title: 'Tables truncated',
-						description: `Successfully truncated ${selectedTableIds.length} tables.`,
+						description: `Successfully truncated ${formatCount(selectedTableIds.length, 'table')}.`,
 						variant: 'success'
 					})
 					setSelectedTableIds([])
 					setIsMultiSelectMode(false)
 					refreshSchema()
 				} else {
-					throw new Error(formatBackendError(result.error))
+					throw new Error(getAdapterError(result))
 				}
 			} catch (e) {
 				toast({
@@ -1000,7 +994,10 @@ const DatabaseSidebarView = memo(function DatabaseSidebarView({
 			)}
 
 			<div className='flex min-h-0 flex-1 flex-col'>
-				<ScrollArea className='min-h-0 flex-1' style={{ flex: 1 }}>
+				<ScrollArea
+					className='min-h-0 flex-1 [&>[data-radix-scroll-area-viewport]>div]:!block'
+					style={{ flex: 1 }}
+				>
 					{!schema ? (
 						<NoSchemaState
 							connectionId={activeConnectionId}

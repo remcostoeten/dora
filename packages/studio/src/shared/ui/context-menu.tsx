@@ -197,7 +197,10 @@ function ContextMenuShortcut({ className, ...props }: React.HTMLAttributes<HTMLS
 	return (
 		<span
 			data-slot='context-menu-shortcut'
-			className={cn('ml-auto text-xs tracking-widest text-muted-foreground/60', className)}
+			className={cn(
+				'ml-auto whitespace-nowrap pl-4 text-xs tracking-widest text-muted-foreground/60',
+				className
+			)}
 			{...props}
 		/>
 	)

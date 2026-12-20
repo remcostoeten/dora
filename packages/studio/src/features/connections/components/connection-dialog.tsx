@@ -242,7 +242,7 @@ export function ConnectionDialog({
 			<DialogContent
 				onKeyDown={handleKeyDown}
 				onEscapeKeyDown={handleEscape}
-				className='flex h-[min(calc(100vh-2rem),668px)] flex-col gap-0 overflow-hidden rounded-none border-border/70 bg-background p-0 sm:max-w-[760px] [&_button]:rounded-none [&_input]:rounded-none [&_textarea]:rounded-none'
+				className='flex h-[min(calc(var(--app-height)-2rem),668px)] flex-col gap-0 overflow-hidden rounded-none border-border/70 bg-background p-0 sm:max-w-[760px] [&_button]:rounded-none [&_input]:rounded-none [&_textarea]:rounded-none'
 			>
 				<DialogStoreProvider value={store}>
 					<DropZone

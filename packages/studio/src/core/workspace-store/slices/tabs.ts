@@ -1,3 +1,4 @@
+import { getTableRefId, getTableRefParts } from '@studio/shared/utils/table-ref'
 import type { Tab, TabsSlice } from '../types'
 
 type OpenTabArgs = Omit<Tab, 'id'>
@@ -21,6 +22,7 @@ export type TabsAction =
 	| { type: 'tabs/closeToRight'; id: string }
 	| { type: 'tabs/setActive'; id: string }
 	| { type: 'tabs/togglePin'; id: string }
+	| { type: 'tabs/renameTable'; connectionId: string; tableId: string; newName: string }
 	| { type: 'tabs/move'; fromId: string; toId: string }
 	| { type: 'tabs/closeForConnection'; connectionId: string }
 	| { type: 'tabs/hydrateSession'; args: HydrateSessionArgs }
@@ -256,6 +258,19 @@ export function reduceTabs(state: TabsSlice, action: TabsAction): TabsSlice {
 			const reordered = movePinnedTab(own, action.id)
 			const others = state.tabs.filter((tab) => tab.connectionId !== connectionId)
 			return { ...state, tabs: [...others, ...reordered] }
+		}
+		case 'tabs/renameTable': {
+			const isRenamed = (tab: Tab) =>
+				tab.connectionId === action.connectionId && tab.tableId === action.tableId
+			if (!state.tabs.some(isRenamed)) return state
+			const { schemaName } = getTableRefParts(action.tableId)
+			const tableId = getTableRefId({ name: action.newName, schema: schemaName })
+			const tabs = state.tabs.map((tab) =>
+				isRenamed(tab)
+					? { ...tab, tableId, tableName: action.newName, label: action.newName }
+					: tab
+			)
+			return { ...state, tabs }
 		}
 		case 'tabs/move': {
 			if (action.fromId === action.toId) return state

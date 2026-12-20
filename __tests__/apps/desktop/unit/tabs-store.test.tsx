@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach } from 'vitest'
 import { renderHook, act } from '@testing-library/react'
 import React from 'react'
 import { TabsProvider, useTabs } from '@/core/tabs/tabs-store'
+import { renameTabTable } from '@studio/core/workspace-store'
 
 function wrapper({ children }: { children: React.ReactNode }) {
 	return <TabsProvider>{children}</TabsProvider>
@@ -31,6 +32,31 @@ describe('useTabs', () => {
 		})
 		expect(result.current.tabs).toHaveLength(1)
 		expect(result.current.activeTabId).toBe(result.current.tabs[0].id)
+	})
+
+	it('renameTabTable keeps the tab open and active under the new name', () => {
+		const { result } = renderHook(() => useTabs(), { wrapper })
+		act(() => {
+			for (const connectionId of ['c2', 'c1']) {
+				result.current.openTab({
+					connectionId,
+					tableId: 'public.users',
+					tableName: 'users',
+					label: 'users'
+				})
+			}
+		})
+		const activeTabId = result.current.activeTabId
+
+		act(() => renameTabTable('c1', 'public.users', 'people'))
+
+		expect(result.current.activeTabId).toBe(activeTabId)
+		expect(
+			result.current.tabs.map((tab) => [tab.connectionId, tab.tableId, tab.label])
+		).toEqual([
+			['c2', 'public.users', 'users'],
+			['c1', 'public.people', 'people']
+		])
 	})
 
 	it('openTab focuses existing tab instead of duplicating', () => {

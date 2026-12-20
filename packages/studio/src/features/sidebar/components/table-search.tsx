@@ -48,6 +48,7 @@ export function TableSearch({
 					<Button
 						variant='ghost'
 						size='icon'
+						aria-label='Filter tables'
 						className='h-8 w-8 text-muted-foreground hover:text-sidebar-foreground hover:bg-sidebar-accent shrink-0'
 					>
 						<Filter className='h-4 w-4' />

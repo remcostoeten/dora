@@ -2,6 +2,11 @@ import { describe, expect, it } from 'vitest'
 import { PRODUCTS } from '../../mock-data/tables/products'
 import { CUSTOMERS } from '../../mock-data/tables/customers'
 import type { QueryResult } from '../../types'
+import {
+	buildRenameTableSql,
+	getTableRefId,
+	getTableSqlIdentifier
+} from '@studio/shared/utils/table-ref'
 import { createPgliteAdapter, pgTimestamp } from './adapter'
 import { isDemoDatabaseReady, openDemoDatabase } from './database'
 
@@ -126,6 +131,63 @@ describe('PGlite demo adapter', { timeout: 30_000 }, () => {
 			"SELECT column_name FROM information_schema.columns WHERE table_name = 'products' AND column_name = 'notes'"
 		)
 		expect(columns.rows).toEqual([])
+	})
+
+	it.each([
+		['Postgres', SHOP, 'public', 'wishlists'],
+		['SQLite', 'demo-blog-002', 'main', 'comments']
+	])('renames, extends and empties a table in the %s demo', async (_, id, schemaName, name) => {
+		const dialect = id === SHOP ? 'postgres' : 'sqlite'
+		const tablesOf = async () => {
+			const schema = await adapter.getSchema(id)
+			return schema.ok ? schema.data.tables : []
+		}
+		const before = await tablesOf()
+		const tableId = getTableRefId(before.find((table) => table.name === name) ?? { name })
+		expect(tableId).toBe(`${schemaName}.${name}`)
+
+		const renamed = await adapter.executeBatch(id, [
+			buildRenameTableSql(tableId, 'renamed', dialect),
+			`ALTER TABLE "renamed" ADD COLUMN "mood" text DEFAULT 'it''s ok'`
+		])
+		expect(renamed).toEqual({ ok: true, data: undefined })
+		const after = await tablesOf()
+		expect(after.map((table) => table.name).sort()).toEqual(
+			before.map((table) => (table.name === name ? 'renamed' : table.name)).sort()
+		)
+		expect(before.some((table) => table.name === name)).toBe(true)
+
+		const page = await adapter.fetchTableData(id, `${schemaName}.renamed`, 0, 5)
+		expect(page.ok && page.data.columns.map((column) => column.name)).toContain('mood')
+		if (id !== SHOP) expect(page.ok && page.data.rows[0].mood).toBe("it's ok")
+
+		const emptied = await adapter.executeBatch(id, [
+			`DELETE FROM ${getTableSqlIdentifier(`${schemaName}.renamed`, dialect)}`
+		])
+		expect(emptied.ok).toBe(true)
+		const empty = await adapter.fetchTableData(id, `${schemaName}.renamed`, 0, 5)
+		expect(empty.ok && empty.data.totalCount).toBe(0)
+	})
+
+	it('rolls a batch back when one statement fails', async () => {
+		const result = await adapter.executeBatch(SHOP, [
+			'CREATE TABLE half_done (id int)',
+			'SELECT * FROM missing_table'
+		])
+
+		expect(result.ok).toBe(false)
+		const found = await query("SELECT to_regclass('half_done') AS found")
+		expect(found.rows).toEqual([{ found: null }])
+	})
+
+	it('duplicates rows in a table the fixtures do not know', async () => {
+		await adapter.executeBatch(SHOP, [
+			'CREATE TABLE notes_copy (id serial PRIMARY KEY, body text)',
+			"INSERT INTO notes_copy (body) VALUES ('a')"
+		])
+
+		const copied = await adapter.duplicateRows(SHOP, 'public.notes_copy', 'id', [1])
+		expect(copied.ok && copied.data.affected_rows).toBe(1)
 	})
 
 	it('cancels a query that has not started running', async () => {

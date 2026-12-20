@@ -216,7 +216,7 @@ export function GridContextMenu({
 				{children}
 			</ContextMenuTrigger>
 			<ContextMenuContent
-				className='w-[220px]'
+				className='min-w-[220px]'
 				// Radix refocusing the trigger would blur an editor that "Edit cell" just mounted.
 				onCloseAutoFocus={(event) => {
 					event.preventDefault()

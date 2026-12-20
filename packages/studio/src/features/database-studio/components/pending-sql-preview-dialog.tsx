@@ -62,7 +62,7 @@ export const PendingSqlPreviewDialog = memoWhileClosed(function PendingSqlPrevie
 				<ol
 					tabIndex={0}
 					aria-label={`${statements.length} staged ${statements.length === 1 ? 'statement' : 'statements'}`}
-					className='max-h-[50vh] overflow-auto rounded-md border border-sidebar-border bg-background p-3 font-mono text-xs focus-visible:bg-focus'
+					className='max-h-[calc(var(--app-height)*0.5)] overflow-auto rounded-md border border-sidebar-border bg-background p-3 font-mono text-xs focus-visible:bg-focus'
 				>
 					{statements.map((statement) => (
 						<li key={statement} className='whitespace-pre-wrap break-all py-0.5'>

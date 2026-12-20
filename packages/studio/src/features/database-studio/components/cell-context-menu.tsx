@@ -107,16 +107,13 @@ export function CellContextMenuItems({
 	return (
 		<>
 			{canEdit && (
-				<>
-					<ContextMenuItem onClick={handleEdit}>
-						<Pencil />
-						<span>Edit cell</span>
-						{shortcutHints?.editCell && (
-							<ContextMenuShortcut>{shortcutHints.editCell}</ContextMenuShortcut>
-						)}
-					</ContextMenuItem>
-					<ContextMenuSeparator />
-				</>
+				<ContextMenuItem onClick={handleEdit}>
+					<Pencil />
+					<span>Edit cell</span>
+					{shortcutHints?.editCell && (
+						<ContextMenuShortcut>{shortcutHints.editCell}</ContextMenuShortcut>
+					)}
+				</ContextMenuItem>
 			)}
 			<ContextMenuItem onClick={handleCopy}>
 				<Copy />
@@ -158,9 +155,9 @@ export function CellContextMenuItems({
 						<FileDown />
 						<span>Save to file…</span>
 					</ContextMenuItem>
+					<ContextMenuSeparator />
 				</>
 			)}
-			<ContextMenuSeparator />
 			<ContextMenuItem onClick={handleFilterByValue} disabled={!hasFilter}>
 				<Filter />
 				<span>Filter by this value</span>

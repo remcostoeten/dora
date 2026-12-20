@@ -77,10 +77,12 @@ async function startPostgres(connectionId: string): Promise<DemoDatabase> {
 			)
 		})
 		try {
-			return await Promise.race([
+			const db = await Promise.race([
 				PGliteWorker.create(worker, { id: `${connectionId}-${crypto.randomUUID()}` }),
 				failed
 			])
+			await Promise.race([db.waitReady, failed])
+			return db
 		} catch (error) {
 			worker.terminate()
 			throw error

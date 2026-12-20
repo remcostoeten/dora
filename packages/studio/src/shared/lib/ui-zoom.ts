@@ -38,6 +38,18 @@ export function getZoom(): number {
 	return 1
 }
 
+/**
+ * @name getCssZoom
+ * @description CSS zoom on the page root. Measured rects and pointer positions
+ * include it, so divide by it before writing them back as CSS pixels. Always 1
+ * on desktop, where the webview zooms natively.
+ * @example
+ * const left = element.getBoundingClientRect().left / getCssZoom()
+ */
+export function getCssZoom(): number {
+	return Number(document.documentElement.style.zoom) || 1
+}
+
 async function applyZoom(factor: number): Promise<void> {
 	document.documentElement.style.setProperty('--ui-zoom', String(factor))
 	if (isTauriRuntime()) {
@@ -50,6 +62,7 @@ async function applyZoom(factor: number): Promise<void> {
 		}
 	}
 	document.documentElement.style.zoom = String(factor)
+	document.documentElement.style.setProperty('--css-zoom', String(factor))
 }
 
 let pendingZoom: Promise<void> = Promise.resolve()

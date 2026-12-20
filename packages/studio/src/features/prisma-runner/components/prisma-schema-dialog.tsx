@@ -85,7 +85,7 @@ export function PrismaSchemaDialog({ open, onOpenChange, code }: Props) {
 					</div>
 				</div>
 
-				<pre className='max-h-[60vh] overflow-auto rounded-md border border-border/60 bg-black/30 p-4 text-xs leading-relaxed'>
+				<pre className='max-h-[calc(var(--app-height)*0.6)] overflow-auto rounded-md border border-border/60 bg-black/30 p-4 text-xs leading-relaxed'>
 					<code className='font-mono'>
 						{lines.map(function (tokens, lineIndex) {
 							return (

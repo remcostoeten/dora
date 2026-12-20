@@ -41,6 +41,10 @@ export function openTab(args: Omit<Tab, 'id'>): void {
 	workspaceStore.dispatch({ type: 'tabs/open', args })
 }
 
+export function renameTabTable(connectionId: string, tableId: string, newName: string): void {
+	workspaceStore.dispatch({ type: 'tabs/renameTable', connectionId, tableId, newName })
+}
+
 export function closeTab(id: string): void {
 	workspaceStore.dispatch({ type: 'tabs/close', id })
 }

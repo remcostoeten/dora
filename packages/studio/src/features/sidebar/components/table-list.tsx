@@ -18,6 +18,7 @@ import {
 import { memo, useCallback, useEffect, useRef, useState } from 'react'
 import type React from 'react'
 import { selectActiveTableId, useWorkspaceSelector } from '@studio/core/workspace-store'
+import { useMenuKeys } from '@studio/shared/hooks/use-menu-keys'
 import { useStableCallback } from '@studio/shared/hooks/use-stable-callback'
 import { Button } from '@studio/shared/ui/button'
 import { Checkbox } from '@studio/shared/ui/checkbox'
@@ -26,6 +27,7 @@ import {
 	ContextMenuContent,
 	ContextMenuItem,
 	ContextMenuSeparator,
+	ContextMenuShortcut,
 	ContextMenuSub,
 	ContextMenuSubTrigger,
 	ContextMenuSubContent,
@@ -150,7 +152,7 @@ const TableItemRow = memo(function TableItemRow({
 			const input = inputRef.current
 			if (!input) return
 			input.focus()
-			input.setSelectionRange(0, 0)
+			input.setSelectionRange(input.value.length, input.value.length)
 		}
 
 		const frameId = requestAnimationFrame(focusInput)
@@ -268,7 +270,7 @@ const TableItemRow = memo(function TableItemRow({
 				<Icon className='h-4 w-4 text-muted-foreground shrink-0' />
 
 				{isEditing ? (
-					<div className='flex-1 flex items-center gap-1'>
+					<div className='flex min-w-0 flex-1 items-center gap-1'>
 						<input
 							ref={inputRef}
 							type='text'
@@ -277,7 +279,7 @@ const TableItemRow = memo(function TableItemRow({
 							onKeyDown={handleEditKeyDown}
 							onBlur={handleEditBlur}
 							data-no-shortcuts='true'
-							className='flex-1 h-5 px-1 text-sm bg-transparent border-none outline-hidden'
+							className='-ml-1 min-w-0 flex-1 h-5 px-1 text-sm bg-transparent border-none outline-hidden'
 							onClick={(e) => e.stopPropagation()}
 						/>
 						<Button
@@ -313,7 +315,7 @@ const TableItemRow = memo(function TableItemRow({
 					</span>
 				)}
 
-				{!showContextMenu && !isMenuClosing && (
+				{!isEditing && !showContextMenu && !isMenuClosing && (
 					<span className='text-xs text-muted-foreground tabular-nums shrink-0 group-hover:hidden'>
 						{formatRowCount(item.rowCount)}
 					</span>
@@ -328,7 +330,7 @@ const TableItemRow = memo(function TableItemRow({
 					>
 						{actionsButton}
 					</TableContextMenu>
-				) : isEngaged ? (
+				) : isEngaged && !isEditing ? (
 					actionsButton
 				) : null}
 			</div>
@@ -365,34 +367,40 @@ type TableRightClickMenuItemsProps = {
 function TableRightClickMenuItems({ canAlterTables, onAction }: TableRightClickMenuItemsProps) {
 	return (
 		<>
-			<ContextMenuItem onClick={() => onAction('view-table')}>
+			<ContextMenuItem data-menu-key='v' onClick={() => onAction('view-table')}>
 				<Eye />
 				<span>View table</span>
+				<ContextMenuShortcut>V</ContextMenuShortcut>
 			</ContextMenuItem>
-			<ContextMenuItem onClick={() => onAction('open-in-sql-console')}>
+			<ContextMenuItem data-menu-key='o' onClick={() => onAction('open-in-sql-console')}>
 				<Terminal />
 				<span>Open in SQL console</span>
+				<ContextMenuShortcut>O</ContextMenuShortcut>
 			</ContextMenuItem>
 			{canAlterTables && (
 				<>
-					<ContextMenuItem onClick={() => onAction('edit-name')}>
+					<ContextMenuItem data-menu-key='e' onClick={() => onAction('edit-name')}>
 						<Pencil />
 						<span>Edit name</span>
+						<ContextMenuShortcut>E</ContextMenuShortcut>
 					</ContextMenuItem>
-					<ContextMenuItem onClick={() => onAction('duplicate-table')}>
+					<ContextMenuItem data-menu-key='dt' onClick={() => onAction('duplicate-table')}>
 						<CopyPlus />
 						<span>Duplicate table</span>
+						<ContextMenuShortcut>D T</ContextMenuShortcut>
 					</ContextMenuItem>
 				</>
 			)}
-			<ContextMenuItem onClick={() => onAction('view-info')}>
+			<ContextMenuItem data-menu-key='i' onClick={() => onAction('view-info')}>
 				<Info />
 				<span>View info</span>
+				<ContextMenuShortcut>I</ContextMenuShortcut>
 			</ContextMenuItem>
 			<ContextMenuSeparator />
-			<ContextMenuItem onClick={() => onAction('copy-name')}>
+			<ContextMenuItem data-menu-key='c' onClick={() => onAction('copy-name')}>
 				<Copy />
 				<span>Copy table name</span>
+				<ContextMenuShortcut>C</ContextMenuShortcut>
 			</ContextMenuItem>
 			<ContextMenuSub>
 				<ContextMenuSubTrigger>
@@ -417,9 +425,14 @@ function TableRightClickMenuItems({ canAlterTables, onAction }: TableRightClickM
 			{canAlterTables && (
 				<>
 					<ContextMenuSeparator />
-					<ContextMenuItem onClick={() => onAction('delete-table')} variant='destructive'>
+					<ContextMenuItem
+						data-menu-key='a'
+						onClick={() => onAction('delete-table')}
+						variant='destructive'
+					>
 						<Trash2 />
 						<span>Delete table</span>
+						<ContextMenuShortcut>A</ContextMenuShortcut>
 					</ContextMenuItem>
 				</>
 			)}
@@ -463,6 +476,7 @@ export const TableList = memo(function TableList({
 
 	const [menuTableId, setMenuTableId] = useState<string | null>(null)
 	const armedTableIdRef = useRef<string | null>(null)
+	const handleMenuKeyDown = useMenuKeys()
 
 	const handleEditStart = useCallback(
 		function handleEditStart(tableId: string) {
@@ -553,7 +567,7 @@ export const TableList = memo(function TableList({
 					))}
 				</div>
 			</ContextMenuTrigger>
-			<ContextMenuContent className='w-[200px]'>
+			<ContextMenuContent className='min-w-[200px]' onKeyDown={handleMenuKeyDown}>
 				{menuTableId ? (
 					<TableRightClickMenuItems
 						canAlterTables={canAlterTables}

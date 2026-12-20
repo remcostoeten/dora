@@ -347,10 +347,7 @@ export function AppearanceScreen() {
 							help='Applies to the whole app, including the editor and data grid.'
 							stacked
 						>
-							<RadioGrid
-								label='Theme'
-								className='grid w-full grid-cols-4 gap-1.5 @[640px]:grid-cols-8'
-							>
+							<RadioGrid label='Theme' className='grid w-full grid-cols-4 gap-1.5'>
 								{THEME_OPTIONS.map((option) => {
 									const checked = settings.theme === option.value
 									return (

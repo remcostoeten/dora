@@ -178,7 +178,7 @@ export function TableInfoDialog({
 
 	return (
 		<Dialog open={open} onOpenChange={onOpenChange}>
-			<DialogContent className='max-w-md max-h-[min(calc(100vh-2rem),720px)] overflow-hidden'>
+			<DialogContent className='max-w-md max-h-[min(calc(var(--app-height)-2rem),720px)] overflow-hidden'>
 				<DialogHeader>
 					<DialogTitle>Table Info</DialogTitle>
 					<DialogDescription className='font-mono text-xs'>{tableName}</DialogDescription>
@@ -186,7 +186,7 @@ export function TableInfoDialog({
 
 				<ScrollArea
 					className='min-h-0'
-					style={{ maxHeight: 'calc(min(100vh - 2rem, 720px) - 5rem)' }}
+					style={{ maxHeight: 'calc(min(var(--app-height) - 2rem, 720px) - 5rem)' }}
 				>
 					<div className='py-2 pr-4'>
 						{isLoading && (

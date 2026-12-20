@@ -153,7 +153,7 @@ export function RowContextMenuItems({
 					<FileDown />
 					<span>Export</span>
 				</ContextMenuSubTrigger>
-				<ContextMenuSubContent className='w-[140px]'>
+				<ContextMenuSubContent className='min-w-[140px]'>
 					<ContextMenuItem onClick={handleExportJson}>
 						<FileJson />
 						<span>{isBatch ? `As JSON (${batchCount} rows)` : 'As JSON'}</span>

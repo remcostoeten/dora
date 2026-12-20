@@ -268,7 +268,7 @@ export function FollowerDiffButton({ connectionId, entries }: Props) {
 			</Button>
 
 			<Dialog open={open} onOpenChange={handleOpenChange}>
-				<DialogContent className='flex max-h-[85vh] max-w-5xl flex-col overflow-hidden'>
+				<DialogContent className='flex max-h-[calc(var(--app-height)*0.85)] max-w-5xl flex-col overflow-hidden'>
 					<DialogHeader>
 						<DialogTitle>Who unfollowed you?</DialogTitle>
 						<DialogDescription>

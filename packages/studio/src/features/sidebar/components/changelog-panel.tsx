@@ -60,7 +60,7 @@ function getEntryUrl(entry: ChangelogEntry): string {
 }
 
 export function ChangelogPanel({
-	maxHeight = 'min(calc(100vh - 1rem), var(--radix-popover-content-available-height), 640px)'
+	maxHeight = 'min(calc(var(--app-height) - 1rem), var(--radix-popover-content-available-height), 640px)'
 }: Props) {
 	const [expandedVersions, setExpandedVersions] = useState<Set<string>>(new Set())
 

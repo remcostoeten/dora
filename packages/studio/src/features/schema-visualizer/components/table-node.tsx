@@ -1,3 +1,4 @@
+import { formatCount } from '@studio/shared/utils/format-count'
 import { Handle, Position, type NodeProps } from '@xyflow/react'
 import { KeyRound, Link2, Table2 } from 'lucide-react'
 import { memo } from 'react'
@@ -44,7 +45,7 @@ function TableNodeInner({ data, selected }: Props) {
 		data
 	const rowCount =
 		data.rowCountEstimate !== null && data.rowCountEstimate >= 0
-			? ` · ${data.rowCountEstimate.toLocaleString()} rows`
+			? ` · ${formatCount(data.rowCountEstimate, 'row')}`
 			: ''
 
 	return (
@@ -68,7 +69,7 @@ function TableNodeInner({ data, selected }: Props) {
 						{tableName}
 					</div>
 					<div className='sv-node__meta'>
-						{columns.length === 1 ? '1 column' : `${columns.length} columns`}
+						{formatCount(columns.length, 'column')}
 						{rowCount}
 					</div>
 				</div>

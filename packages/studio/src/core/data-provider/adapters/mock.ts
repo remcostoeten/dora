@@ -285,6 +285,86 @@ function findTableInfo(connectionId: string, tableName: string): TableInfo | und
 	})
 }
 
+function copySchema(schema: DatabaseSchema): DatabaseSchema {
+	return {
+		...schema,
+		tables: schema.tables.map(function (table) {
+			return { ...table }
+		})
+	}
+}
+
+const QUOTED_NAME = '"((?:[^"]|"")+)"'
+const QUOTED_TABLE = `(?:${QUOTED_NAME}\\.)?${QUOTED_NAME}`
+const RENAME_TABLE = new RegExp(`^ALTER TABLE ${QUOTED_TABLE} RENAME TO ${QUOTED_NAME}$`)
+const ADD_COLUMN = new RegExp(
+	`^ALTER TABLE ${QUOTED_TABLE} ADD COLUMN ${QUOTED_NAME} (.+?)( NOT NULL)?(?: DEFAULT (.+))?$`
+)
+const DELETE_ROWS = new RegExp(`^DELETE FROM ${QUOTED_TABLE}$`)
+const DROP_TABLE = new RegExp(`^DROP TABLE IF EXISTS ${QUOTED_TABLE}$`)
+
+function unquoteName(name: string): string {
+	return name.replace(/""/g, '"')
+}
+
+function parseDefault(sql: string | undefined): JsonValue {
+	if (!sql || /^null$/i.test(sql)) return null
+	const text = /^'(.*)'$/.exec(sql)
+	if (text) return text[1].replace(/''/g, "'")
+	const value = Number(sql)
+	return Number.isNaN(value) ? sql : value
+}
+
+function renameMockTable(connectionId: string, name: string, newName: string): string | null {
+	const table = findTableInfo(connectionId, name)
+	if (!table) return `no such table: ${name}`
+	if (findTableInfo(connectionId, newName)) {
+		return `there is already another table or index with this name: ${newName}`
+	}
+	const key = resolveStoreKey(connectionId, name)
+	const newKey = `${resolveSchemaConnectionId(connectionId)}:${newName}`
+	store.tables[newKey] = store.tables[key] ?? []
+	store.nextId[newKey] = store.nextId[key] ?? store.tables[newKey].length + 1
+	delete store.tables[key]
+	delete store.nextId[key]
+	table.name = newName
+	return null
+}
+
+function addMockColumn(
+	connectionId: string,
+	name: string,
+	column: { name: string; type: string; nullable: boolean; defaultSql?: string }
+): string | null {
+	const table = findTableInfo(connectionId, name)
+	if (!table) return `no such table: ${name}`
+	if (
+		table.columns.some(function (existing) {
+			return existing.name === column.name
+		})
+	) {
+		return `duplicate column name: ${column.name}`
+	}
+	if (!column.nullable && !column.defaultSql) {
+		return 'Cannot add a NOT NULL column with default value NULL'
+	}
+	table.columns = [
+		...table.columns,
+		{
+			name: column.name,
+			data_type: column.type,
+			is_nullable: column.nullable,
+			default_value: column.defaultSql ?? null
+		}
+	]
+	const value = parseDefault(column.defaultSql)
+	const key = resolveStoreKey(connectionId, name)
+	store.tables[key] = (store.tables[key] ?? []).map(function (row) {
+		return { ...row, [column.name]: value }
+	})
+	return null
+}
+
 import type { Connection } from '@studio/features/connections/types'
 import { backendToFrontendConnection } from '@studio/features/connections/utils/mapping'
 
@@ -333,11 +413,9 @@ export function buildMockAdapter(): DataAdapter {
 
 			// Mock mode has every schema in hand, so it can seed the schema slice
 			// the way a warm backend cache would.
-			const schemas = store.connections.map(function (connection) {
-				return {
-					connectionId: connection.id,
-					schema: MOCK_SCHEMAS[resolveSchemaConnectionId(connection.id)]
-				}
+			const schemas = store.connections.flatMap(function (connection) {
+				const schema = MOCK_SCHEMAS[resolveSchemaConnectionId(connection.id)]
+				return schema ? [{ connectionId: connection.id, schema: copySchema(schema) }] : []
 			})
 
 			return ok({
@@ -350,9 +428,7 @@ export function buildMockAdapter(): DataAdapter {
 					return script.is_snippet
 				}),
 				snippetFolders: [],
-				schemas: schemas.filter(function (entry) {
-					return Boolean(entry.schema)
-				})
+				schemas
 			})
 		},
 
@@ -546,7 +622,50 @@ export function buildMockAdapter(): DataAdapter {
 			if (!schema) {
 				return err('Schema not found for connection')
 			}
-			return ok(schema)
+			return ok(copySchema(schema))
+		},
+
+		async executeBatch(
+			connectionId: string,
+			statements: string[]
+		): Promise<AdapterResult<void>> {
+			for (const statement of statements) {
+				const rename = RENAME_TABLE.exec(statement)
+				const addColumn = ADD_COLUMN.exec(statement)
+				const deleteRows = DELETE_ROWS.exec(statement)
+				const dropTable = DROP_TABLE.exec(statement)
+				let error: string | null = null
+				if (rename) {
+					error = renameMockTable(
+						connectionId,
+						unquoteName(rename[2]),
+						unquoteName(rename[3])
+					)
+				} else if (addColumn) {
+					error = addMockColumn(connectionId, unquoteName(addColumn[2]), {
+						name: unquoteName(addColumn[3]),
+						type: addColumn[4],
+						nullable: !addColumn[5],
+						defaultSql: addColumn[6]
+					})
+				} else if (deleteRows) {
+					const name = unquoteName(deleteRows[2])
+					const table = findTableInfo(connectionId, name)
+					if (table) {
+						store.tables[resolveStoreKey(connectionId, name)] = []
+						table.row_count_estimate = 0
+					} else {
+						error = `no such table: ${name}`
+					}
+				} else if (dropTable) {
+					await this.dropTable(connectionId, unquoteName(dropTable[2]))
+				} else {
+					error = 'The demo database cannot run this statement.'
+				}
+				if (error) return err(error)
+			}
+			saveToStorage()
+			return ok(undefined)
 		},
 
 		async dropTable(connectionId: string, tableName: string): Promise<AdapterResult<void>> {

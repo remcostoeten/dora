@@ -1,4 +1,5 @@
 import { Channel } from '@tauri-apps/api/core'
+import { formatShortcut } from '@studio/core/shortcuts'
 import { Sparkles, X } from 'lucide-react'
 import { Spinner } from '@studio/shared/ui/spinner'
 import { useCallback, useEffect, useRef, useState } from 'react'
@@ -286,7 +287,7 @@ export function AiCmdK({ open, onClose, onApplySql, activeConnectionId, isTauri 
 					</div>
 				</div>
 
-				<div className='px-3 pt-3'>
+				<div className='p-3'>
 					<textarea
 						ref={promptRef}
 						value={prompt}
@@ -302,8 +303,8 @@ export function AiCmdK({ open, onClose, onApplySql, activeConnectionId, isTauri 
 					<div className='mt-1 flex items-center justify-between text-[10px] text-muted-foreground'>
 						<span>
 							{lastResult
-								? 'Enter to insert · ⌘⏎ to insert + run · ⌘R to regenerate · Esc to close'
-								: 'Enter to generate · ⌘R to regenerate · Esc to close'}
+								? `Enter to insert · ${formatShortcut('mod+enter')} to insert + run · ${formatShortcut('mod+r')} to regenerate · Esc to close`
+								: `Enter to generate · ${formatShortcut('mod+r')} to regenerate · Esc to close`}
 						</span>
 						{!activeConnectionId && (
 							<span className='text-amber-500'>
@@ -314,13 +315,13 @@ export function AiCmdK({ open, onClose, onApplySql, activeConnectionId, isTauri 
 				</div>
 
 				{error && (
-					<div className='mx-3 mt-3 rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive font-mono'>
+					<div className='mx-3 mb-3 rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive font-mono'>
 						{error}
 					</div>
 				)}
 
 				{streamedContent && (
-					<div className='mx-3 mb-3 mt-3 rounded-md border border-sidebar-border bg-background'>
+					<div className='mx-3 mb-3 rounded-md border border-sidebar-border bg-background'>
 						<div className='flex items-center justify-between border-b border-sidebar-border px-3 py-1.5'>
 							<span className='text-[10px] font-semibold uppercase tracking-wider text-muted-foreground'>
 								{lastResult ? 'Generated SQL' : 'Streaming...'}

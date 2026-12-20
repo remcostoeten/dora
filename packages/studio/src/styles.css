@@ -272,6 +272,8 @@
  * win in the Studio subtree. Desktop has no competing tokens, so this is inert.
  */
 :root {
+	/* vh ignores CSS zoom on the root, so divide it out. */
+	--app-height: calc(100vh / var(--css-zoom, 1));
 	--font-sans: 'Inter', system-ui, sans-serif;
 	--font-mono: 'JetBrains Mono', monospace;
 	--hue-shift: 0;
@@ -1527,6 +1529,7 @@ html[data-reduce-motion='true'] *::after {
 }
 
 .sv-canvas {
+	container: sv-canvas / inline-size;
 	position: relative;
 	min-width: 0;
 	min-height: 0;
@@ -2027,6 +2030,12 @@ html[data-reduce-motion='true'] *::after {
 	border: 1px solid var(--sv-border);
 	border-radius: 8px;
 	background: hsl(var(--card) / 0.94);
+}
+
+@container sv-canvas (max-width: 700px) {
+	.schema-visualizer .react-flow__minimap {
+		margin-bottom: 56px;
+	}
 }
 
 .sv-minimap-node {
@@ -2590,7 +2599,7 @@ button.sv-check:focus-visible {
 .sv-export-preview-dialog {
 	width: min(920px, calc(100vw - 2rem));
 	max-width: 920px;
-	max-height: calc(100vh - 2rem);
+	max-height: calc(var(--app-height) - 2rem);
 	grid-template-rows: auto auto auto minmax(0, 1fr);
 	padding: 18px;
 }

@@ -34,15 +34,6 @@ export function isIndexedColumn(table: TableShape, column: ColumnInfo) {
 }
 
 /**
- * @name formatCount
- * @description Count with a singular or plural noun.
- * @example formatCount(3, 'table') // '3 tables'
- */
-export function formatCount(count: number, noun: string) {
-	return `${count.toLocaleString()} ${noun}${count === 1 ? '' : 's'}`
-}
-
-/**
  * @name getTableChecks
  * @description Structural warnings for one table: a missing primary key, unindexed foreign keys and missing indexes.
  * @example getTableChecks(table, { isOnlyTable: false })

@@ -182,7 +182,7 @@ export function AppearanceControls({ className }: { className?: string }) {
 export function AppearancePanel() {
 	return (
 		<SidebarPanel>
-			<AppearanceControls className='p-4 max-h-[70vh] overflow-y-auto scrollbar-thin' />
+			<AppearanceControls className='p-4 max-h-[calc(var(--app-height)*0.7)] overflow-y-auto scrollbar-thin' />
 		</SidebarPanel>
 	)
 }

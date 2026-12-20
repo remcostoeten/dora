@@ -1,3 +1,4 @@
+import { formatCount } from '@studio/shared/utils/format-count'
 import {
 	BookOpen,
 	Container,
@@ -402,7 +403,7 @@ function CommandPaletteState({
 					title: table.name,
 					subtitle: table.schema || activeConnection.database || activeConnection.name,
 					group: 'Tables',
-					hint: table.rowCount ? `${table.rowCount} rows` : undefined,
+					hint: table.rowCount ? formatCount(table.rowCount, 'row') : undefined,
 					keywords: [table.name, table.schema || '', 'table', 'data'],
 					onSelect: () => {
 						onOpenChange(false)
@@ -595,7 +596,7 @@ function CommandPaletteState({
 						'fixed left-1/2 z-50 w-[calc(100vw-1.5rem)] max-w-xl -translate-x-1/2 overflow-hidden rounded-xl border border-border bg-popover text-popover-foreground shadow-2xl shadow-black/40 focus:outline-none focus:ring-0',
 						isMobile
 							? 'bottom-[calc(env(safe-area-inset-bottom)+0.75rem)] max-h-[72dvh]'
-							: 'top-[12vh]',
+							: 'top-[calc(var(--app-height)*0.12)]',
 						dialogContentMotion
 					)}
 				>
@@ -641,7 +642,9 @@ function CommandPaletteState({
 						role='listbox'
 						className={cn(
 							'overflow-y-auto py-1.5',
-							isMobile ? 'momentum-scroll max-h-[52dvh]' : 'max-h-[52vh]'
+							isMobile
+								? 'momentum-scroll max-h-[52dvh]'
+								: 'max-h-[calc(var(--app-height)*0.52)]'
 						)}
 					>
 						{flatItems.length === 0 ? (
@@ -714,12 +717,12 @@ function CommandPaletteState({
 														{item.subtitle}
 													</span>
 												) : null}
-												{item.hint && !item.shortcut ? (
-													<span className='ml-auto shrink-0 text-[11px] text-muted-foreground'>
-														{item.hint}
-													</span>
-												) : null}
 												<span className='ml-auto flex shrink-0 items-center gap-1.5'>
+													{item.hint && !item.shortcut ? (
+														<span className='text-[11px] text-muted-foreground'>
+															{item.hint}
+														</span>
+													) : null}
 													{!isMobile && item.shortcut ? (
 														<kbd className='rounded border border-border bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground'>
 															{formatShortcut(item.shortcut, isApple)}
@@ -738,7 +741,7 @@ function CommandPaletteState({
 					</div>
 
 					{isMobile ? null : (
-						<div className='flex items-center gap-4 border-t border-border px-3.5 py-2 text-[11px] text-muted-foreground'>
+						<div className='flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-border px-3.5 py-2 text-[11px] text-muted-foreground'>
 							<span className='flex items-center gap-1'>
 								<CornerDownLeft className='h-3 w-3 rotate-90' />
 								<CornerDownLeft className='h-3 w-3 -rotate-90' />
@@ -748,7 +751,7 @@ function CommandPaletteState({
 								<CornerDownLeft className='h-3 w-3' />
 								select
 							</span>
-							<span className='flex items-center gap-1.5'>
+							<span className='flex flex-wrap items-center gap-x-2 gap-y-1.5'>
 								{Object.entries(COMMAND_BANGS).map(([key, bang]) => (
 									<span key={key} className='flex items-center gap-1'>
 										<kbd className='rounded border border-border bg-muted px-1 text-[10px]'>
@@ -759,12 +762,6 @@ function CommandPaletteState({
 										</span>
 									</span>
 								))}
-							</span>
-							<span className='ml-auto flex items-center gap-1'>
-								<kbd className='rounded border border-border bg-muted px-1 text-[10px]'>
-									{formatShortcut('mod+k', isApple)}
-								</kbd>
-								command palette
 							</span>
 						</div>
 					)}

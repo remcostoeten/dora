@@ -1,6 +1,8 @@
+import * as DialogPrimitive from '@radix-ui/react-dialog'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Button } from '@studio/shared/ui/button'
 import { usePresence } from '@studio/shared/hooks/use-presence'
+import { getCssZoom } from '@studio/shared/lib/ui-zoom'
 import { cn } from '@studio/shared/utils/cn'
 import {
 	TOUR_REPLAY_EVENT,
@@ -9,16 +11,28 @@ import {
 	shouldShowTour
 } from './launch-state'
 
+type DictionaryEntry = {
+	pronunciation: string
+	partOfSpeech: string
+	definition: string
+}
+
 type TourStep = {
 	title: string
 	description: string
+	entry?: DictionaryEntry
 	/** CSS selector of the element to spotlight; omit for a centered step. */
 	anchor?: string
 }
 
 const TOUR_STEPS: TourStep[] = [
 	{
-		title: 'Welcome to Dora',
+		title: 'Dora',
+		entry: {
+			pronunciation: '/ˈdo.ra/',
+			partOfSpeech: 'noun',
+			definition: 'The database explorer.'
+		},
 		description:
 			'A 30-second tour of the essentials. Skip any time, everything here is discoverable later.'
 	},
@@ -66,17 +80,18 @@ function measureAnchor(selector: string): Rect | null {
 	const element = document.querySelector(selector)
 	if (!element) return null
 	const rect = element.getBoundingClientRect()
+	const zoom = getCssZoom()
 	return {
-		top: rect.top - SPOTLIGHT_PADDING,
-		left: rect.left - SPOTLIGHT_PADDING,
-		width: rect.width + SPOTLIGHT_PADDING * 2,
-		height: rect.height + SPOTLIGHT_PADDING * 2
+		top: rect.top / zoom - SPOTLIGHT_PADDING,
+		left: rect.left / zoom - SPOTLIGHT_PADDING,
+		width: rect.width / zoom + SPOTLIGHT_PADDING * 2,
+		height: rect.height / zoom + SPOTLIGHT_PADDING * 2
 	}
 }
 
 function placeCard(spotlight: Rect | null, cardWidth: number, cardHeight: number): CardPosition {
-	const viewportWidth = window.innerWidth
-	const viewportHeight = window.innerHeight
+	const viewportWidth = window.innerWidth / getCssZoom()
+	const viewportHeight = window.innerHeight / getCssZoom()
 	if (!spotlight) {
 		return {
 			x: (viewportWidth - cardWidth) / 2,
@@ -94,6 +109,27 @@ function placeCard(spotlight: Rect | null, cardWidth: number, cardHeight: number
 	return { x, y, arrowY: fitsRight ? arrowY : null }
 }
 
+function DictionaryHeading({ title, entry }: { title: string; entry: DictionaryEntry }) {
+	return (
+		<div className='mb-4 mt-3'>
+			<div className='flex items-baseline gap-2.5'>
+				<DialogPrimitive.Title className='text-3xl font-semibold leading-none tracking-tight text-popover-foreground'>
+					{title}
+				</DialogPrimitive.Title>
+				<span className='font-mono text-xs text-muted-foreground'>
+					{entry.pronunciation}
+				</span>
+				<span className='text-[13px] italic text-muted-foreground'>
+					{entry.partOfSpeech}
+				</span>
+			</div>
+			<p className='mt-2.5 text-[15px] leading-snug text-popover-foreground'>
+				{entry.definition}
+			</p>
+		</div>
+	)
+}
+
 export function OnboardingTour() {
 	const launchCountRef = useRef<number | null>(null)
 	if (launchCountRef.current === null) {
@@ -105,7 +141,8 @@ export function OnboardingTour() {
 	const [stepIndex, setStepIndex] = useState(0)
 	const [spotlight, setSpotlight] = useState<Rect | null>(null)
 	const [cardPosition, setCardPosition] = useState<CardPosition | null>(null)
-	const cardRef = useRef<HTMLDivElement>(null)
+	const [card, setCard] = useState<HTMLDivElement | null>(null)
+	const nextRef = useRef<HTMLButtonElement>(null)
 
 	const step = TOUR_STEPS[stepIndex]
 	const isLastStep = stepIndex === TOUR_STEPS.length - 1
@@ -145,10 +182,10 @@ export function OnboardingTour() {
 
 	useLayoutEffect(
 		function positionCard() {
-			if (!present || !cardRef.current) return
-			const card = cardRef.current
+			if (!card) return
+			const element = card
 			function update() {
-				setCardPosition(placeCard(spotlight, card.offsetWidth, card.offsetHeight))
+				setCardPosition(placeCard(spotlight, element.offsetWidth, element.offsetHeight))
 			}
 			update()
 			window.addEventListener('resize', update)
@@ -156,7 +193,7 @@ export function OnboardingTour() {
 				window.removeEventListener('resize', update)
 			}
 		},
-		[present, spotlight, stepIndex]
+		[card, spotlight, stepIndex]
 	)
 
 	function finish() {
@@ -177,7 +214,6 @@ export function OnboardingTour() {
 		function bindKeyboard() {
 			if (!open) return
 			function onKeyDown(event: KeyboardEvent) {
-				if (event.key === 'Escape') finish()
 				if (event.key === 'ArrowRight') goTo(stepIndex + 1)
 				if (event.key === 'ArrowLeft') goTo(stepIndex - 1)
 			}
@@ -199,123 +235,132 @@ export function OnboardingTour() {
 	}
 
 	return (
-		<>
-			<div
-				aria-hidden='true'
-				data-state={state}
-				className='pointer-events-none fixed inset-0 z-[90] opacity-0 transition-opacity duration-200 ease-[var(--ease-out)] data-[state=open]:opacity-100'
-			>
+		<DialogPrimitive.Root open={open} onOpenChange={(next) => !next && finish()}>
+			<DialogPrimitive.Portal forceMount>
 				<div
-					className={cn(
-						'absolute rounded-xl shadow-[0_0_0_9999px_rgb(0_0_0/0.55)]',
-						'transition-[top,left,width,height] duration-300 ease-[var(--ease-out)] motion-reduce:transition-none',
-						spotlight && 'border border-foreground/25 bg-foreground/[0.04]'
-					)}
-					style={holeRect}
-				/>
-			</div>
-			<div
-				ref={cardRef}
-				data-state={state}
-				className={cn(
-					'fixed left-0 top-0 z-[91] w-[min(340px,calc(100vw-2rem))]',
-					'opacity-0 data-[state=open]:opacity-100',
-					'transition-[transform,opacity] duration-300 ease-[var(--ease-out)] motion-reduce:transition-opacity',
-					!cardPosition && 'invisible'
-				)}
-				style={{
-					transform: cardPosition
-						? `translate3d(${cardPosition.x}px, ${cardPosition.y}px, 0)`
-						: undefined
-				}}
-			>
-				<div
-					role='dialog'
-					aria-label='Onboarding tour'
-					className='relative overflow-hidden rounded-xl border border-border/80 bg-popover/95 shadow-[0_24px_48px_-12px_rgb(0_0_0/0.6)] backdrop-blur-md'
+					aria-hidden='true'
+					data-state={state}
+					className='pointer-events-none fixed inset-0 z-[90] opacity-0 transition-opacity duration-200 ease-[var(--ease-out)] data-[state=open]:opacity-100'
 				>
-					<div className='h-0.5 w-full bg-foreground/[0.06]'>
-						<div
-							className='h-full bg-foreground/60 transition-[width] duration-300 ease-[var(--ease-out)]'
-							style={{ width: `${((stepIndex + 1) / TOUR_STEPS.length) * 100}%` }}
-						/>
-					</div>
-					<div className='p-4'>
-						<div key={stepIndex} className='animate-in fade-in duration-200'>
-							<div className='mb-1.5 text-[11px] font-medium uppercase tracking-wider text-muted-foreground'>
-								Step {stepIndex + 1} of {TOUR_STEPS.length}
-							</div>
-							<div className='mb-1 text-sm font-semibold text-popover-foreground'>
-								{step.title}
-							</div>
-							<p className='text-[13px] leading-relaxed text-muted-foreground'>
-								{step.description}
-							</p>
+					<div
+						className={cn(
+							'absolute rounded-xl shadow-[0_0_0_9999px_rgb(0_0_0/0.55)]',
+							'transition-[top,left,width,height] duration-300 ease-[var(--ease-out)] motion-reduce:transition-none',
+							spotlight && 'border border-foreground/25 bg-foreground/[0.04]'
+						)}
+						style={holeRect}
+					/>
+				</div>
+				<DialogPrimitive.Content
+					ref={setCard}
+					forceMount
+					data-state={state}
+					onOpenAutoFocus={(event) => {
+						event.preventDefault()
+						nextRef.current?.focus()
+					}}
+					onInteractOutside={(event) => event.preventDefault()}
+					className={cn(
+						'fixed left-0 top-0 z-[91] w-[min(340px,calc(100vw-2rem))]',
+						'opacity-0 data-[state=open]:opacity-100',
+						'transition-[transform,opacity] duration-300 ease-[var(--ease-out)] motion-reduce:transition-opacity'
+					)}
+					style={{
+						opacity: cardPosition ? undefined : 0,
+						transform: cardPosition
+							? `translate3d(${cardPosition.x}px, ${cardPosition.y}px, 0)`
+							: undefined
+					}}
+				>
+					<div className='relative overflow-hidden rounded-xl border border-border/80 bg-popover/95 shadow-[0_24px_48px_-12px_rgb(0_0_0/0.6)] backdrop-blur-md'>
+						<div className='h-0.5 w-full bg-foreground/[0.06]'>
+							<div
+								className='h-full bg-foreground/60 transition-[width] duration-300 ease-[var(--ease-out)]'
+								style={{ width: `${((stepIndex + 1) / TOUR_STEPS.length) * 100}%` }}
+							/>
 						</div>
-						<div className='mt-4 flex items-center justify-between'>
-							<div className='flex items-center gap-1.5'>
-								{TOUR_STEPS.map(function (tourStep, index) {
-									return (
-										<button
-											key={tourStep.title}
-											type='button'
-											aria-label={`Go to step ${index + 1}`}
-											onClick={function () {
-												goTo(index)
-											}}
-											className={cn(
-												'h-1.5 rounded-full transition-[width,background-color] duration-200 ease-[var(--ease-out)]',
-												index === stepIndex
-													? 'w-4 bg-foreground/80'
-													: 'w-1.5 bg-foreground/20 hover:bg-foreground/40'
-											)}
-										/>
-									)
-								})}
-							</div>
-							<div className='flex items-center gap-1.5'>
-								{stepIndex === 0 ? (
-									<Button
-										variant='ghost'
-										size='sm'
-										className='h-7 text-xs text-muted-foreground'
-										onClick={finish}
-									>
-										Skip
-									</Button>
+						<div className='p-4'>
+							<div key={stepIndex} className='animate-in fade-in duration-200'>
+								<div className='mb-1.5 text-[11px] font-medium uppercase tracking-wider text-muted-foreground'>
+									Step {stepIndex + 1} of {TOUR_STEPS.length}
+								</div>
+								{step.entry ? (
+									<DictionaryHeading title={step.title} entry={step.entry} />
 								) : (
+									<DialogPrimitive.Title className='mb-1 text-sm font-semibold text-popover-foreground'>
+										{step.title}
+									</DialogPrimitive.Title>
+								)}
+								<DialogPrimitive.Description className='text-[13px] leading-relaxed text-muted-foreground'>
+									{step.description}
+								</DialogPrimitive.Description>
+							</div>
+							<div className='mt-4 flex items-center justify-between'>
+								<div className='flex items-center gap-1.5'>
+									{TOUR_STEPS.map(function (tourStep, index) {
+										return (
+											<button
+												key={tourStep.title}
+												type='button'
+												aria-label={`Go to step ${index + 1}`}
+												onClick={function () {
+													goTo(index)
+												}}
+												className={cn(
+													'h-1.5 rounded-full focus-visible:bg-primary transition-[width,background-color] duration-200 ease-[var(--ease-out)]',
+													index === stepIndex
+														? 'w-4 bg-foreground/80'
+														: 'w-1.5 bg-foreground/20 hover:bg-foreground/40'
+												)}
+											/>
+										)
+									})}
+								</div>
+								<div className='flex items-center gap-1.5'>
+									{stepIndex === 0 ? (
+										<Button
+											variant='ghost'
+											size='sm'
+											className='h-7 text-xs text-muted-foreground'
+											onClick={finish}
+										>
+											Skip
+										</Button>
+									) : (
+										<Button
+											variant='ghost'
+											size='sm'
+											className='h-7 text-xs'
+											onClick={function () {
+												goTo(stepIndex - 1)
+											}}
+										>
+											Back
+										</Button>
+									)}
 									<Button
-										variant='ghost'
+										ref={nextRef}
 										size='sm'
-										className='h-7 text-xs'
+										className='h-7 px-3 text-xs'
 										onClick={function () {
-											goTo(stepIndex - 1)
+											goTo(stepIndex + 1)
 										}}
 									>
-										Back
+										{isLastStep ? 'Get started' : 'Next'}
 									</Button>
-								)}
-								<Button
-									size='sm'
-									className='h-7 px-3 text-xs'
-									onClick={function () {
-										goTo(stepIndex + 1)
-									}}
-								>
-									{isLastStep ? 'Get started' : 'Next'}
-								</Button>
+								</div>
 							</div>
 						</div>
 					</div>
-				</div>
-				{cardPosition?.arrowY != null && (
-					<div
-						aria-hidden='true'
-						className='absolute -left-[5px] size-2.5 rotate-45 border-b border-l border-border/80 bg-popover transition-[top] duration-300 ease-[var(--ease-out)]'
-						style={{ top: cardPosition.arrowY - 5 }}
-					/>
-				)}
-			</div>
-		</>
+					{cardPosition?.arrowY != null && (
+						<div
+							aria-hidden='true'
+							className='absolute -left-[5px] size-2.5 rotate-45 border-b border-l border-border/80 bg-popover transition-[top] duration-300 ease-[var(--ease-out)]'
+							style={{ top: cardPosition.arrowY - 5 }}
+						/>
+					)}
+				</DialogPrimitive.Content>
+			</DialogPrimitive.Portal>
+		</DialogPrimitive.Root>
 	)
 }

@@ -1,3 +1,4 @@
+import { sendToSqlConsole } from '@studio/features/sql-console/console-handoff'
 import { lazy, memo, Suspense, useCallback, useRef, useState } from 'react'
 import { WindowControls } from '@studio/components/window-controls'
 import { useSettings } from '@studio/core/settings'
@@ -359,9 +360,7 @@ const SchemaVisualizerHost = memo(function SchemaVisualizerHost() {
 
 function openInSqlConsole(sql: string) {
 	setActiveNav('sql-console')
-	window.setTimeout(function () {
-		window.dispatchEvent(new CustomEvent('dora-open-sql-content', { detail: { sql } }))
-	}, 0)
+	window.setTimeout(() => sendToSqlConsole('dora-open-sql-content', { sql }), 0)
 }
 
 const OrmCockpitHost = memo(function OrmCockpitHost() {

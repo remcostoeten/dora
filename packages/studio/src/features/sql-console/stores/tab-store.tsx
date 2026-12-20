@@ -466,6 +466,7 @@ export function QueryTabProvider({ children, connectionId }: TProps) {
 	// When connectionId changes, load or create fresh tabs
 	useEffect(
 		function () {
+			if (loadedConnectionIdRef.current === connectionId) return
 			const loaded = loadTabsFromStorage(connectionId)
 			if (loaded) {
 				dispatch({ type: 'LOAD_TABS', tabs: loaded.tabs, activeTabId: loaded.activeTabId })

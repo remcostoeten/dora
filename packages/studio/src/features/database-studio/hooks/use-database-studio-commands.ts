@@ -299,8 +299,8 @@ export function useDatabaseStudioCommands(args: Args) {
 		setShowAddColumnDialog(false)
 
 		try {
-			const result = await commands.executeBatch(activeConnectionId, [sql])
-			if (result.status === 'ok') {
+			const result = await adapter.executeBatch(activeConnectionId, [sql])
+			if (result.ok) {
 				clearTableSnapshots()
 				window.dispatchEvent(
 					new CustomEvent('dora-schema-refresh', {
@@ -310,7 +310,7 @@ export function useDatabaseStudioCommands(args: Args) {
 				loadTableData()
 			} else {
 				setTableData(snapshot)
-				notifyActionFailure('Failed to add column', result.error)
+				notifyActionFailure('Failed to add column', getAdapterError(result))
 			}
 		} catch (error) {
 			setTableData(snapshot)

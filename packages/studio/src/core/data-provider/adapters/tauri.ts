@@ -404,6 +404,17 @@ export function createTauriAdapter(): DataAdapter {
 			return err(formatError(result.error))
 		},
 
+		async executeBatch(
+			connectionId: string,
+			statements: string[]
+		): Promise<AdapterResult<void>> {
+			const result = await commands.executeBatch(connectionId, statements)
+			if (result.status === 'ok') {
+				return ok(undefined)
+			}
+			return err(formatError(result.error))
+		},
+
 		async dropTable(connectionId: string, tableName: string): Promise<AdapterResult<void>> {
 			const dialect = await resolveConnectionDialect(connectionId)
 			const sql = `DROP TABLE IF EXISTS ${getTableSqlIdentifier(tableName, dialect)}`

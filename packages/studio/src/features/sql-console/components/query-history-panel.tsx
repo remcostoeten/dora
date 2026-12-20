@@ -1,3 +1,4 @@
+import { formatCount } from '@studio/shared/utils/format-count'
 import { Clock, Trash2, CheckCircle, XCircle, Pin, PinOff, Layers, Download, X } from 'lucide-react'
 import { useState, useMemo } from 'react'
 import { Button } from '@studio/shared/ui/button'
@@ -190,7 +191,7 @@ export function QueryHistoryPanel({
 						<>
 							<span className='text-[10px] text-muted-foreground'>•</span>
 							<span className='text-[10px] text-muted-foreground'>
-								{item.rowCount} rows
+								{formatCount(item.rowCount, 'row')}
 							</span>
 						</>
 					)}
