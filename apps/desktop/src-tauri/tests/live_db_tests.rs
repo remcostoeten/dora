@@ -587,6 +587,57 @@ async fn mariadb_introspection_roundtrip_live() {
     mysql_introspection_roundtrip(&url, MySqlDialect::MariaDb).await;
 }
 
+#[tokio::test]
+async fn libsql_failed_grid_batch_rolls_back_against_sqld() {
+    if !live_enabled() {
+        eprintln!(
+            "skipping libsql_failed_grid_batch_rolls_back_against_sqld: DORA_LIVE_DB_TESTS != 1"
+        );
+        return;
+    }
+    let url = std::env::var("DORA_LIBSQL_URL").unwrap_or_else(|_| "http://127.0.0.1:8081".into());
+    let db = libsql::Builder::new_remote(url, String::new())
+        .build()
+        .await
+        .unwrap();
+    let conn = Arc::new(db.connect().unwrap());
+    conn.execute_batch(
+        "DROP TABLE IF EXISTS live_grid;
+        CREATE TABLE live_grid (id INTEGER PRIMARY KEY, label TEXT)",
+    )
+    .await
+    .unwrap();
+    let adapter = app_lib::database::adapter::LibSqlAdapter::new(conn.clone());
+    let rows = [1, 2].map(|id| {
+        json!({"id": id, "label": "saved"})
+            .as_object()
+            .unwrap()
+            .clone()
+    });
+    let inserted = adapter
+        .insert_rows("live_grid".into(), None, rows.to_vec())
+        .await
+        .unwrap();
+    assert_eq!(inserted.affected_rows, 2);
+    let result = adapter
+        .duplicate_rows(
+            "live_grid".into(),
+            None,
+            "id".into(),
+            vec![json!(1), json!(99)],
+        )
+        .await;
+    let error = result.err().expect("missing source must fail");
+    assert!(error.to_string().contains("No row found"), "{error}");
+    let mut rows = conn
+        .query("SELECT COUNT(*) FROM live_grid", ())
+        .await
+        .unwrap();
+    let count = rows.next().await.unwrap().unwrap().get::<i64>(0).unwrap();
+    conn.execute("DROP TABLE live_grid", ()).await.unwrap();
+    assert_eq!(count, 2);
+}
+
 /// The decisive sqld test: the collapsed pragma-function introspection must be
 /// accepted by a real sqld server, not just by local SQLite. Calls the
 /// collapsed path directly so a sqld parser rejection fails the test instead
