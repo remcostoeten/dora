@@ -1001,7 +1001,10 @@ const DatabaseSidebarView = memo(function DatabaseSidebarView({
 			)}
 
 			<div className='flex min-h-0 flex-1 flex-col'>
-				<ScrollArea className='min-h-0 flex-1' style={{ flex: 1 }}>
+				<ScrollArea
+					className='min-h-0 flex-1 [&>[data-radix-scroll-area-viewport]>div]:!block'
+					style={{ flex: 1 }}
+				>
 					{!schema ? (
 						<NoSchemaState
 							connectionId={activeConnectionId}

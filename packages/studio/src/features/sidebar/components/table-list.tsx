@@ -152,7 +152,7 @@ const TableItemRow = memo(function TableItemRow({
 			const input = inputRef.current
 			if (!input) return
 			input.focus()
-			input.setSelectionRange(0, 0)
+			input.setSelectionRange(input.value.length, input.value.length)
 		}
 
 		const frameId = requestAnimationFrame(focusInput)
@@ -270,7 +270,7 @@ const TableItemRow = memo(function TableItemRow({
 				<Icon className='h-4 w-4 text-muted-foreground shrink-0' />
 
 				{isEditing ? (
-					<div className='flex-1 flex items-center gap-1'>
+					<div className='flex min-w-0 flex-1 items-center gap-1'>
 						<input
 							ref={inputRef}
 							type='text'
@@ -279,7 +279,7 @@ const TableItemRow = memo(function TableItemRow({
 							onKeyDown={handleEditKeyDown}
 							onBlur={handleEditBlur}
 							data-no-shortcuts='true'
-							className='flex-1 h-5 px-1 text-sm bg-transparent border-none outline-hidden'
+							className='-ml-1 min-w-0 flex-1 h-5 px-1 text-sm bg-transparent border-none outline-hidden'
 							onClick={(e) => e.stopPropagation()}
 						/>
 						<Button
@@ -315,7 +315,7 @@ const TableItemRow = memo(function TableItemRow({
 					</span>
 				)}
 
-				{!showContextMenu && !isMenuClosing && (
+				{!isEditing && !showContextMenu && !isMenuClosing && (
 					<span className='text-xs text-muted-foreground tabular-nums shrink-0 group-hover:hidden'>
 						{formatRowCount(item.rowCount)}
 					</span>
@@ -330,7 +330,7 @@ const TableItemRow = memo(function TableItemRow({
 					>
 						{actionsButton}
 					</TableContextMenu>
-				) : isEngaged ? (
+				) : isEngaged && !isEditing ? (
 					actionsButton
 				) : null}
 			</div>
