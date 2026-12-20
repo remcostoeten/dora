@@ -24,6 +24,9 @@ Audited on 2026-12-20 at `5d9a8e45`, by reading code, GitHub build logs, release
 | Installed Linux app | 89.52 MB | 44.73 MB `dora`, 44.63 MB `duckdb_helper` |
 | Frontend output, v0.48.0 | 35.05 MB | GitHub build log |
 | Frontend output, master | 52.29 MB | GitHub build log, run 50623912852 |
+| Linux deb, branch build on master | 44.11 MB | [Run 50627459830](https://github.com/remcostoeten/dora/actions/runs/50627459830), 2026-12-20 |
+| Linux AppImage, branch build on master | 120.34 MB | Same run |
+| Installed `dora` binary, branch build on master | 48.75 MB | Same run |
 | Entry JavaScript, master | 1,275 KB (386 KB gzip) | Same run |
 | First contentful paint, WebKitGTK | 90 ms | [benchmark of 2026-11-24](benchmarks/2026-11-24-webkitgtk.md) |
 | Grid visible, WebKitGTK | 1,276 ms | Same benchmark |
@@ -40,7 +43,7 @@ Ranked by user impact against effort. Size: S is under half a day, M is a day or
 
 | # | Topic | Size | Status |
 | ---: | --- | --- | --- |
-| 1 | Linux installer from any branch, without publishing | S | [#346](https://github.com/remcostoeten/dora/pull/346) open, waits for its installer build |
+| 1 | Linux installer from any branch, without publishing | S | [#346](https://github.com/remcostoeten/dora/pull/346) open, installer build passed |
 | 2 | Editing a SQL result can run the editor again or hit the wrong row | M | Started, unfinished local branch `fix/sql-result-edits` |
 | 3 | Failed writes shown as saved, and rollback by row position | M | Open |
 | 4 | Postgres batch writes share a transaction with unrelated edits | M | [#347](https://github.com/remcostoeten/dora/pull/347) open |
@@ -117,7 +120,7 @@ Fix: organization, then project, then branch, then database and role, each with 
 
 ### 6. Browser demo in the desktop app (confirmed)
 
-`core/data-provider/resolve-adapter.ts` chooses the adapter at runtime, so the desktop build also emits PGlite and the demo data: 16.79 MB of raw assets that v0.48.0 did not have. Fix with a build-time flag that only the packaged build sets. The smoke and performance tests run the same Vite app in a browser and still need the demo.
+`core/data-provider/resolve-adapter.ts` chooses the adapter at runtime, so the desktop build also emits PGlite and the demo data: 16.79 MB of raw assets that v0.48.0 did not have. The deb grew from 39.72 to 44.11 MB since that release, and these files are the likely main cause. Fix with a build-time flag that only the packaged build sets. The smoke and performance tests run the same Vite app in a browser and still need the demo.
 
 ### 7. Fonts (confirmed)
 
