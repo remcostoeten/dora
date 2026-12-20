@@ -289,8 +289,8 @@
 		 * the same <html> element as `:root`) they re-tune themselves per theme:
 		 * dark themes lighten, light themes darken.
 		 */
-	--focus-surface: hsl(var(--foreground) / 0.1);
-	--focus-surface-strong: hsl(var(--foreground) / 0.16);
+	--focus-surface: hsl(var(--foreground) / 0.36);
+	--focus-surface-strong: hsl(var(--foreground) / 0.44);
 	--focus-duration: 130ms;
 
 	--background: 0 0% 6.7%;
@@ -348,6 +348,8 @@
 }
 
 .light {
+	--focus-surface: hsl(var(--foreground) / 0.44);
+	--focus-surface-strong: hsl(var(--foreground) / 0.52);
 	--background: 0 0% 100%;
 	--editor: 0 0% 98%;
 	--foreground: 0 0% 3.9%;
@@ -401,6 +403,8 @@
 }
 
 .midnight {
+	--focus-surface: hsl(var(--foreground) / 0.35);
+	--focus-surface-strong: hsl(var(--foreground) / 0.43);
 	--background: calc(226 + var(--hue-shift)) 25% 10%;
 	--editor: calc(226 + var(--hue-shift)) 28% 7%;
 	--foreground: calc(226 + var(--hue-shift)) 25% 98%;
@@ -447,6 +451,8 @@
 }
 
 .forest {
+	--focus-surface: hsl(var(--foreground) / 0.35);
+	--focus-surface-strong: hsl(var(--foreground) / 0.43);
 	--background: calc(150 + var(--hue-shift)) 20% 8%;
 	--editor: calc(150 + var(--hue-shift)) 22% 6%;
 	--foreground: calc(150 + var(--hue-shift)) 20% 95%;
@@ -495,6 +501,8 @@
 /* Bloom — mirrors the marketing homepage: deep purple-black canvas,
 	   warm purple-gray borders, lilac mids, and a rose-pink accent/glow. */
 .bloom {
+	--focus-surface: hsl(var(--foreground) / 0.35);
+	--focus-surface-strong: hsl(var(--foreground) / 0.43);
 	--background: calc(280 + var(--hue-shift)) 14% 8%;
 	--editor: calc(280 + var(--hue-shift)) 16% 6%;
 	--foreground: calc(300 + var(--hue-shift)) 15% 96%;
@@ -541,6 +549,8 @@
 }
 
 .claude {
+	--focus-surface: hsl(var(--foreground) / 0.5);
+	--focus-surface-strong: hsl(var(--foreground) / 0.56);
 	--background: calc(32 + var(--hue-shift)) 30% 96%;
 	--editor: calc(32 + var(--hue-shift)) 30% 93%;
 	/* Warm Bisque/Beige */
@@ -591,6 +601,8 @@
 }
 
 .night {
+	--focus-surface: hsl(var(--foreground) / 0.38);
+	--focus-surface-strong: hsl(var(--foreground) / 0.46);
 	--background: 0 0% 0%;
 	--editor: 0 0% 1%;
 	/* #000000 */
@@ -648,6 +660,8 @@
 }
 
 .claude-dark {
+	--focus-surface: hsl(var(--foreground) / 0.35);
+	--focus-surface-strong: hsl(var(--foreground) / 0.43);
 	--background: calc(30 + var(--hue-shift)) 15% 12%;
 	--editor: calc(30 + var(--hue-shift)) 15% 9%;
 	--foreground: calc(30 + var(--hue-shift)) 30% 96%;
