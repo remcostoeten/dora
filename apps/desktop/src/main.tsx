@@ -7,6 +7,7 @@ import {
 	warmEditorHost
 } from './boot-screen'
 import App from './App.tsx'
+import '@studio/fonts'
 import '@studio/styles.css'
 import '@remcostoeten/notifier/styles'
 

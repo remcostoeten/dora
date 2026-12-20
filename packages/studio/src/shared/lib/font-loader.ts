@@ -21,42 +21,82 @@ export function remeasureMonacoFonts(monaco: typeof Monaco): void {
 type FontConfig = {
 	sans: string
 	mono: string
-	url: string
+	load: () => Promise<unknown>
 }
 
 const FONT_CONFIGS: Record<Exclude<FontPair, 'system'>, FontConfig> = {
 	serif: {
 		sans: 'Merriweather',
 		mono: 'Fira Code',
-		url: 'https://fonts.googleapis.com/css2?family=Merriweather:wght@400;700&family=Fira+Code:wght@400;500&display=swap'
+		load: () =>
+			Promise.all([
+				import('@fontsource/merriweather/latin-400.css'),
+				import('@fontsource/merriweather/latin-700.css'),
+				import('@fontsource/fira-code/latin-400.css'),
+				import('@fontsource/fira-code/latin-500.css')
+			])
 	},
 	compact: {
 		sans: 'IBM Plex Sans',
 		mono: 'IBM Plex Mono',
-		url: 'https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap'
+		load: () =>
+			Promise.all([
+				import('@fontsource/ibm-plex-sans/latin-400.css'),
+				import('@fontsource/ibm-plex-sans/latin-500.css'),
+				import('@fontsource/ibm-plex-sans/latin-600.css'),
+				import('@fontsource/ibm-plex-mono/latin-400.css'),
+				import('@fontsource/ibm-plex-mono/latin-500.css')
+			])
 	},
 	playful: {
 		sans: 'Nunito',
 		mono: 'Source Code Pro',
-		url: 'https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700&family=Source+Code+Pro:wght@400;500&display=swap'
+		load: () =>
+			Promise.all([
+				import('@fontsource/nunito/latin-400.css'),
+				import('@fontsource/nunito/latin-600.css'),
+				import('@fontsource/nunito/latin-700.css'),
+				import('@fontsource/source-code-pro/latin-400.css'),
+				import('@fontsource/source-code-pro/latin-500.css')
+			])
 	},
 	technical: {
 		sans: 'Roboto',
 		mono: 'Roboto Mono',
-		url: 'https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&family=Roboto+Mono:wght@400;500&display=swap'
+		load: () =>
+			Promise.all([
+				import('@fontsource/roboto/latin-400.css'),
+				import('@fontsource/roboto/latin-500.css'),
+				import('@fontsource/roboto/latin-700.css'),
+				import('@fontsource/roboto-mono/latin-400.css'),
+				import('@fontsource/roboto-mono/latin-500.css')
+			])
 	},
 	vintage: {
 		sans: 'Space Grotesk',
 		mono: 'Space Mono',
-		url: 'https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&family=Space+Mono:wght@400;700&display=swap'
+		load: () =>
+			Promise.all([
+				import('@fontsource/space-grotesk/latin-400.css'),
+				import('@fontsource/space-grotesk/latin-500.css'),
+				import('@fontsource/space-grotesk/latin-700.css'),
+				import('@fontsource/space-mono/latin-400.css'),
+				import('@fontsource/space-mono/latin-700.css')
+			])
 	}
 }
 
 const loadedFonts = new Set<FontPair>(['system'])
+const pendingLoads = new Map<FontPair, Promise<void>>()
 
 export async function loadFontPair(fontPair: FontPair): Promise<void> {
 	if (fontPair === 'system' || loadedFonts.has(fontPair)) {
 		return
+	}
+
+	const existing = pendingLoads.get(fontPair)
+	if (existing) {
+		return existing
 	}
 
 	const config = FONT_CONFIGS[fontPair]
@@ -65,30 +105,17 @@ export async function loadFontPair(fontPair: FontPair): Promise<void> {
 		return
 	}
 
-	// Check if link already exists
-	const existingLink = document.querySelector(`link[data-font-pair="${fontPair}"]`)
-	if (existingLink) {
-		loadedFonts.add(fontPair)
-		return
-	}
-
-	// Create and inject the link element
-	const link = document.createElement('link')
-	link.rel = 'stylesheet'
-	link.href = config.url
-	link.setAttribute('data-font-pair', fontPair)
-
-	return new Promise(function (resolve, reject) {
-		link.onload = function () {
+	const request = config
+		.load()
+		.then(function () {
 			loadedFonts.add(fontPair)
-			resolve()
-		}
-		link.onerror = function () {
-			console.error(`Failed to load font pair: ${fontPair}`)
-			reject(new Error(`Failed to load font pair: ${fontPair}`))
-		}
-		document.head.appendChild(link)
-	})
+		})
+		.finally(function () {
+			pendingLoads.delete(fontPair)
+		})
+
+	pendingLoads.set(fontPair, request)
+	return request
 }
 
 export function getFontFamilies(fontPair: FontPair): { sans: string; mono: string } {
