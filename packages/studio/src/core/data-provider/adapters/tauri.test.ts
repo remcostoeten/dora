@@ -1,6 +1,6 @@
 import { clearMocks, mockIPC } from '@tauri-apps/api/mocks'
-import { afterEach, describe, expect, it } from 'vitest'
-import type { ConnectionInfo, StatementResult } from '@studio/lib/bindings'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import type { ConnectionInfo, QueryEvent, StatementResult } from '@studio/lib/bindings'
 import { noop } from '@studio/shared/utils/noop'
 import { getAdapterError } from '../types'
 import { createTauriAdapter } from './tauri'
@@ -231,5 +231,64 @@ describe('tauri adapter fetchTableData', () => {
 
 		expect(invocations.map((invocation) => invocation.command)).toEqual(['run_query'])
 		expect(invocations[0].args.query).toBe('SELECT * FROM `dora`.`users` LIMIT 50')
+	})
+
+	it('keeps waiting past 30s and notifies onSlow once when waitUntilSettled is set', async () => {
+		vi.useFakeTimers()
+		const onSlowCalls: number[] = []
+		const startedIds: number[][] = []
+		let emitEvent: ((event: QueryEvent) => void) | undefined
+
+		try {
+			const { adapter } = await adapterWithKnownDialect({
+				start_query_stream: (args) => {
+					const channel = args.onEvent as { onmessage: (event: QueryEvent) => void }
+					emitEvent = (event) => channel.onmessage(event)
+					return [99]
+				}
+			})
+
+			const pending = adapter.executeQuery(CONNECTION_ID, 'SELECT pg_sleep(35)', {
+				waitUntilSettled: true,
+				onStarted: (ids) => startedIds.push(ids),
+				onSlow: (elapsedMs) => onSlowCalls.push(elapsedMs)
+			})
+
+			await vi.advanceTimersByTimeAsync(31_000)
+
+			expect(startedIds).toEqual([[99]])
+			expect(onSlowCalls).toEqual([30_000])
+
+			emitEvent?.({
+				type: 'columns',
+				query_id: 99,
+				columns: ['id']
+			})
+			emitEvent?.({
+				type: 'row_batch',
+				query_id: 99,
+				page_index: 0,
+				rows: [[42]]
+			})
+			emitEvent?.({
+				type: 'progress',
+				query_id: 99,
+				rows_received: 1
+			})
+			emitEvent?.({
+				type: 'done',
+				query_id: 99,
+				affected_rows: 0,
+				elapsed_ms: 35_000
+			})
+
+			const result = await pending
+			expect(result.ok).toBe(true)
+			if (result.ok) {
+				expect(result.data.rows).toEqual([{ id: 42 }])
+			}
+		} finally {
+			vi.useRealTimers()
+		}
 	})
 })

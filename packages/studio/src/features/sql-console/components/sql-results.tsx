@@ -7,7 +7,9 @@ import {
 	CircleCheck,
 	Database,
 	BarChart3,
-	Sparkles
+	Sparkles,
+	Loader2,
+	Ban
 } from 'lucide-react'
 import { askAi, buildFixErrorPrompt } from '@studio/features/ai-assistant/ai-actions'
 import { QueryPlanPanel, isExplainQuery } from './query-plan-panel'
@@ -73,6 +75,9 @@ import { RecordIllustration } from '@studio/shared/ui/empty-state-illustrations'
 
 type Props = {
 	result: SqlQueryResult | null
+	isExecuting?: boolean
+	isSlowQuery?: boolean
+	onCancel?: () => void
 	viewMode: ResultViewMode
 	onViewModeChange: (mode: ResultViewMode) => void
 	onExport: () => void
@@ -240,6 +245,9 @@ const ResultRow = memo(function ResultRow({
 
 export const SqlResults = memo(function SqlResults({
 	result,
+	isExecuting = false,
+	isSlowQuery = false,
+	onCancel,
 	viewMode,
 	onViewModeChange,
 	onExport,
@@ -252,10 +260,11 @@ export const SqlResults = memo(function SqlResults({
 	query,
 	schemaTables
 }: Props) {
+	const isCancelled = Boolean(result?.cancelled || result?.error === 'Query cancelled')
 	const asyncRowCount = useAsyncRowCount(
 		connectionId,
 		sourceTable || result?.sourceTable,
-		!!result && !result.error && result.queryType === 'SELECT'
+		!!result && !result.error && !isCancelled && result.queryType === 'SELECT'
 	)
 	const { updateCell, deleteRows } = useDataMutation()
 	const { settings } = useSettings()
@@ -289,10 +298,10 @@ export const SqlResults = memo(function SqlResults({
 	}, [result])
 
 	const successMessage = useMemo(() => {
-		if (!result || result.error) return null
+		if (!result || result.error || isCancelled) return null
 
 		if (result.queryType === 'SELECT') {
-			return 'Query executed successfully.'
+			return 'Query returned 0 rows.'
 		}
 
 		const affected = result.affectedRows ?? result.rowCount
@@ -301,7 +310,7 @@ export const SqlResults = memo(function SqlResults({
 		}
 
 		return 'Statement executed successfully.'
-	}, [result])
+	}, [result, isCancelled])
 
 	// In privacy mode the JSON view must not leak raw values either, so mask the
 	// rows before serializing. Only serialized while the JSON view is showing —
@@ -739,11 +748,39 @@ export const SqlResults = memo(function SqlResults({
 						</TooltipTrigger>
 						<TooltipContent>Chart view</TooltipContent>
 					</Tooltip>
-					{result && !result.error && (
+					{isExecuting ? (
+						<span
+							className={cn(
+								'ml-1.5 inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px]',
+								isSlowQuery
+									? 'border-amber-500/30 bg-amber-500/10 text-amber-600 dark:text-amber-400'
+									: 'border-border bg-muted/60 text-muted-foreground'
+							)}
+						>
+							<Loader2 className='h-3 w-3 animate-spin' />
+							{isSlowQuery ? 'Still running (30s+)...' : 'Running...'}
+						</span>
+					) : isCancelled ? (
+						<span className='ml-1.5 inline-flex items-center gap-1 rounded-full border border-border bg-muted/60 px-2 py-0.5 text-[11px] text-muted-foreground'>
+							<Ban className='h-3 w-3' />
+							Cancelled
+						</span>
+					) : result && !result.error ? (
 						<span className='ml-1.5 inline-flex items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[11px] text-emerald-600 dark:text-emerald-400'>
 							<CircleCheck className='h-3 w-3' />
 							Success
 						</span>
+					) : null}
+					{isExecuting && isSlowQuery && onCancel && (
+						<Button
+							type='button'
+							variant='ghost'
+							size='sm'
+							onClick={onCancel}
+							className='ml-1 h-5 px-1.5 text-[11px] text-amber-700 hover:bg-amber-500/15 dark:text-amber-300'
+						>
+							Cancel
+						</Button>
 					)}
 				</div>
 
@@ -764,16 +801,89 @@ export const SqlResults = memo(function SqlResults({
 				</Tooltip>
 			</div>
 
+			{isExecuting && result && (
+				<div
+					role='status'
+					className={cn(
+						'flex items-center justify-between gap-2 border-b px-3 py-1.5 text-xs shrink-0',
+						isSlowQuery
+							? 'border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300'
+							: 'border-sidebar-border bg-muted/40 text-muted-foreground'
+					)}
+				>
+					<span className='inline-flex items-center gap-1.5'>
+						<Loader2 className='h-3.5 w-3.5 animate-spin shrink-0' />
+						{isSlowQuery
+							? 'Still running after 30s — the database may be waking up or scanning a large table. Showing previous results until it finishes.'
+							: 'Running query... showing previous results until it finishes.'}
+					</span>
+					{onCancel && (
+						<Button
+							type='button'
+							variant='outline'
+							size='sm'
+							onClick={onCancel}
+							className='h-6 shrink-0 px-2 text-xs'
+						>
+							Cancel
+						</Button>
+					)}
+				</div>
+			)}
+
 			<div className='flex-1 overflow-hidden'>
 				{!result ? (
-					<EmptyState
-						size='sm'
-						headingLevel='h3'
-						loop
-						illustration={<RecordIllustration />}
-						title='No results yet'
-						description='Run a query to see results here.'
-					/>
+					isExecuting ? (
+						<div
+							role='status'
+							className='flex flex-col items-center justify-center gap-2.5 h-full p-4 text-center'
+						>
+							<Loader2 className='h-5 w-5 animate-spin text-muted-foreground' />
+							<div className='space-y-1 max-w-md'>
+								<p className='text-sm font-medium text-foreground'>
+									{isSlowQuery
+										? 'Still running after 30s...'
+										: 'Running query...'}
+								</p>
+								{isSlowQuery && (
+									<p className='text-xs text-muted-foreground'>
+										The database may be waking up or scanning a large table. You
+										can keep waiting or cancel.
+									</p>
+								)}
+							</div>
+							{onCancel && (
+								<Button
+									type='button'
+									variant='outline'
+									size='sm'
+									onClick={onCancel}
+									className='h-7 px-3 text-xs'
+								>
+									Cancel query
+								</Button>
+							)}
+						</div>
+					) : (
+						<EmptyState
+							size='sm'
+							headingLevel='h3'
+							loop
+							illustration={<RecordIllustration />}
+							title='No results yet'
+							description='Run a query to see results here.'
+						/>
+					)
+				) : isCancelled ? (
+					<div
+						role='status'
+						className='flex flex-col items-center justify-center h-full p-4 text-muted-foreground'
+					>
+						<div className='inline-flex items-center gap-2 rounded-md border border-border bg-muted/40 px-3.5 py-2 text-muted-foreground'>
+							<Ban className='h-4 w-4 shrink-0' />
+							<span className='text-sm'>Query cancelled.</span>
+						</div>
+					</div>
 				) : result.error ? (
 					<div className='flex items-center justify-center h-full p-4'>
 						<div className='flex flex-col gap-2 max-w-lg'>
