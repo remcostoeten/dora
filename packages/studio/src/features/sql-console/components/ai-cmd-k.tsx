@@ -6,7 +6,6 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { commands } from '@studio/lib/bindings'
 import type { AiStreamEvent } from '@studio/lib/bindings'
 import { formatAiStatusBadge, useAiStatus } from '@studio/features/ai-assistant/use-ai-status'
-import { buildMockSqlJson, streamMockText } from '@studio/features/ai-assistant/mock-ai'
 import { createStreamBatcher } from '@studio/features/ai-assistant/stream-batch'
 import { Button } from '@studio/shared/ui/button'
 import { cn } from '@studio/shared/utils/cn'
@@ -119,6 +118,8 @@ export function AiCmdK({ open, onClose, onApplySql, activeConnectionId, isTauri 
 			if (!isTauri) {
 				let accumulated = ''
 				try {
+					const { buildMockSqlJson, streamMockText } =
+						await import('@studio/features/ai-assistant/mock-ai')
 					await streamMockText({
 						text: buildMockSqlJson(prompt, activeConnectionId ?? null),
 						onToken(token) {

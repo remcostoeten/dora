@@ -14,7 +14,6 @@ import {
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useIsTauri } from '@studio/core/data-provider'
 import { ModelIdInput } from '@studio/features/ai-assistant/components/model-id-input'
-import { buildMockAiStatus, buildMockProviderModels } from '@studio/features/ai-assistant/mock-ai'
 import {
 	DEFAULT_OLLAMA_ENDPOINT,
 	KEYLESS_PROVIDERS,
@@ -279,6 +278,8 @@ export function AiProviderScreen({ onShowKeys, keysVersion }: Props) {
 			setLoadingModels(true)
 			try {
 				if (!isTauri) {
+					const { buildMockProviderModels } =
+						await import('@studio/features/ai-assistant/mock-ai')
 					setModelOptions(buildMockProviderModels(providerId))
 					return
 				}
@@ -307,6 +308,8 @@ export function AiProviderScreen({ onShowKeys, keysVersion }: Props) {
 	const load = useCallback(async () => {
 		try {
 			if (!isTauri) {
+				const { buildMockAiStatus, buildMockProviderModels } =
+					await import('@studio/features/ai-assistant/mock-ai')
 				const mock = buildMockAiStatus()
 				const next = {
 					provider: mock.active_provider,

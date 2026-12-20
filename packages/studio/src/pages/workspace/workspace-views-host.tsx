@@ -32,13 +32,7 @@ import { useStableHandlers } from '@studio/features/database-studio/hooks/use-st
 import { isDataFileSessionConnection } from '@studio/features/connections/source-caps'
 import type { Connection } from '@studio/features/connections/types'
 import { ConnectionTabBar } from '@studio/features/connection-tab-bar'
-import {
-	getContainerConnectionDetails,
-	isKeyValueContainer
-} from '@studio/features/docker-manager/utilities/container-connection'
 import { KvLoadingShell } from '@studio/features/kv-studio/kv-loading-shell'
-import { openContainerInKvStudio } from '@studio/features/kv-studio/kv-launch'
-import { SettingsView } from '@studio/features/settings/settings-view'
 import { TabBar } from '@studio/features/tab-bar'
 import { ErrorBoundary } from '@studio/shared/ui/error-boundary'
 import { toast } from '@studio/shared/ui/use-toast'
@@ -64,6 +58,11 @@ const SqlConsole = lazy(function () {
 const SchemaVisualizer = lazy(function () {
 	return import('@studio/features/schema-visualizer').then(function (m) {
 		return { default: m.SchemaVisualizer }
+	})
+})
+const SettingsView = lazy(function () {
+	return import('@studio/features/settings/settings-view').then(function (m) {
+		return { default: m.SettingsView }
 	})
 })
 const OrmCockpitPanel = lazy(function () {
@@ -385,8 +384,12 @@ const DockerHost = memo(function DockerHost({
 			<DockerView
 				windowControls={<WindowControls />}
 				onOpenInDataViewer={async function (container) {
+					const { getContainerConnectionDetails, isKeyValueContainer } =
+						await import('@studio/features/docker-manager/utilities/container-connection')
 					if (isKeyValueContainer(container)) {
 						if (isTauri) {
+							const { openContainerInKvStudio } =
+								await import('@studio/features/kv-studio/kv-launch')
 							const result = await openContainerInKvStudio(container)
 							if (result.status === 'error') {
 								toast({

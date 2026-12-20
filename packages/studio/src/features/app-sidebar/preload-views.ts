@@ -1,10 +1,10 @@
 import type { QueryClient } from '@tanstack/react-query'
-import { prefetchDockerView } from '@studio/features/docker-manager/api/queries/use-containers'
 
 const VIEW_CHUNKS: Record<string, () => Promise<unknown>> = {
 	'database-studio': () => import('@studio/features/database-studio/database-studio'),
 	'sql-console': () => import('@studio/features/sql-console/sql-console'),
 	'schema-visualizer': () => import('@studio/features/schema-visualizer'),
+	settings: () => import('@studio/features/settings/settings-view'),
 	'orm-cockpit': () => import('@studio/features/orm-cockpit/components/orm-cockpit-panel'),
 	'kv-studio': () => import('@studio/features/kv-studio/kv-workspace'),
 	performance: () => import('@studio/features/performance'),
@@ -19,7 +19,11 @@ const VIEW_CHUNKS: Record<string, () => Promise<unknown>> = {
  */
 export function preloadView(navId: string, queryClient: QueryClient) {
 	if (navId === 'docker') {
-		prefetchDockerView(queryClient)
+		void import('@studio/features/docker-manager/api/queries/use-containers')
+			.then(function (module) {
+				module.prefetchDockerView(queryClient)
+			})
+			.catch(function ignorePreloadFailure() {})
 		return
 	}
 	void VIEW_CHUNKS[navId]?.().catch(function ignorePreloadFailure() {})

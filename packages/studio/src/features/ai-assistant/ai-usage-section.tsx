@@ -1,7 +1,6 @@
 import { Spinner } from '@studio/shared/ui/spinner'
 import { useCallback, useEffect, useState } from 'react'
 import { useIsTauri } from '@studio/core/data-provider'
-import { buildMockAiUsageSummary } from '@studio/features/ai-assistant/mock-ai'
 import { commands, type AiUsageSummary } from '@studio/lib/bindings'
 import { cn } from '@studio/shared/utils/cn'
 
@@ -73,6 +72,8 @@ export function AiUsageSection() {
 			setLoading(true)
 			try {
 				if (!isTauri) {
+					const { buildMockAiUsageSummary } =
+						await import('@studio/features/ai-assistant/mock-ai')
 					setSummary(buildMockAiUsageSummary())
 					return
 				}

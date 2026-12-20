@@ -1,7 +1,6 @@
 import { useEffect, useSyncExternalStore } from 'react'
 import { useIsTauri } from '@studio/core/data-provider'
 import { commands } from '@studio/lib/bindings'
-import { buildMockAiStatus } from './mock-ai'
 
 export const DEFAULT_OLLAMA_ENDPOINT = 'http://127.0.0.1:11434'
 
@@ -62,6 +61,7 @@ function loadAiSelection(isTauri: boolean): Promise<void> {
 	inflight = (async () => {
 		try {
 			if (!isTauri) {
+				const { buildMockAiStatus } = await import('./mock-ai')
 				const mock = buildMockAiStatus()
 				publishAiSelection({
 					provider: mock.active_provider,
