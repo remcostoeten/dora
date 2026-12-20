@@ -2,7 +2,7 @@
 <component type="desktop-application">
   <id>io.github.remcostoeten.dora</id>
   <metadata_license>CC0-1.0</metadata_license>
-  <project_license>GPL-3.0-only</project_license>
+  <project_license>GPL-3.0-or-later</project_license>
   <name>Dora</name>
   <summary>Free, open source database client for PostgreSQL, MySQL, SQLite and more</summary>
   <developer id="io.github.remcostoeten">

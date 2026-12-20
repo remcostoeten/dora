@@ -68,7 +68,7 @@ stdenv.mkDerivation {
   meta = {
     description = "Free, open source database client for PostgreSQL, MySQL, SQLite, libSQL, D1 and DuckDB";
     homepage = "https://github.com/remcostoeten/dora";
-    license = lib.licenses.gpl3Only;
+    license = lib.licenses.gpl3Plus;
     mainProgram = "dora";
     platforms = builtins.attrNames release.systems;
     sourceProvenance = [ lib.sourceTypes.binaryNativeCode ];
