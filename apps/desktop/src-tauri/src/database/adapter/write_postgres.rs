@@ -1,10 +1,12 @@
 use anyhow::anyhow;
 use async_trait::async_trait;
+use futures_util::TryStreamExt;
+use serde_json::Value;
+use std::collections::{BTreeMap, BTreeSet, HashMap};
+use tokio_postgres::types::Type;
 
 use super::read::PostgresAdapter;
-use super::write::{
-    duplicate_rows_in_order, insert_rows_concurrently, update_cells_concurrently, WriteAdapter,
-};
+use super::write::WriteAdapter;
 use crate::database::adapter::DatabaseAdapter;
 use crate::database::ident::quote_ansi;
 use crate::database::maintenance;
@@ -23,9 +25,44 @@ impl WriteAdapter for PostgresAdapter {
         pk_column: String,
         cells: Vec<CellUpdate>,
     ) -> Result<MutationResult, Error> {
-        self.client().batch_execute("BEGIN").await?;
-        let result = update_cells_concurrently(self, table, schema, pk_column, cells).await;
-        finish_transaction(self.client(), result).await
+        if cells.is_empty() {
+            return Ok(outcome("Updated", 0));
+        }
+        let columns = Columns::load(self.client(), &table, schema.as_deref()).await?;
+        let pk_type = columns.ty(&pk_column);
+        let cell_count = cells.len();
+        let mut edits = BTreeMap::<Option<String>, RowEdits>::new();
+        let mut frequencies = BTreeMap::<String, usize>::new();
+        for cell in cells {
+            let key = json_to_pg_text(&cell.primary_key_value, pk_type);
+            let row = edits.entry(key).or_default();
+            row.count += 1;
+            if row
+                .values
+                .insert(cell.column_name.clone(), cell.new_value)
+                .is_none()
+            {
+                *frequencies.entry(cell.column_name).or_default() += 1;
+            }
+        }
+
+        let row_count = edits.len();
+        let mut params = Parameters::default();
+        let query = build_update(&columns, &pk_column, &edits, &frequencies, &mut params);
+        if cell_count == row_count {
+            return Ok(outcome(
+                "Updated",
+                params.execute(self.client(), &query).await?,
+            ));
+        }
+        let query = format!("{query} RETURNING edits.n::bigint");
+        let stream = self.client().query_typed_raw(&query, params.0).await?;
+        futures_util::pin_mut!(stream);
+        let mut affected = 0;
+        while let Some(row) = stream.try_next().await? {
+            affected += row.try_get::<_, i64>(0)? as usize;
+        }
+        Ok(outcome("Updated", affected))
     }
 
     async fn insert_rows(
@@ -34,9 +71,17 @@ impl WriteAdapter for PostgresAdapter {
         schema: Option<String>,
         rows: Vec<serde_json::Map<String, serde_json::Value>>,
     ) -> Result<MutationResult, Error> {
-        self.client().batch_execute("BEGIN").await?;
-        let result = insert_rows_concurrently(self, table, schema, rows).await;
-        finish_transaction(self.client(), result).await
+        let rows: Vec<_> = rows.into_iter().filter(|row| !row.is_empty()).collect();
+        if rows.is_empty() {
+            return Ok(outcome("Inserted", 0));
+        }
+        let columns = Columns::load(self.client(), &table, schema.as_deref()).await?;
+        let mut params = Parameters::default();
+        let query = build_insert(&columns, &rows, &mut params);
+        Ok(outcome(
+            "Inserted",
+            params.execute(self.client(), &query).await?,
+        ))
     }
 
     async fn duplicate_rows(
@@ -46,9 +91,55 @@ impl WriteAdapter for PostgresAdapter {
         pk_column: String,
         pk_values: Vec<serde_json::Value>,
     ) -> Result<MutationResult, Error> {
-        self.client().batch_execute("BEGIN").await?;
-        let result = duplicate_rows_in_order(self, table, schema, pk_column, pk_values).await;
-        finish_transaction(self.client(), result).await
+        if pk_values.is_empty() {
+            return Ok(outcome("Inserted", 0));
+        }
+        let columns = Columns::load(self.client(), &table, schema.as_deref()).await?;
+        let qualified = &columns.table;
+        let names = columns
+            .copyable
+            .iter()
+            .filter(|name| *name != &pk_column)
+            .map(|name| quote_ansi(name))
+            .collect::<Vec<_>>();
+        if names.is_empty() {
+            return Err(Error::Any(anyhow!(
+                "Cannot duplicate row in {} because only the primary key column is available",
+                qualified
+            )));
+        }
+        let mut params = Parameters::default();
+        let ty = columns.ty(&pk_column);
+        let keys = params.bind(pk_values.iter().map(|value| json_to_pg_text(value, ty)));
+        let source = names
+            .iter()
+            .map(|name| format!("src.{name}"))
+            .collect::<Vec<_>>()
+            .join(", ");
+        let aliases = (0..names.len())
+            .map(|i| format!("c{i}"))
+            .collect::<Vec<_>>()
+            .join(", ");
+        let query = format!(
+            "INSERT INTO {qualified} ({})
+             SELECT {aliases} FROM (
+                 SELECT {source}, requested.idx, count(*) OVER () - count(src.{pk}) OVER ()
+                 FROM unnest({keys}) WITH ORDINALITY AS requested(pk, idx)
+                 LEFT JOIN {qualified} AS src ON src.{pk} = requested.pk::{ty}
+             ) AS copies({aliases}, idx, missing)
+             WHERE missing = 0 ORDER BY idx",
+            names.join(", "),
+            pk = quote_ansi(&pk_column)
+        );
+        let rows = params.execute(self.client(), &query).await?;
+        if rows == 0 {
+            return Err(Error::Any(anyhow!(
+                "No row found in {} where {} matches the provided primary key",
+                qualified,
+                pk_column
+            )));
+        }
+        Ok(outcome("Inserted", rows))
     }
 
     async fn update_cell(
@@ -60,32 +151,22 @@ impl WriteAdapter for PostgresAdapter {
         column: String,
         new_value: serde_json::Value,
     ) -> Result<MutationResult, Error> {
-        let col_type = pg_column_type(self.client(), &table, schema.as_deref(), &column).await?;
-        let pk_type = pg_column_type(self.client(), &table, schema.as_deref(), &pk_column).await?;
-        let query = build_update_cell_sql(
-            &table,
-            schema.as_deref(),
-            &column,
-            &col_type,
-            &pk_column,
-            &pk_type,
-        );
-        let new_val_text = json_to_pg_text(&new_value, &col_type);
-        let pk_text = json_to_pg_text(&pk_value, &pk_type);
-        let result = self
-            .client()
-            .execute(&query, &[&new_val_text, &pk_text])
-            .await? as usize;
-
-        Ok(MutationResult {
-            success: result > 0,
-            affected_rows: result,
-            message: if result > 0 {
-                Some(format!("Updated {} row(s)", result))
-            } else {
-                Some("No rows were updated".to_string())
-            },
-        })
+        let mut result = self
+            .update_cells(
+                table,
+                schema,
+                pk_column,
+                vec![CellUpdate {
+                    primary_key_value: pk_value,
+                    column_name: column,
+                    new_value,
+                }],
+            )
+            .await?;
+        if !result.success {
+            result.message = Some("No rows were updated".into());
+        }
+        Ok(result)
     }
 
     async fn delete_rows(
@@ -103,6 +184,7 @@ impl WriteAdapter for PostgresAdapter {
             });
         }
 
+        check_parameter_count(pk_values.len())?;
         let pk_type = pg_column_type(self.client(), &table, schema.as_deref(), &pk_column).await?;
         let query = build_delete_rows_sql(
             &table,
@@ -143,32 +225,9 @@ impl WriteAdapter for PostgresAdapter {
                 message: Some("No data to insert".to_string()),
             });
         }
-
-        let mut col_names_vec: Vec<String> = Vec::with_capacity(row_data.len());
-        let mut placeholders_vec: Vec<String> = Vec::with_capacity(row_data.len());
-        let mut params: Vec<Box<dyn tokio_postgres::types::ToSql + Sync + Send>> =
-            Vec::with_capacity(row_data.len());
-        for (idx, (col, value)) in row_data.iter().enumerate() {
-            let col_type = pg_column_type(self.client(), &table, schema.as_deref(), col).await?;
-            col_names_vec.push(quote_ansi(col));
-            placeholders_vec.push(format!("${}::text::{}", idx + 1, col_type));
-            params.push(Box::new(json_to_pg_text(value, &col_type)));
-        }
-
-        let query =
-            build_insert_row_sql(&table, schema.as_deref(), &col_names_vec, &placeholders_vec);
-
-        let params_ref: Vec<&(dyn tokio_postgres::types::ToSql + Sync)> = params
-            .iter()
-            .map(|p| p.as_ref() as &(dyn tokio_postgres::types::ToSql + Sync))
-            .collect();
-
-        let rows = self.client().execute(&query, &params_ref[..]).await?;
-        Ok(MutationResult {
-            success: true,
-            affected_rows: rows as usize,
-            message: Some(format!("Inserted {} row(s)", rows)),
-        })
+        let mut result = self.insert_rows(table, schema, vec![row_data]).await?;
+        result.success = true;
+        Ok(result)
     }
 
     async fn duplicate_row(
@@ -178,32 +237,8 @@ impl WriteAdapter for PostgresAdapter {
         pk_column: String,
         pk_value: serde_json::Value,
     ) -> Result<MutationResult, Error> {
-        let columns =
-            pg_copyable_columns(self.client(), &table, schema.as_deref(), &pk_column).await?;
-        if columns.is_empty() {
-            return Err(Error::Any(anyhow!(
-                "Cannot duplicate row in {} because only the primary key column is available",
-                qualified_table_name(&table, schema.as_deref())
-            )));
-        }
-        let pk_type = pg_column_type(self.client(), &table, schema.as_deref(), &pk_column).await?;
-        let query =
-            build_duplicate_row_sql(&table, schema.as_deref(), &columns, &pk_column, &pk_type);
-        let pk_text = json_to_pg_text(&pk_value, &pk_type);
-        let rows = self.client().execute(&query, &[&pk_text]).await? as usize;
-        if rows == 0 {
-            return Err(Error::Any(anyhow!(
-                "No row found in {} where {} matches the provided primary key",
-                qualified_table_name(&table, schema.as_deref()),
-                pk_column
-            )));
-        }
-
-        Ok(MutationResult {
-            success: true,
-            affected_rows: rows,
-            message: Some(format!("Inserted {} row(s)", rows)),
-        })
+        self.duplicate_rows(table, schema, pk_column, vec![pk_value])
+            .await
     }
 
     async fn get_blob_bytes(
@@ -352,73 +387,208 @@ impl WriteAdapter for PostgresAdapter {
     }
 }
 
-fn build_update_cell_sql(
-    table: &str,
-    schema: Option<&str>,
-    column: &str,
-    col_type: &str,
+#[derive(Default)]
+struct RowEdits {
+    count: usize,
+    values: HashMap<String, Value>,
+}
+
+fn outcome(verb: &str, affected_rows: usize) -> MutationResult {
+    MutationResult {
+        success: affected_rows > 0,
+        affected_rows,
+        message: Some(format!("{verb} {affected_rows} row(s)")),
+    }
+}
+
+fn check_parameter_count(count: usize) -> Result<(), Error> {
+    if count > u16::MAX as usize {
+        return Err(Error::InvalidInput(
+            "Postgres batches support at most 65535 parameters".into(),
+        ));
+    }
+    Ok(())
+}
+
+fn build_update(
+    columns: &Columns,
     pk_column: &str,
-    pk_type: &str,
+    edits: &BTreeMap<Option<String>, RowEdits>,
+    frequencies: &BTreeMap<String, usize>,
+    params: &mut Parameters,
 ) -> String {
+    let mut arrays = vec![
+        params.bind(edits.keys().cloned()),
+        params.bind(edits.values().map(|row| Some(row.count.to_string()))),
+    ];
+    let mut aliases = vec!["pk".to_string(), "n".to_string()];
+    let mut assignments = Vec::new();
+    for (i, (column, count)) in frequencies.iter().enumerate() {
+        let name = quote_ansi(column);
+        let ty = columns.ty(column);
+        arrays.push(params.bind(edits.values().map(|row| {
+            row.values
+                .get(column)
+                .and_then(|value| json_to_pg_text(value, ty))
+        })));
+        aliases.push(format!("v{i}"));
+        let value = format!("edits.v{i}::{ty}");
+        if *count == edits.len() {
+            assignments.push(format!("{name} = {value}"));
+        } else {
+            arrays.push(
+                params.bind(
+                    edits
+                        .values()
+                        .map(|row| Some(row.values.contains_key(column).to_string())),
+                ),
+            );
+            aliases.push(format!("has{i}"));
+            assignments.push(format!(
+                "{name} = CASE WHEN edits.has{i}::boolean THEN {value} ELSE target.{name} END"
+            ));
+        }
+    }
     format!(
-        "UPDATE {} SET {} = $1::text::{} WHERE {} = $2::text::{}",
-        qualified_table_name(table, schema),
-        quote_ansi(column),
-        col_type,
+        "UPDATE {} AS target SET {} FROM unnest({}) AS edits({})
+         WHERE target.{} = edits.pk::{}",
+        columns.table,
+        assignments.join(", "),
+        arrays.join(", "),
+        aliases.join(", "),
         quote_ansi(pk_column),
-        pk_type
+        columns.ty(pk_column)
     )
 }
 
-fn build_duplicate_row_sql(
-    table: &str,
-    schema: Option<&str>,
-    columns: &[String],
-    pk_column: &str,
-    pk_type: &str,
+fn build_insert(
+    columns: &Columns,
+    rows: &[serde_json::Map<String, Value>],
+    params: &mut Parameters,
 ) -> String {
-    let column_list = columns
+    let names = rows
         .iter()
-        .map(|column| quote_ansi(column))
+        .flat_map(|row| row.keys())
+        .collect::<BTreeSet<_>>();
+    let mut arrays = Vec::new();
+    let mut aliases = Vec::new();
+    let mut fields = Vec::new();
+    for (i, &name) in names.iter().enumerate() {
+        let ty = columns.ty(name);
+        arrays.push(
+            params.bind(
+                rows.iter()
+                    .map(|row| row.get(name).and_then(|value| json_to_pg_text(value, ty))),
+            ),
+        );
+        aliases.push(format!("v{i}"));
+        fields.push(format!("input.v{i}::{ty}"));
+    }
+    let target = names
+        .iter()
+        .map(|name| quote_ansi(name))
         .collect::<Vec<_>>()
         .join(", ");
-    let qualified = qualified_table_name(table, schema);
-    format!(
-        "INSERT INTO {qualified} ({column_list}) SELECT {column_list} FROM {qualified} WHERE {} = $1::text::{}",
-        quote_ansi(pk_column),
-        pk_type
-    )
+    let source = if rows.iter().all(|row| row.len() == names.len()) {
+        format!(
+            "SELECT {} FROM unnest({}) WITH ORDINALITY AS input({}, idx) ORDER BY input.idx",
+            fields.join(", "),
+            arrays.join(", "),
+            aliases.join(", ")
+        )
+    } else {
+        // DEFAULT requires VALUES, and regrouping rows would reorder generated keys.
+        let tuples = rows
+            .iter()
+            .enumerate()
+            .map(|(index, row)| {
+                let values = names
+                    .iter()
+                    .zip(&arrays)
+                    .map(|(&name, array)| {
+                        if row.contains_key(name) {
+                            format!("({array})[{}]::{}", index + 1, columns.ty(name))
+                        } else {
+                            "DEFAULT".into()
+                        }
+                    })
+                    .collect::<Vec<_>>();
+                format!("({})", values.join(", "))
+            })
+            .collect::<Vec<_>>();
+        format!("VALUES {}", tuples.join(", "))
+    };
+    format!("INSERT INTO {} ({target}) {source}", columns.table)
 }
 
-/// Lists the columns a row copy may write: everything except the key and the
-/// columns Postgres computes itself (generated and `GENERATED ALWAYS` identity).
-async fn pg_copyable_columns(
-    client: &tokio_postgres::Client,
-    table: &str,
-    schema: Option<&str>,
-    pk_column: &str,
-) -> Result<Vec<String>, Error> {
-    let schema = schema.unwrap_or("public");
-    let rows = client
-        .query(
-            r#"
-            SELECT a.attname::text
-            FROM pg_attribute a
-            JOIN pg_class c ON c.oid = a.attrelid
-            JOIN pg_namespace n ON n.oid = c.relnamespace
-            WHERE n.nspname = $1
-              AND c.relname = $2
-              AND a.attname <> $3
-              AND a.attnum > 0
-              AND NOT a.attisdropped
-              AND a.attgenerated = ''
-              AND a.attidentity <> 'a'
-            ORDER BY a.attnum
-            "#,
-            &[&schema, &table, &pk_column],
-        )
-        .await?;
-    Ok(rows.iter().map(|row| row.get::<_, String>(0)).collect())
+#[derive(Default)]
+struct Parameters(Vec<(Vec<Option<String>>, Type)>);
+
+impl Parameters {
+    fn bind(&mut self, values: impl Iterator<Item = Option<String>>) -> String {
+        self.0.push((values.collect(), Type::TEXT_ARRAY));
+        format!("${}::text[]", self.0.len())
+    }
+
+    async fn execute(self, client: &tokio_postgres::Client, query: &str) -> Result<usize, Error> {
+        let stream = client.query_typed_raw(query, self.0).await?;
+        futures_util::pin_mut!(stream);
+        while stream.try_next().await?.is_some() {}
+        stream
+            .rows_affected()
+            .map(|n| n as usize)
+            .ok_or_else(|| Error::Internal("Missing Postgres write count".into()))
+    }
+}
+
+struct Columns {
+    table: String,
+    types: HashMap<String, String>,
+    copyable: Vec<String>,
+}
+
+impl Columns {
+    fn ty(&self, name: &str) -> &str {
+        self.types.get(name).map(String::as_str).unwrap_or("text")
+    }
+
+    async fn load(
+        client: &tokio_postgres::Client,
+        table: &str,
+        schema: Option<&str>,
+    ) -> Result<Self, Error> {
+        let qualified = qualified_table_name(table, schema);
+        let rows = client
+            .query_typed(
+                "SELECT a.attname::text, format_type(a.atttypid, a.atttypmod),
+                    a.attgenerated = '' AND a.attidentity <> 'a', n.nspname::text
+             FROM pg_catalog.pg_attribute a
+             JOIN pg_catalog.pg_class c ON c.oid = a.attrelid
+             JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+             WHERE c.oid = $1::text::regclass
+               AND a.attnum > 0 AND NOT a.attisdropped ORDER BY a.attnum",
+                &[(&qualified, Type::TEXT)],
+            )
+            .await?;
+        let namespace: String = rows
+            .first()
+            .ok_or_else(|| Error::InvalidInput(format!("No columns found for {qualified}")))?
+            .try_get(3)?;
+        let mut types = HashMap::new();
+        let mut copyable = Vec::new();
+        for row in rows {
+            let name: String = row.try_get(0)?;
+            if row.try_get::<_, bool>(2)? {
+                copyable.push(name.clone());
+            }
+            types.insert(name, row.try_get(1)?);
+        }
+        Ok(Self {
+            table: qualified_table_name(table, Some(&namespace)),
+            types,
+            copyable,
+        })
+    }
 }
 
 fn build_delete_rows_sql(
@@ -439,54 +609,9 @@ fn build_delete_rows_sql(
     )
 }
 
-fn build_insert_row_sql(
-    table: &str,
-    schema: Option<&str>,
-    quoted_columns: &[String],
-    placeholders: &[String],
-) -> String {
-    format!(
-        "INSERT INTO {} ({}) VALUES ({})",
-        qualified_table_name(table, schema),
-        quoted_columns.join(", "),
-        placeholders.join(", ")
-    )
-}
-
-/// Commits a batch that succeeded and rolls back one that failed. The writes
-/// are pipelined on the adapter's single connection, so they all land inside
-/// the transaction opened just before them.
-async fn finish_transaction(
-    client: &tokio_postgres::Client,
-    result: Result<MutationResult, Error>,
-) -> Result<MutationResult, Error> {
-    match result {
-        Ok(result) => {
-            client.batch_execute("COMMIT").await?;
-            Ok(result)
-        }
-        Err(error) => {
-            let _ = client.batch_execute("ROLLBACK").await;
-            Err(error)
-        }
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn update_cell_sql_quotes_identifiers_and_casts_via_text() {
-        assert_eq!(
-            build_update_cell_sql("users", Some("public"), "name", "text", "id", "uuid"),
-            "UPDATE \"public\".\"users\" SET \"name\" = $1::text::text WHERE \"id\" = $2::text::uuid"
-        );
-        assert_eq!(
-            build_update_cell_sql("we\"ird", None, "na\"me", "int4", "i\"d", "int4"),
-            "UPDATE \"we\"\"ird\" SET \"na\"\"me\" = $1::text::int4 WHERE \"i\"\"d\" = $2::text::int4"
-        );
-    }
 
     #[test]
     fn delete_rows_sql_numbers_placeholders_and_quotes_identifiers() {
@@ -500,13 +625,147 @@ mod tests {
         );
     }
 
-    #[test]
-    fn insert_row_sql_joins_prequoted_columns() {
-        let cols = vec![quote_ansi("a"), quote_ansi("b\"b")];
-        let placeholders = vec!["$1::text::text".to_string(), "$2::text::int4".to_string()];
-        assert_eq!(
-            build_insert_row_sql("users", Some("public"), &cols, &placeholders),
-            "INSERT INTO \"public\".\"users\" (\"a\", \"b\"\"b\") VALUES ($1::text::text, $2::text::int4)"
-        );
+    #[cfg(not(windows))]
+    mod postgres {
+        use super::*;
+        use crate::database::{dialect::PgDialect, postgres::test_db::start_temp_postgres};
+        use serde_json::json;
+        use std::sync::Arc;
+
+        #[tokio::test]
+        async fn insert_more_values_than_the_wire_parameter_limit() {
+            let (_db, client) = start_temp_postgres().await;
+            client
+                .batch_execute("CREATE TEMP TABLE t (id int PRIMARY KEY, a int, b text, c int[])")
+                .await
+                .unwrap();
+            let adapter = PostgresAdapter::new(Arc::new(client), false, PgDialect::Postgres);
+            let rows = (1..=16384)
+                .map(|id| {
+                    json!({"id": id, "a": 1, "b": null, "c": [id, null]})
+                        .as_object()
+                        .unwrap()
+                        .clone()
+                })
+                .collect();
+            let result = adapter.insert_rows("t".into(), None, rows).await.unwrap();
+            assert_eq!(result.affected_rows, 16384);
+            let row = adapter
+                .client()
+                .query_one(
+                    "SELECT count(*) FROM t WHERE a = 1 AND b IS NULL AND c = ARRAY[id, NULL]",
+                    &[],
+                )
+                .await
+                .unwrap();
+            assert_eq!(row.get::<_, i64>(0), 16384);
+        }
+
+        #[tokio::test]
+        async fn failed_insert_leaves_the_concurrent_edit_committed() {
+            let (_db, client) = start_temp_postgres().await;
+            client
+                .batch_execute(
+                    "CREATE TABLE t (id int PRIMARY KEY, qty int);
+                                  INSERT INTO t VALUES (1, 0)",
+                )
+                .await
+                .unwrap();
+            let adapter = PostgresAdapter::new(Arc::new(client), false, PgDialect::Postgres);
+            let rows = [json!({"id": 2, "qty": 7}), json!({"id": 3, "qty": "bad"})]
+                .map(|row| row.as_object().unwrap().clone())
+                .to_vec();
+            let (batch, edit) = tokio::join!(
+                biased;
+                adapter.insert_rows("t".into(), None, rows),
+                adapter.client().batch_execute("UPDATE t SET qty = 4 WHERE id = 1")
+            );
+            edit.unwrap();
+            assert!(batch.is_err());
+            let row = adapter
+                .client()
+                .query_one("SELECT id, qty FROM t", &[])
+                .await
+                .unwrap();
+            assert_eq!((row.get::<_, i32>(0), row.get::<_, i32>(1)), (1, 4));
+        }
+
+        #[tokio::test]
+        async fn mixed_inserts_keep_defaults_and_cell_edits_follow_the_original_key() {
+            let (_db, client) = start_temp_postgres().await;
+            client.batch_execute("CREATE TABLE t (id int PRIMARY KEY, qty int DEFAULT 8, label text DEFAULT 'new')").await.unwrap();
+            let adapter = PostgresAdapter::new(Arc::new(client), false, PgDialect::Postgres);
+            let rows = [json!({"id": 1, "label": null}), json!({"id": 2, "qty": 5})]
+                .map(|row| row.as_object().unwrap().clone())
+                .to_vec();
+            let inserted = adapter.insert_rows("t".into(), None, rows).await.unwrap();
+            assert_eq!(inserted.affected_rows, 2);
+            let cells = [
+                ("id", json!(3)),
+                ("label", json!("old")),
+                ("label", json!("last")),
+            ]
+            .into_iter()
+            .map(|(name, new_value)| CellUpdate {
+                primary_key_value: json!(1),
+                column_name: name.into(),
+                new_value,
+            })
+            .collect();
+            let updated = adapter
+                .update_cells("t".into(), None, "id".into(), cells)
+                .await
+                .unwrap();
+            assert_eq!(updated.affected_rows, 3);
+            let rows = adapter
+                .client()
+                .query("SELECT id, qty, label FROM t ORDER BY id", &[])
+                .await
+                .unwrap();
+            let values: Vec<(i32, i32, String)> = rows
+                .iter()
+                .map(|row| (row.get(0), row.get(1), row.get(2)))
+                .collect();
+            assert_eq!(values, vec![(2, 5, "new".into()), (3, 8, "last".into())]);
+        }
+
+        #[tokio::test]
+        async fn copies_preserve_order_and_a_missing_key_prevents_all_copies() {
+            let (_db, client) = start_temp_postgres().await;
+            client
+                .batch_execute(
+                    "CREATE TABLE t (id int GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+                n int, doubled int GENERATED ALWAYS AS (n * 2) STORED);
+                INSERT INTO t (n) VALUES (10), (20)",
+                )
+                .await
+                .unwrap();
+            let adapter = PostgresAdapter::new(Arc::new(client), false, PgDialect::Postgres);
+            assert!(adapter
+                .duplicate_rows("t".into(), None, "id".into(), vec![json!(1), json!(9)])
+                .await
+                .is_err());
+            let result = adapter
+                .duplicate_rows(
+                    "t".into(),
+                    None,
+                    "id".into(),
+                    vec![json!(2), json!(1), json!(2)],
+                )
+                .await
+                .unwrap();
+            assert_eq!(result.affected_rows, 3);
+            let rows = adapter
+                .client()
+                .query("SELECT doubled FROM t ORDER BY id", &[])
+                .await
+                .unwrap();
+            assert_eq!(
+                rows.iter()
+                    .map(|row| row.get::<_, i32>(0))
+                    .collect::<Vec<_>>(),
+                vec![20, 40, 40, 20, 40]
+            );
+        }
     }
 }

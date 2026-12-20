@@ -10,6 +10,7 @@ on:
             - apps/desktop/src-tauri/src/database/**
             - apps/desktop/src-tauri/src/kv/**
             - apps/desktop/src-tauri/tests/live_db_tests.rs
+            - apps/desktop/src-tauri/tests/write_matrix_tests.rs
             - docker-compose.databases.yml
             - .github/workflows/live-db-tests.yml
     push:
@@ -56,7 +57,7 @@ jobs:
 
             - name: Build live adapter tests
               working-directory: apps/desktop/src-tauri
-              run: cargo test --test live_db_tests --no-run
+              run: cargo test --test live_db_tests --test write_matrix_tests --no-run
 
             - name: Start database containers
               run: docker compose -f docker-compose.databases.yml up -d --wait postgres mysql mariadb cockroach libsql redis valkey redis-tls redis-cluster
@@ -71,7 +72,7 @@ jobs:
               working-directory: apps/desktop/src-tauri
               env:
                   DORA_LIVE_DB_TESTS: '1'
-              run: cargo test --test live_db_tests -- --nocapture
+              run: cargo test --test live_db_tests --test write_matrix_tests --no-fail-fast -- --nocapture
 
             - name: Show database logs
               if: failure()

@@ -3,16 +3,88 @@ use async_trait::async_trait;
 
 use super::grid_sql;
 use super::read::LibSqlAdapter;
-use super::write::{duplicate_outcome, require_copyable_columns, WriteAdapter};
+use super::write::{
+    duplicate_outcome, duplicate_rows_in_order, insert_rows_concurrently, require_copyable_columns,
+    update_cells_concurrently, WriteAdapter,
+};
 use crate::database::adapter::DatabaseAdapter;
 use crate::database::ident::quote_ansi;
 use crate::database::maintenance;
 use crate::database::maintenance::{DumpResult, SoftDeleteResult, TruncateResult};
-use crate::database::services::mutation::{json_to_libsql_value, MutationResult};
+use crate::database::services::mutation::{json_to_libsql_value, CellUpdate, MutationResult};
 use crate::Error;
+
+impl LibSqlAdapter {
+    async fn transaction<F>(
+        &self,
+        write: impl FnOnce(Self) -> F + Send,
+    ) -> Result<MutationResult, Error>
+    where
+        F: std::future::Future<Output = Result<MutationResult, Error>> + Send,
+    {
+        let tx = self
+            .connection()
+            .transaction()
+            .await
+            .map_err(|e| Error::Any(anyhow!("LibSQL BEGIN failed: {e}")))?;
+        let adapter = Self::new(std::sync::Arc::new((*tx).clone()));
+        match write(adapter).await {
+            Ok(result) => {
+                tx.commit()
+                    .await
+                    .map_err(|e| Error::Any(anyhow!("LibSQL COMMIT failed: {e}")))?;
+                Ok(result)
+            }
+            Err(error) => {
+                tx.rollback().await.map_err(|rollback| {
+                    Error::Any(anyhow!("{error}. Rollback failed: {rollback}"))
+                })?;
+                Err(error)
+            }
+        }
+    }
+}
 
 #[async_trait]
 impl WriteAdapter for LibSqlAdapter {
+    async fn update_cells(
+        &self,
+        table: String,
+        schema: Option<String>,
+        pk_column: String,
+        cells: Vec<CellUpdate>,
+    ) -> Result<MutationResult, Error> {
+        self.transaction(|adapter| async move {
+            update_cells_concurrently(&adapter, table, schema, pk_column, cells).await
+        })
+        .await
+    }
+
+    async fn insert_rows(
+        &self,
+        table: String,
+        schema: Option<String>,
+        rows: Vec<serde_json::Map<String, serde_json::Value>>,
+    ) -> Result<MutationResult, Error> {
+        self.transaction(|adapter| async move {
+            insert_rows_concurrently(&adapter, table, schema, rows).await
+        })
+        .await
+    }
+
+    async fn duplicate_rows(
+        &self,
+        table: String,
+        schema: Option<String>,
+        pk_column: String,
+        pk_values: Vec<serde_json::Value>,
+    ) -> Result<MutationResult, Error> {
+        self.transaction(|adapter| async move {
+            duplicate_rows_in_order(&adapter, table, schema, pk_column, pk_values).await
+        })
+        .await
+    }
+
     async fn update_cell(
         &self,
         table: String,
@@ -242,39 +314,22 @@ impl WriteAdapter for LibSqlAdapter {
             });
         }
 
-        self.connection()
-            .execute("BEGIN", ())
-            .await
-            .map_err(|e| Error::Any(anyhow!("LibSQL BEGIN failed: {}", e)))?;
-
-        let mut affected_rows = 0usize;
-        let result: Result<(), Error> = async {
+        self.transaction(|adapter| async move {
+            let mut affected_rows = 0usize;
             for stmt in &statements {
-                let res = self
+                affected_rows += adapter
                     .connection()
                     .execute(stmt, ())
                     .await
-                    .map_err(|e| Error::Any(anyhow!("LibSQL execution failed: {}", e)))?;
-                affected_rows += res as usize;
+                    .map_err(|e| Error::Any(anyhow!("LibSQL execution failed: {e}")))?
+                    as usize;
             }
-            Ok(())
-        }
-        .await;
-
-        if result.is_ok() {
-            self.connection()
-                .execute("COMMIT", ())
-                .await
-                .map_err(|e| Error::Any(anyhow!("LibSQL COMMIT failed: {}", e)))?;
-        } else {
-            let _ = self.connection().execute("ROLLBACK", ()).await;
-            result?;
-        }
-
-        Ok(MutationResult {
-            success: true,
-            affected_rows,
-            message: Some(format!("Executed {} statements", statements.len())),
+            Ok(MutationResult {
+                success: true,
+                affected_rows,
+                message: Some(format!("Executed {} statements", statements.len())),
+            })
         })
+        .await
     }
 }
