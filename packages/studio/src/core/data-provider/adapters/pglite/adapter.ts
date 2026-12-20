@@ -536,23 +536,39 @@ export function createPgliteAdapter(): DataAdapter {
 					primaryKeyValues
 				)
 			}
-			const table = findTable(databaseId, tableName)
-			if (!table || primaryKeyValues.length === 0) return mutation(0, 'inserted')
-			const columns = table.columns
-				.filter(function (column) {
-					return column.name !== primaryKeyColumn
-				})
-				.map(function (column) {
-					return quoteIdent(column.name)
-				})
-				.join(', ')
+			if (primaryKeyValues.length === 0) return mutation(0, 'inserted')
 			return withDatabase(databaseId, async function (db) {
+				const name = getTableRefParts(tableName).tableName
+				const table = (await liveSchema(databaseId, db)).tables.find(function (candidate) {
+					return candidate.name === name
+				})
+				if (!table) return mutation(0, 'inserted')
+				const columns = table.columns
+					.filter(function (column) {
+						return column.name !== primaryKeyColumn
+					})
+					.map(function (column) {
+						return quoteIdent(column.name)
+					})
+					.join(', ')
 				const result = await db.query(
 					`INSERT INTO ${tableRef(tableName)} (${columns}) SELECT ${columns} FROM ${tableRef(tableName)} WHERE ${quoteIdent(primaryKeyColumn)} IN (${placeholders(primaryKeyValues.length)})`,
 					primaryKeyValues.map(toParam)
 				)
 				schemaChanged(databaseId)
 				return mutation(result.affectedRows ?? 0, 'inserted')
+			})
+		},
+
+		async executeBatch(connectionId, statements) {
+			const databaseId = resolveDemoDatabaseId(connectionId)
+			if (!databaseId) return base.executeBatch(connectionId, statements)
+			return withDatabase(databaseId, async function (db) {
+				await db.transaction(async function (tx) {
+					for (const statement of statements) await tx.exec(statement)
+				})
+				schemaChanged(databaseId)
+				return ok(undefined)
 			})
 		},
 
