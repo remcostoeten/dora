@@ -112,6 +112,9 @@ describe('DockerView', () => {
 	})
 
 	it('distinguishes Docker not installed, not running, and permission denied', () => {
+		vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(
+			'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36'
+		)
 		vi.spyOn(useContainersModule, 'useContainers').mockReturnValue({
 			data: [],
 			isLoading: false

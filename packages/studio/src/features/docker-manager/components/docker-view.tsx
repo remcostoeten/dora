@@ -553,13 +553,14 @@ export function DockerView({ onOpenInDataViewer, windowControls }: Props) {
 	if (dockerStatus && !dockerStatus.available) {
 		const reason =
 			dockerStatus.reason ?? classifyDockerUnavailableReason(dockerStatus.error ?? '')
+		const isLinux = typeof navigator !== 'undefined' && /linux/i.test(navigator.userAgent)
 
 		const unavailableCopy =
 			reason === 'not_installed'
 				? {
 						title: 'Docker is not installed',
 						description:
-							'Dora could not find the `docker` CLI on your PATH. Install Docker Desktop or Docker Engine to manage local database containers.',
+							'Dora could not find the docker command. Install Docker Desktop or Docker Engine to manage local database containers.',
 						hint: null
 					}
 				: reason === 'not_running'
@@ -567,22 +568,22 @@ export function DockerView({ onOpenInDataViewer, windowControls }: Props) {
 							title: 'Docker is not running',
 							description:
 								'Docker is installed, but the Docker daemon is not running. Start Docker Desktop or the Docker service, then retry.',
-							hint: (
+							hint: isLinux ? (
 								<div className='order-first w-full max-w-sm space-y-1 rounded-md border border-border/50 bg-muted/15 px-3 py-2 text-left font-mono text-xs text-muted-foreground'>
 									<p>$ sudo systemctl start docker</p>
 								</div>
-							)
+							) : null
 						}
 					: reason === 'permission_denied'
 						? {
 								title: 'Docker permission denied',
 								description:
 									'Your user account does not have permission to access the Docker socket. Add your user to the docker group and sign out and back in.',
-								hint: (
+								hint: isLinux ? (
 									<div className='order-first w-full max-w-sm space-y-1 rounded-md border border-border/50 bg-muted/15 px-3 py-2 text-left font-mono text-xs text-muted-foreground'>
 										<p>$ sudo usermod -aG docker $USER</p>
 									</div>
-								)
+								) : null
 							}
 						: {
 								title: 'Docker not available',
