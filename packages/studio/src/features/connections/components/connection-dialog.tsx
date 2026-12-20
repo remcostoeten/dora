@@ -225,9 +225,16 @@ export function ConnectionDialog({
 		[store]
 	)
 
+	const isSavingProviderRef = useRef(false)
 	const handleProviderComplete = useCallback(
 		async (connection: NewConnection) => {
-			await onSave(connection)
+			if (isSavingProviderRef.current) return
+			isSavingProviderRef.current = true
+			try {
+				await onSave(connection)
+			} finally {
+				isSavingProviderRef.current = false
+			}
 		},
 		[onSave]
 	)

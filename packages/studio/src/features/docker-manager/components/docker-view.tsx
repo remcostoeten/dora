@@ -554,6 +554,9 @@ export function DockerView({ onOpenInDataViewer, windowControls }: Props) {
 		const reason =
 			dockerStatus.reason ?? classifyDockerUnavailableReason(dockerStatus.error ?? '')
 		const isLinux = typeof navigator !== 'undefined' && /linux/i.test(navigator.userAgent)
+		const isSocketError = /docker\.sock|docker daemon socket|docker_engine/i.test(
+			dockerStatus.error ?? ''
+		)
 
 		const unavailableCopy =
 			reason === 'not_installed'
@@ -577,13 +580,15 @@ export function DockerView({ onOpenInDataViewer, windowControls }: Props) {
 					: reason === 'permission_denied'
 						? {
 								title: 'Docker permission denied',
-								description:
-									'Your user account does not have permission to access the Docker socket. Add your user to the docker group and sign out and back in.',
-								hint: isLinux ? (
-									<div className='order-first w-full max-w-sm space-y-1 rounded-md border border-border/50 bg-muted/15 px-3 py-2 text-left font-mono text-xs text-muted-foreground'>
-										<p>$ sudo usermod -aG docker $USER</p>
-									</div>
-								) : null
+								description: isSocketError
+									? 'Your user account does not have permission to access the Docker socket. Add your user to the docker group and sign out and back in.'
+									: 'Dora could not run Docker because of a permission error. The details are below.',
+								hint:
+									isLinux && isSocketError ? (
+										<div className='order-first w-full max-w-sm space-y-1 rounded-md border border-border/50 bg-muted/15 px-3 py-2 text-left font-mono text-xs text-muted-foreground'>
+											<p>$ sudo usermod -aG docker $USER</p>
+										</div>
+									) : null
 							}
 						: {
 								title: 'Docker not available',
@@ -611,6 +616,11 @@ export function DockerView({ onOpenInDataViewer, windowControls }: Props) {
 				]}
 			>
 				{unavailableCopy.hint}
+				{reason !== 'unknown' && reason !== 'not_installed' && dockerStatus.error ? (
+					<p className='w-full max-w-sm break-words text-left font-mono text-xs text-muted-foreground'>
+						{dockerStatus.error}
+					</p>
+				) : null}
 			</EmptyState>
 		)
 	}

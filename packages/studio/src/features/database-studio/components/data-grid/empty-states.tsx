@@ -31,16 +31,31 @@ type NoRowsStateProps = {
 	hasActiveFilters?: boolean
 	onClearFilters?: () => void
 	onAddRecord?: () => void
+	isBeyondFirstPage?: boolean
+	onGoToFirstPage?: () => void
 }
 
 export function NoRowsState({
 	colSpan,
 	hasActiveFilters = false,
 	onClearFilters,
-	onAddRecord
+	onAddRecord,
+	isBeyondFirstPage = false,
+	onGoToFirstPage
 }: NoRowsStateProps) {
+	const isEmptyPage = isBeyondFirstPage && !hasActiveFilters
 	const actions: EmptyStateAction[] = []
-	if (hasActiveFilters) {
+	if (isEmptyPage) {
+		if (onGoToFirstPage) {
+			actions.push({
+				id: 'first-page',
+				label: 'Go to first page',
+				icon: <RotateCcw />,
+				variant: 'secondary',
+				onClick: onGoToFirstPage
+			})
+		}
+	} else if (hasActiveFilters) {
 		if (onClearFilters) {
 			actions.push({
 				id: 'clear-filters',
@@ -70,11 +85,19 @@ export function NoRowsState({
 					illustration={
 						hasActiveFilters ? <SearchIllustration /> : <RecordIllustration />
 					}
-					title={hasActiveFilters ? 'No matching rows' : 'This table is empty'}
+					title={
+						isEmptyPage
+							? 'No rows on this page'
+							: hasActiveFilters
+								? 'No matching rows'
+								: 'This table is empty'
+					}
 					description={
-						hasActiveFilters
-							? 'No rows match the active filters.'
-							: 'There are no rows in this table yet.'
+						isEmptyPage
+							? 'This page is past the last row of the table.'
+							: hasActiveFilters
+								? 'No rows match the active filters.'
+								: 'There are no rows in this table yet.'
 					}
 					actions={actions}
 				/>

@@ -330,6 +330,8 @@ type GridBodyProps = {
 	hasActiveFilters?: boolean
 	onClearFilters?: () => void
 	onAddRecord?: () => void
+	isBeyondFirstPage?: boolean
+	onGoToFirstPage?: () => void
 }
 
 function GridBody({
@@ -369,7 +371,9 @@ function GridBody({
 	measureRow,
 	hasActiveFilters,
 	onClearFilters,
-	onAddRecord
+	onAddRecord,
+	isBeyondFirstPage,
+	onGoToFirstPage
 }: GridBodyProps) {
 	const rowIndexesToRender: number[] = virtualRows
 		? virtualRows.map(function (vr) {
@@ -475,6 +479,8 @@ function GridBody({
 					hasActiveFilters={hasActiveFilters}
 					onClearFilters={onClearFilters}
 					onAddRecord={onAddRecord}
+					isBeyondFirstPage={isBeyondFirstPage}
+					onGoToFirstPage={onGoToFirstPage}
 				/>
 			)}
 		</tbody>

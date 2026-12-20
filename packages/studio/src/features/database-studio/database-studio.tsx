@@ -103,7 +103,11 @@ import {
 	TableData,
 	ViewMode
 } from './types'
-import { flatFiltersToGroup, groupToFlatFilters } from '@studio/core/data-provider/filter-sql'
+import {
+	buildWhereClauseFrom,
+	flatFiltersToGroup,
+	groupToFlatFilters
+} from '@studio/core/data-provider/filter-sql'
 const ResultChartPanel = lazy(function () {
 	return import('@studio/features/result-charts/result-chart-panel').then(function (m) {
 		return { default: m.ResultChartPanel }
@@ -472,6 +476,12 @@ export function DatabaseStudio({
 			})
 		}
 	}
+
+	const hasEffectiveFilters = buildWhereClauseFrom(filterGroup, filters) !== ''
+
+	const handleGoToFirstPage = useCallback(function () {
+		setPagination(toFirstPage)
+	}, [])
 
 	const handleClearFilters = useCallback(function () {
 		setPagination(toFirstPage)
@@ -1635,9 +1645,10 @@ export function DatabaseStudio({
 								}).reason
 							}
 							isDryEditMode={isDryEditMode}
-							hasActiveFilters={hasActiveFilters}
+							hasActiveFilters={hasEffectiveFilters}
 							onClearFilters={handleClearFilters}
-							onAddRecord={on.addRecord}
+							onAddRecord={draftRow ? undefined : on.addRecord}
+							onGoToFirstPage={handleGoToFirstPage}
 						/>
 					</div>
 				)}
