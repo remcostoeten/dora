@@ -301,7 +301,7 @@ export const SqlResults = memo(function SqlResults({
 		if (!result || result.error || isCancelled) return null
 
 		if (result.queryType === 'SELECT') {
-			return 'Query returned 0 rows.'
+			return result.rowCount === 0 ? 'Query returned 0 rows.' : 'Query executed successfully.'
 		}
 
 		const affected = result.affectedRows ?? result.rowCount
@@ -814,8 +814,8 @@ export const SqlResults = memo(function SqlResults({
 					<span className='inline-flex items-center gap-1.5'>
 						<Loader2 className='h-3.5 w-3.5 animate-spin shrink-0' />
 						{isSlowQuery
-							? 'Still running after 30s — the database may be waking up or scanning a large table. Showing previous results until it finishes.'
-							: 'Running query... showing previous results until it finishes.'}
+							? 'Still running after 30s. The database may be waking up or scanning a large table. The previous results stay here until it finishes.'
+							: 'Running query. The previous results stay here until it finishes.'}
 					</span>
 					{onCancel && (
 						<Button
@@ -1100,7 +1100,7 @@ export const SqlResults = memo(function SqlResults({
 				)}
 			</div>
 
-			{result && !result.error && (
+			{result && !result.error && !isCancelled && (
 				<div className='flex items-center justify-between gap-3 px-2 py-1.5 border-t border-sidebar-border bg-sidebar-accent/20 shrink-0 text-xs'>
 					<div className='flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1 text-muted-foreground'>
 						<span>
