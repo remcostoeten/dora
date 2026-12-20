@@ -6,11 +6,12 @@ import { useDockerManagerStore } from '../../stores/docker-manager-store'
 type UseCreateContainerOptions = {
 	onSuccess?: (result: CreateContainerResult, config: DatabaseContainerConfig) => void
 	onError?: (error: Error) => void
+	onCreated?: () => void
 	waitForHealth?: boolean
 }
 
 export function useCreateContainer(options: UseCreateContainerOptions = {}) {
-	const { onSuccess, onError, waitForHealth = true } = options
+	const { onSuccess, onError, onCreated, waitForHealth = true } = options
 	const queryClient = useQueryClient()
 	const addEvent = useDockerManagerStore(function (s) {
 		return s.addEvent
@@ -19,6 +20,8 @@ export function useCreateContainer(options: UseCreateContainerOptions = {}) {
 	return useMutation<CreateContainerResult, Error, DatabaseContainerConfig>({
 		mutationFn: async function (config) {
 			const result = await createDatabaseContainer(config)
+
+			if (result.success) onCreated?.()
 
 			if (result.success && result.containerId && waitForHealth) {
 				const isHealthy = await waitForHealthy(result.containerId, 30000, 1000)

@@ -17,7 +17,11 @@ export function detectTypeMismatch(value: string, dbType: string): string | null
 
 	const type = dbType.toLowerCase()
 
-	if (type.includes('int') || type === 'serial' || type === 'bigserial') {
+	if (
+		(type.includes('int') && !/interval|point/.test(type)) ||
+		type === 'serial' ||
+		type === 'bigserial'
+	) {
 		return Number.isInteger(Number(value)) ? null : `Expected integer, got "${value}"`
 	}
 	if (

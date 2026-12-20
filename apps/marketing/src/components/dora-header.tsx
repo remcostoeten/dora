@@ -477,6 +477,17 @@ export function DoraHeader() {
     }, [menuOpen])
 
     useEffect(() => {
+        const desktop = window.matchMedia('(min-width: 768px)')
+        const closeOnDesktop = () => {
+            if (!desktop.matches) return
+            setMenuOpen(false)
+            setMenuMounted(false)
+        }
+        desktop.addEventListener('change', closeOnDesktop)
+        return () => desktop.removeEventListener('change', closeOnDesktop)
+    }, [])
+
+    useEffect(() => {
         if (!menuMounted) {
             return
         }

@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { describe, it, expect } from 'vitest'
 import { ContainerDetailsPanel } from '@/features/docker-manager/components/container-details-panel'
@@ -23,12 +23,12 @@ function makeContainer(overrides: Partial<DockerContainer>): DockerContainer {
 	}
 }
 
-function renderPanel(container: DockerContainer) {
+function panel(container: DockerContainer) {
 	const queryClient = new QueryClient({
 		defaultOptions: { queries: { retry: false }, mutations: { retry: false } }
 	})
 
-	return render(
+	return (
 		<QueryClientProvider client={queryClient}>
 			<TooltipProvider>
 				<ContainerDetailsPanel
@@ -44,7 +44,22 @@ function renderPanel(container: DockerContainer) {
 	)
 }
 
+function renderPanel(container: DockerContainer) {
+	return render(panel(container))
+}
+
 describe('ContainerDetailsPanel', () => {
+	it('does not carry a chosen seed file over to another container', async () => {
+		const { rerender } = renderPanel(makeContainer({ id: 'a' }))
+		fireEvent.click(screen.getByRole('button', { name: 'Choose SQL file' }))
+		expect(await screen.findByText('seed.sql')).toBeInTheDocument()
+
+		rerender(panel(makeContainer({ id: 'b' })))
+
+		expect(screen.queryByText('seed.sql')).not.toBeInTheDocument()
+		expect(screen.getByRole('button', { name: 'Run Seed Script' })).toBeDisabled()
+	})
+
 	it('offers the data viewer and seeding for a SQL container', () => {
 		renderPanel(
 			makeContainer({ ports: [{ hostPort: 5433, containerPort: 5432, protocol: 'tcp' }] })

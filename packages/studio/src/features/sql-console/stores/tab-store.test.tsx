@@ -1,4 +1,4 @@
-import { render } from '@testing-library/react'
+import { act, render } from '@testing-library/react'
 import { beforeEach, describe, expect, it } from 'vitest'
 
 import { QueryTabProvider, useQueryTabs } from '@studio/features/sql-console/stores/tab-store'
@@ -107,5 +107,49 @@ describe('QueryTabProvider connection switching', function () {
 
 		expect(readStoredQuery('a')).toBe('SELECT 1 FROM a')
 		expect(readStoredQuery('b')).toBe('SELECT 2 FROM b')
+	})
+})
+
+describe('restoring a closed tab', () => {
+	beforeEach(() => {
+		localStorage.clear()
+	})
+
+	function setup() {
+		seed('a', 'SELECT 1 FROM a')
+		seed('b', 'SELECT 2 FROM b')
+		const latest: { current: ReturnType<typeof useQueryTabs> | null } = { current: null }
+		function Capture() {
+			latest.current = useQueryTabs()
+			return null
+		}
+		function tree(connectionId: string) {
+			return (
+				<QueryTabProvider connectionId={connectionId}>
+					<Capture />
+				</QueryTabProvider>
+			)
+		}
+		const { rerender } = render(tree('a'))
+		act(() => latest.current!.addTab())
+		const closed = latest.current!.tabs[0]
+		const { restoreTab } = latest.current!
+		act(() => latest.current!.closeTab(closed.id))
+		return { latest, closed, restoreTab, switchTo: (id: string) => rerender(tree(id)) }
+	}
+
+	it('puts the tab back in its place with its text', () => {
+		const { latest, closed, restoreTab } = setup()
+		act(() => restoreTab(closed, 0))
+		expect(latest.current!.tabs[0].sqlContent).toBe('SELECT 1 FROM a')
+		expect(latest.current!.activeTabId).toBe(closed.id)
+	})
+
+	it('restores into its own connection after switching away', () => {
+		const { latest, closed, restoreTab, switchTo } = setup()
+		switchTo('b')
+		act(() => restoreTab(closed, 0))
+		expect(latest.current!.tabs.map((tab) => tab.sqlContent)).toEqual(['SELECT 2 FROM b'])
+		expect(readStoredQuery('a')).toBe('SELECT 1 FROM a')
 	})
 })

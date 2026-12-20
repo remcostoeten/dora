@@ -66,6 +66,8 @@ const DEFAULT_FILTERS: FilterState = {
 	showMaterializedViews: true
 }
 
+const EXPORT_PAGE_SIZE = 10_000
+
 const TABLE_WRITE_ACTIONS = new Set<TableRightClickAction>([
 	'edit-name',
 	'delete-table',
@@ -480,11 +482,17 @@ const DatabaseSidebarView = memo(function DatabaseSidebarView({
 			setShowRenameDialog(true)
 		} else if (action === 'copy-name') {
 			const tableName = getTableRefParts(tableId).tableName
-			navigator.clipboard.writeText(tableName)
-			toast({
-				title: 'Copied to clipboard',
-				description: `Table name "${tableName}" copied.`
-			})
+			navigator.clipboard.writeText(tableName).then(
+				() =>
+					toast({
+						title: 'Copied to clipboard',
+						description: `Table name "${tableName}" copied.`
+					}),
+				(error) =>
+					appToast.error('Failed to copy table name', {
+						description: error instanceof Error ? error.message : String(error)
+					})
+			)
 		} else if (action === 'view-table') {
 			handleTableSelect(tableId)
 			handleNavSelect('database-studio')
@@ -811,7 +819,7 @@ const DatabaseSidebarView = memo(function DatabaseSidebarView({
 				})
 				.join(',\n')}\n);`
 
-			navigator.clipboard.writeText(ddl)
+			await navigator.clipboard.writeText(ddl)
 			toast({
 				title: 'Schema copied',
 				description: `DDL for table "${tableName}" copied to clipboard.`
@@ -825,25 +833,33 @@ const DatabaseSidebarView = memo(function DatabaseSidebarView({
 		}
 	}
 
+	async function fetchAllRows(tableName: string) {
+		const rows: Record<string, unknown>[] = []
+		for (let page = 0; ; page++) {
+			const result = await adapter.fetchTableData(
+				activeConnectionId!,
+				tableName,
+				page,
+				EXPORT_PAGE_SIZE
+			)
+			if (!result.ok) throw new Error(getAdapterError(result))
+			rows.push(...result.data.rows)
+			if (result.data.rows.length < EXPORT_PAGE_SIZE) return rows
+		}
+	}
+
 	async function handleExportTableData(tableName: string, format: 'json' | 'sql_insert') {
 		if (!activeConnectionId) return
 
 		try {
 			if (!isTauri) {
-				const exportResult = await adapter.fetchTableData(
-					activeConnectionId,
-					tableName,
-					0,
-					10000
-				)
-				if (!exportResult.ok) throw new Error(getAdapterError(exportResult))
-
+				const rows = await fetchAllRows(tableName)
 				const payload =
 					format === 'json'
-						? JSON.stringify(exportResult.data.rows, null, 2)
-						: buildInsertExport(tableName, exportResult.data.rows)
+						? JSON.stringify(rows, null, 2)
+						: buildInsertExport(tableName, rows)
 
-				navigator.clipboard.writeText(payload)
+				await navigator.clipboard.writeText(payload)
 				toast({
 					title: 'Data exported',
 					description: `Table "${tableName}" exported as ${format.toUpperCase()} to clipboard.`,
@@ -863,7 +879,7 @@ const DatabaseSidebarView = memo(function DatabaseSidebarView({
 			)
 			if (result.status !== 'ok') throw new Error(formatBackendError(result.error))
 
-			navigator.clipboard.writeText(result.data)
+			await navigator.clipboard.writeText(result.data)
 			toast({
 				title: 'Data exported',
 				description: `Table "${tableName}" exported as ${format.toUpperCase()} to clipboard.`,

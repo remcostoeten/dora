@@ -182,8 +182,8 @@ export function normalizeValueForInsert(column: ColumnDefinition, value: unknown
 		}
 
 		if (isIntegerType) {
+			if (!/^[+-]?\d+$/.test(trimmed)) return trimmed
 			const parsed = Number.parseInt(trimmed, 10)
-			if (Number.isNaN(parsed)) return column.nullable ? null : 0
 			// BIGINT values beyond JS's safe-integer range lose precision as a
 			// number, so keep the literal string and let the database parse it
 			// exactly. Every adapter accepts string-encoded numerics (Postgres
@@ -194,8 +194,8 @@ export function normalizeValueForInsert(column: ColumnDefinition, value: unknown
 		}
 
 		if (isFloatType) {
-			const parsed = Number.parseFloat(trimmed)
-			if (Number.isNaN(parsed)) return column.nullable ? null : 0
+			const parsed = Number(trimmed)
+			if (!Number.isFinite(parsed)) return trimmed
 			// High-precision decimals exceed f64 (~15-17 significant digits);
 			// keep the literal so the value is not silently rounded.
 			const significantDigits = trimmed.replace(/[^0-9]/g, '').replace(/^0+/, '').length
@@ -205,13 +205,9 @@ export function normalizeValueForInsert(column: ColumnDefinition, value: unknown
 
 		if (isBooleanType) {
 			const normalized = trimmed.toLowerCase()
-			return (
-				normalized === 'true' ||
-				normalized === '1' ||
-				normalized === 't' ||
-				normalized === 'yes' ||
-				normalized === 'on'
-			)
+			if (['true', '1', 't', 'yes', 'on'].includes(normalized)) return true
+			if (['false', '0', 'f', 'no', 'off'].includes(normalized)) return false
+			return trimmed
 		}
 
 		if (isJsonType) {
@@ -258,7 +254,8 @@ export function rowsToCsv(rows: Record<string, unknown>[], columns?: string[]): 
 				.map(function (header) {
 					const value = row[header]
 					if (value === null || value === undefined) return ''
-					const stringValue = String(value)
+					const stringValue =
+						typeof value === 'object' ? JSON.stringify(value) : String(value)
 					if (
 						stringValue.includes(',') ||
 						stringValue.includes('"') ||

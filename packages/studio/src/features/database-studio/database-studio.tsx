@@ -112,6 +112,7 @@ import { useWorkspaceState } from '@studio/core/workspace-state'
 import { EmptyState } from '@studio/shared/ui/empty-state'
 import { RecordIllustration } from '@studio/shared/ui/empty-state-illustrations'
 import { findSinglePrimaryKey } from './utils/primary-key'
+import type { RequestedCellEdit } from './utils/cell-changes'
 
 const NO_COLUMNS: ColumnDefinition[] = []
 const NO_STATEMENTS: string[] = []
@@ -124,6 +125,10 @@ const QuietSetNullDialog = memoWhileClosed(SetNullDialog)
 const QuietImportCsvDialog = memoWhileClosed(ImportCsvDialog)
 const QuietExportOptionsDialog = memoWhileClosed(ExportOptionsDialog)
 const QuietPendingChangesBar = memo(PendingChangesBar)
+
+function toFirstPage(pagination: PaginationState): PaginationState {
+	return pagination.offset === 0 ? pagination : { ...pagination, offset: 0 }
+}
 
 type ConnectionLoadingProps = {
 	connectionId?: string
@@ -391,6 +396,7 @@ export function DatabaseStudio({
 	// Applies an edited filter tree from the FilterBar: stores the group and keeps
 	// the flat projection (#98 persistence + cache key) in sync.
 	const handleFilterGroupChange = useCallback(function (group: FilterGroup) {
+		setPagination(toFirstPage)
 		setFilterGroup(group)
 		const flat = groupToFlatFilters(group)
 		setFilters(flat.filters)
@@ -405,6 +411,7 @@ export function DatabaseStudio({
 	const handleSetFiltersFromSync = useCallback(function (
 		next: React.SetStateAction<FilterDescriptor[]>
 	) {
+		setPagination(toFirstPage)
 		setFilterGroup(function (prevGroup) {
 			const prevFlat = groupToFlatFilters(prevGroup).filters
 			const resolved = typeof next === 'function' ? next(prevFlat) : next
@@ -696,12 +703,13 @@ export function DatabaseStudio({
 		tableRefName,
 		tableData,
 		draftRow,
+		draftInsertIndex,
 		addDialogMode,
 		editingRowState,
 		selectedRows,
 		rowsForActions,
 		settingsConfirmBeforeDelete: settings.confirmBeforeDelete,
-		updateCells,
+		onCellsEdit: handleRowEditSubmit,
 		deleteRows,
 		insertRow,
 		insertRows,
@@ -1249,6 +1257,16 @@ export function DatabaseStudio({
 		announceToGrid(title)
 	}
 
+	async function handleRowEditSubmit(edits: RequestedCellEdit[]) {
+		const isSaved = await handleCellsEdit(edits)
+		if (isSaved && !isDryEditMode) loadTableData()
+		return isSaved
+	}
+
+	function openDiscardEditsDialog() {
+		setShowDiscardEditsDialog(true)
+	}
+
 	function handleConfirmDiscardEdits() {
 		setShowDiscardEditsDialog(false)
 		handleDiscardPendingEdits()
@@ -1353,7 +1371,7 @@ export function DatabaseStudio({
 		draftCancel: handleGridDraftCancel,
 		fkNavigate: handleFKNavigate,
 		applyPendingEdits: handleApplyPendingEdits,
-		discardPendingEdits: handleDiscardPendingEdits,
+		discardPendingEdits: openDiscardEditsDialog,
 		addDialogOpenChange: handleAddDialogOpenChange,
 		addRecordSubmit: handleAddRecordSubmit,
 		closeRowDetail,
@@ -1489,6 +1507,7 @@ export function DatabaseStudio({
 							config={chartConfig}
 							onConfigChange={setChartConfig}
 							title={`${displayTableName} chart`}
+							totalRowCount={tableData.totalCount}
 						/>
 					</Suspense>
 				</div>
@@ -1656,7 +1675,7 @@ export function DatabaseStudio({
 				onOpenChange={on.addDialogOpenChange}
 				columns={tableData?.columns || NO_COLUMNS}
 				onSubmit={on.addRecordSubmit}
-				isLoading={insertRow.isPending || updateCell.isPending}
+				isLoading={insertRow.isPending || updateCells.isPending}
 				initialData={duplicateInitialData}
 				mode={addDialogMode}
 			/>

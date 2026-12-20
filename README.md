@@ -241,16 +241,18 @@ SmartScreen warns.
 
 ## Privacy
 
-**Your data never passes through a server of ours.** Queries run from your
-machine to your database, and results stay in the app. Connection passwords,
-provider tokens, SSH keys, and AI API keys are encrypted with AES-256-GCM under
+**Your queries and results never pass through a server of ours.** Queries run from your
+machine to your database, and results stay in the app. Connection passwords, SSH
+passwords, provider tokens, and AI API keys are encrypted with AES-256-GCM under
 a master key held in the OS keychain, falling back to a local key file only when
-the platform has no keyring available.
+the platform has no keyring available. For SSH keys, Dora stores the path to the
+key file, not the key.
 
 The AI features are inert until you add a key. Ollama runs entirely offline;
-the remote providers receive your prompt and the schema of the tables in scope,
-never row data. PostHog connections are read-only: Dora queries the HogQL API
-and never writes to it.
+the remote providers receive your prompt, the schema of the tables in scope, and
+text from the open editor. Dora does not attach query results, but row values
+that are in your prompt, the editor, or an error message are sent. PostHog
+connections are read-only: Dora queries the HogQL API and never writes to it.
 
 Release builds report anonymous page views and app events to a first-party
 endpoint. No query text, schema, credential, or row data is sent. Turn it off

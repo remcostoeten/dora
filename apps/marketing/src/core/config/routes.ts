@@ -62,7 +62,8 @@ export const routeConfig = [
     {
         path: '/privacy',
         title: 'Dora privacy',
-        description: 'Read how Dora handles privacy and product data.',
+        description:
+            'What the Dora website, browser demo and desktop app record, what stays on your computer, and how to turn off usage data.',
         sitemap: true,
         index: true,
         priority: 0.4,

@@ -12,6 +12,7 @@ import { useToast } from '@studio/shared/ui/use-toast'
 import { toast as appToast } from '@studio/shared/ui/notifier'
 import type { DockerContainer } from '../types'
 import { generateDockerCompose } from '../utilities/docker-compose-generator'
+import { isTauriRuntime } from '@studio/core/platform/runtime'
 import { commands } from '@studio/lib/bindings'
 
 type Props = {
@@ -22,6 +23,7 @@ type Props = {
 
 export function ComposeExportDialog({ container, open, onOpenChange }: Props) {
 	const { toast } = useToast()
+	const canSaveFile = isTauriRuntime()
 	const yamlContent = useMemo(
 		function () {
 			return generateDockerCompose(container)
@@ -89,7 +91,12 @@ export function ComposeExportDialog({ container, open, onOpenChange }: Props) {
 					</pre>
 				</div>
 
-				<div className='flex justify-end gap-2 mt-4'>
+				<div className='flex items-center justify-end gap-2 mt-4'>
+					{!canSaveFile && (
+						<span className='mr-auto text-xs text-muted-foreground'>
+							Saving to a file needs the desktop app.
+						</span>
+					)}
 					<Button variant='outline' onClick={() => onOpenChange(false)}>
 						Close
 					</Button>
@@ -97,7 +104,12 @@ export function ComposeExportDialog({ container, open, onOpenChange }: Props) {
 						<Copy className='h-4 w-4' />
 						Copy
 					</Button>
-					<Button variant='default' onClick={handleDownload} className='gap-2'>
+					<Button
+						variant='default'
+						onClick={handleDownload}
+						disabled={!canSaveFile}
+						className='gap-2'
+					>
 						<Download className='h-4 w-4' />
 						Save as File
 					</Button>

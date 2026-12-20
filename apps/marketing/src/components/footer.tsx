@@ -19,7 +19,8 @@ const FOOTER_LINKS = [
     },
     { label: 'Features', href: '/features', external: false },
     { label: 'Docs', href: '/docs', external: false },
-    { label: 'Changelog', href: '/changelog', external: false }
+    { label: 'Changelog', href: '/changelog', external: false },
+    { label: 'Privacy', href: '/privacy', external: false }
 ] as const
 
 function FooterLink({ href, label, external }: (typeof FOOTER_LINKS)[number]) {

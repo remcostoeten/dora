@@ -16,6 +16,7 @@ import {
 	SelectTrigger,
 	SelectValue
 } from '@studio/shared/ui/select'
+import { toast } from '@studio/shared/ui/use-toast'
 import { cn } from '@studio/shared/utils/cn'
 
 type KeyProvider =
@@ -195,6 +196,7 @@ export function AiKeysSection({ activeProvider: assistantProvider }: Props) {
 	const [testNew, setTestNew] = useState<{ ok?: boolean; message?: string; testing: boolean }>({
 		testing: false
 	})
+	const [armedKeyId, setArmedKeyId] = useState<number | null>(null)
 	const [tests, setTests] = useState<Record<number, TestState>>({})
 	const [settingsTest, setSettingsTest] = useState<{
 		ok?: boolean
@@ -360,9 +362,17 @@ export function AiKeysSection({ activeProvider: assistantProvider }: Props) {
 		}
 	}
 
-	async function handleDelete(id: number) {
-		const res = await commands.aiKeysDelete(id)
-		if (res.status === 'ok') await load()
+	async function handleDelete(key: AiApiKeyRecord) {
+		const res = await commands.aiKeysDelete(key.id)
+		if (res.status === 'ok') {
+			await load()
+			return
+		}
+		toast({
+			title: `Could not delete ${key.label}`,
+			description: res.error.detail,
+			variant: 'destructive'
+		})
 	}
 
 	async function handleTest(id: number): Promise<{ ok: boolean; message: string } | null> {
@@ -455,7 +465,7 @@ export function AiKeysSection({ activeProvider: assistantProvider }: Props) {
 								setProvider(entry.id)
 							}}
 							className={cn(
-								'rounded border px-2 py-1 text-[10px]',
+								'rounded border px-2 py-1 text-xs',
 								provider === entry.id
 									? 'border-primary bg-primary/10 text-primary'
 									: 'border-sidebar-border text-muted-foreground hover:bg-sidebar-accent/40'
@@ -481,7 +491,7 @@ export function AiKeysSection({ activeProvider: assistantProvider }: Props) {
 
 			<div className='space-y-2 rounded-sm border border-sidebar-border bg-background p-2'>
 				<div className='flex items-center justify-between gap-2'>
-					<span className='text-[10px] uppercase tracking-wide text-muted-foreground'>
+					<span className='text-xs uppercase tracking-wide text-muted-foreground'>
 						Test settings
 					</span>
 					<button
@@ -490,7 +500,7 @@ export function AiKeysSection({ activeProvider: assistantProvider }: Props) {
 						onClick={function () {
 							void loadModels(provider, testModel)
 						}}
-						className='inline-flex items-center gap-1 text-[10px] text-muted-foreground transition-colors hover:text-foreground disabled:opacity-50'
+						className='inline-flex items-center gap-1 text-xs text-muted-foreground transition-colors hover:text-foreground disabled:opacity-50'
 					>
 						<RefreshCw
 							className={cn('h-3 w-3', loadingModels ? 'animate-spin' : undefined)}
@@ -500,8 +510,8 @@ export function AiKeysSection({ activeProvider: assistantProvider }: Props) {
 				</div>
 
 				<label className='block space-y-1'>
-					<span className='text-[10px] text-muted-foreground'>Model to test against</span>
-					<p className='text-[10px] leading-snug text-muted-foreground/80'>
+					<span className='text-xs text-muted-foreground'>Model to test against</span>
+					<p className='text-xs leading-snug text-muted-foreground/80'>
 						Cloud models your {activeProvider.label} API key can call. Nothing is
 						installed on your device. Pick any model your account supports.
 					</p>
@@ -525,7 +535,7 @@ export function AiKeysSection({ activeProvider: assistantProvider }: Props) {
 							{groupedModels.map(function (group) {
 								return (
 									<SelectGroup key={group.tier}>
-										<SelectLabel className='text-[10px] uppercase tracking-wide'>
+										<SelectLabel className='text-xs uppercase tracking-wide'>
 											{group.label}
 										</SelectLabel>
 										{group.models.map(function (option) {
@@ -561,7 +571,7 @@ export function AiKeysSection({ activeProvider: assistantProvider }: Props) {
 				) : null}
 
 				<label className='block space-y-1'>
-					<span className='text-[10px] text-muted-foreground'>
+					<span className='text-xs text-muted-foreground'>
 						Test prompt <span className='normal-case'>(optional)</span>
 					</span>
 					<Input
@@ -598,12 +608,12 @@ export function AiKeysSection({ activeProvider: assistantProvider }: Props) {
 						Run test
 					</Button>
 					{testKey ? (
-						<span className='text-[10px] text-muted-foreground'>
+						<span className='text-xs text-muted-foreground'>
 							Using {testKey.label}
 							{testKey.is_active ? '' : ' (first saved key)'}
 						</span>
 					) : (
-						<span className='text-[10px] text-muted-foreground'>
+						<span className='text-xs text-muted-foreground'>
 							Using configured provider keys from the environment
 						</span>
 					)}
@@ -612,7 +622,7 @@ export function AiKeysSection({ activeProvider: assistantProvider }: Props) {
 				{settingsTest.message ? (
 					<div
 						className={cn(
-							'text-[10px] font-mono',
+							'text-xs font-mono',
 							settingsTest.ok ? 'text-emerald-500' : 'text-destructive'
 						)}
 					>
@@ -636,6 +646,7 @@ export function AiKeysSection({ activeProvider: assistantProvider }: Props) {
 
 			{keys.map(function (key) {
 				const test = tests[key.id]
+				const isDeleteArmed = armedKeyId === key.id
 				return (
 					<div
 						key={key.id}
@@ -672,7 +683,7 @@ export function AiKeysSection({ activeProvider: assistantProvider }: Props) {
 							<div className='text-xs font-medium text-sidebar-foreground truncate'>
 								{key.label}
 							</div>
-							<div className='text-[10px] text-muted-foreground truncate'>
+							<div className='text-xs text-muted-foreground truncate'>
 								{test && !test.testing
 									? `${test.ok ? '✓' : '✗'} ${test.message}`
 									: formatStatus(key)}
@@ -681,12 +692,13 @@ export function AiKeysSection({ activeProvider: assistantProvider }: Props) {
 						<Button
 							variant='ghost'
 							size='sm'
-							className='h-6 px-2 text-[10px]'
+							className='h-6 px-2 text-xs'
 							onClick={function () {
 								void handleTest(key.id)
 							}}
 							disabled={test?.testing || !resolvedTestModel}
 							title='Test key with the model and prompt above'
+							aria-label={`Test ${key.label}`}
 						>
 							{test?.testing ? (
 								<Spinner className='h-3 w-3' />
@@ -695,14 +707,33 @@ export function AiKeysSection({ activeProvider: assistantProvider }: Props) {
 							)}
 						</Button>
 						<Button
-							variant='ghost'
+							variant={isDeleteArmed ? 'destructive' : 'ghost'}
 							size='sm'
-							className='h-6 px-2 text-[10px] text-destructive hover:text-destructive'
-							onClick={function () {
-								void handleDelete(key.id)
+							className={cn(
+								'h-6 px-2 text-xs',
+								!isDeleteArmed && 'text-destructive hover:text-destructive'
+							)}
+							onClick={(event) => {
+								if (!isDeleteArmed) {
+									event.currentTarget.focus({ preventScroll: true })
+									setArmedKeyId(key.id)
+									return
+								}
+								setArmedKeyId(null)
+								void handleDelete(key)
 							}}
+							onBlur={() => setArmedKeyId(null)}
+							onKeyDown={(event) => {
+								if (event.key === 'Escape') setArmedKeyId(null)
+							}}
+							aria-label={
+								isDeleteArmed
+									? `Confirm delete ${key.label}`
+									: `Delete ${key.label}`
+							}
 						>
 							<Trash2 className='h-3 w-3' />
+							{isDeleteArmed && 'Confirm delete'}
 						</Button>
 					</div>
 				)
@@ -741,7 +772,7 @@ export function AiKeysSection({ activeProvider: assistantProvider }: Props) {
 					{testNew.message && (
 						<div
 							className={cn(
-								'text-[10px] font-mono',
+								'text-xs font-mono',
 								testNew.ok ? 'text-emerald-500' : 'text-destructive'
 							)}
 						>
@@ -752,7 +783,7 @@ export function AiKeysSection({ activeProvider: assistantProvider }: Props) {
 						<Button
 							variant='ghost'
 							size='sm'
-							className='h-6 px-2 text-[10px]'
+							className='h-6 px-2 text-xs'
 							onClick={function () {
 								void handleTestRaw()
 							}}
@@ -763,7 +794,7 @@ export function AiKeysSection({ activeProvider: assistantProvider }: Props) {
 						<Button
 							variant='default'
 							size='sm'
-							className='h-6 px-2 text-[10px] ml-auto'
+							className='h-6 px-2 text-xs ml-auto'
 							onClick={function () {
 								void handleAdd()
 							}}
@@ -774,7 +805,8 @@ export function AiKeysSection({ activeProvider: assistantProvider }: Props) {
 						<Button
 							variant='ghost'
 							size='sm'
-							className='h-6 px-2 text-[10px]'
+							className='h-6 px-2 text-xs'
+							aria-label='Cancel adding AI key'
 							onClick={function () {
 								setShowAdd(false)
 								setApiKey('')

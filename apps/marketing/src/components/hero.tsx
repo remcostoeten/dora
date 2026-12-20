@@ -70,12 +70,13 @@ const PLATFORM_GROUPS = [
     }
 ]
 
-function detectPlatform(): OsPlatform {
+function detectPlatform(): OsPlatform | null {
     const ua = navigator.userAgent
+    // iPadOS reports a Mac user agent, and no Mac has a touch screen.
+    const isIpad = /Mac/i.test(ua) && navigator.maxTouchPoints > 1
+    if (isIpad || /Android|iPhone|iPad|iPod/i.test(ua)) return null
     if (/Win/i.test(ua)) return 'windows'
-    if (/Mac/i.test(ua) && !/iPhone|iPad/i.test(ua)) {
-        return navigator.maxTouchPoints > 1 ? 'mac-arm' : 'mac-x64'
-    }
+    if (/Mac/i.test(ua)) return 'mac-x64'
     return 'linux'
 }
 
@@ -145,12 +146,12 @@ const ICON_FOR_OS: Record<OsName, OsPlatform> = {
 
 function HeroDownload({ release }: { release: TLatest | null }) {
     const [detected, setDetected] = useState<OsPlatform | null>(null)
-    const [activeOs, setActiveOs] = useState<OsName>('Linux')
+    const [activeOs, setActiveOs] = useState<OsName | null>('Linux')
 
     useEffect(() => {
         const p = detectPlatform()
         setDetected(p)
-        setActiveOs(OS_FOR_PLATFORM[p])
+        setActiveOs(p ? OS_FOR_PLATFORM[p] : null)
     }, [])
 
     const assets = release?.assets ?? []
@@ -168,26 +169,38 @@ function HeroDownload({ release }: { release: TLatest | null }) {
             ? PRIMARY[detected]
             : { ...group.downloads[0], os: group.os }
     const primaryUrl = assetUrl(assets, primary, releaseUrl)
-    const iconPlatform = ICON_FOR_OS[activeOs]
 
     return (
         <div className="flex flex-col gap-6">
             <div className="flex flex-wrap items-center gap-3">
                 <a
-                    href={primaryUrl}
-                    target="_blank"
+                    href={activeOs ? primaryUrl : '/downloads'}
+                    target={activeOs ? '_blank' : undefined}
                     rel="noreferrer"
                     className="group inline-flex h-11 items-center gap-2.5 bg-brand-200 px-5 text-[14px] font-medium text-background transition-[background-color,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] hover:bg-brand-100 active:scale-[0.97] motion-reduce:active:scale-100"
-                    onClick={() =>
+                    onClick={() => {
+                        if (!activeOs) {
+                            posthog.capture('all_downloads_link_clicked')
+                            return
+                        }
                         posthog.capture('download_clicked', {
                             platform: primary.os,
                             format: primary.label,
                             version: release?.tagName ?? null
                         })
-                    }
+                    }}
                 >
-                    <OsIcon platform={iconPlatform} className="h-4 w-4" />
-                    Download for {primary.os}
+                    {activeOs ? (
+                        <>
+                            <OsIcon
+                                platform={ICON_FOR_OS[activeOs]}
+                                className="h-4 w-4"
+                            />
+                            Download for {primary.os}
+                        </>
+                    ) : (
+                        'See all downloads'
+                    )}
                     <Download className="h-4 w-4 opacity-60 transition-transform duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] group-hover:translate-y-px" />
                 </a>
                 <a
@@ -251,38 +264,40 @@ function HeroDownload({ release }: { release: TLatest | null }) {
                     })}
                 </div>
 
-                <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                    {group.downloads.map((d) => {
-                        const isPrimary =
-                            d.suffix === primary.suffix &&
-                            (d.archPattern?.source ?? '') ===
-                                (primary.archPattern?.source ?? '')
-                        return (
-                            <a
-                                key={d.label}
-                                href={assetUrl(assets, d, releaseUrl)}
-                                target="_blank"
-                                rel="noreferrer"
-                                className={`transition-colors duration-150 hover:text-brand-200 ${
-                                    isPrimary
-                                        ? 'text-muted-foreground'
-                                        : 'text-muted-foreground/45'
-                                }`}
-                            >
-                                {d.label}
-                            </a>
-                        )
-                    })}
-                    <a
-                        href="/downloads"
-                        className="text-muted-foreground/45 transition-colors duration-150 hover:text-brand-200"
-                        onClick={() =>
-                            posthog.capture('all_downloads_link_clicked')
-                        }
-                    >
-                        All downloads
-                    </a>
-                </div>
+                {activeOs ? (
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                        {group.downloads.map((d) => {
+                            const isPrimary =
+                                d.suffix === primary.suffix &&
+                                (d.archPattern?.source ?? '') ===
+                                    (primary.archPattern?.source ?? '')
+                            return (
+                                <a
+                                    key={d.label}
+                                    href={assetUrl(assets, d, releaseUrl)}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    className={`transition-colors duration-150 hover:text-brand-200 ${
+                                        isPrimary
+                                            ? 'text-muted-foreground'
+                                            : 'text-muted-foreground/45'
+                                    }`}
+                                >
+                                    {d.label}
+                                </a>
+                            )
+                        })}
+                        <a
+                            href="/downloads"
+                            className="text-muted-foreground/45 transition-colors duration-150 hover:text-brand-200"
+                            onClick={() =>
+                                posthog.capture('all_downloads_link_clicked')
+                            }
+                        >
+                            All downloads
+                        </a>
+                    </div>
+                ) : null}
             </div>
         </div>
     )

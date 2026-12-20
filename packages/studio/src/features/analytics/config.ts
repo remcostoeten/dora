@@ -34,7 +34,8 @@ export function createAnalyticsConfig(input: AnalyticsConfigInput = {}): Analyti
 		privacy: {
 			respectDoNotTrack: input.privacy?.respectDoNotTrack ?? true,
 			stripSensitiveMetadata: input.privacy?.stripSensitiveMetadata ?? true
-		}
+		},
+		onOptOutChange: input.onOptOutChange
 	}
 }
 

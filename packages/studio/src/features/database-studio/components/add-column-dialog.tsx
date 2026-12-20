@@ -1,5 +1,5 @@
 import { Spinner } from '@studio/shared/ui/spinner'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Button } from '@studio/shared/ui/button'
 import { Checkbox } from '@studio/shared/ui/checkbox'
 import { Input } from '@studio/shared/ui/input'
@@ -49,21 +49,18 @@ export function AddColumnDialog({ open, onOpenChange, tableName, onSubmit, isLoa
 		defaultValue: ''
 	})
 
-	function resetForm() {
-		setFormData({
-			name: '',
-			type: 'TEXT',
-			nullable: true,
-			defaultValue: ''
-		})
-	}
-
-	function handleOpenChange(newOpen: boolean) {
-		if (!newOpen) {
-			resetForm()
-		}
-		onOpenChange(newOpen)
-	}
+	useEffect(
+		function resetOnClose() {
+			if (open) return
+			setFormData({
+				name: '',
+				type: 'TEXT',
+				nullable: true,
+				defaultValue: ''
+			})
+		},
+		[open]
+	)
 
 	function handleSubmit(e: React.FormEvent) {
 		e.preventDefault()
@@ -80,7 +77,7 @@ export function AddColumnDialog({ open, onOpenChange, tableName, onSubmit, isLoa
 	return (
 		<StudioDialog
 			open={open}
-			onOpenChange={handleOpenChange}
+			onOpenChange={onOpenChange}
 			title='Add Column'
 			description={
 				<>
@@ -94,22 +91,13 @@ export function AddColumnDialog({ open, onOpenChange, tableName, onSubmit, isLoa
 						type='button'
 						variant='outline'
 						onClick={function () {
-							handleOpenChange(false)
+							onOpenChange(false)
 						}}
 					>
 						Cancel
 					</Button>
 					<Button
-						type='button' // Change to button to trigger form submit remotely or keep form wrapping?
-						// Actually better to keep form wrapping. StudioDialog children renders inside DialogContent.
-						// But DialogFooter is outside. We need to trigger form submit.
-						// The cleanest way with shadcn dialog is to have the button inside the form or use form id.
-						// Let's use form id.
-						onClick={function () {
-							// We will make the form submit via ID or just put buttons inside form if we change StudioDialog?
-							// StudioDialog puts footer in DialogFooter.
-							// Let's use the 'form' attribute on the submit button.
-						}}
+						type='submit'
 						form='add-column-form'
 						disabled={isLoading || !formData.name.trim()}
 					>

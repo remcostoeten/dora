@@ -2,8 +2,13 @@
 
 import { Analytics as RemcoAnalytics } from '@remcostoeten/analytics'
 import { Analytics as VercelAnalytics } from '@vercel/analytics/react'
-import { useEffect, useMemo } from 'react'
-import { hasAnalyticsConsent, setAnalyticsConfig } from './client'
+import { useEffect, useMemo, useSyncExternalStore } from 'react'
+import {
+	hasAnalyticsConsent,
+	isAnalyticsOptedOut,
+	setAnalyticsConfig,
+	subscribeToAnalyticsOptOut
+} from './client'
 import { resolveAnalyticsConfig } from './config'
 import type { AnalyticsProviderProps } from './types'
 
@@ -15,7 +20,12 @@ import type { AnalyticsProviderProps } from './types'
  */
 export function AnalyticsProvider({ children, config }: AnalyticsProviderProps) {
 	const resolvedConfig = useMemo(() => resolveAnalyticsConfig(config), [config])
-	const enabled = hasAnalyticsConsent(resolvedConfig)
+	const optedOut = useSyncExternalStore(
+		subscribeToAnalyticsOptOut,
+		isAnalyticsOptedOut,
+		() => false
+	)
+	const enabled = !optedOut && hasAnalyticsConsent(resolvedConfig)
 
 	useEffect(() => {
 		setAnalyticsConfig(config)

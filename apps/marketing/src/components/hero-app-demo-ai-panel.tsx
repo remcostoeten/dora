@@ -42,7 +42,7 @@ const ANSWERS: Record<string, TAnswer> = {
         ]
     },
     'Find orders missing payment': {
-        text: 'An anti-join surfaces orders that never got a successful transaction — usually stuck checkouts or webhook drops:',
+        text: 'An anti-join surfaces orders that never got a successful transaction. These are usually stuck checkouts or dropped webhooks:',
         sql: [
             'SELECT o.id, o.total, o.placed_at',
             'FROM orders o',

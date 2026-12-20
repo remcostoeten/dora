@@ -304,6 +304,12 @@ export const DataGrid = memo(function DataGrid({
 	const handleCellMouseDown = useCallback(
 		function (e: React.MouseEvent, rowIndex: number, colIndex: number) {
 			if (e.button !== 0) return
+			if (
+				editingCell?.rowIndex === rowIndex &&
+				editingCell.columnName === columns[colIndex]?.name
+			) {
+				return
+			}
 			if (editingCell) {
 				// Clicking another cell while editing – commit the in-flight edit
 				// then fall through so the new cell gets focused.
@@ -316,7 +322,7 @@ export const DataGrid = memo(function DataGrid({
 			setFocusedCell(cellPos)
 			setAnchorCell(cellPos)
 		},
-		[editingCell, handleSaveEdit, setFocusedCell]
+		[columns, editingCell, handleSaveEdit, setFocusedCell]
 	)
 
 	const rowSelection = useRowSelection({

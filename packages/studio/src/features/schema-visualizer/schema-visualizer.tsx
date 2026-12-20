@@ -585,10 +585,14 @@ function SchemaVisualizerInner({
 		window.setTimeout(fitView, 30)
 	}
 
-	function copyText(text: string, label: string) {
+	async function copyText(text: string, label: string) {
 		if (!text) return
-		void navigator.clipboard.writeText(text)
-		toast({ title: `${label} copied` })
+		try {
+			await navigator.clipboard.writeText(text)
+			toast({ title: `${label} copied` })
+		} catch {
+			toast({ title: 'Could not copy to clipboard', variant: 'destructive' })
+		}
 	}
 
 	const getTableSql = useCallback((table: TableNodeData) => buildCreateTableSql(table), [])
@@ -703,8 +707,7 @@ function SchemaVisualizerInner({
 			source,
 			isLoading: false,
 			onCopy: function () {
-				navigator.clipboard.writeText(source)
-				toast({ title: 'JSON copied' })
+				void copyText(source, 'JSON')
 			},
 			onDownload: function () {
 				downloadTextFile('schema.json', source, 'application/json')
@@ -741,8 +744,7 @@ function SchemaVisualizerInner({
 			source,
 			isLoading: false,
 			onCopy: function () {
-				navigator.clipboard.writeText(source)
-				toast({ title: 'SQL copied' })
+				void copyText(source, 'SQL')
 			},
 			onDownload: function () {
 				downloadTextFile('schema.sql', source, 'text/sql')
@@ -762,8 +764,7 @@ function SchemaVisualizerInner({
 			source,
 			isLoading: false,
 			onCopy: function () {
-				navigator.clipboard.writeText(source)
-				toast({ title: 'Drizzle schema copied' })
+				void copyText(source, 'Drizzle schema')
 			},
 			onDownload: function () {
 				downloadTextFile('schema.ts', source, 'text/typescript')

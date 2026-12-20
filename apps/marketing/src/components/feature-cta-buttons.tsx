@@ -9,7 +9,7 @@ export function FeatureCtaButtons({
     homepageAnchor
 }: {
     featureSlug: string
-    homepageAnchor: string
+    homepageAnchor?: string
 }) {
     useEffect(() => {
         posthog.capture('feature_page_viewed', { feature: featureSlug })
@@ -39,12 +39,14 @@ export function FeatureCtaButtons({
             >
                 Open web demo
             </Link>
-            <Link
-                className="inline-flex min-h-10 items-center border border-line px-4 text-[13px] text-muted-foreground transition-[color,background-color,border-color,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] hover:border-line-strong hover:text-foreground active:scale-[0.985] motion-reduce:active:scale-100"
-                href={`/#${homepageAnchor}`}
-            >
-                View on homepage
-            </Link>
+            {homepageAnchor ? (
+                <Link
+                    className="inline-flex min-h-10 items-center border border-line px-4 text-[13px] text-muted-foreground transition-[color,background-color,border-color,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] hover:border-line-strong hover:text-foreground active:scale-[0.985] motion-reduce:active:scale-100"
+                    href={`/#${homepageAnchor}`}
+                >
+                    View on homepage
+                </Link>
+            ) : null}
         </div>
     )
 }

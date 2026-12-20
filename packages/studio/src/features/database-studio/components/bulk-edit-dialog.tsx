@@ -1,5 +1,5 @@
 import { Spinner } from '@studio/shared/ui/spinner'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Button } from '@studio/shared/ui/button'
 import {
 	Dialog,
@@ -19,6 +19,7 @@ import {
 	SelectValue
 } from '@studio/shared/ui/select'
 import type { ColumnDefinition } from '../types'
+import { normalizeValueForInsert } from '../utils/studio-data'
 
 type Props = {
 	open: boolean
@@ -49,37 +50,17 @@ export function BulkEditDialog({
 		})
 		if (!column) return
 
-		// Convert value based on column type
-		let parsedValue: unknown = newValue
-		const type = column.type.toLowerCase()
-
-		if (newValue === '' && column.nullable) {
-			parsedValue = null
-		} else if (type.includes('int') || type.includes('serial')) {
-			parsedValue = parseInt(newValue, 10)
-			if (isNaN(parsedValue as number)) parsedValue = newValue
-		} else if (
-			type.includes('float') ||
-			type.includes('double') ||
-			type.includes('decimal') ||
-			type.includes('numeric')
-		) {
-			parsedValue = parseFloat(newValue)
-			if (isNaN(parsedValue as number)) parsedValue = newValue
-		} else if (type.includes('bool')) {
-			parsedValue = newValue.toLowerCase() === 'true' || newValue === '1'
-		}
-
-		onSubmit(selectedColumn, parsedValue)
+		onSubmit(selectedColumn, normalizeValueForInsert(column, newValue))
 	}
 
-	function handleOpenChange(isOpen: boolean) {
-		if (!isOpen) {
+	useEffect(
+		function resetOnClose() {
+			if (open) return
 			setSelectedColumn('')
 			setNewValue('')
-		}
-		onOpenChange(isOpen)
-	}
+		},
+		[open]
+	)
 
 	// Filter out primary key columns - can't bulk edit those
 	const editableColumns = columns.filter(function (c) {
@@ -87,7 +68,7 @@ export function BulkEditDialog({
 	})
 
 	return (
-		<Dialog open={open} onOpenChange={handleOpenChange}>
+		<Dialog open={open} onOpenChange={onOpenChange}>
 			<DialogContent className='sm:max-w-[425px]'>
 				<DialogHeader>
 					<DialogTitle>Bulk Edit</DialogTitle>
@@ -145,7 +126,7 @@ export function BulkEditDialog({
 							type='button'
 							variant='outline'
 							onClick={function () {
-								handleOpenChange(false)
+								onOpenChange(false)
 							}}
 							disabled={isLoading}
 						>

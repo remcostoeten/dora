@@ -134,7 +134,14 @@ function IntegrationRow({ integration, desktop }: { integration: Integration; de
 					variant={armed ? 'destructive' : 'outline'}
 					size='sm'
 					disabled={disconnect.isPending}
-					onClick={() => (armed ? disconnect.mutate() : setArmed(true))}
+					onClick={(event) => {
+						if (armed) {
+							disconnect.mutate()
+							return
+						}
+						event.currentTarget.focus({ preventScroll: true })
+						setArmed(true)
+					}}
 					onBlur={() => setArmed(false)}
 					className='h-7 text-xs'
 				>

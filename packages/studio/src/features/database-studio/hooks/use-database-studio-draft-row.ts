@@ -1,9 +1,6 @@
-import {
-	appendRows,
-	createDefaultValues,
-	normalizeRowForInsert,
-	normalizeValueForInsert
-} from '../utils/studio-data'
+import { useRef } from 'react'
+import { appendRows, createDefaultValues, normalizeRowForInsert } from '../utils/studio-data'
+import type { RequestedCellEdit } from '../utils/cell-changes'
 import type { TableData } from '../types'
 
 type EditingRowState = {
@@ -18,9 +15,11 @@ type Args = {
 	tableRefName: string | null
 	tableData: TableData | null
 	draftRow: Record<string, unknown> | null
+	draftInsertIndex: number | null
 	addDialogMode: 'add' | 'duplicate' | 'edit'
 	editingRowState: EditingRowState
-	updateCells: { mutateAsync: Function }
+	/** Saves or stages the edits. Resolves to false when nothing was written. */
+	onCellsEdit: (edits: RequestedCellEdit[]) => Promise<boolean>
 	insertRow: { mutateAsync: Function; mutate: Function }
 	onLoadTableData: () => void
 	setTableData: React.Dispatch<React.SetStateAction<TableData | null>>
@@ -44,9 +43,10 @@ export function useDatabaseStudioDraftRow(args: Args) {
 		tableRefName,
 		tableData,
 		draftRow,
+		draftInsertIndex,
 		addDialogMode,
 		editingRowState,
-		updateCells,
+		onCellsEdit,
 		insertRow,
 		onLoadTableData,
 		setTableData,
@@ -59,6 +59,8 @@ export function useDatabaseStudioDraftRow(args: Args) {
 		notifyActionFailure,
 		onRowsAdded
 	} = args
+	const latestRef = useRef({ activeConnectionId, tableId, editingRowState })
+	latestRef.current = { activeConnectionId, tableId, editingRowState }
 
 	function handleAddRecord() {
 		if (!tableData) return
@@ -99,6 +101,15 @@ export function useDatabaseStudioDraftRow(args: Args) {
 				onError: function onInsertError(error: unknown) {
 					setTableData(snapshot)
 					notifyActionFailure('Failed to create row', error)
+					const latest = latestRef.current
+					if (
+						latest.activeConnectionId !== activeConnectionId ||
+						latest.tableId !== tableId
+					) {
+						return
+					}
+					setDraftRow((current) => current ?? draftRow)
+					setDraftInsertIndex((current) => current ?? draftInsertIndex)
 				}
 			}
 		)
@@ -109,66 +120,42 @@ export function useDatabaseStudioDraftRow(args: Args) {
 		setDraftInsertIndex(null)
 	}
 
+	function closeRecordDialog() {
+		setShowAddDialog(false)
+		setEditingRowState(null)
+		setDuplicateInitialData(undefined)
+		setAddDialogMode('add')
+	}
+
+	async function saveEditedRow(
+		editing: NonNullable<EditingRowState>,
+		rowData: Record<string, unknown>,
+		data: TableData
+	) {
+		const rowIndex = data.rows.findIndex(
+			(row) => row[editing.primaryKeyColumn] === editing.primaryKeyValue
+		)
+		if (rowIndex === -1) {
+			notifyActionFailure(
+				'Failed to update row',
+				new Error('This row is no longer in the loaded page.')
+			)
+			return
+		}
+		const keyColumns = data.columns
+			.filter((column) => column.primaryKey)
+			.map((column) => column.name)
+		const edits = Object.entries(rowData)
+			.filter(([columnName]) => !keyColumns.includes(columnName))
+			.map(([columnName, value]) => ({ rowIndex, columnName, value }))
+		const isSaved = edits.length === 0 || (await onCellsEdit(edits))
+		if (isSaved && latestRef.current.editingRowState === editing) closeRecordDialog()
+	}
+
 	function handleAddRecordSubmit(rowData: Record<string, unknown>) {
 		if (!activeConnectionId || !tableId || !tableData) return
 		if (addDialogMode === 'edit' && editingRowState) {
-			const changedColumns = tableData.columns
-				.filter(function isEditableColumn(column) {
-					return !column.primaryKey
-				})
-				.filter(function hasChangedValue(column) {
-					return rowData[column.name] !== editingRowState.originalRow[column.name]
-				})
-
-			setShowAddDialog(false)
-			setEditingRowState(null)
-			setDuplicateInitialData(undefined)
-			setAddDialogMode('add')
-
-			if (changedColumns.length === 0) {
-				return
-			}
-
-			const normalizedChanges = changedColumns.map(function (column) {
-				return { column, newValue: normalizeValueForInsert(column, rowData[column.name]) }
-			})
-
-			const snapshot = tableData
-			setTableData(function (prev) {
-				if (!prev) return prev
-				const newRows = prev.rows.map(function (row) {
-					if (row[editingRowState.primaryKeyColumn] !== editingRowState.primaryKeyValue) {
-						return row
-					}
-					const patched = { ...row }
-					for (const change of normalizedChanges) {
-						patched[change.column.name] = change.newValue
-					}
-					return patched
-				})
-				return { ...prev, rows: newRows }
-			})
-
-			updateCells
-				.mutateAsync({
-					connectionId: activeConnectionId,
-					tableName: tableRefName,
-					primaryKeyColumn: editingRowState.primaryKeyColumn,
-					cells: normalizedChanges.map(function toCellWrite(change) {
-						return {
-							primaryKeyValue: editingRowState.primaryKeyValue,
-							columnName: change.column.name,
-							newValue: change.newValue
-						}
-					})
-				})
-				.then(function onEditSuccess() {
-					onLoadTableData()
-				})
-				.catch(function onEditError(error) {
-					setTableData(snapshot)
-					notifyActionFailure('Failed to update row', error)
-				})
+			void saveEditedRow(editingRowState, rowData, tableData)
 			return
 		}
 
@@ -176,9 +163,6 @@ export function useDatabaseStudioDraftRow(args: Args) {
 		const snapshot = tableData
 		onRowsAdded()
 		setTableData(appendRows(tableData, [normalizedRowData]))
-		setShowAddDialog(false)
-		setDuplicateInitialData(undefined)
-		setAddDialogMode('add')
 
 		insertRow.mutate(
 			{
@@ -188,6 +172,7 @@ export function useDatabaseStudioDraftRow(args: Args) {
 			},
 			{
 				onSuccess: function onInsertSuccess() {
+					if (latestRef.current.editingRowState === null) closeRecordDialog()
 					onLoadTableData()
 				},
 				onError: function onInsertError(error: unknown) {

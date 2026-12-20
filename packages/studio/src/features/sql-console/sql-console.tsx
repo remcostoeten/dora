@@ -1,5 +1,5 @@
 import { receiveInSqlConsole } from './console-handoff'
-import { Suspense, useState, useCallback, useEffect, useMemo, useRef } from 'react'
+import { Suspense, useState, useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { useStableCallback } from '@studio/shared/hooks/use-stable-callback'
 import { Panel, PanelGroup, PanelResizeHandle } from 'react-resizable-panels'
 import { getEditorModels, getSelectedEditorText } from '@studio/core/editor-host'
@@ -9,7 +9,7 @@ import { useConnections } from '@studio/core/data-provider'
 import { useSchema } from '@studio/core/data-provider/hooks'
 import { askAi, buildExplainQueryPrompt } from '@studio/features/ai-assistant/ai-actions'
 import { getAdapterError } from '@studio/core/data-provider/types'
-import type { QueryResult } from '@studio/core/data-provider/types'
+import type { AdapterResult, QueryResult } from '@studio/core/data-provider/types'
 import { collectQueryRows } from '@studio/core/data-provider/query-row-source'
 import { useShortcut, useEffectiveShortcuts } from '@studio/core/shortcuts'
 import { useWhileViewActive } from '@studio/core/workspace-views'
@@ -35,6 +35,7 @@ import { DEFAULT_SQL } from './data'
 import { extractMutationSourceTable } from './query-target'
 import {
 	DEFAULT_SQL_CONSOLE_SIDEBAR_WIDTH,
+	SQL_CONSOLE_NARROW_WIDTH,
 	getSqlConsoleSidebarStateForWidth,
 	getSqlConsoleSidebarWidthOnOpen
 } from './sidebar-state'
@@ -48,6 +49,11 @@ import { SqlQueryResult, ResultViewMode, SqlSnippet, TableInfo } from './types'
 import type { ResultChartConfig } from '@studio/features/result-charts/types'
 import { SqlEditor } from './components/sql-editor'
 import { CodeEditor } from '@studio/features/drizzle-runner/components/code-editor'
+
+function requireOk<T>(result: AdapterResult<T>): T {
+	if (!result.ok) throw new Error(getAdapterError(result))
+	return result.data
+}
 
 function notifyFailure(title: string, error: unknown) {
 	toast.error(title, {
@@ -174,6 +180,36 @@ function SqlConsoleInner({ activeConnectionId, getConnectionName }: Props) {
 	const [sidebarWidth, setSidebarWidth] = useState(DEFAULT_SQL_CONSOLE_SIDEBAR_WIDTH)
 	const sbwRef = useRef(DEFAULT_SQL_CONSOLE_SIDEBAR_WIDTH)
 	const sidebarRef = useRef<HTMLDivElement>(null)
+	const consoleRef = useRef<HTMLDivElement>(null)
+	const showRightSidebarRef = useRef(showRightSidebar)
+	showRightSidebarRef.current = showRightSidebar
+
+	useLayoutEffect(() => {
+		const element = consoleRef.current
+		if (!element) return
+		let isNarrow = false
+		let reopenWhenWide = false
+
+		function handleWidth() {
+			const width = element?.clientWidth ?? 0
+			if (width === 0) return
+			const nextIsNarrow = width < SQL_CONSOLE_NARROW_WIDTH
+			if (nextIsNarrow === isNarrow) return
+			isNarrow = nextIsNarrow
+			if (isNarrow) {
+				reopenWhenWide = showRightSidebarRef.current
+				setShowRightSidebar(false)
+			} else if (reopenWhenWide) {
+				setShowRightSidebar(true)
+			}
+		}
+
+		handleWidth()
+		const observer = new ResizeObserver(handleWidth)
+		observer.observe(element)
+		return () => observer.disconnect()
+	}, [])
+
 	// Cancellation is per tab: each tab tracks its own in-flight backend
 	// statement ids and cancelled flag, so cancelling one tab's query never
 	// cancels or silences a query running in another tab.
@@ -609,7 +645,31 @@ function SqlConsoleInner({ activeConnectionId, getConnectionName }: Props) {
 				await adapter.cancelQueries(queryIds)
 				inFlightQueryIdsRef.current.delete(tabId)
 			}
+			const index = tabStore.tabs.findIndex((tab) => tab.id === tabId)
+			const tab = tabStore.tabs[index]
+			if (!tab || tabStore.tabs.length <= 1) return
+			const closedTab = {
+				...tab,
+				sqlContent:
+					getEditorModels('sql').get(`sql:${tabId}`)?.getValue() ?? tab.sqlContent,
+				drizzleContent:
+					getEditorModels('typescript').get(`drizzle:${tabId}`)?.getValue() ??
+					tab.drizzleContent
+			}
+			const isUntouched =
+				!tab.isDirty &&
+				tab.lastExecutedAt === null &&
+				closedTab.sqlContent === tab.sqlContent &&
+				closedTab.drizzleContent === tab.drizzleContent
 			tabStore.closeTab(tabId)
+			if (isUntouched) return
+			toast.info(`Closed ${closedTab.title}`, {
+				duration: 8000,
+				action: {
+					label: 'Undo',
+					onClick: () => tabStore.restoreTab(closedTab, index)
+				}
+			})
 		},
 		[adapter, tabStore]
 	)
@@ -922,13 +982,15 @@ function SqlConsoleInner({ activeConnectionId, getConnectionName }: Props) {
 				folderId = parseInt(active.parentId.replace('folder-', ''), 10)
 			}
 			try {
-				await adapter.updateScript(
-					parseInt(active.id, 10),
-					active.name,
-					currentContent,
-					activeConnectionId,
-					null,
-					folderId
+				requireOk(
+					await adapter.updateScript(
+						parseInt(active.id, 10),
+						active.name,
+						currentContent,
+						activeConnectionId,
+						null,
+						folderId
+					)
 				)
 				await loadSnippets()
 			} catch (error) {
@@ -963,13 +1025,15 @@ function SqlConsoleInner({ activeConnectionId, getConnectionName }: Props) {
 		const currentContent = mode === 'sql' ? readLiveSql() : readLiveDrizzle()
 
 		try {
-			await adapter.updateScript(
-				parseInt(active.id, 10),
-				active.name,
-				currentContent,
-				activeConnectionId,
-				null,
-				folderId
+			requireOk(
+				await adapter.updateScript(
+					parseInt(active.id, 10),
+					active.name,
+					currentContent,
+					activeConnectionId,
+					null,
+					folderId
+				)
 			)
 			await loadSnippets()
 		} catch (error) {
@@ -997,10 +1061,8 @@ function SqlConsoleInner({ activeConnectionId, getConnectionName }: Props) {
 
 			const name = 'New Folder'
 			try {
-				const res = await adapter.createSnippetFolder(name, parentFolderId)
-				if (res.ok) {
-					await loadSnippets()
-				}
+				requireOk(await adapter.createSnippetFolder(name, parentFolderId))
+				await loadSnippets()
 			} catch (error) {
 				console.error('Failed to create folder:', error)
 				notifyFailure('Failed to create folder', error)
@@ -1016,7 +1078,7 @@ function SqlConsoleInner({ activeConnectionId, getConnectionName }: Props) {
 			if (id.startsWith('folder-')) {
 				const folderId = parseInt(id.replace('folder-', ''), 10)
 				try {
-					await adapter.updateSnippetFolder(folderId, newName)
+					requireOk(await adapter.updateSnippetFolder(folderId, newName))
 					await loadSnippets()
 				} catch (error) {
 					console.error('Failed to rename folder:', error)
@@ -1033,13 +1095,15 @@ function SqlConsoleInner({ activeConnectionId, getConnectionName }: Props) {
 				}
 
 				try {
-					await adapter.updateScript(
-						parseInt(id, 10),
-						newName,
-						snippet.content,
-						activeConnectionId ?? null,
-						null,
-						folderId
+					requireOk(
+						await adapter.updateScript(
+							parseInt(id, 10),
+							newName,
+							snippet.content,
+							activeConnectionId ?? null,
+							null,
+							folderId
+						)
 					)
 					await loadSnippets()
 				} catch (error) {
@@ -1058,7 +1122,7 @@ function SqlConsoleInner({ activeConnectionId, getConnectionName }: Props) {
 			if (id.startsWith('folder-')) {
 				const folderId = parseInt(id.replace('folder-', ''), 10)
 				try {
-					await adapter.deleteSnippetFolder(folderId)
+					requireOk(await adapter.deleteSnippetFolder(folderId))
 					await loadSnippets()
 				} catch (error) {
 					console.error('Failed to delete folder:', error)
@@ -1068,7 +1132,7 @@ function SqlConsoleInner({ activeConnectionId, getConnectionName }: Props) {
 			}
 
 			try {
-				await adapter.deleteScript(parseInt(id, 10))
+				requireOk(await adapter.deleteScript(parseInt(id, 10)))
 				await loadSnippets()
 			} catch (error) {
 				console.error('Failed to delete snippet:', error)
@@ -1239,7 +1303,7 @@ function SqlConsoleInner({ activeConnectionId, getConnectionName }: Props) {
 	})
 
 	return (
-		<div className='relative flex h-full w-full bg-background overflow-hidden'>
+		<div ref={consoleRef} className='relative flex h-full w-full bg-background overflow-hidden'>
 			<PanelGroup direction='horizontal' className='flex-1'>
 				{showHistory && (
 					<>
@@ -1407,7 +1471,7 @@ function SqlConsoleInner({ activeConnectionId, getConnectionName }: Props) {
 
 			<div
 				ref={sidebarRef}
-				className='flex h-full shrink-0 transition-[width] duration-200 data-[resizing=true]:transition-none'
+				className='flex h-full max-w-1/2 shrink-0 transition-[width] duration-200 data-[resizing=true]:transition-none'
 				style={{
 					width: showRightSidebar ? sidebarWidth : 0,
 					overflow: 'hidden',

@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { describe, it, expect, vi } from 'vitest'
+import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest'
 import { CreateContainerPanel } from '@/features/docker-manager/components/create-container-panel'
 import type { DatabaseProvider } from '@/features/docker-manager/types'
 
@@ -27,6 +27,14 @@ async function renderPanel(initialProvider: DatabaseProvider) {
 }
 
 describe('CreateContainerPanel', () => {
+	beforeEach(() => {
+		vi.stubGlobal('__TAURI_INTERNALS__', {})
+	})
+
+	afterEach(() => {
+		vi.unstubAllGlobals()
+	})
+
 	it('keeps the SQL credential fields and ephemeral default for Postgres', async () => {
 		await renderPanel('postgres')
 

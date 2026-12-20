@@ -4,6 +4,24 @@ import { Button } from '@studio/shared/ui/button'
 import type { ColumnDefinition } from '../types'
 import { StudioDialog } from './studio-dialog'
 
+function toFieldText(value: unknown): string {
+	if (value === null || value === undefined) return ''
+	return typeof value === 'object' ? JSON.stringify(value) : String(value)
+}
+
+function isTextType(type: string): boolean {
+	return /char|text|string/i.test(type)
+}
+
+function isValidJson(text: string): boolean {
+	try {
+		JSON.parse(text)
+		return true
+	} catch {
+		return false
+	}
+}
+
 type Props = {
 	open: boolean
 	onOpenChange: (open: boolean) => void
@@ -30,11 +48,7 @@ export function AddRecordDialog({
 			if (open) {
 				const initial: Record<string, string> = {}
 				columns.forEach(function initColumn(col) {
-					if (initialData && initialData[col.name] !== undefined) {
-						initial[col.name] = String(initialData[col.name] ?? '')
-					} else {
-						initial[col.name] = ''
-					}
+					initial[col.name] = toFieldText(initialData?.[col.name])
 				})
 				setFormData(initial)
 			}
@@ -50,32 +64,22 @@ export function AddRecordDialog({
 
 	function handleSubmit(e: React.FormEvent) {
 		e.preventDefault()
-		const parsed: Record<string, unknown> = {}
-		columns.forEach(function parseColumn(col) {
-			const value = formData[col.name]
-			if (value === '' && col.nullable) {
-				parsed[col.name] = null
-			} else if (
-				col.type.toLowerCase().includes('int') ||
-				col.type.toLowerCase().includes('serial')
-			) {
-				const num = parseInt(value, 10)
-				parsed[col.name] = isNaN(num) ? (col.nullable ? null : 0) : num
-			} else if (
-				col.type.toLowerCase().includes('float') ||
-				col.type.toLowerCase().includes('double') ||
-				col.type.toLowerCase().includes('decimal') ||
-				col.type.toLowerCase().includes('numeric')
-			) {
-				const num = parseFloat(value)
-				parsed[col.name] = isNaN(num) ? (col.nullable ? null : 0) : num
-			} else if (col.type.toLowerCase().includes('bool')) {
-				parsed[col.name] = value.toLowerCase() === 'true' || value === '1'
-			} else {
-				parsed[col.name] = value
-			}
-		})
-		onSubmit(parsed)
+		const rowData: Record<string, unknown> = {}
+		for (const col of columns) {
+			const text = formData[col.name] ?? ''
+			if (mode === 'edit' && !isEdited(col)) continue
+			rowData[col.name] = holdsJson(col) && text !== '' ? JSON.parse(text) : text
+		}
+		onSubmit(rowData)
+	}
+
+	function isEdited(col: ColumnDefinition) {
+		return (formData[col.name] ?? '') !== toFieldText(initialData?.[col.name])
+	}
+
+	function holdsJson(col: ColumnDefinition) {
+		const value = initialData?.[col.name]
+		return typeof value === 'object' && value !== null
 	}
 
 	const editableColumns = columns.filter(function isEditable(col) {
@@ -154,13 +158,25 @@ export function AddRecordDialog({
 									<input
 										id={col.name}
 										type='text'
+										disabled={mode === 'edit' && col.primaryKey}
 										value={formData[col.name] || ''}
 										onChange={function onFieldInput(e) {
+											const isBroken =
+												holdsJson(col) &&
+												e.target.value !== '' &&
+												!isValidJson(e.target.value)
+											e.target.setCustomValidity(
+												isBroken ? 'Enter valid JSON' : ''
+											)
 											handleFieldChange(col.name, e.target.value)
 										}}
 										placeholder={col.nullable ? 'NULL' : `Enter ${col.type}`}
-										required={!col.nullable}
-										className='w-full h-9 px-3 rounded-md border border-sidebar-border bg-sidebar text-sm text-foreground placeholder:text-muted-foreground transition-colors duration-150 focus-visible:bg-focus'
+										required={
+											!col.nullable &&
+											(mode !== 'edit' ||
+												(isEdited(col) && !isTextType(col.type)))
+										}
+										className='w-full h-9 px-3 rounded-md border border-sidebar-border bg-sidebar text-sm text-foreground placeholder:text-muted-foreground transition-colors duration-150 focus-visible:bg-focus disabled:opacity-60'
 									/>
 									<span className='text-xs text-muted-foreground mt-1'>
 										{col.type}

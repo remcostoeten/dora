@@ -5,6 +5,7 @@ import { useDatabaseStudioBulkActions } from './use-database-studio-bulk-actions
 import { useDatabaseStudioDraftRow } from './use-database-studio-draft-row'
 import { useDatabaseStudioRowActions } from './use-database-studio-row-actions'
 import type { FilterDescriptor, TableData } from '../types'
+import type { RequestedCellEdit } from '../utils/cell-changes'
 
 type EditingRowState = {
 	primaryKeyColumn: string
@@ -19,12 +20,13 @@ type Args = {
 	tableRefName: string | null
 	tableData: TableData | null
 	draftRow: Record<string, unknown> | null
+	draftInsertIndex: number | null
 	addDialogMode: 'add' | 'duplicate' | 'edit'
 	editingRowState: EditingRowState
 	selectedRows: Set<number>
 	rowsForActions: Set<number>
 	settingsConfirmBeforeDelete: boolean
-	updateCells: { mutateAsync: Function }
+	onCellsEdit: (edits: RequestedCellEdit[]) => Promise<boolean>
 	deleteRows: { mutate: Function }
 	insertRow: { mutateAsync: Function; mutate: Function }
 	insertRows: { mutateAsync: Function }
@@ -72,12 +74,13 @@ export function useDatabaseStudioActions(args: Args) {
 		tableRefName,
 		tableData,
 		draftRow,
+		draftInsertIndex,
 		addDialogMode,
 		editingRowState,
 		selectedRows,
 		rowsForActions,
 		settingsConfirmBeforeDelete,
-		updateCells,
+		onCellsEdit,
 		deleteRows,
 		insertRow,
 		insertRows,
@@ -217,9 +220,10 @@ export function useDatabaseStudioActions(args: Args) {
 		tableRefName,
 		tableData,
 		draftRow,
+		draftInsertIndex,
 		addDialogMode,
 		editingRowState,
-		updateCells,
+		onCellsEdit,
 		insertRow,
 		onLoadTableData,
 		setTableData,

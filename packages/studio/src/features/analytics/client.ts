@@ -15,6 +15,7 @@ import { createAnalyticsConfig } from './config'
 import type { AnalyticsConfig, AnalyticsConfigInput, AnalyticsMeta } from './types'
 
 let currentConfig: AnalyticsConfig = createAnalyticsConfig({ enabled: false })
+const optOutListeners = new Set<() => void>()
 
 const SENSITIVE_KEY_PATTERN =
 	/(password|passwd|pwd|token|secret|api[_-]?key|authorization|cookie|connection[_-]?string|database[_-]?url|dsn|raw[_-]?sql|sql|query)/i
@@ -43,16 +44,37 @@ export function hasAnalyticsConsent(config: AnalyticsConfig = currentConfig): bo
 /** Opts the current browser/device out of first-party analytics. */
 export function optOutAnalytics(): void {
 	remcoOptOut()
+	notifyOptOutChange(true)
 }
 
 /** Re-enables first-party analytics after a previous opt-out. */
 export function optInAnalytics(): void {
 	remcoOptIn()
+	notifyOptOutChange(false)
 }
 
 /** Returns whether the current browser/device has opted out. */
 export function isAnalyticsOptedOut(): boolean {
 	return remcoIsOptedOut()
+}
+
+/**
+ * @name subscribeToAnalyticsOptOut
+ * @description Calls the listener after every opt-out or opt-in and returns a function that stops it.
+ *
+ * @example
+ * const unsubscribe = subscribeToAnalyticsOptOut(() => render())
+ */
+export function subscribeToAnalyticsOptOut(listener: () => void): () => void {
+	optOutListeners.add(listener)
+	return () => {
+		optOutListeners.delete(listener)
+	}
+}
+
+function notifyOptOutChange(optedOut: boolean): void {
+	currentConfig.onOptOutChange?.(optedOut)
+	for (const listener of optOutListeners) listener()
 }
 
 /** Tracks a custom product event through the configured providers. */

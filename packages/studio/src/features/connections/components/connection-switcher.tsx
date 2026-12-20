@@ -36,7 +36,7 @@ import {
 } from '@studio/shared/ui/dropdown-menu'
 import { cn } from '@studio/shared/utils/cn'
 import { Input } from '@studio/shared/ui/input'
-import { Connection } from '../types'
+import type { Connection, DeleteConnectionOptions } from '../types'
 import { DatabaseTypeIcon } from './database-type-icon'
 import { SourceBadges } from './source-badges'
 import { DataFileHealthIndicator } from './data-file-health-indicator'
@@ -111,7 +111,7 @@ type Props = {
 	onViewConnection?: (id: string) => void
 	onEditConnection?: (id: string) => void
 	onDumpConnection?: (id: string) => void
-	onDeleteConnection?: (id: string) => void
+	onDeleteConnection?: (id: string, options?: DeleteConnectionOptions) => void
 }
 
 type RowProps = {
@@ -137,6 +137,7 @@ const ConnectionMenuRow = memo(function ConnectionMenuRow({
 	onEditConnection,
 	onConfirmDelete
 }: RowProps) {
+	const [isDeleteArmed, setIsDeleteArmed] = useState(false)
 	const lastConnected = formatQuickDate(connection.lastConnectedAt)
 
 	return (
@@ -241,14 +242,18 @@ const ConnectionMenuRow = memo(function ConnectionMenuRow({
 							data-connection-action
 							type='button'
 							className={cn(
-								'flex h-6 w-6 items-center justify-center rounded-sm',
-								'text-muted-foreground',
-								'opacity-0 -translate-x-1 pointer-events-none',
-								'group-hover/row:opacity-100 group-hover/row:translate-x-0 group-hover/row:pointer-events-auto',
-								'group-data-[highlighted]/row:opacity-100 group-data-[highlighted]/row:translate-x-0 group-data-[highlighted]/row:pointer-events-auto',
-								'transition-[opacity,transform,color] duration-150 ease-[var(--ease-out)]',
-								'hover:text-destructive hover:bg-background/60',
-								'focus-visible:opacity-100 focus-visible:translate-x-0 focus-visible:pointer-events-auto focus-visible:text-destructive focus-visible:bg-destructive/20'
+								'flex h-6 items-center justify-center rounded-sm',
+								isDeleteArmed
+									? 'pointer-events-auto gap-1 whitespace-nowrap bg-destructive px-2 text-[10px] font-medium text-destructive-foreground hover:bg-destructive/90'
+									: [
+											'w-6 text-muted-foreground',
+											'opacity-0 -translate-x-1 pointer-events-none',
+											'group-hover/row:opacity-100 group-hover/row:translate-x-0 group-hover/row:pointer-events-auto',
+											'group-data-[highlighted]/row:opacity-100 group-data-[highlighted]/row:translate-x-0 group-data-[highlighted]/row:pointer-events-auto',
+											'transition-[opacity,transform,color] duration-150 ease-[var(--ease-out)]',
+											'hover:text-destructive hover:bg-background/60',
+											'focus-visible:opacity-100 focus-visible:translate-x-0 focus-visible:pointer-events-auto focus-visible:text-destructive focus-visible:bg-destructive/20'
+										]
 							)}
 							onPointerDown={(event) => {
 								event.preventDefault()
@@ -257,12 +262,33 @@ const ConnectionMenuRow = memo(function ConnectionMenuRow({
 							onClick={(event) => {
 								event.preventDefault()
 								event.stopPropagation()
-								onConfirmDelete(connection.id)
+								if (isDeleteArmed) {
+									setIsDeleteArmed(false)
+									onConfirmDelete(connection.id)
+									return
+								}
+								// The pointerdown handler blocks native focus, which onBlur needs to disarm.
+								event.currentTarget.focus({ preventScroll: true })
+								setIsDeleteArmed(true)
 							}}
-							title={`Delete ${connection.name}`}
-							aria-label={`Delete ${connection.name}`}
+							onKeyDown={(event) => {
+								if (event.key === 'Enter' || event.key === ' ')
+									event.stopPropagation()
+							}}
+							onBlur={() => setIsDeleteArmed(false)}
+							title={
+								isDeleteArmed
+									? 'The database itself is not changed.'
+									: `Delete ${connection.name}`
+							}
+							aria-label={
+								isDeleteArmed
+									? `Confirm delete ${connection.name}`
+									: `Delete ${connection.name}`
+							}
 						>
 							<Trash2 className='h-3 w-3' />
+							{isDeleteArmed && 'Confirm delete'}
 						</button>
 					)}
 				</div>
@@ -276,7 +302,7 @@ type ContextItemsProps = {
 	onViewConnection?: (id: string) => void
 	onEditConnection?: (id: string) => void
 	onDumpConnection?: (id: string) => void
-	onConfirmDelete?: (id: string) => void
+	onDeleteConnection?: (id: string) => void
 	onCloseMenus: () => void
 }
 
@@ -285,7 +311,7 @@ function ConnectionContextItems({
 	onViewConnection,
 	onEditConnection,
 	onDumpConnection,
-	onConfirmDelete,
+	onDeleteConnection,
 	onCloseMenus
 }: ContextItemsProps) {
 	return (
@@ -324,11 +350,14 @@ function ConnectionContextItems({
 					Dump to File
 				</ContextMenuItem>
 			)}
-			{onConfirmDelete && (
+			{onDeleteConnection && (
 				<>
 					<ContextMenuSeparator />
 					<ContextMenuItem
-						onSelect={() => onConfirmDelete(connection.id)}
+						onSelect={() => {
+							onDeleteConnection(connection.id)
+							onCloseMenus()
+						}}
 						variant='destructive'
 					>
 						<Trash2 />
@@ -413,7 +442,7 @@ export const ConnectionSwitcher = memo(function ConnectionSwitcher({
 
 	const confirmDelete = useCallback(function confirmDelete(id: string) {
 		keepOpenUntilRef.current = Date.now() + KEEP_OPEN_AFTER_DELETE_MS
-		handlersRef.current.onDeleteConnection?.(id)
+		handlersRef.current.onDeleteConnection?.(id, { isConfirmed: true })
 		setDropdownOpen(true)
 	}, [])
 
@@ -742,7 +771,7 @@ export const ConnectionSwitcher = memo(function ConnectionSwitcher({
 								onViewConnection={onViewConnection}
 								onEditConnection={onEditConnection}
 								onDumpConnection={onDumpConnection}
-								onConfirmDelete={onDeleteConnection ? confirmDelete : undefined}
+								onDeleteConnection={onDeleteConnection}
 								onCloseMenus={closeMenus}
 							/>
 						) : null}

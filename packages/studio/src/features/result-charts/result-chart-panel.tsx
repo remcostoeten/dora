@@ -56,6 +56,8 @@ type Props = {
 	config: ResultChartConfig | null
 	onConfigChange: (config: ResultChartConfig) => void
 	title?: string
+	/** Rows in the whole table, when `rows` is only the loaded page of it. */
+	totalRowCount?: number
 }
 
 const CHART_TYPES: { value: ResultChartType; label: string }[] = [
@@ -81,7 +83,14 @@ const SERIES_COLORS = [
 	'hsl(var(--muted-foreground))'
 ]
 
-export function ResultChartPanel({ columns, rows, config, onConfigChange, title }: Props) {
+export function ResultChartPanel({
+	columns,
+	rows,
+	config,
+	onConfigChange,
+	title,
+	totalRowCount
+}: Props) {
 	const chartRef = useRef<HTMLDivElement>(null)
 	const suggested = useMemo(
 		function () {
@@ -394,6 +403,12 @@ export function ResultChartPanel({ columns, rows, config, onConfigChange, title 
 					/>
 				) : dataset && effectiveConfig ? (
 					<div className='flex h-full min-h-0 flex-col gap-2'>
+						{totalRowCount !== undefined && totalRowCount > rows.length && (
+							<p className='shrink-0 text-xs text-muted-foreground'>
+								Covers only the {rows.length.toLocaleString()} loaded rows, out of{' '}
+								{totalRowCount.toLocaleString()}.
+							</p>
+						)}
 						{dataset.wasDownsampled && (
 							<div className='shrink-0 rounded-md border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-700 dark:text-amber-300'>
 								Showing {dataset.points.length.toLocaleString()} sampled points from{' '}

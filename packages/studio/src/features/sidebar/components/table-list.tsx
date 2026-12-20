@@ -170,26 +170,34 @@ const TableItemRow = memo(function TableItemRow({
 		setEditValue(item.name)
 	}
 
+	const [wasEditing, setWasEditing] = useState(isEditing)
+	if (wasEditing !== isEditing) {
+		setWasEditing(isEditing)
+		setEditValue(item.name)
+	}
+
+	function commitEdit() {
+		const newName = editValue.trim()
+		if (newName && newName !== item.name) {
+			onEditSave(item.id, newName)
+		} else {
+			onEditCancel()
+		}
+	}
+
 	function handleEditKeyDown(e: React.KeyboardEvent) {
-		if (e.key === 'Enter') {
+		if (e.key === 'Enter' && e.target === inputRef.current) {
 			e.preventDefault()
-			if (editValue.trim() && editValue !== item.name) {
-				onEditSave(item.id, editValue.trim())
-			} else {
-				onEditCancel()
-			}
+			commitEdit()
 		} else if (e.key === 'Escape') {
 			e.preventDefault()
 			onEditCancel()
 		}
 	}
 
-	function handleEditBlur() {
-		if (editValue.trim() && editValue !== item.name) {
-			onEditSave(item.id, editValue.trim())
-		} else {
-			onEditCancel()
-		}
+	function handleEditBlur(e: React.FocusEvent<HTMLDivElement>) {
+		if (e.currentTarget.contains(e.relatedTarget)) return
+		commitEdit()
 	}
 
 	function startEditing() {
@@ -270,14 +278,16 @@ const TableItemRow = memo(function TableItemRow({
 				<Icon className='h-4 w-4 text-muted-foreground shrink-0' />
 
 				{isEditing ? (
-					<div className='flex min-w-0 flex-1 items-center gap-1'>
+					<div
+						className='flex min-w-0 flex-1 items-center gap-1'
+						onKeyDown={handleEditKeyDown}
+						onBlur={handleEditBlur}
+					>
 						<input
 							ref={inputRef}
 							type='text'
 							value={editValue}
 							onChange={(e) => setEditValue(e.target.value)}
-							onKeyDown={handleEditKeyDown}
-							onBlur={handleEditBlur}
 							data-no-shortcuts='true'
 							className='-ml-1 min-w-0 flex-1 h-5 px-1 text-sm bg-transparent border-none outline-hidden'
 							onClick={(e) => e.stopPropagation()}
@@ -287,11 +297,10 @@ const TableItemRow = memo(function TableItemRow({
 							size='icon'
 							className='h-5 w-5 shrink-0'
 							aria-label={`Save table name for ${item.name}`}
+							onMouseDown={(e) => e.preventDefault()}
 							onClick={(e) => {
 								e.stopPropagation()
-								if (editValue.trim() && editValue !== item.name) {
-									onEditSave(item.id, editValue.trim())
-								}
+								commitEdit()
 							}}
 						>
 							<Check className='h-3 w-3' />
@@ -301,6 +310,7 @@ const TableItemRow = memo(function TableItemRow({
 							size='icon'
 							className='h-5 w-5 shrink-0'
 							aria-label={`Cancel renaming ${item.name}`}
+							onMouseDown={(e) => e.preventDefault()}
 							onClick={(e) => {
 								e.stopPropagation()
 								onEditCancel()
@@ -431,7 +441,7 @@ function TableRightClickMenuItems({ canAlterTables, onAction }: TableRightClickM
 						variant='destructive'
 					>
 						<Trash2 />
-						<span>Delete table</span>
+						<span>Drop table</span>
 						<ContextMenuShortcut>A</ContextMenuShortcut>
 					</ContextMenuItem>
 				</>
@@ -513,6 +523,10 @@ export const TableList = memo(function TableList({
 		tableId: string,
 		action: string
 	) {
+		if (action === 'edit-name') {
+			handleEditStart(tableId)
+			return
+		}
 		onContextAction?.(tableId, action)
 	})
 

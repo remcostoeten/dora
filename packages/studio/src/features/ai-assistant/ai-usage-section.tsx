@@ -145,7 +145,7 @@ export function AiUsageSection() {
 
 			{summary.providers.length > 0 ? (
 				<div className='overflow-hidden rounded-sm border border-sidebar-border'>
-					<div className='grid grid-cols-[1fr_auto_auto_auto] gap-2 border-b border-sidebar-border bg-sidebar-accent/20 px-2 py-1 text-[10px] uppercase tracking-wide text-muted-foreground'>
+					<div className='grid grid-cols-[1fr_auto_auto_auto] gap-2 border-b border-sidebar-border bg-sidebar-accent/20 px-2 py-1 text-xs uppercase tracking-wide text-muted-foreground'>
 						<span>Provider</span>
 						<span className='text-right'>Requests</span>
 						<span className='text-right'>Tokens</span>
@@ -181,7 +181,7 @@ export function AiUsageSection() {
 
 			{summary.recent.length > 0 ? (
 				<div className='space-y-1'>
-					<div className='text-[10px] uppercase tracking-wide text-muted-foreground'>
+					<div className='text-xs uppercase tracking-wide text-muted-foreground'>
 						Recent activity
 					</div>
 					<div className='overflow-hidden rounded-sm border border-sidebar-border'>
@@ -202,7 +202,7 @@ export function AiUsageSection() {
 												: 'Unknown'}
 										</div>
 									</div>
-									<div className='mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10px] text-muted-foreground'>
+									<div className='mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground'>
 										<span>{sourceLabel}</span>
 										<span>·</span>
 										<span>
@@ -227,7 +227,7 @@ export function AiUsageSection() {
 function UsageStat({ label, value }: { label: string; value: string }) {
 	return (
 		<div className='rounded-sm border border-sidebar-border bg-background px-2 py-1.5'>
-			<div className='text-[10px] uppercase tracking-wide text-muted-foreground'>{label}</div>
+			<div className='text-xs uppercase tracking-wide text-muted-foreground'>{label}</div>
 			<div className={cn('mt-0.5 text-sm font-medium tabular-nums')}>{value}</div>
 		</div>
 	)

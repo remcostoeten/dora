@@ -4,7 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { describe, expect, it, vi } from 'vitest'
 import { DataProvider } from '@/core/data-provider'
 import { ConnectionSwitcher } from '@/features/connections/components/connection-switcher'
-import type { Connection } from '@/features/connections/types'
+import type { Connection, DeleteConnectionOptions } from '@/features/connections/types'
 
 const connections: Connection[] = [
 	{
@@ -30,7 +30,7 @@ const connections: Connection[] = [
 ]
 
 type Overrides = {
-	onDeleteConnection?: (id: string) => void
+	onDeleteConnection?: (id: string, options?: DeleteConnectionOptions) => void
 	onEditConnection?: (id: string) => void
 	onConnectionSelect?: (id: string) => void
 }
@@ -115,39 +115,50 @@ describe('ConnectionSwitcher', function () {
 			expect(screen.getByPlaceholderText('Search connections...')).toBeInTheDocument()
 		})
 
-		await user.click(screen.getByRole('button', { name: /delete local postgres/i }))
-		expect(onDeleteConnection).toHaveBeenCalledWith('local-postgres')
+		await user.click(screen.getByRole('button', { name: /^delete local postgres/i }))
+		await user.click(screen.getByRole('button', { name: /^confirm delete local postgres/i }))
+		expect(onDeleteConnection).toHaveBeenCalledWith('local-postgres', { isConfirmed: true })
 
 		await waitFor(function () {
 			expect(screen.getByPlaceholderText('Search connections...')).toBeInTheDocument()
 		})
 
-		await user.click(screen.getByRole('button', { name: /delete analytics/i }))
-		expect(onDeleteConnection).toHaveBeenCalledWith('analytics')
+		await user.click(screen.getByRole('button', { name: /^delete analytics/i }))
+		await user.click(screen.getByRole('button', { name: /^confirm delete analytics/i }))
+		expect(onDeleteConnection).toHaveBeenCalledWith('analytics', { isConfirmed: true })
 		await waitFor(function () {
 			expect(screen.getByPlaceholderText('Search connections...')).toBeInTheDocument()
 		})
 	})
 
-	it('deletes with a normal click', async function () {
-		const user = userEvent.setup()
+	it('deletes from the row only on the second click and disarms on blur', async function () {
 		const onDeleteConnection = vi.fn()
 		renderSwitcher({ onDeleteConnection })
+		const user = await openMenu()
 
-		const trigger = await screen.findByRole('button', {
-			name: /change database connection/i
-		})
-		trigger.focus()
-		await user.keyboard('{Enter}')
+		await user.click(screen.getByRole('button', { name: /^delete local postgres/i }))
+		expect(onDeleteConnection).not.toHaveBeenCalled()
 
-		await waitFor(function () {
-			expect(screen.getByPlaceholderText('Search connections...')).toBeInTheDocument()
-		})
+		await user.click(screen.getByPlaceholderText('Search connections...'))
+		await user.click(screen.getByRole('button', { name: /^delete local postgres/i }))
+		expect(onDeleteConnection).not.toHaveBeenCalled()
 
-		await user.click(screen.getByRole('button', { name: /delete local postgres/i }))
+		await user.click(screen.getByRole('button', { name: /^confirm delete local postgres/i }))
+		expect(onDeleteConnection).toHaveBeenCalledOnce()
+		expect(onDeleteConnection).toHaveBeenCalledWith('local-postgres', { isConfirmed: true })
+	})
+
+	it('asks for confirmation when deleting from the context menu', async function () {
+		const onDeleteConnection = vi.fn()
+		renderSwitcher({ onDeleteConnection })
+		const user = await openMenu()
+
+		fireEvent.contextMenu(screen.getByRole('menuitem', { name: /analytics/i }))
+		await user.click(await screen.findByRole('menuitem', { name: /delete connection/i }))
 
 		expect(onDeleteConnection).toHaveBeenCalledOnce()
-		expect(onDeleteConnection).toHaveBeenCalledWith('local-postgres')
+		expect(onDeleteConnection).toHaveBeenCalledWith('analytics')
+		expect(screen.queryByPlaceholderText('Search connections...')).not.toBeInTheDocument()
 	})
 
 	it('mounts one context menu for the whole list instead of one per row', async function () {

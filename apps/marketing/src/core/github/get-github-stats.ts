@@ -199,14 +199,21 @@ export async function getGitHubStats(): Promise<GitHubStatsData | null> {
             {
                 name: 'APT',
                 platform: 'apt',
-                command: 'apt install dora',
+                command: [
+                    'sudo install -d -m 0755 /etc/apt/keyrings',
+                    'curl -fsSL https://remcostoeten.github.io/dora/KEY.gpg | sudo gpg --dearmor -o /etc/apt/keyrings/dora.gpg',
+                    'echo "deb [signed-by=/etc/apt/keyrings/dora.gpg] https://remcostoeten.github.io/dora stable main" | sudo tee /etc/apt/sources.list.d/dora.list',
+                    'sudo apt update',
+                    'sudo apt install dora'
+                ].join(' && '),
                 url: 'https://remcostoeten.github.io/dora/'
             },
             // DNF (Fedora/RHEL/openSUSE)
             {
                 name: 'DNF',
                 platform: 'dnf',
-                command: 'dnf install dora',
+                command:
+                    'sudo curl -fsSL -o /etc/yum.repos.d/dora.repo https://remcostoeten.github.io/dora/rpm/dora.repo && sudo dnf install dora',
                 url: 'https://remcostoeten.github.io/dora/'
             },
             // Flatpak (any Linux)
@@ -236,7 +243,8 @@ export async function getGitHubStats(): Promise<GitHubStatsData | null> {
             {
                 name: 'Scoop',
                 platform: 'scoop',
-                command: 'scoop install dora/dora',
+                command:
+                    'scoop bucket add dora https://github.com/remcostoeten/dora-packages; scoop install dora/dora',
                 url: 'https://github.com/remcostoeten/dora-packages'
             },
             // GitHub Releases (all platforms)

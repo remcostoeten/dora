@@ -9,6 +9,8 @@ import { getTableRefParts } from '@studio/shared/utils/table-ref'
 import { resolveDumpTarget } from '../../connections/dump-target'
 import type { Connection } from '../../connections/types'
 import type { ColumnFormData } from '../components/add-column-dialog'
+import { buildAddColumnSql } from '../utils/add-column-sql'
+import { toTableDialect } from '../utils/pending-edits-sql'
 import { rowsToCsv, rowsToSqlInsert, splitSqlStatements } from '../utils/studio-data'
 import type {
 	ColumnDefinition,
@@ -273,16 +275,13 @@ export function useDatabaseStudioCommands(args: Args) {
 	}
 
 	async function handleAddColumn(columnDef: ColumnFormData) {
-		if (!activeConnectionId || !tableName || !tableData) return
+		if (!activeConnectionId || !tableRefName || !tableData) return
 
-		let sql = `ALTER TABLE "${tableName}" ADD COLUMN "${columnDef.name}" ${columnDef.type}`
-		if (!columnDef.nullable) {
-			sql += ' NOT NULL'
-		}
-		if (columnDef.defaultValue.trim()) {
-			sql += ` DEFAULT ${columnDef.defaultValue}`
-		}
-
+		const sql = buildAddColumnSql(
+			tableRefName,
+			columnDef,
+			toTableDialect(activeConnection?.type)
+		)
 		const snapshot = tableData
 		const newColumn: ColumnDefinition = {
 			name: columnDef.name,
@@ -319,11 +318,11 @@ export function useDatabaseStudioCommands(args: Args) {
 	}
 
 	async function handleDropTable() {
-		if (!activeConnectionId || !tableName) return
+		if (!activeConnectionId || !tableRefName) return
 
 		setShowDropTableDialog(false)
 		try {
-			const result = await adapter.dropTable(activeConnectionId, tableName)
+			const result = await adapter.dropTable(activeConnectionId, tableRefName)
 			if (result.ok) {
 				clearTableSnapshots()
 				window.dispatchEvent(
@@ -333,7 +332,7 @@ export function useDatabaseStudioCommands(args: Args) {
 				)
 				toast({
 					title: 'Table dropped',
-					description: `"${tableName}" has been removed.`,
+					description: `"${tableRefName}" has been removed.`,
 					variant: 'success'
 				})
 			} else {
