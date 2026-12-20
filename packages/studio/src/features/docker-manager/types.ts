@@ -136,10 +136,17 @@ export type DockerFeatureState = {
 	allowedConnections: AllowedConnection[]
 }
 
+export type DockerUnavailableReason =
+	| 'not_installed'
+	| 'not_running'
+	| 'permission_denied'
+	| 'unknown'
+
 export type DockerAvailability = {
 	available: boolean
 	version?: string
 	error?: string
+	reason?: DockerUnavailableReason
 }
 
 export type ContainerActionType = 'start' | 'stop' | 'restart'

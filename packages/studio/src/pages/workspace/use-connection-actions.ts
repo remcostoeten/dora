@@ -98,8 +98,8 @@ function createConnectionActions(readLatest: () => Latest) {
 			setActiveConnection(newConnection.id)
 			requestAutoSelectFirstTable()
 			toast({
-				title: 'Connection Added',
-				description: `"${connection.name}" has been created and connected.`,
+				title: 'Connection Saved',
+				description: `"${connection.name}" has been saved. Connecting…`,
 				variant: 'success'
 			})
 		} catch (error) {

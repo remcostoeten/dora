@@ -4,7 +4,7 @@ import type { IntegrationKey } from './model'
 import type { NewConnection } from './connection-mapping'
 
 type FlowProps = {
-	onComplete: (connection: NewConnection) => void
+	onComplete: (connection: NewConnection) => void | Promise<void>
 }
 
 function flow(load: () => Promise<ComponentType<FlowProps>>) {
@@ -56,7 +56,7 @@ const FLOWS: Record<IntegrationKey, ComponentType<FlowProps>> = {
 
 type Props = {
 	provider: IntegrationKey
-	onComplete: (connection: NewConnection) => void
+	onComplete: (connection: NewConnection) => void | Promise<void>
 }
 
 export function ProviderFlow({ provider, onComplete }: Props) {

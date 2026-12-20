@@ -327,6 +327,9 @@ type GridBodyProps = {
 	/** Total scroll height when virtualizing. */
 	totalVirtualSize?: number | null
 	measureRow?: (element: HTMLTableRowElement | null) => void
+	hasActiveFilters?: boolean
+	onClearFilters?: () => void
+	onAddRecord?: () => void
 }
 
 function GridBody({
@@ -363,7 +366,10 @@ function GridBody({
 	onFKNavigate,
 	virtualRows,
 	totalVirtualSize,
-	measureRow
+	measureRow,
+	hasActiveFilters,
+	onClearFilters,
+	onAddRecord
 }: GridBodyProps) {
 	const rowIndexesToRender: number[] = virtualRows
 		? virtualRows.map(function (vr) {
@@ -463,7 +469,14 @@ function GridBody({
 				</tr>
 			)}
 
-			{rows.length === 0 && <NoRowsState colSpan={columns.length + 1} />}
+			{rows.length === 0 && (
+				<NoRowsState
+					colSpan={columns.length + 1}
+					hasActiveFilters={hasActiveFilters}
+					onClearFilters={onClearFilters}
+					onAddRecord={onAddRecord}
+				/>
+			)}
 		</tbody>
 	)
 }

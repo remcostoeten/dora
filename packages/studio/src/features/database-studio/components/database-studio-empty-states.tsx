@@ -1,4 +1,4 @@
-import { Check, Database, Plus, RotateCw, Settings } from 'lucide-react'
+import { Check, Database, Plus, RefreshCw, RotateCw, Settings, Terminal } from 'lucide-react'
 import { Spinner } from '@studio/shared/ui/spinner'
 import { EmptyState, type EmptyStateAction } from '@studio/shared/ui/empty-state'
 import {
@@ -195,9 +195,35 @@ export function DatabaseStudioNoTable({
 
 type NoTablesFoundProps = {
 	connectionName?: string
+	onOpenSqlConsole?: () => void
+	onRefreshSchema?: () => void
 }
 
-export function DatabaseStudioNoTablesFound({ connectionName }: NoTablesFoundProps) {
+export function DatabaseStudioNoTablesFound({
+	connectionName,
+	onOpenSqlConsole,
+	onRefreshSchema
+}: NoTablesFoundProps) {
+	const actions: EmptyStateAction[] = []
+	if (onOpenSqlConsole) {
+		actions.push({
+			id: 'open-sql-console',
+			label: 'Open SQL Console',
+			icon: <Terminal />,
+			variant: 'default',
+			onClick: onOpenSqlConsole
+		})
+	}
+	if (onRefreshSchema) {
+		actions.push({
+			id: 'refresh-schema',
+			label: 'Refresh',
+			icon: <RefreshCw />,
+			variant: 'secondary',
+			onClick: onRefreshSchema
+		})
+	}
+
 	return (
 		<EmptyState
 			className='flex-1'
@@ -208,9 +234,47 @@ export function DatabaseStudioNoTablesFound({ connectionName }: NoTablesFoundPro
 			title='No tables found'
 			description={
 				connectionName
-					? `"${connectionName}" connected successfully, but this database has no tables to browse.`
-					: 'This database connected successfully, but it has no tables to browse.'
+					? `"${connectionName}" connected successfully, but this database has no tables yet. Create a table in the SQL Console or refresh after running migrations.`
+					: 'This database connected successfully, but it has no tables yet. Create a table in the SQL Console or refresh after running migrations.'
 			}
+			actions={actions}
+		/>
+	)
+}
+
+type TableLoadFailedProps = {
+	tableName?: string
+	errorMessage: string
+	onRetry?: () => void
+}
+
+export function DatabaseStudioTableLoadFailed({
+	tableName,
+	errorMessage,
+	onRetry
+}: TableLoadFailedProps) {
+	const actions: EmptyStateAction[] = []
+	if (onRetry) {
+		actions.push({
+			id: 'retry-table-load',
+			label: 'Try again',
+			icon: <RefreshCw />,
+			variant: 'secondary',
+			onClick: onRetry
+		})
+	}
+
+	return (
+		<EmptyState
+			role='alert'
+			aria-live='assertive'
+			size='sm'
+			headingLevel='h3'
+			loop
+			illustration={<OfflineIllustration />}
+			title={tableName ? `Failed to load ${tableName}` : 'Failed to load table'}
+			description={errorMessage}
+			actions={actions}
 		/>
 	)
 }

@@ -226,11 +226,10 @@ export function ConnectionDialog({
 	)
 
 	const handleProviderComplete = useCallback(
-		(connection: NewConnection) => {
-			void onSave(connection)
-			onOpenChange(false)
+		async (connection: NewConnection) => {
+			await onSave(connection)
 		},
-		[onSave, onOpenChange]
+		[onSave]
 	)
 
 	const handleCancel = useCallback(() => onOpenChange(false), [onOpenChange])
@@ -269,7 +268,7 @@ type BodyProps = {
 	canOpenDataFiles: boolean
 	onPickFiles: () => void
 	onOpenDataFiles: (paths: string[]) => void
-	onProviderComplete: (connection: NewConnection) => void
+	onProviderComplete: (connection: NewConnection) => void | Promise<void>
 }
 
 const DialogBody = memo(function DialogBody({

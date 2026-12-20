@@ -98,14 +98,64 @@ async function endSession(sessionId: string): Promise<void> {
 	unwrap(await commands.dockerSessionEnd(sessionId))
 }
 
+export function classifyDockerUnavailableReason(
+	message: string,
+	fromSpawnFailure = false
+): NonNullable<DockerAvailability['reason']> {
+	const lower = message.toLowerCase()
+	if (
+		lower.includes('permission denied') ||
+		lower.includes('access is denied') ||
+		lower.includes('eacces') ||
+		lower.includes('eperm')
+	) {
+		return 'permission_denied'
+	}
+	if (
+		fromSpawnFailure &&
+		(lower.includes('no such file') ||
+			lower.includes('not found') ||
+			lower.includes('cannot find') ||
+			lower.includes('os error 2') ||
+			lower.includes('enoent'))
+	) {
+		return 'not_installed'
+	}
+	if (
+		lower.includes('failed to run docker') &&
+		(lower.includes('no such file') ||
+			lower.includes('not found') ||
+			lower.includes('cannot find') ||
+			lower.includes('os error 2') ||
+			lower.includes('enoent'))
+	) {
+		return 'not_installed'
+	}
+	if (
+		lower.includes('cannot connect to the docker daemon') ||
+		lower.includes('is the docker daemon running') ||
+		lower.includes('docker desktop is not running') ||
+		lower.includes('docker is not running') ||
+		lower.includes('error during connect') ||
+		lower.includes('connection refused') ||
+		lower.includes('docker.sock') ||
+		lower.includes('pipe/docker_engine')
+	) {
+		return 'not_running'
+	}
+	return 'unknown'
+}
+
 export async function checkDockerAvailability(): Promise<DockerAvailability> {
 	try {
 		const result = await runDocker(commands.dockerInfo())
 
 		if (result.exitCode !== 0) {
+			const error = result.stderr.trim() || 'Docker is not running'
 			return {
 				available: false,
-				error: result.stderr || 'Docker is not running'
+				error,
+				reason: classifyDockerUnavailableReason(error, false)
 			}
 		}
 
@@ -114,9 +164,11 @@ export async function checkDockerAvailability(): Promise<DockerAvailability> {
 			version: result.stdout.trim()
 		}
 	} catch (error) {
+		const message = error instanceof Error ? error.message : 'Failed to connect to Docker'
 		return {
 			available: false,
-			error: error instanceof Error ? error.message : 'Failed to connect to Docker'
+			error: message,
+			reason: classifyDockerUnavailableReason(message, true)
 		}
 	}
 }
