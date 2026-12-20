@@ -23,16 +23,24 @@ export function resolveAdapter(forceMock = false): Promise<DataAdapter> {
 	if (pending) return pending
 
 	pending = (async function () {
-		if (!forceMock && detectTauri()) {
+		if (typeof __DORA_INCLUDE_DEMO__ !== 'undefined' && !__DORA_INCLUDE_DEMO__) {
+			if (!detectTauri()) {
+				throw new Error('Browser demo adapter is not included in packaged desktop builds.')
+			}
 			resolved = createTauriAdapter()
 			return resolved
-		}
+		} else {
+			if (!forceMock && detectTauri()) {
+				resolved = createTauriAdapter()
+				return resolved
+			}
 
-		// The demo adapter (and its bundled demo dataset) is only for the web
-		// demo — load it on demand so desktop startup never pays for it.
-		const demo = await import('./adapters/demo')
-		resolved = demo.createDemoAdapter()
-		return resolved
+			// The demo adapter (and its bundled demo dataset) is only for the web
+			// demo — load it on demand so desktop startup never pays for it.
+			const demo = await import('./adapters/demo')
+			resolved = demo.createDemoAdapter()
+			return resolved
+		}
 	})()
 
 	pending.catch(function () {
@@ -45,4 +53,10 @@ export function resolveAdapter(forceMock = false): Promise<DataAdapter> {
 /** The adapter if one has already resolved, for callers that cannot await. */
 export function peekAdapter(): DataAdapter | null {
 	return resolved
+}
+
+/** Resets the memoized adapter state (for unit tests). */
+export function resetResolvedAdapterForTests(): void {
+	pending = null
+	resolved = null
 }
