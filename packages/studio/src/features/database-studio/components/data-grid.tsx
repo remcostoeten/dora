@@ -23,6 +23,7 @@ import {
 } from '@studio/shared/hooks/use-stable-callback'
 import { Lock, Pencil, X } from 'lucide-react'
 import { cn } from '@studio/shared/utils/cn'
+import { noop } from '@studio/shared/utils/noop'
 import { ColumnDefinition, SortDescriptor, FilterDescriptor } from '../types'
 import { getTableEditReadiness } from '../utils/edit-readiness'
 import { NoColumnsState } from './data-grid/empty-states'
@@ -152,7 +153,7 @@ function writeEditHintDismissed() {
 			sessionStorage.setItem(EDIT_HINT_STORAGE_KEY, '1')
 		}
 	} catch {
-		// Ignore storage restrictions
+		noop()
 	}
 }
 
