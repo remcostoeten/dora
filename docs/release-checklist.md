@@ -1,0 +1,108 @@
+# Release checklist
+
+What to check in an installed build before a release. Riskiest first. Every item belongs to a pull request that was only reasoned through and checked by CI. The plan behind it is [level-up-plan.md](level-up-plan.md).
+
+## Before you start
+
+1. Close Dora.
+2. Back up your saved connections, because a branch build uses the same data as your installed app: `cp -a ~/.config/dora ~/dora-config-backup`. The encryption key is in your system keyring, or in `~/.config/dora/encryption.key` when no keyring was available.
+3. Keep that backup until you go back to the released version. A newer build can upgrade the storage file, and an older version then refuses to open it. To go back, close Dora and restore the backup.
+4. Use a test database for every step that writes.
+
+## Checks
+
+### SQL result edits, [#350](https://github.com/remcostoeten/dora/pull/350)
+
+| Step | Expected |
+| --- | --- |
+| Run `INSERT INTO t ...; SELECT * FROM t`, then edit a cell in the result | No second insert. The value changes at once and stays after Refresh |
+| Run `SELECT manager_id AS id, name FROM employees` | Cells are read-only, with a reason |
+| Edit a cell to a value the column rejects | The old value comes back and the error says why |
+
+### Failed writes and rollback, [#354](https://github.com/remcostoeten/dora/pull/354)
+
+| Step | Expected |
+| --- | --- |
+| Edit a cell, then sort the table before the save finishes, with a value that fails | Only the edited cell goes back, in the right row |
+| Delete a row in another session, then edit that row in Dora | An error says the row no longer exists. Nothing looks saved |
+| Undo an edit after switching to another table | The undo applies to the first table only |
+
+### Storage and keys, [#369](https://github.com/remcostoeten/dora/pull/369)
+
+| Step | Expected |
+| --- | --- |
+| Start the build over your existing data | Connections, AI keys and snippets are unchanged |
+| Settings, switch to another storage database and back | No hang. Your connections come back |
+
+### Neon, [#356](https://github.com/remcostoeten/dora/pull/356)
+
+| Step | Expected |
+| --- | --- |
+| Add a personal Neon API key | Your organizations appear and the projects load |
+| Pick a non-default branch, database and role, choose Direct | The connection opens on that branch |
+| Use an expired key | A plain message asks for a new key |
+
+### CSV import and seeding, [#362](https://github.com/remcostoeten/dora/pull/362)
+
+| Step | Expected |
+| --- | --- |
+| Import 5,000 rows where row 3,000 breaks a constraint | The result lists the failed row by number and says how many were saved |
+| Cancel an import halfway | Saved rows are reported, nothing else runs |
+
+### Query states and cancel, [#357](https://github.com/remcostoeten/dora/pull/357)
+
+| Step | Expected |
+| --- | --- |
+| Run `SELECT pg_sleep(40)` | The old result stays, a notice appears after 30 seconds, Cancel works |
+| Start queries in two tabs, cancel one right away | The other tab's query keeps running |
+
+### Desktop build contents, [#351](https://github.com/remcostoeten/dora/pull/351), [#352](https://github.com/remcostoeten/dora/pull/352)
+
+| Step | Expected |
+| --- | --- |
+| Compare the deb size in the branch build summary with 44.11 MB | It is several MB smaller |
+| Open the app without internet | Inter and JetBrains Mono are used. Other font pairs in Appearance work |
+
+### Keyboard and dialogs, [#364](https://github.com/remcostoeten/dora/pull/364)
+
+| Step | Expected |
+| --- | --- |
+| Press Ctrl+K in the SQL console, then Escape | The AI box opens and closes, and focus returns to the editor |
+| Open New container in Docker, then Escape | The panel closes and focus returns |
+| Tab onto a foreign key cell, press Tab, then Enter | The referenced row opens |
+| Turn on reduced motion in the system settings | Panels and the schema view stop animating |
+
+### Look, [#359](https://github.com/remcostoeten/dora/pull/359), [#360](https://github.com/remcostoeten/dora/pull/360), [#368](https://github.com/remcostoeten/dora/pull/368)
+
+| Step | Expected |
+| --- | --- |
+| Go through every theme | Secondary text, errors and borders are readable. The look is still Dora |
+| Tab through the sidebar with the stronger tints | Focus is easy to see and not too heavy |
+
+### Batch writes, [#347](https://github.com/remcostoeten/dora/pull/347)
+
+| Step | Expected |
+| --- | --- |
+| Postgres: delete a few hundred rows, then undo | Every row is back, with the same values |
+| Postgres: paste several rows where one value has the wrong type, and edit another cell at the same moment | Nothing of the paste is saved, the other edit is |
+| Postgres: insert rows through import while a column has a default | Columns you left out get their default |
+| Neon through the pooled address: edit a cell, insert a row, duplicate a row | All three are still there after a reload |
+| SQLite: duplicate several rows, then undo a delete | The result is correct and the app stays responsive |
+| Turso: edit several cells at once | All of them are saved, or none when one fails |
+
+### Branch installer, [#346](https://github.com/remcostoeten/dora/pull/346)
+
+| Step | Expected |
+| --- | --- |
+| Actions, Linux branch build, Run workflow, pick a branch | One artifact with a deb and an AppImage, and a table with sizes in the summary |
+| Open Settings, About | The version shows the commit you built |
+| Open a `.duckdb` file | Tables appear, so the packaged helper works |
+
+## Always check
+
+| Step | Expected |
+| --- | --- |
+| Start the new build over your existing data | All saved connections, snippets and AI keys are still there |
+| Connect to Postgres, MySQL and a local SQLite file | Tables appear and the first table opens |
+| Edit a cell, reload the table | The new value is still there |
+| Connect to Neon with an API key and open a table on a branch that is not the default | The rows of that branch appear |
