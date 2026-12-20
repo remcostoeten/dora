@@ -26,8 +26,9 @@ export function createMetadata({
     image = siteConfig.assets.ogImage,
     keywords
 }: TSeoInput): Metadata {
-    const fullTitle =
-        title === siteConfig.name ? title : `${title} | ${siteConfig.name}`
+    const escapedBrand = siteConfig.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+    const includesBrand = new RegExp(`\\b${escapedBrand}\\b`, 'i').test(title)
+    const fullTitle = includesBrand ? title : `${title} | ${siteConfig.name}`
     const canonical = absoluteUrl(path)
     const imageUrl = absoluteUrl(image)
 

@@ -167,8 +167,10 @@ export default function PrivacyView() {
                         Dora keeps database passwords in your operating system's
                         keychain. A password that is not in the keychain is part
                         of the encrypted connection details. The encryption key
-                        is in the keychain too. If there is no keychain, the key
-                        is in a file in Dora's config folder.
+                        is in the keychain too. If there is no keychain, or if
+                        keychain access fails, the key is stored as plain hex in
+                        a file with owner-only permissions in Dora's config
+                        folder.
                     </p>
                     <p>These are stored as plain text:</p>
                     <List>

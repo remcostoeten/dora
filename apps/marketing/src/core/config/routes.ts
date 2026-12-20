@@ -1,5 +1,6 @@
 import { getFeatureRouteEntries } from '@/core/config/features'
 import { getDocsRouteEntries } from '@/core/config/docs'
+import { siteConfig } from '@/core/config/site'
 
 export type TRouteConfig = {
     path: string
@@ -21,7 +22,7 @@ export type TRouteConfig = {
 export const routeConfig = [
     {
         path: '/',
-        title: 'Dora',
+        title: siteConfig.seoTitle,
         description:
             'Dora is a desktop database explorer for browsing data, inspecting schemas, and querying PostHog product analytics with HogQL, all in one keyboard-first workbench.',
         sitemap: true,

@@ -20,7 +20,7 @@ release assets:
 | Platform   | Architectures        | Package                                | Package managers             |
 | ---------- | -------------------- | -------------------------------------- | ---------------------------- |
 | macOS      | Apple Silicon, Intel | Universal `.dmg`                       | Homebrew                     |
-| Windows    | x64, ARM64           | Setup `.exe`                           | Winget, Scoop                |
+| Windows    | x64, ARM64           | Setup `.exe`                           | Winget, Scoop, Chocolatey    |
 | Linux      | x86_64, ARM64        | `.AppImage`, `.deb`, `.rpm`, `.tar.gz` | APT, DNF, Flatpak, Snap, Nix |
 | Arch Linux | x86_64, ARM64        | AUR                                    | `yay -S dora`                |
 
@@ -64,6 +64,12 @@ winget install RemcoStoeten.Dora
 ```powershell
 scoop bucket add dora https://github.com/remcostoeten/dora-packages
 scoop install dora/dora
+```
+
+### Chocolatey
+
+```powershell
+choco install dora
 ```
 
 ## Linux

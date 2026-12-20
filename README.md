@@ -9,9 +9,9 @@
 </p>
 
 <p align="center">
-  A native database workbench for PostgreSQL, MySQL, MariaDB, CockroachDB, SQL Server,<br />
+  A native desktop database workbench for PostgreSQL, MySQL, MariaDB, CockroachDB, SQL Server,<br />
   SQLite, libSQL/Turso, Cloudflare D1, DuckDB, Redis, Valkey, and CSV/JSON/Parquet files.<br />
-  Rust and Tauri, so the installer is tens of megabytes, not hundreds.<br />
+  Built on Rust and Tauri, without bundling Electron.<br />
   Free and open source: no paid edition, no subscription, no feature gate.<br />
   <a href="https://doradb.app/downloads"><strong>doradb.app/downloads</strong></a> · <a href="https://doradb.app/app"><strong>try it in your browser</strong></a> · <a href="https://doradb.app/docs">docs</a>
 </p>
@@ -32,12 +32,14 @@
   <sub>The studio, driven from the keyboard, captured in real time and uncut. The desktop app is the same interface on the Rust backend.</sub>
 </p>
 
+## Why Dora
+
 Dora talks to your database directly from your machine. Point it at a local
 SQLite file, a Postgres server behind an SSH tunnel, or a hosted database you
-never have to find a connection string for: sign in to Supabase, Neon, Turso,
-PlanetScale, Vercel, Xata, or Cloudflare and pick a database from the list, and
-the engine, dialect, and SSL settings are filled in for you. Everything is
-keyboard-first.
+never have to hunt down a connection string for: sign in to Supabase, or paste
+an API token for Neon, Turso, PlanetScale, Vercel, Xata, or Cloudflare, pick a
+database from the list, and Dora fills in the engine, dialect, and SSL settings
+for you. Everything is keyboard-first.
 
 - Browse, sort, filter, and **inline-edit** rows, with a dry-run mode that stages changes before they hit the database
 - A multi-tab SQL console on Monaco, with autocomplete, Vim keybindings, and tabs that survive a relaunch
@@ -46,123 +48,13 @@ keyboard-first.
 - Compare a Drizzle or Prisma schema with the live database and get the SQL that reconciles them, destructive statements gated behind an explicit toggle
 - Query CSV, JSON, Parquet, TSV, and NDJSON as tables, join across files, and materialize a session into a real DuckDB file
 - Point it at a PostHog project and it becomes a desktop **HogQL client** with an analytics dashboard on top
+- Built-in local **MCP server** (`dora --mcp-stdio`) so coding agents like Claude Code and Cursor reach only the connections and permissions you grant
 
 Every feature is documented in full at
 [doradb.app/docs](https://doradb.app/docs). The connection model is in
 [data-sources.md](docs/architecture/data-sources.md), the analytics client in
 [analytics.mdx](docs/features/analytics.mdx), and the AI setup in
 [ai-providers.md](docs/ai-providers.md).
-
-## Connect anything
-
-<p align="center">
-  <img src="https://shieldcn.dev/badge/db-PostgreSQL-black.svg?font=jetbrains-mono&logo=postgresql" alt="PostgreSQL" />
-  <img src="https://shieldcn.dev/badge/db-MySQL-black.svg?font=jetbrains-mono&logo=mysql" alt="MySQL" />
-  <img src="https://shieldcn.dev/badge/db-MariaDB-black.svg?font=jetbrains-mono&logo=mariadb" alt="MariaDB" />
-  <img src="https://shieldcn.dev/badge/db-CockroachDB-black.svg?font=jetbrains-mono&logo=cockroachlabs" alt="CockroachDB" />
-  <img src="https://shieldcn.dev/badge/db-SQL%20Server-black.svg?font=jetbrains-mono&logo=microsoftsqlserver" alt="SQL Server" />
-  <img src="https://shieldcn.dev/badge/db-SQLite-black.svg?font=jetbrains-mono&logo=sqlite" alt="SQLite" />
-  <img src="https://shieldcn.dev/badge/db-libSQL-black.svg?font=jetbrains-mono&logo=turso" alt="libSQL and Turso" />
-  <img src="https://shieldcn.dev/badge/db-D1-black.svg?font=jetbrains-mono&logo=cloudflare" alt="Cloudflare D1" />
-  <img src="https://shieldcn.dev/badge/db-DuckDB-black.svg?font=jetbrains-mono&logo=duckdb" alt="DuckDB" />
-</p>
-
-Every engine gets the same browse, edit, query, export, and dump flows, with
-the parts that differ handled per dialect rather than lowest-common-denominator.
-
-| Engine | What you get |
-|---|---|
-| PostgreSQL | SSH tunneling, live updates over `LISTEN`/`NOTIFY` |
-| MySQL | SSH tunneling, live updates by polling |
-| MariaDB | MariaDB-aware dialect, native `UUID` / `INET4` / `INET6` types |
-| CockroachDB | CockroachDB-aware introspection, live monitor auto-tuned |
-| SQL Server (beta) | SQL logins over TLS with a trust-server-certificate toggle, every schema in the database, `GO` batches, SSH tunneling. No live monitor or dump yet |
-| SQLite | Native file picker, no server needed |
-| libSQL / Turso | Turso and self-hosted `sqld` over HTTP. Local files open as SQLite |
-| Cloudflare D1 | Over Cloudflare's HTTP query API, no local file |
-| DuckDB | Local `.duckdb` files, import CSV/JSON/Parquet as real tables |
-| Redis · Valkey | Key-value studio with TLS, cluster mode, and SSH tunneling |
-| CSV · TSV · JSON · NDJSON · Parquet | DuckDB-backed sessions: query, cross-file joins, export, save as DuckDB to edit |
-
-### Support levels
-
-Every engine has a support level. The app shows a **Beta** badge on beta engines
-in the connection dialog and the sidebar, with their known gaps in a tooltip.
-
-| Level | What it promises |
-|---|---|
-| Core | Live-tested against a real server on every pull request that touches database code |
-| Supported | Live-tested against a real server every week |
-| Beta | Works for everyday use, with known gaps listed below |
-
-| Engine | Level | Known gaps |
-|---|---|---|
-| PostgreSQL | Core | |
-| SQLite | Core | |
-| libSQL / Turso | Core | |
-| MySQL | Core | |
-| MariaDB | Supported | |
-| CockroachDB | Supported | |
-| DuckDB | Supported | |
-| Data files | Supported | |
-| Redis / Valkey | Supported | |
-| SQL Server | Beta | No CSV, JSON or Parquet import; No live monitoring; No dump to file or backup |
-| Cloudflare D1 | Beta | No CSV, JSON or Parquet import; No live monitoring; No binary (blob) cell downloads; No dump to file or backup |
-| PostHog | Beta | Read-only, no row editing; No CSV, JSON or Parquet import; No live monitoring; No binary (blob) cell downloads; No dump to file or backup |
-
-### Sign in instead of hunting for a connection string
-
-<p align="center">
-  <img src="https://shieldcn.dev/badge/account-Supabase-black.svg?font=jetbrains-mono&logo=supabase" alt="Supabase" />
-  <img src="https://shieldcn.dev/badge/account-Neon-black.svg?font=jetbrains-mono&logo=neon" alt="Neon" />
-  <img src="https://shieldcn.dev/badge/account-Turso-black.svg?font=jetbrains-mono&logo=turso" alt="Turso" />
-  <img src="https://shieldcn.dev/badge/account-PlanetScale-black.svg?font=jetbrains-mono&logo=planetscale" alt="PlanetScale" />
-  <img src="https://shieldcn.dev/badge/account-Vercel-black.svg?font=jetbrains-mono&logo=vercel" alt="Vercel Postgres" />
-  <img src="https://shieldcn.dev/badge/account-Xata-black.svg?font=jetbrains-mono" alt="Xata" />
-  <img src="https://shieldcn.dev/badge/account-Cloudflare-black.svg?font=jetbrains-mono&logo=cloudflare" alt="Cloudflare D1" />
-</p>
-
-Connect the account once and Dora lists your databases, mints the credential,
-and applies the right engine, dialect, and SSL mode for you.
-
-| Provider | How you connect |
-|---|---|
-| Supabase | OAuth, then pick a project |
-| Neon | API key, then pick a project and a branch |
-| Turso | Token, or mint one with the Turso CLI, then pick a database |
-| PlanetScale | Service token, then pick a branch |
-| Vercel Postgres | Token, then pick a store |
-| Xata | API key, then pick a database |
-| Cloudflare D1 | API token, then pick a database |
-
-Anything else hosted is recognized from the connection string alone, engine,
-dialect, and SSL applied for you, no integration required:
-
-Fly.io · Railway · Render · Aiven · DigitalOcean · Crunchy Bridge · Timescale ·
-AWS RDS/Aurora · Azure Database · Google Cloud SQL · CockroachDB Cloud ·
-TiDB Cloud · Yugabyte
-
-Or skip the server entirely: spin up a local PostgreSQL, MySQL, MariaDB,
-CockroachDB, Redis, or Valkey container from inside the app, seed it, and open it in the data
-viewer without touching a terminal.
-
-## Use your connections from Claude Code and Cursor
-
-Dora ships a local MCP server in the same binary. Coding agents start it over
-stdio and only reach the connections you grant, with a per-connection
-permission of read, propose, or read and write. Destructive statements always
-become a proposal that you approve in Dora. There is no network listener.
-
-Turn on **Settings > Agent access**, grant a connection, then:
-
-```bash
-claude mcp add dora -- dora --mcp-stdio
-```
-
-For Cursor, add `{"mcpServers": {"dora": {"command": "dora", "args": ["--mcp-stdio"]}}}`.
-AppImage, Flatpak, Snap, macOS, and Windows use a different command, which the
-Agent access screen shows for your install. Details are in
-[agent-access.mdx](docs/guides/agent-access.mdx).
 
 ## Install
 
@@ -186,6 +78,12 @@ Or with Scoop:
 ```powershell
 scoop bucket add dora https://github.com/remcostoeten/dora-packages
 scoop install dora/dora
+```
+
+Or with Chocolatey:
+
+```powershell
+choco install dora
 ```
 
 ### Arch Linux (AUR)
@@ -239,19 +137,132 @@ Anyway** under System Settings → Privacy & Security (the Homebrew cask handles
 this for you). On Windows, choose **More info** and then **Run anyway** if
 SmartScreen warns.
 
+## Connect anything
+
+<p align="center">
+  <img src="https://shieldcn.dev/badge/db-PostgreSQL-black.svg?font=jetbrains-mono&logo=postgresql" alt="PostgreSQL" />
+  <img src="https://shieldcn.dev/badge/db-MySQL-black.svg?font=jetbrains-mono&logo=mysql" alt="MySQL" />
+  <img src="https://shieldcn.dev/badge/db-MariaDB-black.svg?font=jetbrains-mono&logo=mariadb" alt="MariaDB" />
+  <img src="https://shieldcn.dev/badge/db-CockroachDB-black.svg?font=jetbrains-mono&logo=cockroachlabs" alt="CockroachDB" />
+  <img src="https://shieldcn.dev/badge/db-SQL%20Server-black.svg?font=jetbrains-mono&logo=microsoftsqlserver" alt="SQL Server" />
+  <img src="https://shieldcn.dev/badge/db-SQLite-black.svg?font=jetbrains-mono&logo=sqlite" alt="SQLite" />
+  <img src="https://shieldcn.dev/badge/db-libSQL-black.svg?font=jetbrains-mono&logo=turso" alt="libSQL and Turso" />
+  <img src="https://shieldcn.dev/badge/db-D1-black.svg?font=jetbrains-mono&logo=cloudflare" alt="Cloudflare D1" />
+  <img src="https://shieldcn.dev/badge/db-DuckDB-black.svg?font=jetbrains-mono&logo=duckdb" alt="DuckDB" />
+</p>
+
+Relational engines share the same browse, edit, query, and export flows, with
+dialect-specific features handled per engine and known gaps noted in the table
+below.
+
+| Engine | What you get |
+|---|---|
+| PostgreSQL | SSH tunneling, live updates over `LISTEN`/`NOTIFY`, dump and restore |
+| MySQL | SSH tunneling, live updates by polling, dump and restore |
+| MariaDB | MariaDB-aware dialect, native `UUID` / `INET4` / `INET6` types, dump and restore |
+| CockroachDB | CockroachDB-aware introspection, live monitor auto-tuned, dump and restore |
+| SQL Server (beta) | SQL logins over TLS with a trust-server-certificate toggle, every schema in the database, `GO` batches, SSH tunneling. No import, live monitor, or dump yet |
+| SQLite | Native file picker, no server needed, dump and restore |
+| libSQL / Turso | Turso and self-hosted `sqld` over HTTP. Local files open as SQLite |
+| Cloudflare D1 (beta) | Over Cloudflare's HTTP query API, no local file |
+| DuckDB | Local `.duckdb` files, import CSV/JSON/Parquet as real tables |
+| Redis · Valkey | Key-value studio with TLS, cluster mode, and SSH tunneling |
+| CSV · TSV · JSON · NDJSON · Parquet | DuckDB-backed sessions: query, cross-file joins, export, save as DuckDB to edit |
+
+### Support levels
+
+Every engine has a support level. The app shows a **Beta** badge on beta engines
+in the connection dialog and the sidebar, with their known gaps in a tooltip.
+
+| Level | What it promises |
+|---|---|
+| Core | Live-tested against a real server on every pull request that touches database code |
+| Supported | Live-tested against a real server every week |
+| Beta | Works for everyday use, with known gaps listed below |
+
+| Engine | Level | Known gaps |
+|---|---|---|
+| PostgreSQL | Core | |
+| SQLite | Core | |
+| libSQL / Turso | Core | |
+| MySQL | Core | |
+| MariaDB | Supported | |
+| CockroachDB | Supported | |
+| DuckDB | Supported | |
+| Data files | Supported | |
+| Redis / Valkey | Supported | |
+| SQL Server | Beta | No CSV, JSON or Parquet import; No live monitoring; No dump to file or backup |
+| Cloudflare D1 | Beta | No CSV, JSON or Parquet import; No live monitoring; No binary (blob) cell downloads; No dump to file or backup |
+| PostHog | Beta | Read-only, no row editing; No CSV, JSON or Parquet import; No live monitoring; No binary (blob) cell downloads; No dump to file or backup |
+
+### Connect a hosted account instead of hunting for a connection string
+
+<p align="center">
+  <img src="https://shieldcn.dev/badge/account-Supabase-black.svg?font=jetbrains-mono&logo=supabase" alt="Supabase" />
+  <img src="https://shieldcn.dev/badge/account-Neon-black.svg?font=jetbrains-mono&logo=neon" alt="Neon" />
+  <img src="https://shieldcn.dev/badge/account-Turso-black.svg?font=jetbrains-mono&logo=turso" alt="Turso" />
+  <img src="https://shieldcn.dev/badge/account-PlanetScale-black.svg?font=jetbrains-mono&logo=planetscale" alt="PlanetScale" />
+  <img src="https://shieldcn.dev/badge/account-Vercel-black.svg?font=jetbrains-mono&logo=vercel" alt="Vercel Postgres" />
+  <img src="https://shieldcn.dev/badge/account-Xata-black.svg?font=jetbrains-mono&logo=xata" alt="Xata" />
+  <img src="https://shieldcn.dev/badge/account-Cloudflare-black.svg?font=jetbrains-mono&logo=cloudflare" alt="Cloudflare D1" />
+</p>
+
+Connect the account once and Dora lists your databases, mints the credential,
+and applies the right engine, dialect, and SSL mode for you.
+
+| Provider | How you connect |
+|---|---|
+| Supabase | Sign in with OAuth, then pick a project |
+| Neon | Paste an API key, then pick a project and a branch |
+| Turso | Paste an API token (or mint one with the Turso CLI), then pick a database |
+| PlanetScale | Paste a service token, then pick a branch |
+| Vercel Postgres | Paste a token, then pick a store |
+| Xata | Paste an API key, then pick a database |
+| Cloudflare D1 | Paste an API token, then pick a database |
+
+Anything else hosted is recognized from the connection string alone, engine,
+dialect, and SSL applied for you, no integration required:
+
+Fly.io · Railway · Render · Aiven · DigitalOcean · Crunchy Bridge · Timescale ·
+AWS RDS/Aurora · Azure Database · Google Cloud SQL · CockroachDB Cloud ·
+TiDB Cloud · Yugabyte
+
+Or skip the server entirely: spin up a local PostgreSQL, MySQL, MariaDB,
+CockroachDB, Redis, or Valkey container from inside the app, seed it, and open it in the data
+viewer without touching a terminal.
+
+## Use your connections from Claude Code and Cursor
+
+Dora ships a local MCP server in the same binary. Coding agents start it over
+stdio and only reach the connections you grant, with a per-connection
+permission of read, propose, or read and write. Destructive statements always
+become a proposal that you approve in Dora. There is no network listener.
+
+Turn on **Settings > Agent access**, grant a connection, then:
+
+```bash
+claude mcp add dora -- dora --mcp-stdio
+```
+
+For Cursor, add `{"mcpServers": {"dora": {"command": "dora", "args": ["--mcp-stdio"]}}}`.
+AppImage, Flatpak, Snap, macOS, and Windows use a different command, which the
+Agent access screen shows for your install. Details are in
+[agent-access.mdx](docs/guides/agent-access.mdx).
+
 ## Privacy
 
 **Your queries and results never pass through a server of ours.** Queries run from your
 machine to your database, and results stay in the app. Connection passwords, SSH
 passwords, provider tokens, and AI API keys are encrypted with AES-256-GCM under
-a master key held in the OS keychain, falling back to a local key file only when
-the platform has no keyring available. For SSH keys, Dora stores the path to the
-key file, not the key.
+a master key held in the OS keychain. When no OS keyring is available or keyring
+access fails, Dora falls back to storing that master key as plain hex in a local
+key file with owner-only file permissions. For SSH keys, Dora stores only the
+path to the key file, not the key itself.
 
 The AI features are inert until you add a key. Ollama runs entirely offline;
 the remote providers receive your prompt, the schema of the tables in scope, and
 text from the open editor. Dora does not attach query results, but row values
-that are in your prompt, the editor, or an error message are sent. PostHog
+that appear in your prompt, the open editor, or an error message are sent. PostHog
 connections are read-only: Dora queries the HogQL API and never writes to it.
 
 Release builds report anonymous page views and app events to a first-party
