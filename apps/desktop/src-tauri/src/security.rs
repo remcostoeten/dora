@@ -49,9 +49,7 @@ impl KeyringStore for OsKeyringStore {
 
     fn set_password(&self, value: &str) -> std::result::Result<(), String> {
         let entry = Entry::new(SERVICE_NAME, KEY_NAME).map_err(|error| error.to_string())?;
-        entry
-            .set_password(value)
-            .map_err(|error| error.to_string())
+        entry.set_password(value).map_err(|error| error.to_string())
     }
 }
 
@@ -378,13 +376,17 @@ mod tests {
         let keyring = MockKeyring::new(MockMode::Ready(None));
         let secret = "postgresql://user:password@localhost:5432/mydb";
 
-        let first =
-            get_or_create_keyring_key_with(&cache, &keyring, &temp.path).expect("first key");
+        let first = get_or_create_keyring_key_with(&cache, &keyring, || {
+            load_or_create_fallback_key_at(&temp.path)
+        })
+        .expect("first key");
         assert_eq!(keyring.read_count(), 1);
         assert_eq!(cache.get().copied(), Some(first));
 
-        let second =
-            get_or_create_keyring_key_with(&cache, &keyring, &temp.path).expect("cached key");
+        let second = get_or_create_keyring_key_with(&cache, &keyring, || {
+            load_or_create_fallback_key_at(&temp.path)
+        })
+        .expect("cached key");
         assert_eq!(second, first);
         assert_eq!(keyring.read_count(), 1);
 
@@ -502,24 +504,22 @@ mod tests {
             Some(keyring_key),
             "recovered keyring key should now be cached"
         );
-        let written_after_recovery =
-            encrypt_with_key(&recovered_key, "secret-after-recovery").expect("encrypt with keyring");
+        let written_after_recovery = encrypt_with_key(&recovered_key, "secret-after-recovery")
+            .expect("encrypt with keyring");
 
         // 3. Rows written during the outage AND after recovery stay readable.
-        let decrypted_outage = decrypt_hex_with_candidates(
-            &written_during_outage,
-            &recovered_key,
-            |current| alternate_keys_with(current, Some(temp.path.clone()), &keyring),
-        )
-        .expect("row encrypted during keyring outage should remain decryptable");
+        let decrypted_outage =
+            decrypt_hex_with_candidates(&written_during_outage, &recovered_key, |current| {
+                alternate_keys_with(current, Some(temp.path.clone()), &keyring)
+            })
+            .expect("row encrypted during keyring outage should remain decryptable");
         assert_eq!(decrypted_outage, "secret-during-outage");
 
-        let decrypted_recovered = decrypt_hex_with_candidates(
-            &written_after_recovery,
-            &outage_key,
-            |current| alternate_keys_with(current, Some(temp.path.clone()), &keyring),
-        )
-        .expect("row encrypted with keyring should remain decryptable via alternate key");
+        let decrypted_recovered =
+            decrypt_hex_with_candidates(&written_after_recovery, &outage_key, |current| {
+                alternate_keys_with(current, Some(temp.path.clone()), &keyring)
+            })
+            .expect("row encrypted with keyring should remain decryptable via alternate key");
         assert_eq!(decrypted_recovered, "secret-after-recovery");
     }
 
