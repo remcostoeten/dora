@@ -203,6 +203,7 @@ export function DockerView({ onOpenInDataViewer, windowControls }: Props) {
 	const [isRemoving, setIsRemoving] = useState(false)
 
 	const searchInputRef = useRef<HTMLInputElement>(null)
+	const isSubmittedPanelOpenRef = useRef(false)
 	const isViewActive = useActiveNavId() === 'docker'
 	const colorScheme = useColorScheme()
 	const reduceMotion = useReducedMotion()
@@ -321,6 +322,9 @@ export function DockerView({ onOpenInDataViewer, windowControls }: Props) {
 	}, [pendingContainer, allContainers])
 
 	const createContainer = useCreateContainer({
+		onCreated: () => {
+			if (isSubmittedPanelOpenRef.current) closeCreatePanel()
+		},
 		onSuccess: (result, config) => {
 			setPendingContainer(null)
 			if (result.success && result.containerId) {
@@ -375,7 +379,7 @@ export function DockerView({ onOpenInDataViewer, windowControls }: Props) {
 
 	function handleCreateContainer(config: DatabaseContainerConfig) {
 		setPendingContainer(toPendingContainer(config))
-		setIsCreatePanelOpen(false)
+		isSubmittedPanelOpenRef.current = true
 		createContainer.mutate(config)
 	}
 
@@ -385,6 +389,7 @@ export function DockerView({ onOpenInDataViewer, windowControls }: Props) {
 	}
 
 	function closeCreatePanel() {
+		isSubmittedPanelOpenRef.current = false
 		setIsCreatePanelOpen(false)
 	}
 

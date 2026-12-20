@@ -1,6 +1,6 @@
 import { Play, Sparkles, Download, Braces, X, FileCode2 } from 'lucide-react'
 import { Spinner } from '@studio/shared/ui/spinner'
-import { useState, useCallback, useEffect, useMemo } from 'react'
+import { useState, useCallback, useEffect, useMemo, useRef } from 'react'
 import { Panel, PanelGroup, PanelResizeHandle } from 'react-resizable-panels'
 import { useAdapter, useConnections } from '@studio/core/data-provider'
 import { getAdapterError } from '@studio/core/data-provider/types'
@@ -30,6 +30,7 @@ export function PrismaRunner({ connectionId }: PrismaRunnerProps) {
 	const { data: connections } = useConnections()
 	const [schema, setSchema] = useState<DatabaseSchema>(EMPTY_SCHEMA)
 	const [query, setQuery] = useState('')
+	const starterQueryRef = useRef('')
 	const [result, setResult] = useState<QueryResult | null>(null)
 	const [isRunning, setIsRunning] = useState(false)
 	const [showJson, setShowJson] = useState(false)
@@ -79,7 +80,12 @@ export function PrismaRunner({ connectionId }: PrismaRunnerProps) {
 					const firstTable = schemaResult.data.tables[0]
 					if (firstTable) {
 						const key = tableToModelKey(firstTable.name)
-						setQuery(`prisma.${key}.findMany({ take: 10 })`)
+						const starter = `prisma.${key}.findMany({ take: 10 })`
+						const previousStarter = starterQueryRef.current
+						starterQueryRef.current = starter
+						setQuery((current) =>
+							current.trim() === '' || current === previousStarter ? starter : current
+						)
 					}
 				}
 			}

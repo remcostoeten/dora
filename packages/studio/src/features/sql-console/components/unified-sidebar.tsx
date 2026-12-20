@@ -60,6 +60,8 @@ export function UnifiedSidebar({
 		})
 	}, [])
 
+	const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null)
+
 	const startRenaming = function (node: SqlSnippet) {
 		setEditingId(node.id)
 		setEditValue(node.name)
@@ -150,7 +152,12 @@ export function UnifiedSidebar({
 		const indent = depth * 12 + (node.isFolder ? 8 : 24)
 
 		return (
-			<ContextMenu key={node.id}>
+			<ContextMenu
+				key={node.id}
+				onOpenChange={(open) => {
+					if (!open) setConfirmDeleteId(null)
+				}}
+			>
 				<ContextMenuTrigger>
 					<div>
 						{isEditing ? (
@@ -256,12 +263,21 @@ export function UnifiedSidebar({
 					<ContextMenuSeparator />
 					<ContextMenuItem
 						variant='destructive'
-						onClick={function () {
+						onSelect={(event) => {
+							if (confirmDeleteId !== node.id) {
+								event.preventDefault()
+								setConfirmDeleteId(node.id)
+								return
+							}
 							onDeleteSnippet(node.id)
 						}}
 					>
 						<Trash2 className='size-3.5' />
-						Delete
+						{confirmDeleteId !== node.id
+							? 'Delete'
+							: node.isFolder
+								? 'Delete folder and subfolders'
+								: 'Confirm delete'}
 					</ContextMenuItem>
 				</ContextMenuContent>
 			</ContextMenu>

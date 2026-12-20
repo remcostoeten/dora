@@ -1,6 +1,6 @@
 import { AlertTriangle } from 'lucide-react'
 import { Spinner } from '@studio/shared/ui/spinner'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Button } from '@studio/shared/ui/button'
 import { Checkbox } from '@studio/shared/ui/checkbox'
 import {
@@ -32,6 +32,13 @@ export function RemoveContainerDialog({
 	const [removeVolumes, setRemoveVolumes] = useState(false)
 	const count = containerNames.length
 	const isBulk = count > 1
+
+	useEffect(
+		function resetOnOpen() {
+			if (open) setRemoveVolumes(false)
+		},
+		[open]
+	)
 
 	function handleConfirm() {
 		onConfirm({
@@ -83,12 +90,11 @@ export function RemoveContainerDialog({
 								htmlFor='remove-volumes'
 								className='text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70'
 							>
-								{isBulk
-									? 'Also remove associated data volumes'
-									: 'Also remove associated data volume'}
+								Also remove anonymous volumes
 							</Label>
 							<p className='text-xs text-muted-foreground'>
-								e.g. {containerNames[0]}_data
+								Named volumes are kept, including the data volume Dora creates for
+								persistent storage.
 							</p>
 						</div>
 					</div>

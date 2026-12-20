@@ -23,6 +23,10 @@ export type SshTunnelConfig = {
 	hostKeyFingerprint?: string
 }
 
+export type DeleteConnectionOptions = {
+	isConfirmed?: boolean
+}
+
 export type Connection = {
 	id: string
 	name: string

@@ -22,6 +22,7 @@ export function ManageTablesDialog({ selectedCount, onAction, onClose }: Props) 
 				<Button
 					variant='ghost'
 					size='icon-sm'
+					aria-label='Close manage tables'
 					className='text-muted-foreground'
 					onClick={onClose}
 				>

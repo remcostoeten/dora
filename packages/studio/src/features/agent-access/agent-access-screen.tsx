@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useIsTauri } from '@studio/core/data-provider'
 import type { AgentConnectionRow, AgentPermission } from '@studio/lib/bindings'
 import { StudioDialog } from '@studio/features/database-studio/components/studio-dialog'
 import {
@@ -123,6 +124,7 @@ function SetupSnippet({ label, value }: { label: string; value: string }) {
 }
 
 export function AgentAccessScreen() {
+	const isTauri = useIsTauri()
 	const { toast } = useToast()
 	const settings = useAgentSettings()
 	const connections = useAgentConnections()
@@ -130,6 +132,19 @@ export function AgentAccessScreen() {
 	const setup = useAgentSetupInfo()
 	const { setEnabled, setGrant } = useAgentMutations()
 	const [pendingGrant, setPendingGrant] = useState<PendingGrant | null>(null)
+
+	function changeEnabled(enabled: boolean) {
+		setEnabled.mutate(enabled, {
+			onError: (error) =>
+				toast({
+					title: enabled
+						? 'Could not turn on agent access'
+						: 'Could not turn off agent access',
+					description: error.message,
+					variant: 'destructive'
+				})
+		})
+	}
 
 	function applyGrant(row: AgentConnectionRow, permission: AgentPermission | null) {
 		setGrant.mutate(
@@ -167,13 +182,17 @@ export function AgentAccessScreen() {
 						focusId='agent-access-enabled'
 						label='Enable agent access'
 						labelId='agent-access-enabled-label'
-						help='Lets coding agents use the connections you grant below through MCP. Agents only reach connections with a permission.'
+						help={
+							isTauri
+								? 'Lets coding agents use the connections you grant below through MCP. Agents only reach connections with a permission.'
+								: 'Only available in the desktop app.'
+						}
 					>
 						<Switch
 							aria-labelledby='agent-access-enabled-label'
 							checked={isEnabled}
-							disabled={settings.isLoading || setEnabled.isPending}
-							onCheckedChange={(checked) => setEnabled.mutate(checked)}
+							disabled={!isTauri || settings.isLoading || setEnabled.isPending}
+							onCheckedChange={changeEnabled}
 						/>
 					</SettingRow>
 					{settings.data?.privacy_mode ? (

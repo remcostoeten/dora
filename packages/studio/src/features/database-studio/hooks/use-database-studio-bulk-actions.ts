@@ -4,6 +4,7 @@ import {
 	buildDuplicateRow,
 	canDuplicateWithoutInput,
 	removeRowsByPrimaryKey,
+	rowsToCsv,
 	sendRowCopies
 } from '../utils/studio-data'
 import type { FilterDescriptor, TableData } from '../types'
@@ -210,25 +211,7 @@ export function useDatabaseStudioBulkActions(args: Args) {
 			if (!tableData) return
 			const rowsData = Array.from(rowsForActions).map((rowIndex) => tableData.rows[rowIndex])
 			if (rowsData.length === 0) return
-			const headers = Object.keys(rowsData[0])
-			const csvRows = [
-				headers.join(','),
-				...rowsData.map((row) =>
-					headers
-						.map((header) => {
-							const value = row[header]
-							if (value === null || value === undefined) return ''
-							const stringValue = String(value)
-							return stringValue.includes(',') ||
-								stringValue.includes('"') ||
-								stringValue.includes('\n')
-								? `"${stringValue.replace(/"/g, '""')}"`
-								: stringValue
-						})
-						.join(',')
-				)
-			]
-			const blob = new Blob([csvRows.join('\n')], { type: 'text/csv' })
+			const blob = new Blob([rowsToCsv(rowsData)], { type: 'text/csv' })
 			const url = URL.createObjectURL(blob)
 			const a = document.createElement('a')
 			a.href = url

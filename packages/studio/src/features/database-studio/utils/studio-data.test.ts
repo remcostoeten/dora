@@ -5,7 +5,8 @@ import {
 	canDuplicateWithoutInput,
 	createDefaultValues,
 	isGeneratedPrimaryKey,
-	normalizeValueForInsert
+	normalizeValueForInsert,
+	rowsToCsv
 } from './studio-data'
 
 function col(type: string, nullable = true): ColumnDefinition {
@@ -102,6 +103,19 @@ describe('buildDuplicateRow', () => {
 	})
 })
 
+describe('normalizeValueForInsert with text that is not a plain value', () => {
+	it.each([
+		['integer', '12abc'],
+		['integer', '1.5'],
+		['interval', '2 days'],
+		['point', '(1,2)'],
+		['numeric', '1,5'],
+		['boolean', 'maybe']
+	])('keeps %s text %s for the database to judge', (type, text) => {
+		expect(normalizeValueForInsert(col(type), text)).toBe(text)
+	})
+})
+
 describe('createDefaultValues', () => {
 	it('omits generated keys but seeds a natural key as empty', () => {
 		expect(createDefaultValues([pk('id', 'serial'), col('text')])).toEqual({ c: null })
@@ -109,5 +123,13 @@ describe('createDefaultValues', () => {
 			slug: '',
 			c: null
 		})
+	})
+})
+
+describe('rowsToCsv', () => {
+	it('writes JSON and array values as JSON text', () => {
+		expect(rowsToCsv([{ id: 1, meta: { a: 'b' }, tags: ['x'] }])).toBe(
+			'id,meta,tags\n1,"{""a"":""b""}","[""x""]"'
+		)
 	})
 })

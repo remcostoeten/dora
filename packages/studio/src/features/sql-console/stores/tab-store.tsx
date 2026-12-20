@@ -96,6 +96,7 @@ type TabState = {
 type TabAction =
 	| { type: 'ADD_TAB'; connectionId: string | null }
 	| { type: 'CLOSE_TAB'; tabId: string }
+	| { type: 'RESTORE_TAB'; tab: QueryTab; index: number }
 	| { type: 'SET_ACTIVE_TAB'; tabId: string }
 	| { type: 'RENAME_TAB'; tabId: string; title: string }
 	| {
@@ -114,6 +115,13 @@ type TabAction =
 	| { type: 'REORDER_TABS'; fromIndex: number; toIndex: number }
 	| { type: 'DUPLICATE_TAB'; tabId: string }
 	| { type: 'LOAD_TABS'; tabs: QueryTab[]; activeTabId: string }
+
+function insertTab(state: TabState, tab: QueryTab, index: number): TabState {
+	if (state.tabs.some((existing) => existing.id === tab.id)) return state
+	const tabs = [...state.tabs]
+	tabs.splice(index, 0, { ...tab, isExecuting: false })
+	return { tabs, activeTabId: tab.id }
+}
 
 function tabReducer(state: TabState, action: TabAction): TabState {
 	switch (action.type) {
@@ -145,6 +153,9 @@ function tabReducer(state: TabState, action: TabAction): TabState {
 
 			return { tabs: newTabs, activeTabId: newActiveId }
 		}
+
+		case 'RESTORE_TAB':
+			return insertTab(state, action.tab, action.index)
 
 		case 'SET_ACTIVE_TAB':
 			return { ...state, activeTabId: action.tabId }
@@ -290,6 +301,7 @@ type TabContextValue = {
 	activeTab: QueryTab
 	addTab: () => void
 	closeTab: (tabId: string) => void
+	restoreTab: (tab: QueryTab, index: number) => void
 	setActiveTab: (tabId: string) => void
 	renameTab: (tabId: string, title: string) => void
 	updateTabContent: (tabId: string, field: 'sqlContent' | 'drizzleContent', value: string) => void
@@ -495,6 +507,18 @@ export function QueryTabProvider({ children, connectionId }: TProps) {
 		dispatch({ type: 'CLOSE_TAB', tabId })
 	}, [])
 
+	const restoreTab = useCallback(
+		(tab: QueryTab, index: number) => {
+			if (loadedConnectionIdRef.current === connectionId) {
+				dispatch({ type: 'RESTORE_TAB', tab, index })
+				return
+			}
+			const stored = loadTabsFromStorage(connectionId)
+			if (stored) saveTabsToStorage(connectionId, insertTab(stored, tab, index))
+		},
+		[connectionId]
+	)
+
 	const setActiveTab = useCallback(function (tabId: string) {
 		dispatch({ type: 'SET_ACTIVE_TAB', tabId })
 	}, [])
@@ -588,6 +612,7 @@ export function QueryTabProvider({ children, connectionId }: TProps) {
 			activeTab,
 			addTab,
 			closeTab,
+			restoreTab,
 			setActiveTab,
 			renameTab,
 			updateTabContent,
@@ -610,6 +635,7 @@ export function QueryTabProvider({ children, connectionId }: TProps) {
 			activeTab,
 			addTab,
 			closeTab,
+			restoreTab,
 			setActiveTab,
 			renameTab,
 			updateTabContent,

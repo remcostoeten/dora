@@ -11,6 +11,7 @@ function unwrap<T>(result: CommandResult<T>): T {
 
 type WireBytes = { encoding: 'utf_8' | 'base_64'; value: string }
 
+const PARTIAL_VALUE_ERROR = 'Only part of this value could be loaded, so it was not saved.'
 const BASE64_PREFIX = '[base64] '
 
 function text(value: WireBytes): string {
@@ -127,6 +128,7 @@ export function createTauriKvAdapter(connectionId: string): KvAdapter {
 		},
 
 		async setValue(key, value) {
+			if (value.truncated) throw new Error(PARTIAL_VALUE_ERROR)
 			if (value.type === 'string') {
 				unwrap(
 					await commands.kvSetString(connectionId, toWire(key), toWire(value.value), true)
@@ -134,6 +136,7 @@ export function createTauriKvAdapter(connectionId: string): KvAdapter {
 				return
 			}
 			const previous = await this.getValue(key, { limit: 1_000 })
+			if (previous.truncated) throw new Error(PARTIAL_VALUE_ERROR)
 			if (value.type === 'hash' && previous.type === 'hash') {
 				const nextFields = new Set(value.entries.map((entry) => entry.field))
 				for (const entry of previous.entries) {

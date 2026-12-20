@@ -49,7 +49,15 @@ export function SchemaSelector({ schemas, selectedSchema, onSchemaChange }: Prop
 						value={searchQuery}
 						onChange={(e) => setSearchQuery(e.target.value)}
 						onClick={(e) => e.stopPropagation()}
-						onKeyDown={(e) => e.stopPropagation()}
+						onKeyDown={(e) => {
+							e.stopPropagation()
+							if (e.key !== 'ArrowDown') return
+							e.preventDefault()
+							e.currentTarget
+								.closest('[role="menu"]')
+								?.querySelector<HTMLElement>('[role="menuitem"]')
+								?.focus()
+						}}
 						autoFocus
 					/>
 				</div>

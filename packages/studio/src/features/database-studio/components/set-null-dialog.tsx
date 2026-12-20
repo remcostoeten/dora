@@ -1,6 +1,6 @@
 import { AlertTriangle } from 'lucide-react'
 import { Spinner } from '@studio/shared/ui/spinner'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Button } from '@studio/shared/ui/button'
 import { Label } from '@studio/shared/ui/label'
 import {
@@ -38,12 +38,13 @@ export function SetNullDialog({
 		onSubmit(selectedColumn)
 	}
 
-	function handleOpenChange(isOpen: boolean) {
-		if (!isOpen) {
+	useEffect(
+		function resetOnClose() {
+			if (open) return
 			setSelectedColumn('')
-		}
-		onOpenChange(isOpen)
-	}
+		},
+		[open]
+	)
 
 	// Only show nullable columns that aren't primary keys
 	const nullableColumns = columns.filter(function (c) {
@@ -53,7 +54,7 @@ export function SetNullDialog({
 	return (
 		<StudioDialog
 			open={open}
-			onOpenChange={handleOpenChange}
+			onOpenChange={onOpenChange}
 			title='Set Column to NULL'
 			description={`Set a column value to NULL for ${selectedCount} selected row${selectedCount !== 1 ? 's' : ''}.`}
 			className='sm:max-w-[425px]'
@@ -63,7 +64,7 @@ export function SetNullDialog({
 						type='button'
 						variant='outline'
 						onClick={function () {
-							handleOpenChange(false)
+							onOpenChange(false)
 						}}
 						disabled={isLoading}
 					>

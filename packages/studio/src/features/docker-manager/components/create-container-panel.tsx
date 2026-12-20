@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Spinner } from '@studio/shared/ui/spinner'
 import { Switch } from '@studio/shared/ui/switch'
+import { isTauriRuntime } from '@studio/core/platform/runtime'
 import { toast } from '@studio/shared/ui/notifier'
 import {
 	CONTAINER_TEMPLATES,
@@ -330,6 +331,7 @@ export function CreateContainerPanel({
 	const portOwner = existingContainers.find((container) =>
 		container.ports.some((port) => port.hostPort === hostPort)
 	)
+	const canFindFreePort = isTauriRuntime()
 	const image = `${PROVIDER_IMAGES[provider]}:${version}`
 
 	return (
@@ -459,12 +461,17 @@ export function CreateContainerPanel({
 								className='dk-btn'
 								data-variant='secondary'
 								onClick={handleFindFreePort}
-								disabled={isFindingPort}
+								disabled={isFindingPort || !canFindFreePort}
 							>
 								{isFindingPort && <Spinner className='h-3.5 w-3.5' />}
 								Find free port
 							</button>
 						</div>
+						{!canFindFreePort && (
+							<small className='dk-hint'>
+								Finding a free port needs the desktop app.
+							</small>
+						)}
 						{portOwner && (
 							<small className='dk-err'>
 								Port {hostPort} is published by {portOwner.name}.

@@ -10,7 +10,7 @@ import {
 	setActiveConnection,
 	setConnectionDialogOpen
 } from '@studio/core/workspace-store'
-import type { Connection } from '@studio/features/connections/types'
+import type { Connection, DeleteConnectionOptions } from '@studio/features/connections/types'
 import {
 	buildConnectionFromDataFiles,
 	buildConnectionFromDatabaseFile,
@@ -24,6 +24,7 @@ import { toast } from '@studio/shared/ui/use-toast'
 import { mapConnectionError } from '@studio/shared/utils/error-messages'
 import { resolveDumpTarget } from '@studio/features/connections/dump-target'
 import { requestAutoSelectFirstTable } from './auto-select'
+import { requestConnectionDelete } from './delete-connection-request'
 
 export type ConnectionActions = ReturnType<typeof createConnectionActions>
 
@@ -150,9 +151,16 @@ function createConnectionActions(readLatest: () => Latest) {
 		}
 	}
 
-	async function handleDeleteConnection(connectionId: string) {
+	async function handleDeleteConnection(
+		connectionId: string,
+		{ isConfirmed = false }: DeleteConnectionOptions = {}
+	) {
 		const connection = findConnection(connectionId)
 		if (!connection) return
+		if (!isConfirmed) {
+			requestConnectionDelete(connection)
+			return
+		}
 		try {
 			await readLatest().mutations.removeConnection.mutateAsync(connection.id)
 			closeConnection(connection.id)

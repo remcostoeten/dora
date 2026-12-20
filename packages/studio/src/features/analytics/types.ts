@@ -53,6 +53,8 @@ export type AnalyticsConfig = {
 	console: ConsoleAnalyticsProviderConfig
 	/** Privacy controls applied before events are sent. */
 	privacy: AnalyticsPrivacyConfig
+	/** Called when the user opts out or back in, so the host can do the same for its own trackers. */
+	onOptOutChange?: (optedOut: boolean) => void
 }
 
 /** Partial config accepted by consumers; deep-merged with safe defaults. */

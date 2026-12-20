@@ -63,15 +63,29 @@ export function AiAssistantPanel({
 	const setPendingPrompt = useAiAssistantStore(function (s) {
 		return s.setPendingPrompt
 	})
+	const setDraft = useAiAssistantStore(function (s) {
+		return s.setDraft
+	})
 
 	const { messages, streamingSnapshot, isStreaming, error, send, abort, clear } =
 		useAiChat(activeConnectionId)
 	const { status: aiStatus, isMock } = useAiStatus(open)
-	const [input, setInput] = useState('')
+	const [input, setInput] = useState(() => useAiAssistantStore.getState().draft)
+	const latestInputRef = useRef(input)
+	latestInputRef.current = input
 	const [schema, setSchema] = useState<DatabaseSchema | null>(null)
 	const scrollRef = useRef<HTMLDivElement | null>(null)
 	const inputRef = useRef<HTMLTextAreaElement | null>(null)
 	const stickToBottomRef = useRef(true)
+
+	useEffect(
+		function keepDraftOnClose() {
+			return () => {
+				setDraft(latestInputRef.current)
+			}
+		},
+		[setDraft]
+	)
 
 	useEffect(
 		function loadSchema() {

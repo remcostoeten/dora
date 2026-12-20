@@ -232,7 +232,9 @@ export function useCellEditing({
 			editingCellRef.current = nextEditingCell
 			editSelectModeRef.current = 'all'
 			setEditingCell(nextEditingCell)
-			setEditValue(valueToEditString(rows[nextRow][columns[nextCol].name]))
+			const nextValue = valueToEditString(rows[nextRow][columns[nextCol].name])
+			originalEditValueRef.current = nextValue
+			setEditValue(nextValue)
 		},
 		[columns, commitEdit, rows, setAnchorCell, setFocusedCell, updateCellSelection]
 	)
@@ -260,6 +262,7 @@ export function useCellEditing({
 	useLayoutEffect(
 		function focusEditInput() {
 			if (!editingCell) return
+			skipNextBlurSaveRef.current = false
 			const input = editInputRef.current
 			if (!input) return
 			input.focus()

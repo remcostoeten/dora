@@ -4,6 +4,7 @@ import { Spinner } from '@studio/shared/ui/spinner'
 import { useColorScheme, type ColorScheme } from '@studio/shared/hooks/use-color-scheme'
 import { useCallback, useMemo, useState } from 'react'
 import { getEnv } from '@studio/core/env'
+import { DesktopOnlyButton } from '@studio/core/platform'
 import { notifySchemaChanged } from '@studio/core/schema-refresh'
 import { commands } from '@studio/lib/bindings'
 import { Button } from '@studio/shared/ui/button'
@@ -280,7 +281,7 @@ export function CodeBlock({
 						</Button>
 					)}
 					{isSql && (
-						<Button
+						<DesktopOnlyButton
 							variant='ghost'
 							size='sm'
 							className='h-6 px-2 text-[10px]'
@@ -294,7 +295,7 @@ export function CodeBlock({
 								<ShieldCheck className='mr-1 h-3 w-3' />
 							)}
 							Dry
-						</Button>
+						</DesktopOnlyButton>
 					)}
 					{isSql && onEditorInsert && (
 						<Button

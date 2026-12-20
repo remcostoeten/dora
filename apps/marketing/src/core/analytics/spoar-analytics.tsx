@@ -9,6 +9,8 @@ import {
 } from '@spoar/sdk/plugins'
 import { useEffect } from 'react'
 
+import { startSpoar } from '@/core/analytics/opt-out'
+
 export function SpoarAnalytics() {
     useEffect(() => {
         if (
@@ -16,15 +18,20 @@ export function SpoarAnalytics() {
             process.env.NEXT_PUBLIC_ANALYTICS_ENABLED === 'false'
         )
             return
-        const analytics = createAnalytics({
-            project: 'doradb.app',
-            key: 'pk_live_a1722bdf0e888978',
-            endpoint: '/_ra',
-            plugins: [botSignals(), errors(), outboundLinks(), speedInsights()]
-        })
-        return () => {
-            void analytics.shutdown()
-        }
+        return startSpoar(
+            createAnalytics({
+                project: 'doradb.app',
+                key: 'pk_live_a1722bdf0e888978',
+                endpoint: '/_ra',
+                autostart: false,
+                plugins: [
+                    botSignals(),
+                    errors(),
+                    outboundLinks(),
+                    speedInsights()
+                ]
+            })
+        )
     }, [])
     return null
 }

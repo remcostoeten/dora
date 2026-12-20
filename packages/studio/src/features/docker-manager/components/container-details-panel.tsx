@@ -239,7 +239,7 @@ export function ContainerDetailsPanel({
 									Remove container
 									<span className='dk-menu-s'>
 										{activeContainer.volumes.length > 0
-											? 'You choose whether volumes are kept'
+											? 'Named volumes are kept'
 											: 'No volumes attached'}
 									</span>
 								</span>
@@ -298,7 +298,7 @@ export function ContainerDetailsPanel({
 							<span className='dk-eyebrow'>Seed data</span>
 						</div>
 						<div className='dk-card-b'>
-							<SeedView container={activeContainer} />
+							<SeedView key={activeContainer.id} container={activeContainer} />
 						</div>
 					</section>
 				)}

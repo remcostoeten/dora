@@ -14,6 +14,20 @@ import {
 	useActiveTab,
 	useWorkspaceSelector
 } from '@studio/core/workspace-store'
+import {
+	AlertDialog,
+	AlertDialogAction,
+	AlertDialogCancel,
+	AlertDialogContent,
+	AlertDialogDescription,
+	AlertDialogFooter,
+	AlertDialogHeader,
+	AlertDialogTitle
+} from '@studio/shared/ui/alert-dialog'
+import {
+	closeConnectionDeleteRequest,
+	useDeleteConnectionRequest
+} from './delete-connection-request'
 import type { ConnectionActions } from './use-connection-actions'
 
 const ConnectionDialog = lazy(function () {
@@ -33,7 +47,7 @@ type Props = {
 }
 
 /**
- * Both dialogs are store-driven and mounted next to the shell rather than
+ * These dialogs are store-driven and mounted next to the shell rather than
  * inside it, so opening one renders the dialog and nothing else — not the grid,
  * not the editor.
  */
@@ -49,6 +63,7 @@ export function WorkspaceDialogs({ actions }: Props) {
 		<>
 			<ConnectionDialogHost actions={actions} />
 			<CommandPaletteHost actions={actions} />
+			<DeleteConnectionHost actions={actions} />
 		</>
 	)
 }
@@ -98,6 +113,41 @@ function ConnectionDialogHost({ actions }: Props) {
 				initialValues={editingConnection}
 			/>
 		</Suspense>
+	)
+}
+
+function DeleteConnectionHost({ actions }: Props) {
+	const { open, connectionId, connectionName } = useDeleteConnectionRequest()
+
+	return (
+		<AlertDialog
+			open={open}
+			onOpenChange={(nextOpen) => {
+				if (!nextOpen) closeConnectionDeleteRequest()
+			}}
+		>
+			<AlertDialogContent>
+				<AlertDialogHeader>
+					<AlertDialogTitle className='break-words'>
+						Delete {connectionName}?
+					</AlertDialogTitle>
+					<AlertDialogDescription>
+						This removes the saved connection and its stored password. The database
+						itself is not changed. You cannot undo this.
+					</AlertDialogDescription>
+				</AlertDialogHeader>
+				<AlertDialogFooter>
+					<AlertDialogCancel>Cancel</AlertDialogCancel>
+					<AlertDialogAction
+						onClick={() => {
+							void actions.handleDeleteConnection(connectionId, { isConfirmed: true })
+						}}
+					>
+						Delete connection
+					</AlertDialogAction>
+				</AlertDialogFooter>
+			</AlertDialogContent>
+		</AlertDialog>
 	)
 }
 

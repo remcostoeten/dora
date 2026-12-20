@@ -1,3 +1,4 @@
+import { toast } from '@studio/shared/ui/notifier'
 import { formatCount } from '@studio/shared/utils/format-count'
 import { Clock, Trash2, CheckCircle, XCircle, Pin, PinOff, Layers, Download, X } from 'lucide-react'
 import { useState, useMemo } from 'react'
@@ -20,7 +21,8 @@ export function QueryHistoryPanel({
 	currentConnectionId,
 	getConnectionName
 }: Props) {
-	const { history, clearHistory, removeFromHistory, pinItem, unpinItem } = useQueryHistory()
+	const { history, clearHistory, restoreHistory, removeFromHistory, pinItem, unpinItem } =
+		useQueryHistory()
 	const [search, setSearch] = useState('')
 	const [groupByConnection, setGroupByConnection] = useState(false)
 	const [collapsedGroups, setCollapsedGroups] = useState<Set<string>>(new Set())
@@ -63,6 +65,15 @@ export function QueryHistoryPanel({
 			if (next.has(key)) next.delete(key)
 			else next.add(key)
 			return next
+		})
+	}
+
+	function handleClear() {
+		clearHistory(unpinnedItems.map((item) => item.id))
+		const count = unpinnedItems.length
+		toast.info(`Cleared ${count} ${count === 1 ? 'query' : 'queries'}`, {
+			duration: 8000,
+			action: { label: 'Undo', onClick: () => restoreHistory(unpinnedItems) }
 		})
 	}
 
@@ -238,11 +249,11 @@ export function QueryHistoryPanel({
 					>
 						<Download className='h-3.5 w-3.5' />
 					</Button>
-					{visibleItems.length > 0 && (
+					{unpinnedItems.length > 0 && (
 						<Button
 							variant='ghost'
 							size='sm'
-							onClick={clearHistory}
+							onClick={handleClear}
 							className='h-6 px-2 text-xs text-muted-foreground hover:text-destructive'
 						>
 							Clear
@@ -264,6 +275,8 @@ export function QueryHistoryPanel({
 					/>
 					{search && (
 						<button
+							type='button'
+							aria-label='Clear history search'
 							className='absolute right-1.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground'
 							onClick={function () {
 								setSearch('')

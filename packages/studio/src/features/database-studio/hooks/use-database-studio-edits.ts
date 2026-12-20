@@ -385,18 +385,18 @@ export function useDatabaseStudioEdits(args: Args) {
 		loadTableData()
 	}
 
-	async function handleCellsEdit(edits: RequestedCellEdit[]) {
-		if (!tableId || !activeConnectionId || !tableData) return
+	async function handleCellsEdit(edits: RequestedCellEdit[]): Promise<boolean> {
+		if (!tableId || !activeConnectionId || !tableData) return false
 
 		const primaryKeyColumn = findSinglePrimaryKey(tableData.columns)
 		if (!primaryKeyColumn) {
 			notifyMissingPrimaryKey('edit cells')
-			return
+			return false
 		}
 
 		const primaryKeyColumnName = primaryKeyColumn.name
 		const changes = resolveCellChanges(edits, tableData, primaryKeyColumnName)
-		if (changes.length === 0) return
+		if (changes.length === 0) return true
 
 		if (isDryEditMode) {
 			const staged: PendingEdit[] = []
@@ -427,7 +427,7 @@ export function useDatabaseStudioEdits(args: Args) {
 			if (backToOriginal.length > 0) revertEdits(tableId, backToOriginal)
 			if (staged.length > 0) addEdits(tableId, staged)
 			paintStagedPatches(patches)
-			return
+			return true
 		}
 
 		const snapshot = tableData
@@ -476,9 +476,11 @@ export function useDatabaseStudioEdits(args: Args) {
 				})
 			)
 			patchSnapshotRows(activeConnectionId, tableRefName, applyChangesToRow)
+			return true
 		} catch (error) {
 			setTableData(snapshot)
 			notifyActionFailure('Failed to update cells', error)
+			return false
 		}
 	}
 

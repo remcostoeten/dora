@@ -87,6 +87,7 @@ export function OllamaModelsSection() {
 	const [installState, setInstallState] = useState<InstallState | null>(null)
 	const [starting, setStarting] = useState(false)
 	const [message, setMessage] = useState<string | null>(null)
+	const [armedModel, setArmedModel] = useState<string | null>(null)
 	const mountedRef = useRef(true)
 	const abortRef = useRef<{ cancelled: boolean; requestId: string | null }>({
 		cancelled: false,
@@ -464,6 +465,7 @@ export function OllamaModelsSection() {
 	const badge = RUNTIME_BADGES[runtime]
 
 	function renderEntry(entry: OllamaCatalogEntry) {
+		const isDeleteArmed = armedModel === entry.name
 		return (
 			<div
 				key={entry.name}
@@ -473,15 +475,15 @@ export function OllamaModelsSection() {
 					<div className='min-w-0'>
 						<div className='text-xs font-medium text-sidebar-foreground'>
 							{entry.label}
-							<span className='ml-1 font-mono text-[10px] text-muted-foreground'>
+							<span className='ml-1 font-mono text-xs text-muted-foreground'>
 								{entry.name}
 							</span>
 						</div>
-						<div className='text-[10px] leading-tight text-muted-foreground'>
+						<div className='text-xs leading-tight text-muted-foreground'>
 							{entry.description}
 						</div>
 						{entry.size_bytes ? (
-							<div className='text-[10px] text-muted-foreground'>
+							<div className='text-xs text-muted-foreground'>
 								{formatBytes(entry.size_bytes)}
 							</div>
 						) : null}
@@ -492,7 +494,7 @@ export function OllamaModelsSection() {
 								<Button
 									variant='ghost'
 									size='sm'
-									className='h-6 px-2 text-[10px]'
+									className='h-6 px-2 text-xs'
 									onClick={() => {
 										void useModel(entry.name)
 									}}
@@ -502,23 +504,41 @@ export function OllamaModelsSection() {
 									Use
 								</Button>
 								<Button
-									variant='ghost'
+									variant={isDeleteArmed ? 'destructive' : 'ghost'}
 									size='sm'
-									className='h-6 px-2 text-[10px] text-destructive hover:text-destructive'
+									className={cn(
+										'h-6 px-2 text-xs',
+										!isDeleteArmed && 'text-destructive hover:text-destructive'
+									)}
 									onClick={() => {
+										if (!isDeleteArmed) {
+											setArmedModel(entry.name)
+											return
+										}
+										setArmedModel(null)
 										void deleteModel(entry.name)
 									}}
+									onBlur={() => setArmedModel(null)}
+									onKeyDown={(event) => {
+										if (event.key === 'Escape') setArmedModel(null)
+									}}
 									disabled={busy}
+									aria-label={
+										isDeleteArmed
+											? `Confirm delete ${entry.name}`
+											: `Delete ${entry.name}`
+									}
 									title={`Delete ${entry.name} from this machine`}
 								>
 									<Trash2 className='h-3 w-3' />
+									{isDeleteArmed && 'Confirm delete'}
 								</Button>
 							</>
 						) : (
 							<Button
 								variant='outline'
 								size='sm'
-								className='h-6 px-2 text-[10px]'
+								className='h-6 px-2 text-xs'
 								onClick={() => {
 									void pullModel(entry.name)
 								}}
@@ -542,7 +562,7 @@ export function OllamaModelsSection() {
 	return (
 		<div className='space-y-3'>
 			<div className='flex flex-wrap items-center gap-2 text-xs'>
-				<span className={cn('rounded px-1.5 py-0.5 text-[10px]', badge.className)}>
+				<span className={cn('rounded px-1.5 py-0.5 text-xs', badge.className)}>
 					{badge.label}
 				</span>
 				{status?.version ? (
@@ -555,14 +575,14 @@ export function OllamaModelsSection() {
 						{status.managed ? ' · managed by Dora' : ''}
 					</span>
 				) : null}
-				<span className='font-mono text-[10px] text-muted-foreground/70'>{endpoint}</span>
+				<span className='font-mono text-xs text-muted-foreground/70'>{endpoint}</span>
 				<button
 					type='button'
 					disabled={loading || refreshing || starting}
 					onClick={() => {
 						void refresh(true)
 					}}
-					className='ml-auto inline-flex items-center gap-1 text-[10px] text-muted-foreground transition-colors hover:text-foreground disabled:opacity-50'
+					className='ml-auto inline-flex items-center gap-1 text-xs text-muted-foreground transition-colors hover:text-foreground disabled:opacity-50'
 					title='Re-check Ollama and installed models'
 				>
 					<RefreshCw className={cn('h-3 w-3', refreshing ? 'animate-spin' : undefined)} />
@@ -626,27 +646,25 @@ export function OllamaModelsSection() {
 
 			{installState ? (
 				<div className='rounded border border-sidebar-border bg-background p-2'>
-					<div className='mb-1 flex items-center justify-between gap-2 text-[10px]'>
+					<div className='mb-1 flex items-center justify-between gap-2 text-xs'>
 						<span className='font-medium'>Installing Ollama</span>
 						<Button
 							variant='ghost'
 							size='sm'
-							className='h-6 px-2 text-[10px]'
+							className='h-6 px-2 text-xs'
 							onClick={cancelInstall}
 						>
 							Cancel
 						</Button>
 					</div>
-					<div className='mb-1 text-[10px] text-muted-foreground'>
-						{installState.message}
-					</div>
+					<div className='mb-1 text-xs text-muted-foreground'>{installState.message}</div>
 					<div className='h-2 overflow-hidden rounded bg-sidebar-accent'>
 						<div
 							className='h-full bg-primary transition-all'
 							style={{ width: `${Math.min(installState.percent, 100)}%` }}
 						/>
 					</div>
-					<div className='mt-1 text-[10px] text-muted-foreground'>
+					<div className='mt-1 text-xs text-muted-foreground'>
 						{formatBytes(installState.completed)}
 						{installState.total ? ` / ${formatBytes(installState.total)}` : ''}
 					</div>
@@ -655,27 +673,25 @@ export function OllamaModelsSection() {
 
 			{pullState ? (
 				<div className='rounded border border-sidebar-border bg-background p-2'>
-					<div className='mb-1 flex items-center justify-between gap-2 text-[10px]'>
+					<div className='mb-1 flex items-center justify-between gap-2 text-xs'>
 						<span className='font-medium'>{pullState.model}</span>
 						<Button
 							variant='ghost'
 							size='sm'
-							className='h-6 px-2 text-[10px]'
+							className='h-6 px-2 text-xs'
 							onClick={cancelPull}
 						>
 							Cancel
 						</Button>
 					</div>
-					<div className='mb-1 text-[10px] text-muted-foreground'>
-						{pullState.message}
-					</div>
+					<div className='mb-1 text-xs text-muted-foreground'>{pullState.message}</div>
 					<div className='h-2 overflow-hidden rounded bg-sidebar-accent'>
 						<div
 							className='h-full bg-primary transition-all'
 							style={{ width: `${Math.min(pullState.percent, 100)}%` }}
 						/>
 					</div>
-					<div className='mt-1 flex justify-between text-[10px] text-muted-foreground'>
+					<div className='mt-1 flex justify-between text-xs text-muted-foreground'>
 						<span>
 							{formatBytes(pullState.completed)}
 							{pullState.total > 0 ? ` / ${formatBytes(pullState.total)}` : ''}
@@ -694,7 +710,7 @@ export function OllamaModelsSection() {
 				<div className='space-y-3'>
 					{installed.length > 0 ? (
 						<div className='space-y-1.5'>
-							<div className='text-[10px] uppercase tracking-wide text-muted-foreground'>
+							<div className='text-xs uppercase tracking-wide text-muted-foreground'>
 								Installed
 							</div>
 							{installed.map(renderEntry)}
@@ -703,11 +719,11 @@ export function OllamaModelsSection() {
 
 					{available.length > 0 ? (
 						<div className='space-y-1.5'>
-							<div className='text-[10px] uppercase tracking-wide text-muted-foreground'>
+							<div className='text-xs uppercase tracking-wide text-muted-foreground'>
 								{installed.length > 0 ? 'Available to pull' : 'Recommended models'}
 							</div>
 							{!canPull ? (
-								<p className='text-[10px] text-muted-foreground'>
+								<p className='text-xs text-muted-foreground'>
 									Downloads are unavailable until Ollama is running.
 								</p>
 							) : null}
@@ -738,10 +754,10 @@ export function OllamaModelsSection() {
 				</div>
 			)}
 
-			{message ? <div className='text-[10px] text-muted-foreground'>{message}</div> : null}
+			{message ? <div className='text-xs text-muted-foreground'>{message}</div> : null}
 
 			{!isTauri ? (
-				<p className='text-[10px] text-muted-foreground/70'>
+				<p className='text-xs text-muted-foreground/70'>
 					Install and pull progress are simulated in the browser demo.
 				</p>
 			) : null}

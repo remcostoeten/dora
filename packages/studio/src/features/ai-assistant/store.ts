@@ -47,6 +47,7 @@ type AiAssistantState = {
 	open: boolean
 	threads: ThreadsMap
 	pendingPrompt: string | null
+	draft: string
 	toggleOpen: () => void
 	setOpen: (open: boolean) => void
 	getMessages: (key: string) => ChatMessage[]
@@ -56,6 +57,7 @@ type AiAssistantState = {
 	clearThread: (key: string) => void
 	clearAllThreads: () => void
 	setPendingPrompt: (prompt: string | null) => void
+	setDraft: (draft: string) => void
 }
 
 export const useAiAssistantStore = create<AiAssistantState>()(
@@ -64,6 +66,7 @@ export const useAiAssistantStore = create<AiAssistantState>()(
 			open: false,
 			threads: {},
 			pendingPrompt: null,
+			draft: '',
 
 			toggleOpen() {
 				set({ open: !get().open })
@@ -102,6 +105,9 @@ export const useAiAssistantStore = create<AiAssistantState>()(
 			},
 			setPendingPrompt(prompt) {
 				set({ pendingPrompt: prompt })
+			},
+			setDraft(draft) {
+				if (get().draft !== draft) set({ draft })
 			}
 		}),
 		{

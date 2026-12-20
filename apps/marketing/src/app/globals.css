@@ -470,6 +470,12 @@
     }
 }
 
+@media (max-width: 1023px) {
+    .hero-app-demo__viewport {
+        overflow-x: auto;
+    }
+}
+
 @media (max-width: 900px) {
     .hero-app-demo {
         height: 470px;

@@ -55,6 +55,8 @@ describe('seedDatabase', () => {
 
 		expect(execCommand).toHaveBeenCalledWith('container-123', [
 			'psql',
+			'-v',
+			'ON_ERROR_STOP=1',
 			'-U',
 			'testuser',
 			'-d',

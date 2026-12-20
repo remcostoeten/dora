@@ -42,6 +42,8 @@ type Props = {
 	initialPattern?: string
 }
 
+type LoadedValue = { key: string; value: KvValue }
+
 type ConfirmState = { kind: 'delete'; key: string } | { kind: 'command'; command: string } | null
 
 const typeBadgeClass: Record<KvKeySummary['type'], string> = {
@@ -67,7 +69,7 @@ export function KvStudio({
 	const [pattern, setPattern] = useState(initialPattern)
 	const [appliedPattern, setAppliedPattern] = useState(initialPattern)
 	const [selectedKey, setSelectedKey] = useState<string | null>(null)
-	const [selectedValue, setSelectedValue] = useState<KvValue | null>(null)
+	const [loadedValue, setLoadedValue] = useState<LoadedValue | null>(null)
 	const [isScanning, setIsScanning] = useState(true)
 	const [isLoadingValue, setIsLoadingValue] = useState(false)
 	const [isSaving, setIsSaving] = useState(false)
@@ -82,6 +84,7 @@ export function KvStudio({
 	const [ttlDraft, setTtlDraft] = useState('')
 
 	const selectedSummary = keys.find((key) => key.name === selectedKey) ?? null
+	const selectedValue = loadedValue?.key === selectedKey ? loadedValue.value : null
 	const groups = useMemo(() => groupKeysByNamespace(keys), [keys])
 
 	const scan = useCallback(
@@ -119,17 +122,15 @@ export function KvStudio({
 
 	useEffect(
 		function loadSelectedValue() {
-			if (!selectedKey) {
-				setSelectedValue(null)
-				return
-			}
+			setLoadedValue(null)
+			if (!selectedKey) return
 			let active = true
 			setIsLoadingValue(true)
 			setError(null)
 			adapter
 				.getValue(selectedKey, { limit: valueLimit })
 				.then(function (value) {
-					if (active) setSelectedValue(value)
+					if (active) setLoadedValue({ key: selectedKey, value })
 				})
 				.catch(function (loadError) {
 					if (active) setError(errorMessage(loadError))
@@ -169,7 +170,9 @@ export function KvStudio({
 		setError(null)
 		try {
 			await adapter.setValue(selectedKey, value)
-			setSelectedValue(value)
+			setLoadedValue((current) =>
+				current?.key === selectedKey ? { key: selectedKey, value } : current
+			)
 		} catch (saveError) {
 			setError(errorMessage(saveError))
 		} finally {

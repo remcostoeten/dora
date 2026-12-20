@@ -63,6 +63,7 @@ function KvDesktopOnly({ windowControls }: Props) {
 
 export function KvWorkspace({ isActive = true, windowControls }: Props) {
 	const isTauri = useIsTauri()
+	const [isRemoveArmed, setIsRemoveArmed] = useState(false)
 	const [connections, setConnections] = useState<KvConnectionInfo[]>([])
 	const [selectedId, setSelectedId] = useState<string | null>(null)
 	const [isLoading, setIsLoading] = useState(true)
@@ -150,12 +151,7 @@ export function KvWorkspace({ isActive = true, windowControls }: Props) {
 	}
 
 	async function removeConnection(connection: KvConnectionInfo) {
-		if (
-			!window.confirm(
-				`Remove “${connection.name}”? The Redis database itself is not changed.`
-			)
-		)
-			return
+		setIsRemoveArmed(false)
 		const result = await commands.kvRemoveConnection(connection.id)
 		if (result.status === 'error') {
 			setError(commandError(result.error))
@@ -179,6 +175,7 @@ export function KvWorkspace({ isActive = true, windowControls }: Props) {
 						value={selectedId ?? ''}
 						onChange={function (event) {
 							setSelectedId(event.target.value || null)
+							setIsRemoveArmed(false)
 							setError(null)
 						}}
 					>
@@ -196,12 +193,22 @@ export function KvWorkspace({ isActive = true, windowControls }: Props) {
 				</Button>
 				{selected && (
 					<Button
-						aria-label='Remove connection'
-						variant='ghost'
-						size='icon-sm'
-						onClick={() => void removeConnection(selected)}
+						aria-label={isRemoveArmed ? undefined : 'Remove connection'}
+						title={
+							isRemoveArmed ? 'The Redis database itself is not changed.' : undefined
+						}
+						variant={isRemoveArmed ? 'destructive' : 'ghost'}
+						size={isRemoveArmed ? 'sm' : 'icon-sm'}
+						onClick={() =>
+							isRemoveArmed ? void removeConnection(selected) : setIsRemoveArmed(true)
+						}
+						onBlur={() => setIsRemoveArmed(false)}
+						onKeyDown={(event) => {
+							if (event.key === 'Escape') setIsRemoveArmed(false)
+						}}
 					>
 						<Trash2 />
+						{isRemoveArmed && 'Confirm remove'}
 					</Button>
 				)}
 				<div className='ml-auto'>{windowControls}</div>

@@ -54,15 +54,17 @@ export function RowContextMenuItems({
 		onAction?.(action, row, rowIndex, batchIndexes)
 	}
 
+	function getExportRows() {
+		if (!isBatch || !selectedRows || !allRows) return [row]
+		return Array.from(selectedRows)
+			.map(function (i) {
+				return allRows[i]
+			})
+			.filter(Boolean)
+	}
+
 	function handleExportJson() {
-		const rows =
-			isBatch && selectedRows && allRows
-				? Array.from(selectedRows)
-						.map(function (i) {
-							return allRows[i]
-						})
-						.filter(Boolean)
-				: [row]
+		const rows = getExportRows()
 		const json = JSON.stringify(isBatch && selectedRows ? rows : row, null, 2)
 		const blob = new Blob([json], { type: 'application/json' })
 		const url = URL.createObjectURL(blob)
@@ -74,7 +76,7 @@ export function RowContextMenuItems({
 		handleAction('export-json')
 	}
 
-	function handleExportSql() {
+	function handleCopySql() {
 		const columnNames = columns
 			.map(function (c) {
 				return c.name
@@ -95,14 +97,12 @@ export function RowContextMenuItems({
 				.join(', ')
 		}
 
-		const sql = `INSERT INTO ${tableName || 'table_name'} (${columnNames}) VALUES (${rowToValues(row)});`
-		const blob = new Blob([sql], { type: 'text/plain' })
-		const url = URL.createObjectURL(blob)
-		const a = document.createElement('a')
-		a.href = url
-		a.download = `${tableName || 'data'}_export.sql`
-		a.click()
-		URL.revokeObjectURL(url)
+		const sql = getExportRows()
+			.map(function (r) {
+				return `INSERT INTO ${tableName || 'table_name'} (${columnNames}) VALUES (${rowToValues(r)});`
+			})
+			.join('\n')
+		navigator.clipboard.writeText(sql)
 		handleAction('export-sql')
 	}
 
@@ -158,7 +158,7 @@ export function RowContextMenuItems({
 						<FileJson />
 						<span>{isBatch ? `As JSON (${batchCount} rows)` : 'As JSON'}</span>
 					</ContextMenuItem>
-					<ContextMenuItem onClick={handleExportSql}>
+					<ContextMenuItem onClick={handleCopySql}>
 						<FileCode />
 						<span>
 							{isBatch ? `Copy SQL INSERT (${batchCount} rows)` : 'Copy SQL INSERT'}

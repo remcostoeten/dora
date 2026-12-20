@@ -49,7 +49,7 @@ export type TFeatureConfig = {
     menuDescription: string
     icon: LucideIcon
     inNav: boolean
-    homepageAnchor: string
+    homepageAnchor?: string
     title: string
     description: string
     lead: string
@@ -132,7 +132,6 @@ export const FEATURES: TFeatureConfig[] = [
         menuDescription: 'Search, replay and analyze every query',
         icon: History,
         inNav: true,
-        homepageAnchor: 'feature-query-history',
         title: 'Query history in Dora',
         description:
             'Search, replay, and review SQL query history in Dora with latency context and fast access to recent work.',
@@ -226,13 +225,13 @@ export const FEATURES: TFeatureConfig[] = [
         lead: 'Reach staging, production, and cloud databases that are not publicly exposed, without a VPN or a separate tunnel process running in a terminal.',
         paragraphs: [
             'Dora handles the SSH tunnel lifecycle alongside the database connection so you open one thing and get one working session, not a tunnel process you have to babysit separately.',
-            'Tunnel config is stored with the connection and encrypted in the same OS-backed credential store, so credentials and jump hosts stay private across machine restarts.'
+            'Tunnel config is stored with the connection and encrypted in the local Dora database, so credentials and jump hosts stay private across machine restarts.'
         ],
         highlights: [
             'SSH tunnel config stored per connection',
             'Jump host and key-based auth support',
             'Tunnel lifecycle managed by the desktop app',
-            'Works with PostgreSQL, MySQL, and libSQL over SSH'
+            'Works with PostgreSQL, MySQL, and SQL Server over SSH'
         ],
         keywords: [
             'ssh tunnel database',
@@ -336,7 +335,6 @@ export const FEATURES: TFeatureConfig[] = [
         menuDescription: 'Compare Drizzle or Prisma with the database',
         icon: GitCompare,
         inNav: true,
-        homepageAnchor: 'feature-orm-cockpit',
         title: 'Schema Diff in Dora',
         description:
             'Compare a Drizzle or Prisma schema with the live database in Dora, see every difference by risk, and get the SQL that reconciles them.',
@@ -372,7 +370,6 @@ export const FEATURES: TFeatureConfig[] = [
         menuDescription: 'Custom look and feel for your workspace',
         icon: Palette,
         inNav: true,
-        homepageAnchor: 'feature-theming',
         title: 'Custom theming in Dora',
         description:
             'Personalise Dora with custom themes, accent colours, and font choices to match your workflow and reduce visual fatigue.',
@@ -385,7 +382,7 @@ export const FEATURES: TFeatureConfig[] = [
             'Built-in dark and light theme variants',
             'Custom accent colour picker',
             'Live preview with no restart required',
-            'Per-workspace theme persistence'
+            'Theme remembered between sessions'
         ],
         keywords: [
             'database gui theme',
@@ -401,7 +398,7 @@ export const FEATURES: TFeatureConfig[] = [
         menuDescription: 'Query PostHog with HogQL, build dashboards',
         icon: BarChart3,
         inNav: true,
-        homepageAnchor: 'feature-analytics',
+        homepageAnchor: 'feature-posthog-analytics',
         title: 'Product analytics in Dora',
         description:
             'Query PostHog with HogQL, build dashboards, and explore events, persons, and sessions, all from the same workbench.',

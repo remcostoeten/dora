@@ -26,7 +26,8 @@ export type QueryHistoryItem = {
 type QueryHistoryContextValue = {
 	history: QueryHistoryItem[]
 	addToHistory: (entry: Omit<QueryHistoryItem, 'id' | 'timestamp' | 'pinned'>) => string
-	clearHistory: () => void
+	clearHistory: (ids: string[]) => void
+	restoreHistory: (items: QueryHistoryItem[]) => void
 	removeFromHistory: (id: string) => void
 	pinItem: (id: string) => void
 	unpinItem: (id: string) => void
@@ -114,12 +115,23 @@ export function QueryHistoryProvider({ children }: Props) {
 		return id
 	}, [])
 
-	const clearHistory = useCallback(function () {
-		setHistory(function (prev) {
-			// keep pinned items on clear
-			const pinned = prev.filter((item) => item.pinned)
-			saveHistoryToStorage(pinned)
-			return pinned
+	const clearHistory = useCallback((ids: string[]) => {
+		const cleared = new Set(ids)
+		setHistory((prev) => {
+			const updated = prev.filter((item) => !cleared.has(item.id))
+			saveHistoryToStorage(updated)
+			return updated
+		})
+	}, [])
+
+	const restoreHistory = useCallback((items: QueryHistoryItem[]) => {
+		setHistory((prev) => {
+			const existing = new Set(prev.map((item) => item.id))
+			const updated = [...prev, ...items.filter((item) => !existing.has(item.id))].sort(
+				(a, b) => b.timestamp - a.timestamp
+			)
+			saveHistoryToStorage(updated)
+			return updated
 		})
 	}, [])
 
@@ -166,6 +178,7 @@ export function QueryHistoryProvider({ children }: Props) {
 			history,
 			addToHistory,
 			clearHistory,
+			restoreHistory,
 			removeFromHistory,
 			pinItem,
 			unpinItem,
@@ -175,6 +188,7 @@ export function QueryHistoryProvider({ children }: Props) {
 			history,
 			addToHistory,
 			clearHistory,
+			restoreHistory,
 			removeFromHistory,
 			pinItem,
 			unpinItem,

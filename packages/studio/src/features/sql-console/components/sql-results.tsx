@@ -59,6 +59,8 @@ import type { ResultChartConfig } from '@studio/features/result-charts/types'
 import { formatCellValue as renderCellValue } from '@studio/features/database-studio/components/data-grid/cell-value'
 import type { ColumnDefinition } from '@studio/features/database-studio/types'
 import { inferColumnDefinitions } from '../lib/infer-column-definitions'
+import { normalizeValueForInsert } from '@studio/features/database-studio/utils/studio-data'
+import { filterResultRows, searchRowSource } from '../lib/filter-result-rows'
 import { RESULT_WINDOW_MARGIN, getMissingRowBlock, mergeLoadedRows } from '../lib/result-window'
 import { resolveMutationPrimaryKey } from '../mutation-primary-key'
 import { SqlQueryResult, ResultViewMode, TableInfo } from '../types'
@@ -99,6 +101,15 @@ function formatCellTitle(value: unknown): string {
 	}
 	return String(value)
 }
+
+type SourceSearch = {
+	result: SqlQueryResult
+	text: string
+	rows: Record<string, unknown>[]
+	status: 'searching' | 'done' | 'failed'
+}
+
+const SOURCE_SEARCH_DELAY_MS = 200
 
 type ResultRowProps = {
 	row: Record<string, unknown>
@@ -220,6 +231,7 @@ export const SqlResults = memo(function SqlResults({
 	const { toast } = useToast()
 	const [editingCell, setEditingCell] = useState<EditingCell | null>(null)
 	const [filterText, setFilterText] = useState('')
+	const [sourceSearch, setSourceSearch] = useState<SourceSearch | null>(null)
 	const [rowToDelete, setRowToDelete] = useState<Record<string, unknown> | null>(null)
 	const [loadedRows, setLoadedRows] = useState<Map<number, Record<string, unknown>>>(new Map())
 	const [menuRow, setMenuRow] = useState<Record<string, unknown> | null>(null)
@@ -306,54 +318,7 @@ export const SqlResults = memo(function SqlResults({
 		})
 		if (!column) return value
 
-		const type = (column.type ?? '').toLowerCase()
-		const trimmed = value.trim()
-		const isIntegerType = type.includes('int') || type.includes('serial')
-		const isFloatType =
-			type.includes('float') ||
-			type.includes('double') ||
-			type.includes('decimal') ||
-			type.includes('numeric')
-		const isBooleanType = type.includes('bool')
-		const isJsonType = type.includes('json')
-
-		if (trimmed === '') {
-			if (column.nullable) return null
-			if (isIntegerType || isFloatType) return 0
-			if (isBooleanType) return false
-			return ''
-		}
-
-		if (isIntegerType) {
-			const parsed = Number.parseInt(trimmed, 10)
-			return Number.isNaN(parsed) ? (column.nullable ? null : 0) : parsed
-		}
-
-		if (isFloatType) {
-			const parsed = Number.parseFloat(trimmed)
-			return Number.isNaN(parsed) ? (column.nullable ? null : 0) : parsed
-		}
-
-		if (isBooleanType) {
-			const normalized = trimmed.toLowerCase()
-			return (
-				normalized === 'true' ||
-				normalized === '1' ||
-				normalized === 't' ||
-				normalized === 'yes' ||
-				normalized === 'on'
-			)
-		}
-
-		if (isJsonType) {
-			try {
-				return JSON.parse(trimmed)
-			} catch {
-				return value
-			}
-		}
-
-		return value
+		return normalizeValueForInsert({ ...column, type: column.type ?? '' }, value)
 	}
 
 	const primaryKeyResolution = useMemo(() => {
@@ -408,6 +373,14 @@ export const SqlResults = memo(function SqlResults({
 		isSavingEditRef.current = true
 
 		const row = editingCell.rowData
+		const column = editingCell.column
+
+		function closeSavedCell() {
+			setEditingCell((current) =>
+				current?.rowData === row && current.column === column ? null : current
+			)
+		}
+
 		const pkValue = row[mutationContext.primaryKeyName]
 		const normalizedNewValue = normalizeCellValue(editingCell.column, editingCell.value)
 
@@ -422,6 +395,7 @@ export const SqlResults = memo(function SqlResults({
 			}
 
 			if (areValuesEqual(editingCell.originalValue, normalizedNewValue)) {
+				closeSavedCell()
 				return
 			}
 
@@ -433,6 +407,7 @@ export const SqlResults = memo(function SqlResults({
 				columnName: editingCell.column,
 				newValue: normalizedNewValue
 			})
+			closeSavedCell()
 			onRefresh?.()
 		} catch (e) {
 			toast({
@@ -442,7 +417,6 @@ export const SqlResults = memo(function SqlResults({
 			})
 		} finally {
 			isSavingEditRef.current = false
-			setEditingCell(null)
 		}
 	}
 
@@ -492,19 +466,59 @@ export const SqlResults = memo(function SqlResults({
 		)
 	}
 
+	useEffect(() => {
+		const source = result?.rowSource
+		if (!result || !source || !filterText) {
+			setSourceSearch(null)
+			return
+		}
+
+		const controller = new AbortController()
+		function publish(rows: Record<string, unknown>[], status: SourceSearch['status']) {
+			if (controller.signal.aborted || !result) return
+			setSourceSearch({ result, text: filterText, rows, status })
+		}
+
+		const timer = setTimeout(() => {
+			searchRowSource(source, filterText, controller.signal, (rows) =>
+				publish(rows, 'searching')
+			)
+				.then((rows) => publish(rows, 'done'))
+				.catch((error) => {
+					console.error('Failed to filter query results:', error)
+					publish([], 'failed')
+				})
+		}, SOURCE_SEARCH_DELAY_MS)
+
+		return () => {
+			clearTimeout(timer)
+			controller.abort()
+		}
+	}, [result, filterText])
+
 	const { filteredRows, filterTime } = useMemo(() => {
 		if (!result || (result.rowSource && !filterText)) {
 			return { filteredRows: [] as Record<string, unknown>[], filterTime: 0 }
 		}
+		if (result.rowSource) {
+			const rows = sourceSearch?.result === result ? sourceSearch.rows : []
+			return { filteredRows: rows, filterTime: 0 }
+		}
 		const start = performance.now()
-		const rows = Array.from(loadedRows.values()).filter((row) => {
-			if (!filterText) return true
-			const lowerFilter = filterText.toLowerCase()
-			return Object.values(row).some((val) => String(val).toLowerCase().includes(lowerFilter))
-		})
+		const rows = filterResultRows(Array.from(loadedRows.values()), filterText)
 		const end = performance.now()
 		return { filteredRows: rows, filterTime: (end - start).toFixed(2) }
-	}, [result, loadedRows, filterText])
+	}, [result, loadedRows, filterText, sourceSearch])
+
+	const isCurrentSearch = sourceSearch?.result === result && sourceSearch?.text === filterText
+	const filterStatus =
+		result?.rowSource && filterText
+			? isCurrentSearch && sourceSearch?.status === 'failed'
+				? 'Filtering failed'
+				: isCurrentSearch && sourceSearch?.status === 'done'
+					? 'All rows searched'
+					: 'Searching all rows…'
+			: `${filterTime}ms filtering`
 
 	// The scroll element lives inside the Radix ScrollArea; hold it in state so
 	// the virtualizer re-measures once the viewport mounts.
@@ -944,7 +958,7 @@ export const SqlResults = memo(function SqlResults({
 								? `${filteredRows.length} / `
 								: ''}
 							{result.rowCount} row{result.rowCount !== 1 ? 's' : ''} •{' '}
-							{result.executionTime}ms backend • {filterTime}ms filtering
+							{result.executionTime}ms backend • {filterStatus}
 						</span>
 						{(sourceTable || result.sourceTable) && (
 							<span className='inline-flex items-center gap-1.5 rounded-md border border-sidebar-border bg-sidebar-accent/40 px-2 py-0.5 text-muted-foreground transition-all duration-300'>

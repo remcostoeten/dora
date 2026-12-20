@@ -126,6 +126,7 @@ export function BottomToolbar({ onAction, onToggleSidebar, isSidebarOpen = true 
 						<Button
 							variant='ghost'
 							size='icon'
+							aria-label='Settings'
 							className='h-6 w-6 text-muted-foreground hover:text-sidebar-foreground hover:bg-sidebar-accent'
 							onClick={function () {
 								onAction?.('settings')

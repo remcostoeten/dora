@@ -4,7 +4,7 @@ import { Button } from '@studio/shared/ui/button'
 import { Input } from '@studio/shared/ui/input'
 import { cn } from '@studio/shared/utils/cn'
 import { prettyString } from './kv-utils'
-import type { KvValue } from './types'
+import type { KvValue, KvZSetValue } from './types'
 
 type Props = {
 	value: KvValue
@@ -13,16 +13,43 @@ type Props = {
 	onLoadMore?: () => void
 }
 
+type ZSetDraft = Omit<KvZSetValue, 'members'> & {
+	members: Array<{ member: string; score: string }>
+}
+
+type Draft = Exclude<KvValue, KvZSetValue> | ZSetDraft
+
+function toDraft(value: KvValue): Draft {
+	if (value.type !== 'zset') return value
+	return {
+		...value,
+		members: value.members.map((item) => ({ ...item, score: String(item.score) }))
+	}
+}
+
+function isValidScore(score: string): boolean {
+	return score.trim() !== '' && Number.isFinite(Number(score))
+}
+
+function toValue(draft: Draft): KvValue | null {
+	if (draft.type !== 'zset') return draft
+	if (!draft.members.every((item) => isValidScore(item.score))) return null
+	return {
+		...draft,
+		members: draft.members.map((item) => ({ ...item, score: Number(item.score) }))
+	}
+}
+
 const textAreaClass =
 	'min-h-44 w-full resize-none rounded-md border border-input bg-background/40 p-3 font-mono text-xs leading-5 outline-none focus-visible:ring-1 focus-visible:ring-ring'
 
 export function ValueEditor({ value, isSaving, onSave, onLoadMore }: Props) {
-	const [draft, setDraft] = useState(value)
+	const [draft, setDraft] = useState<Draft>(() => toDraft(value))
 	const [showPretty, setShowPretty] = useState(false)
 
 	useEffect(
 		function resetDraft() {
-			setDraft(value)
+			setDraft(toDraft(value))
 			setShowPretty(false)
 		},
 		[value]
@@ -44,9 +71,7 @@ export function ValueEditor({ value, isSaving, onSave, onLoadMore }: Props) {
 		} else if (draft.type === 'zset') {
 			const members = draft.members.map(function (member, memberIndex) {
 				if (memberIndex !== index) return member
-				return field === 'score'
-					? { ...member, score: Number(nextValue) || 0 }
-					: { ...member, member: nextValue }
+				return { ...member, [field]: nextValue }
 			})
 			setDraft({ ...draft, members })
 		} else {
@@ -92,10 +117,12 @@ export function ValueEditor({ value, isSaving, onSave, onLoadMore }: Props) {
 		if (draft.type === 'hash')
 			setDraft({ ...draft, entries: [...draft.entries, { field: '', value: '' }] })
 		else if (draft.type === 'zset')
-			setDraft({ ...draft, members: [...draft.members, { member: '', score: 0 }] })
+			setDraft({ ...draft, members: [...draft.members, { member: '', score: '0' }] })
 		else if (draft.type === 'list') setDraft({ ...draft, items: [...draft.items, ''] })
 		else if (draft.type === 'set') setDraft({ ...draft, members: [...draft.members, ''] })
 	}
+
+	const savableValue = toValue(draft)
 
 	const collection =
 		draft.type === 'hash'
@@ -156,10 +183,10 @@ export function ValueEditor({ value, isSaving, onSave, onLoadMore }: Props) {
 								? null
 								: 'field' in item
 									? item.value
-									: String(item.score)
+									: item.score
 						return (
 							<div
-								key={`${index}-${primary}`}
+								key={index}
 								className='group grid grid-cols-[3rem_minmax(0,1fr)_minmax(0,1fr)_2.5rem] items-center border-b border-border/50 px-2 py-1 last:border-0'
 							>
 								<div className='flex items-center gap-0.5 font-mono text-[10px] text-muted-foreground'>
@@ -200,6 +227,10 @@ export function ValueEditor({ value, isSaving, onSave, onLoadMore }: Props) {
 									<Input
 										className='h-7 border-transparent bg-transparent font-mono text-xs hover:border-input'
 										value={secondary}
+										aria-label={draft.type === 'zset' ? 'Score' : 'Value'}
+										aria-invalid={
+											draft.type === 'zset' && !isValidScore(secondary)
+										}
 										onChange={(event) =>
 											updateCollection(
 												index,
@@ -229,18 +260,21 @@ export function ValueEditor({ value, isSaving, onSave, onLoadMore }: Props) {
 
 			{value.truncated && (
 				<div className='flex items-center justify-between rounded-md border border-amber-500/25 bg-amber-500/5 px-3 py-2 text-xs text-muted-foreground'>
-					<span>Large value preview. More data is available.</span>
+					<span>Only part of this value is loaded, so it can't be saved.</span>
 					<Button variant='outline' size='sm' onClick={onLoadMore}>
 						Load more
 					</Button>
 				</div>
 			)}
 
-			<div className='flex justify-end border-t pt-3'>
+			<div className='flex items-center justify-end gap-3 border-t pt-3'>
+				{savableValue === null && (
+					<span className='text-xs text-destructive'>Every score must be a number.</span>
+				)}
 				<Button
 					size='sm'
-					disabled={isSaving}
-					onClick={() => onSave(draft)}
+					disabled={isSaving || value.truncated || savableValue === null}
+					onClick={() => savableValue && onSave(savableValue)}
 					className={cn(isSaving && 'animate-pulse')}
 				>
 					<Save /> {isSaving ? 'Saving…' : 'Save value'}

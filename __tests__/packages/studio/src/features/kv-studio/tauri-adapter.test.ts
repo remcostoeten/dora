@@ -6,7 +6,8 @@ vi.mock('@studio/lib/bindings', () => ({
 	commands: {
 		kvScan: vi.fn(),
 		kvRead: vi.fn(),
-		kvSetString: vi.fn()
+		kvSetString: vi.fn(),
+		kvListRemoveAt: vi.fn()
 	}
 }))
 
@@ -55,5 +56,28 @@ describe('tauri KV adapter', function () {
 			{ encoding: 'utf_8', value: 'hello' },
 			true
 		])
+	})
+
+	it('refuses to overwrite a key with a partly loaded string', async function () {
+		const adapter = createTauriKvAdapter('conn')
+
+		await expect(
+			adapter.setValue('big', { type: 'string', value: 'start', truncated: true })
+		).rejects.toThrow('it was not saved')
+		expect(commands.kvSetString).not.toHaveBeenCalled()
+	})
+
+	it('removes nothing when the stored list is too large to compare in full', async function () {
+		const items = ['a', 'b', 'c'].map((value) => ({ encoding: 'utf_8', value }))
+		vi.mocked(commands.kvRead).mockResolvedValue({
+			status: 'ok',
+			data: { value: { type: 'list', items, total_items: 5000, has_more: true } }
+		} as never)
+		const adapter = createTauriKvAdapter('conn')
+
+		await expect(adapter.setValue('big', { type: 'list', items: ['a'] })).rejects.toThrow(
+			'it was not saved'
+		)
+		expect(commands.kvListRemoveAt).not.toHaveBeenCalled()
 	})
 })

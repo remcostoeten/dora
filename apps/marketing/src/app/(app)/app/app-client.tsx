@@ -3,6 +3,8 @@
 import { StudioApp, createAnalyticsConfig, prepareStudio } from '@dora/studio'
 import { useEffect, useState } from 'react'
 
+import { setAnalyticsOptOut } from '@/core/analytics/opt-out'
+
 const analyticsConfig = createAnalyticsConfig({
     environment: process.env.NODE_ENV,
     enabled: process.env.NEXT_PUBLIC_ANALYTICS_ENABLED !== 'false',
@@ -17,7 +19,8 @@ const analyticsConfig = createAnalyticsConfig({
     vercel: {
         enabled: false,
         trackCustomEvents: false
-    }
+    },
+    onOptOutChange: setAnalyticsOptOut
 })
 
 export async function loadAppClient() {

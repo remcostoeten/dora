@@ -135,12 +135,11 @@ export function useOrmCockpit(connectionId: string | undefined): UseOrmCockpit {
 	// but can be pointed at any connection so the cockpit isn't locked to
 	// whatever happens to be selected in the rest of the app.
 	const [compareConnectionId, setCompareConnectionId] = useState(connectionId)
-	useEffect(
-		function () {
-			setCompareConnectionId(connectionId)
-		},
-		[connectionId]
-	)
+	const [followedConnectionId, setFollowedConnectionId] = useState(connectionId)
+	if (followedConnectionId !== connectionId) {
+		setFollowedConnectionId(connectionId)
+		setCompareConnectionId(connectionId)
+	}
 
 	const compareConnection = useMemo(
 		function (): Connection | undefined {
@@ -539,7 +538,7 @@ export function useOrmCockpit(connectionId: string | undefined): UseOrmCockpit {
 				cancelled = true
 			}
 		},
-		// startFromDetect is stable enough; intentionally keyed on connection only.
+		// Keyed on the connection only; compareConnectionId already matches it here.
 		// eslint-disable-next-line react-hooks/exhaustive-deps
 		[connectionId]
 	)

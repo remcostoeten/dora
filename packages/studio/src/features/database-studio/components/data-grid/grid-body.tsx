@@ -192,7 +192,7 @@ const GridRow = memo(function GridRow({
 							handleCellMouseEnter(rowIndex, colIndex)
 						}}
 						onDoubleClick={function () {
-							if (masked) return
+							if (masked || isEditing) return
 							handleCellDoubleClick(rowIndex, col.name, row[col.name])
 						}}
 					>

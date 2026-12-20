@@ -1070,6 +1070,11 @@ export function TableWorkspace({ table }: { table: TDemoTable }) {
         const target = event.target as HTMLElement
         if (['INPUT', 'SELECT', 'TEXTAREA'].includes(target.tagName)) return
         if (view !== 'table') return
+        if (
+            (event.key === 'Enter' || event.key === ' ') &&
+            target.closest('button')
+        )
+            return
         const mod = event.metaKey || event.ctrlKey
         const [cellRowId, cellColStr] = selectedCell.split(':')
         const rowIndex = pageRows.findIndex((row) => row[0] === cellRowId)
@@ -1180,7 +1185,7 @@ export function TableWorkspace({ table }: { table: TDemoTable }) {
                 <span className="text-foreground text-xs font-medium font-sans shrink-0">
                     {column.name}
                 </span>
-                <span className="text-muted-foreground/50 text-[10px] font-mono lowercase truncate">
+                <span className="text-muted-foreground text-[10px] font-mono lowercase truncate">
                     {column.type}
                 </span>
                 {active && sort?.dir === 'asc' ? (
@@ -1213,6 +1218,7 @@ export function TableWorkspace({ table }: { table: TDemoTable }) {
                 <div className="flex items-center gap-1 mr-1 pl-2">
                     <button
                         type="button"
+                        aria-label="Toggle sidebar"
                         className="flex h-6 w-6 items-center justify-center rounded-[2px] text-muted-foreground transition-colors hover:bg-sidebar-accent/70 hover:text-sidebar-foreground"
                     >
                         <PanelLeft className="h-3.5 w-3.5" />

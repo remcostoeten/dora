@@ -380,21 +380,14 @@ function CodeLine({ tokens, number }: { tokens: TToken[]; number: number }) {
     )
 }
 
-function ActionIcon({
-    icon: Icon,
-    label
-}: {
-    icon: typeof Bookmark
-    label: string
-}) {
+function ActionIcon({ icon: Icon }: { icon: typeof Bookmark }) {
     return (
-        <button
-            type="button"
-            title={label}
-            className="flex h-6 w-6 items-center justify-center rounded-[2px] text-muted-foreground transition-colors hover:bg-sidebar-accent/70 hover:text-sidebar-foreground"
+        <span
+            aria-hidden="true"
+            className="flex h-6 w-6 items-center justify-center text-muted-foreground"
         >
             <Icon className="h-3.5 w-3.5" />
-        </button>
+        </span>
     )
 }
 
@@ -470,13 +463,7 @@ export function SqlConsole({ connection }: { connection: TConnection }) {
                     </span>
                     <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
                 </div>
-                <button
-                    type="button"
-                    title="Query history"
-                    className="flex h-6 w-6 items-center justify-center rounded-[2px] text-muted-foreground transition-colors hover:bg-sidebar-accent/70 hover:text-sidebar-foreground"
-                >
-                    <Clock className="h-3.5 w-3.5" />
-                </button>
+                <ActionIcon icon={Clock} />
                 <div className="flex-1" />
                 <div className="flex items-center bg-sidebar-accent/50 rounded-md p-0.5">
                     {MODES.map((entry) => (
@@ -556,11 +543,11 @@ export function SqlConsole({ connection }: { connection: TConnection }) {
                     ))}
                 </div>
                 <div className="flex items-center h-9 px-2 gap-0.5 border-t border-sidebar-border bg-sidebar shrink-0">
-                    <ActionIcon icon={Bookmark} label="Save query" />
-                    <ActionIcon icon={Sparkles} label="Format code" />
-                    <ActionIcon icon={Braces} label="Toggle JSON view" />
-                    <ActionIcon icon={Gauge} label="EXPLAIN ANALYZE" />
-                    <ActionIcon icon={Download} label="Export results" />
+                    <ActionIcon icon={Bookmark} />
+                    <ActionIcon icon={Sparkles} />
+                    <ActionIcon icon={Braces} />
+                    <ActionIcon icon={Gauge} />
+                    <ActionIcon icon={Download} />
                     <div className="flex-1" />
                     {running ? (
                         <button

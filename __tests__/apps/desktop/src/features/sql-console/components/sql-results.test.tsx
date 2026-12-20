@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it, vi, beforeEach } from 'vitest'
 import { SqlResults } from '@/features/sql-console/components/sql-results'
 import { TooltipProvider } from '@/shared/ui/tooltip'
@@ -124,5 +124,49 @@ describe('SqlResults', function () {
 				newValue: 'Bobby'
 			})
 		)
+	})
+
+	it('keeps the typed value when saving a cell fails', async function () {
+		vi.spyOn(console, 'error').mockImplementation(() => {})
+		const mutateAsync = vi.fn(() => Promise.reject(new Error('constraint failed')))
+		vi.spyOn(dataProviderModule, 'useDataMutation').mockReturnValue({
+			updateCell: { mutateAsync },
+			deleteRows: { mutate: deleteRowsMutate }
+		} as any)
+		const result = {
+			columns: ['id', 'name'],
+			rows: [{ id: 1, name: 'Alice' }],
+			rowCount: 1,
+			executionTime: 5,
+			queryType: 'SELECT',
+			sourceTable: 'users',
+			columnDefinitions: [
+				{ name: 'id', primaryKey: true },
+				{ name: 'name', primaryKey: false }
+			]
+		} as any
+
+		render(
+			<TooltipProvider>
+				<dataProviderModule.DataProvider forceMock>
+					<SqlResults
+						result={result}
+						viewMode='table'
+						onViewModeChange={function () {}}
+						onExport={function () {}}
+						connectionId='conn-1'
+					/>
+				</dataProviderModule.DataProvider>
+			</TooltipProvider>
+		)
+
+		fireEvent.doubleClick(await screen.findByText('Alice'))
+		const input = screen.getByDisplayValue('Alice')
+		fireEvent.change(input, { target: { value: 'Alicia' } })
+		fireEvent.keyDown(input, { key: 'Enter' })
+		await act(async () => {})
+
+		expect(mutateAsync).toHaveBeenCalledTimes(1)
+		expect(screen.getByDisplayValue('Alicia')).toBeInTheDocument()
 	})
 })
