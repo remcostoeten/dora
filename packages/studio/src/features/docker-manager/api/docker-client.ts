@@ -122,12 +122,13 @@ export function classifyDockerUnavailableReason(
 		return 'not_installed'
 	}
 	if (
-		lower.includes('failed to run docker') &&
-		(lower.includes('no such file') ||
-			lower.includes('not found') ||
-			lower.includes('cannot find') ||
-			lower.includes('os error 2') ||
-			lower.includes('enoent'))
+		lower.includes('command not found') ||
+		(lower.includes('failed to run docker') &&
+			(lower.includes('no such file') ||
+				lower.includes('not found') ||
+				lower.includes('cannot find') ||
+				lower.includes('os error 2') ||
+				lower.includes('enoent')))
 	) {
 		return 'not_installed'
 	}

@@ -210,7 +210,7 @@ export function DatabaseStudioNoTablesFound({
 			id: 'open-sql-console',
 			label: 'Open SQL Console',
 			icon: <Terminal />,
-			variant: 'default',
+			variant: 'primary',
 			onClick: onOpenSqlConsole
 		})
 	}

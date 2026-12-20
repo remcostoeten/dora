@@ -637,7 +637,7 @@ function TursoConnectFlowInner({ onComplete }: Props) {
 										id: 'open-turso-dashboard',
 										label: 'Open Turso dashboard',
 										icon: <ExternalLink />,
-										variant: 'outline',
+										variant: 'secondary',
 										onClick: function () {
 											void openUrl('https://app.turso.tech')
 										}
