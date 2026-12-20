@@ -43,33 +43,44 @@ Ranked by user impact against effort. Size: S is under half a day, M is a day or
 
 | # | Topic | Size | Status |
 | ---: | --- | --- | --- |
-| 1 | Linux installer from any branch, without publishing | S | [#346](https://github.com/remcostoeten/dora/pull/346) open, installer build passed |
-| 2 | Editing a SQL result can run the editor again or hit the wrong row | M | Started, unfinished local branch `fix/sql-result-edits` |
-| 3 | Failed writes shown as saved, and rollback by row position | M | Open |
-| 4 | Postgres batch writes share a transaction with unrelated edits | M | [#347](https://github.com/remcostoeten/dora/pull/347) open |
-| 5 | Neon account flow misses the organization, and branch choice is incomplete | M | Open |
-| 6 | Keep the browser demo out of the desktop app | S | Open |
-| 7 | Desktop ships without its own fonts | S | Open |
-| 8 | Query states: keep the old result, cancel only this query, say what happened | M | After [#348](https://github.com/remcostoeten/dora/pull/348) |
-| 9 | Connection and table states that mislead | M | Open |
-| 10 | CI checks that cannot fail | S | Open |
-| 11 | Contrast, focus tints and dark variants in every theme | M | Open |
-| 12 | CSV import and seeding in batches, with cancel and correct results | M | After 3 and 4 |
+| 1 | Linux installer from any branch, without publishing | S | [#346](https://github.com/remcostoeten/dora/pull/346) reviewed, ready |
+| 2 | Editing a SQL result can run the editor again or hit the wrong row | M | [#350](https://github.com/remcostoeten/dora/pull/350) open, fresh review pending |
+| 3 | Failed writes shown as saved, and rollback by row position | M | [#354](https://github.com/remcostoeten/dora/pull/354) open, fresh review pending |
+| 4 | Postgres batch writes share a transaction with unrelated edits | M | [#347](https://github.com/remcostoeten/dora/pull/347) reviewed, ready |
+| 5 | Neon account flow misses the organization, and branch choice is incomplete | M | [#356](https://github.com/remcostoeten/dora/pull/356) open, fresh review pending |
+| 6 | Keep the browser demo out of the desktop app | S | [#351](https://github.com/remcostoeten/dora/pull/351) reviewed, ready |
+| 7 | Desktop ships without its own fonts | S | [#352](https://github.com/remcostoeten/dora/pull/352) reviewed, ready |
+| 8 | Query states: keep the old result, cancel only this query, say what happened | M | [#357](https://github.com/remcostoeten/dora/pull/357) reviewed and fixed, ready |
+| 9 | Connection and table states that mislead | M | [#358](https://github.com/remcostoeten/dora/pull/358) reviewed and fixed, ready |
+| 10 | CI checks that cannot fail | S | [#355](https://github.com/remcostoeten/dora/pull/355) reviewed, rebase after [#347](https://github.com/remcostoeten/dora/pull/347) |
+| 11 | Contrast, focus tints and dark variants in every theme | M | [#359](https://github.com/remcostoeten/dora/pull/359) reviewed, check visually; tints in [#360](https://github.com/remcostoeten/dora/pull/360) |
+| 12 | CSV import and seeding in batches, with cancel and correct results | M | [#362](https://github.com/remcostoeten/dora/pull/362) open, fresh review pending |
 | 13 | License text and identifiers ([#335](https://github.com/remcostoeten/dora/issues/335)) | S | [#349](https://github.com/remcostoeten/dora/pull/349) open, needs a decision |
-| 14 | README, website, docs and package texts | M | Open |
-| 15 | Artificial delays in the browser demo | S | Open |
-| 16 | Show that cells are editable and that a save worked | M | After 3 |
-| 17 | Keyboard access, control names, dialog focus, reduced motion | M | Open |
-| 18 | Shared components instead of raw controls | L | After 11 |
-| 19 | One type scale and one set of status colors | L | After 11 |
-| 20 | Smaller startup JavaScript | M | Open |
-| 21 | Less work per write and a shorter wait on connect | M | After 3 and 4 |
-| 22 | Remove redundant tests, test the untested risks | S | Open |
-| 23 | Cancel for import, export, dump, connect and provider calls | L | After 12 |
+| 14 | README, website, docs and package texts | M | [#361](https://github.com/remcostoeten/dora/pull/361) reviewed, merge after [#356](https://github.com/remcostoeten/dora/pull/356) |
+| 15 | Artificial delays in the browser demo | S | [#353](https://github.com/remcostoeten/dora/pull/353) reviewed, ready |
+| 16 | Show that cells are editable and that a save worked | M | [#363](https://github.com/remcostoeten/dora/pull/363) reviewed and fixed, ready |
+| 17 | Keyboard access, control names, dialog focus, reduced motion | M | [#364](https://github.com/remcostoeten/dora/pull/364) reviewed and fixed, check dialogs in a build |
+| 18 | Shared components instead of raw controls | L | [#367](https://github.com/remcostoeten/dora/pull/367) redo on top of [#356](https://github.com/remcostoeten/dora/pull/356) |
+| 19 | One type scale and one set of status colors | L | [#368](https://github.com/remcostoeten/dora/pull/368) open, not reviewed in full |
+| 20 | Smaller startup JavaScript | M | [#365](https://github.com/remcostoeten/dora/pull/365) reviewed, ready |
+| 21 | Less work per write and a shorter wait on connect | M | [#366](https://github.com/remcostoeten/dora/pull/366) open, fresh review pending |
+| 22 | Remove redundant tests, test the untested risks | S | [#369](https://github.com/remcostoeten/dora/pull/369) fixed the build error, fresh review pending |
+| 23 | Cancel for import, export, dump, connect and provider calls | L | Unfinished, uncommitted in `.cache/worktrees/cancellable-ops` |
 | 24 | DuckDB as an optional download ([#343](https://github.com/remcostoeten/dora/issues/343), [#161](https://github.com/remcostoeten/dora/issues/161)) | L | Needs a decision |
 | 25 | Neon application and launch plan | S | Drafted outside the repository |
 
-Another session fixes UI bugs at the same time: [#344](https://github.com/remcostoeten/dora/pull/344) is merged and [#348](https://github.com/remcostoeten/dora/pull/348) is open. Run `git fetch` and `gh pr list` before you start a topic. [#348](https://github.com/remcostoeten/dora/pull/348) does not change the problem in topic 2: editing a result still runs the editor.
+Pull requests [#350](https://github.com/remcostoeten/dora/pull/350) to [#369](https://github.com/remcostoeten/dora/pull/369) were written in one go on 2026-12-20 by another model, when Codex ran out of credits. "Reviewed" means the main thread read the diff. Data writes, credentials, Neon and Rust also get a review by a fresh child before they count as done.
+
+### Merge order
+
+They overlap, so merge in this order and rebase what conflicts:
+
+1. Independent: [#346](https://github.com/remcostoeten/dora/pull/346), [#347](https://github.com/remcostoeten/dora/pull/347), [#353](https://github.com/remcostoeten/dora/pull/353), [#351](https://github.com/remcostoeten/dora/pull/351), [#352](https://github.com/remcostoeten/dora/pull/352), [#365](https://github.com/remcostoeten/dora/pull/365), [#349](https://github.com/remcostoeten/dora/pull/349) once the license is decided.
+2. [#355](https://github.com/remcostoeten/dora/pull/355), rebased on [#347](https://github.com/remcostoeten/dora/pull/347), so the live tests run as ignored tests.
+3. Data writes, after their fresh reviews: [#350](https://github.com/remcostoeten/dora/pull/350), [#354](https://github.com/remcostoeten/dora/pull/354), [#362](https://github.com/remcostoeten/dora/pull/362), [#366](https://github.com/remcostoeten/dora/pull/366), [#369](https://github.com/remcostoeten/dora/pull/369).
+4. [#356](https://github.com/remcostoeten/dora/pull/356), then [#361](https://github.com/remcostoeten/dora/pull/361).
+5. States: [#357](https://github.com/remcostoeten/dora/pull/357), [#358](https://github.com/remcostoeten/dora/pull/358), [#363](https://github.com/remcostoeten/dora/pull/363).
+6. Look: [#359](https://github.com/remcostoeten/dora/pull/359), [#360](https://github.com/remcostoeten/dora/pull/360) if you like the tints, [#364](https://github.com/remcostoeten/dora/pull/364), [#368](https://github.com/remcostoeten/dora/pull/368), and [#367](https://github.com/remcostoeten/dora/pull/367) last, redone on top of [#356](https://github.com/remcostoeten/dora/pull/356).
 
 ## Findings
 
