@@ -38,6 +38,7 @@ import { EmptyState } from '@studio/shared/ui/empty-state'
 import { OfflineIllustration } from '@studio/shared/ui/empty-state-illustrations'
 import { useCreateContainer } from '../api/mutations/use-create-container'
 import { useContainerActions, useRemoveContainer } from '../api/mutations/use-container-actions'
+import { classifyDockerUnavailableReason } from '../api/docker-client'
 import {
 	useContainers,
 	useContainerSearch,
@@ -553,22 +554,60 @@ export function DockerView({ onOpenInDataViewer, windowControls }: Props) {
 	)
 
 	if (dockerStatus && !dockerStatus.available) {
-		const error = dockerStatus.error?.toLowerCase() ?? ''
-		const showDaemonHint =
-			!dockerStatus.error ||
-			error.includes('permission') ||
-			error.includes('connect') ||
-			error.includes('socket')
+		const reason =
+			dockerStatus.reason ?? classifyDockerUnavailableReason(dockerStatus.error ?? '')
+		const isLinux = typeof navigator !== 'undefined' && /linux/i.test(navigator.userAgent)
+		const isSocketError = /docker\.sock|docker daemon socket|docker_engine/i.test(
+			dockerStatus.error ?? ''
+		)
+
+		const unavailableCopy =
+			reason === 'not_installed'
+				? {
+						title: 'Docker is not installed',
+						description:
+							'Dora could not find the docker command. Install Docker Desktop or Docker Engine to manage local database containers.',
+						hint: null
+					}
+				: reason === 'not_running'
+					? {
+							title: 'Docker is not running',
+							description:
+								'Docker is installed, but the Docker daemon is not running. Start Docker Desktop or the Docker service, then retry.',
+							hint: isLinux ? (
+								<div className='order-first w-full max-w-sm space-y-1 rounded-md border border-border/50 bg-muted/15 px-3 py-2 text-left font-mono text-xs text-muted-foreground'>
+									<p>$ sudo systemctl start docker</p>
+								</div>
+							) : null
+						}
+					: reason === 'permission_denied'
+						? {
+								title: 'Docker permission denied',
+								description: isSocketError
+									? 'Your user account does not have permission to access the Docker socket. Add your user to the docker group and sign out and back in.'
+									: 'Dora could not run Docker because of a permission error. The details are below.',
+								hint:
+									isLinux && isSocketError ? (
+										<div className='order-first w-full max-w-sm space-y-1 rounded-md border border-border/50 bg-muted/15 px-3 py-2 text-left font-mono text-xs text-muted-foreground'>
+											<p>$ sudo usermod -aG docker $USER</p>
+										</div>
+									) : null
+							}
+						: {
+								title: 'Docker not available',
+								description:
+									dockerStatus.error ||
+									'Unable to connect to Docker. Make sure Docker is installed and running on your system.',
+								hint: null
+							}
+
 		return (
 			<EmptyState
 				className='flex-1'
 				loop
 				illustration={<OfflineIllustration />}
-				title='Docker not available'
-				description={
-					dockerStatus.error ||
-					'Unable to connect to Docker. Make sure Docker is installed and running on your system.'
-				}
+				title={unavailableCopy.title}
+				description={unavailableCopy.description}
 				actions={[
 					{
 						id: 'retry',
@@ -579,12 +618,12 @@ export function DockerView({ onOpenInDataViewer, windowControls }: Props) {
 					}
 				]}
 			>
-				{showDaemonHint && (
-					<div className='order-first w-full max-w-sm space-y-1 rounded-md border border-border/50 bg-muted/15 px-3 py-2 text-left font-mono text-xs text-muted-foreground'>
-						<p>$ sudo systemctl start docker</p>
-						<p>$ sudo usermod -aG docker $USER</p>
-					</div>
-				)}
+				{unavailableCopy.hint}
+				{reason !== 'unknown' && reason !== 'not_installed' && dockerStatus.error ? (
+					<p className='w-full max-w-sm break-words text-left font-mono text-xs text-muted-foreground'>
+						{dockerStatus.error}
+					</p>
+				) : null}
 			</EmptyState>
 		)
 	}

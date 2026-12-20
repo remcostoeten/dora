@@ -35,9 +35,14 @@ import {
 import { useTursoDatabases } from './use-turso-databases'
 import { useIsTauri } from '@studio/core/data-provider'
 import { DesktopOnlyNotice } from '@studio/core/platform'
+import { EmptyState } from '@studio/shared/ui/empty-state'
+import {
+	ProjectIllustration,
+	SearchIllustration
+} from '@studio/shared/ui/empty-state-illustrations'
 
 type Props = {
-	onComplete: (connection: Omit<Connection, 'id' | 'createdAt'>) => void
+	onComplete: (connection: Omit<Connection, 'id' | 'createdAt'>) => void | Promise<void>
 }
 
 const TOKENS_DASHBOARD_URL = 'https://app.turso.tech/settings/tokens'
@@ -314,7 +319,7 @@ function TursoConnectFlowInner({ onComplete }: Props) {
 		setAuthError(null)
 		try {
 			const authToken = await createTursoToken(selected.organizationSlug, selected.name)
-			onComplete({
+			await onComplete({
 				name: selected.name,
 				type: 'libsql',
 				url: buildTursoConnectionUrl(selected.hostname),
@@ -611,6 +616,51 @@ function TursoConnectFlowInner({ onComplete }: Props) {
 							>
 								{error}
 							</p>
+						) : null}
+						{!isLoading && !error && databases.length === 0 ? (
+							<EmptyState
+								size='sm'
+								illustration={<ProjectIllustration />}
+								title='No Turso databases found'
+								description='Create a database in your Turso dashboard, then refresh this list.'
+								actions={[
+									{
+										id: 'refresh-turso',
+										label: 'Refresh',
+										icon: <RefreshCw />,
+										variant: 'secondary',
+										onClick: function () {
+											void refresh()
+										}
+									},
+									{
+										id: 'open-turso-dashboard',
+										label: 'Open Turso dashboard',
+										icon: <ExternalLink />,
+										variant: 'secondary',
+										onClick: function () {
+											void openUrl('https://app.turso.tech')
+										}
+									}
+								]}
+							/>
+						) : !isLoading && !error && filteredDatabases.length === 0 ? (
+							<EmptyState
+								size='sm'
+								illustration={<SearchIllustration />}
+								title='No matching databases'
+								description='No Turso databases match your search.'
+								actions={[
+									{
+										id: 'clear-turso-search',
+										label: 'Clear search',
+										variant: 'secondary',
+										onClick: function () {
+											setQuery('')
+										}
+									}
+								]}
+							/>
 						) : null}
 						{filteredDatabases.map(function (database) {
 							const isSelected =

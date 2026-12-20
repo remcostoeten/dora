@@ -70,6 +70,7 @@ type Args = {
 	initialRowPK?: string | number | null
 	onRowSelectionChange?: (pk: string | number | null) => void
 	setTableData: (value: TableData | null) => void
+	setTableError?: (value: string | null) => void
 	setVisibleColumns: Dispatch<SetStateAction<Set<string>>>
 	setIsTablePending: (value: boolean) => void
 	resetQueryState: () => void
@@ -112,6 +113,7 @@ export function useDatabaseStudioSync(args: Args) {
 		initialRowPK,
 		onRowSelectionChange,
 		setTableData,
+		setTableError,
 		setVisibleColumns,
 		setIsTablePending,
 		resetQueryState,
@@ -158,6 +160,7 @@ export function useDatabaseStudioSync(args: Args) {
 	const [preparedViewKey, setPreparedViewKey] = useState(workspaceStateKey)
 	if (preparedViewKey !== workspaceStateKey) {
 		setPreparedViewKey(workspaceStateKey)
+		setTableError?.(null)
 		if (tableId && activeConnectionId) {
 			resetQueryState()
 			const snapshot = readDefaultPageSnapshot(activeConnectionId, tableId)
@@ -249,6 +252,7 @@ export function useDatabaseStudioSync(args: Args) {
 				tableRefName
 			})
 			setTableData(null)
+			setTableError?.(null)
 			dropTableSnapshot(activeConnectionId, tableRefName)
 			setIsTablePending(false)
 		}
@@ -291,6 +295,7 @@ export function useDatabaseStudioSync(args: Args) {
 			}
 
 			if (result.ok) {
+				setTableError?.(null)
 				const data = result.data
 				const { tableName: tableNamePart, schemaName } = getTableRefParts(tableRefName)
 
@@ -403,6 +408,7 @@ export function useDatabaseStudioSync(args: Args) {
 						description: errorMessage
 					})
 				}
+				setTableError?.(errorMessage || 'Failed to load table data.')
 				if (!cached) {
 					setTableData(null)
 				}
@@ -411,11 +417,13 @@ export function useDatabaseStudioSync(args: Args) {
 		} catch (error) {
 			if (!isCurrentRequest()) return
 			console.error('[DatabaseStudio] Unexpected error loading table data:', error)
+			const errorMessage = error instanceof Error ? error.message : String(error)
 			if (!isConnectionUnavailableError(error)) {
 				toast.error('Failed to load table data', {
-					description: error instanceof Error ? error.message : String(error)
+					description: errorMessage
 				})
 			}
+			setTableError?.(errorMessage || 'Failed to load table data.')
 			if (!cached) {
 				setTableData(null)
 			}
@@ -438,6 +446,7 @@ export function useDatabaseStudioSync(args: Args) {
 		queryClient,
 		setIsTablePending,
 		setTableData,
+		setTableError,
 		setVisibleColumns,
 		sort,
 		tableId,

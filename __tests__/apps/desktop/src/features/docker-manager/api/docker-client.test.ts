@@ -43,7 +43,11 @@ describe('docker-client', () => {
 
 			const result = await checkDockerAvailability()
 
-			expect(result).toEqual({ available: false, error: 'command not found' })
+			expect(result).toEqual({
+				available: false,
+				error: 'command not found',
+				reason: 'not_installed'
+			})
 		})
 
 		it('returns available false when the backend rejects the call', async () => {
@@ -54,7 +58,35 @@ describe('docker-client', () => {
 
 			const result = await checkDockerAvailability()
 
-			expect(result).toEqual({ available: false, error: 'Failed to run docker' })
+			expect(result).toEqual({
+				available: false,
+				error: 'Failed to run docker',
+				reason: 'unknown'
+			})
+		})
+
+		it('classifies daemon-stopped and permission-denied errors separately', async () => {
+			vi.mocked(commands.dockerInfo).mockResolvedValueOnce(
+				output('', 1, 'Cannot connect to the Docker daemon at unix:///var/run/docker.sock')
+			)
+			expect(await checkDockerAvailability()).toEqual({
+				available: false,
+				error: 'Cannot connect to the Docker daemon at unix:///var/run/docker.sock',
+				reason: 'not_running'
+			})
+
+			vi.mocked(commands.dockerInfo).mockResolvedValueOnce(
+				output(
+					'',
+					1,
+					'permission denied while trying to connect to the Docker daemon socket'
+				)
+			)
+			expect(await checkDockerAvailability()).toEqual({
+				available: false,
+				error: 'permission denied while trying to connect to the Docker daemon socket',
+				reason: 'permission_denied'
+			})
 		})
 	})
 

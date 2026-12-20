@@ -111,6 +111,58 @@ describe('DockerView', () => {
 		expect(screen.getByText('Connection failed')).toBeInTheDocument()
 	})
 
+	it('distinguishes Docker not installed, not running, and permission denied', () => {
+		vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(
+			'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36'
+		)
+		vi.spyOn(useContainersModule, 'useContainers').mockReturnValue({
+			data: [],
+			isLoading: false
+		} as any)
+		vi.spyOn(useContainersModule, 'useContainerSearch').mockReturnValue([])
+
+		vi.spyOn(useContainersModule, 'useDockerAvailability').mockReturnValue({
+			data: {
+				available: false,
+				reason: 'not_installed',
+				error: 'Failed to run docker: No such file or directory (os error 2)'
+			},
+			isLoading: false
+		} as any)
+		const { unmount: unmountNotInstalled } = renderWithProviders(<DockerView />)
+		expect(screen.getByText('Docker is not installed')).toBeInTheDocument()
+		expect(screen.queryByText(/systemctl start docker/)).not.toBeInTheDocument()
+		expect(screen.queryByText(/usermod -aG docker/)).not.toBeInTheDocument()
+		unmountNotInstalled()
+
+		vi.spyOn(useContainersModule, 'useDockerAvailability').mockReturnValue({
+			data: {
+				available: false,
+				reason: 'not_running',
+				error: 'Cannot connect to the Docker daemon at unix:///var/run/docker.sock. Is the docker daemon running?'
+			},
+			isLoading: false
+		} as any)
+		const { unmount: unmountNotRunning } = renderWithProviders(<DockerView />)
+		expect(screen.getByText('Docker is not running')).toBeInTheDocument()
+		expect(screen.getByText(/systemctl start docker/)).toBeInTheDocument()
+		expect(screen.queryByText(/usermod -aG docker/)).not.toBeInTheDocument()
+		unmountNotRunning()
+
+		vi.spyOn(useContainersModule, 'useDockerAvailability').mockReturnValue({
+			data: {
+				available: false,
+				reason: 'permission_denied',
+				error: 'permission denied while trying to connect to the Docker daemon socket'
+			},
+			isLoading: false
+		} as any)
+		renderWithProviders(<DockerView />)
+		expect(screen.getByText('Docker permission denied')).toBeInTheDocument()
+		expect(screen.getByText(/usermod -aG docker/)).toBeInTheDocument()
+		expect(screen.queryByText(/systemctl start docker/)).not.toBeInTheDocument()
+	})
+
 	it('renders container list when docker is available', () => {
 		vi.spyOn(useContainersModule, 'useDockerAvailability').mockReturnValue({
 			data: { available: true },

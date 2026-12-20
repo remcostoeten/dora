@@ -3,7 +3,7 @@ import { noop } from '@studio/shared/utils/noop'
 import { useAdapter, useDataMutation, useConnections, useSchema } from '@studio/core/data-provider'
 import { useConnectionPhase } from '@studio/core/data-provider/connection-phase'
 import { usePendingEdits } from '@studio/core/pending-edits'
-import { openTab } from '@studio/core/workspace-store'
+import { openTab, setActiveNav } from '@studio/core/workspace-store'
 import { useViewActivity, useWhileViewActive } from '@studio/core/workspace-views'
 import { useSettings } from '@studio/core/settings'
 import {
@@ -62,7 +62,8 @@ import {
 	DatabaseStudioNoTable,
 	DatabaseStudioConnectionLoading,
 	DatabaseStudioConnectionFailed,
-	DatabaseStudioNoTablesFound
+	DatabaseStudioNoTablesFound,
+	DatabaseStudioTableLoadFailed
 } from './components/database-studio-empty-states'
 import { DatabaseStudioStructureView } from './components/database-studio-structure-view'
 import { AnimatePresence, MotionConfig } from 'framer-motion'
@@ -103,7 +104,11 @@ import {
 	TableData,
 	ViewMode
 } from './types'
-import { flatFiltersToGroup, groupToFlatFilters } from '@studio/core/data-provider/filter-sql'
+import {
+	buildWhereClauseFrom,
+	flatFiltersToGroup,
+	groupToFlatFilters
+} from '@studio/core/data-provider/filter-sql'
 const ResultChartPanel = lazy(function () {
 	return import('@studio/features/result-charts/result-chart-panel').then(function (m) {
 		return { default: m.ResultChartPanel }
@@ -307,6 +312,7 @@ export function DatabaseStudio({
 		`${workspaceStateKey}:table-data`,
 		() => (initialSnapshot ? snapshotToTableData(initialSnapshot) : null)
 	)
+	const [tableError, setTableError] = useState<string | null>(null)
 	const [showAddDialog, setShowAddDialog] = useState(false)
 	const [addDialogMode, setAddDialogMode] = useState<'add' | 'duplicate' | 'edit'>('add')
 	const [duplicateInitialData, setDuplicateInitialData] = useState<
@@ -473,6 +479,20 @@ export function DatabaseStudio({
 		}
 	}
 
+	const hasEffectiveFilters = buildWhereClauseFrom(filterGroup, filters) !== ''
+
+	const handleGoToFirstPage = useCallback(function () {
+		setPagination(toFirstPage)
+	}, [])
+
+	const handleClearFilters = useCallback(function () {
+		setPagination(toFirstPage)
+		setFilters([])
+		setFilterGroup(function (previous) {
+			return flatFiltersToGroup([], previous.logic)
+		})
+	}, [])
+
 	const activity = useViewActivity()
 	const { loadTableData } = useDatabaseStudioSync({
 		adapter,
@@ -502,6 +522,7 @@ export function DatabaseStudio({
 		initialRowPK,
 		onRowSelectionChange,
 		setTableData,
+		setTableError,
 		setVisibleColumns,
 		setIsTablePending,
 		resetQueryState,
@@ -1449,7 +1470,19 @@ export function DatabaseStudio({
 
 		if (schemaQuery.data && schemaSummary.tableCount === 0) {
 			return withDataFileChrome(
-				<DatabaseStudioNoTablesFound connectionName={activeConnection?.name} />
+				<DatabaseStudioNoTablesFound
+					connectionName={activeConnection?.name}
+					onOpenSqlConsole={
+						sourceCaps?.canRunSql !== false
+							? function () {
+									setActiveNav('sql-console')
+								}
+							: undefined
+					}
+					onRefreshSchema={function () {
+						void schemaQuery.refetch()
+					}}
+				/>
 			)
 		}
 
@@ -1614,6 +1647,10 @@ export function DatabaseStudio({
 								}).reason
 							}
 							isDryEditMode={isDryEditMode}
+							hasActiveFilters={hasEffectiveFilters}
+							onClearFilters={handleClearFilters}
+							onAddRecord={draftRow ? undefined : on.addRecord}
+							onGoToFirstPage={handleGoToFirstPage}
 						/>
 					</div>
 				)}
@@ -1625,16 +1662,24 @@ export function DatabaseStudio({
 						Math.min(previousTableRef.current?.columns || visibleColumns.size || 6, 8)
 					}
 				/>
-				{!tableData && !isTablePending && (
-					<EmptyState
-						role='status'
-						aria-live='polite'
-						size='sm'
-						illustration={<RecordIllustration />}
-						title='No data available'
-						description='This table returned nothing to show.'
-					/>
-				)}
+				{!tableData &&
+					!isTablePending &&
+					(tableError ? (
+						<DatabaseStudioTableLoadFailed
+							tableName={displayTableName}
+							errorMessage={tableError}
+							onRetry={on.refresh}
+						/>
+					) : (
+						<EmptyState
+							role='status'
+							aria-live='polite'
+							size='sm'
+							illustration={<RecordIllustration />}
+							title='No data available'
+							description='This table returned nothing to show.'
+						/>
+					))}
 			</div>
 
 			<MotionConfig reducedMotion={reduceMotion ? 'always' : 'user'}>

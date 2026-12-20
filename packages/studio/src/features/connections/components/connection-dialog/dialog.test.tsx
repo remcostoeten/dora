@@ -14,7 +14,24 @@ vi.mock('@studio/core/data-provider', () => ({
 }))
 
 vi.mock('@studio/features/integrations/neon/neon-connect-flow', () => ({
-	NeonConnectFlow: () => <div>Neon flow</div>
+	NeonConnectFlow: ({ onComplete }: { onComplete: (connection: unknown) => void }) => (
+		<div>
+			Neon flow
+			<button
+				type='button'
+				onClick={() =>
+					void onComplete({
+						name: 'neon-db',
+						type: 'postgres',
+						url: 'postgres://neon.example/db',
+						status: 'idle'
+					})
+				}
+			>
+				Finish Neon
+			</button>
+		</div>
+	)
 }))
 
 const saved: Connection = {
@@ -59,8 +76,10 @@ describe('ConnectionDialog source step', () => {
 		}
 	})
 
-	it('opens a provider connect flow for a cloud account', async () => {
-		render(<ConnectionDialog open onOpenChange={vi.fn()} onSave={vi.fn()} />)
+	it('opens a provider connect flow for a cloud account and waits for save to settle', async () => {
+		const onOpenChange = vi.fn()
+		const onSave = vi.fn(() => new Promise<void>(() => {}))
+		render(<ConnectionDialog open onOpenChange={onOpenChange} onSave={onSave} />)
 
 		await userEvent.type(screen.getByRole('combobox'), 'neon')
 		await userEvent.keyboard('{Enter}')
@@ -70,6 +89,12 @@ describe('ConnectionDialog source step', () => {
 			'data-active-provider',
 			'neon'
 		)
+
+		await userEvent.click(screen.getByRole('button', { name: 'Finish Neon' }))
+		expect(onSave).toHaveBeenCalledWith(
+			expect.objectContaining({ name: 'neon-db', type: 'postgres' })
+		)
+		expect(onOpenChange).not.toHaveBeenCalledWith(false)
 	})
 
 	it('detects a pasted URL and carries its details into the form', async () => {

@@ -13,7 +13,7 @@ import { useDialog, useDialogStore } from './store-context'
 import { TestPanel } from './test-panel'
 
 type Props = {
-	onProviderComplete: (connection: NewConnection) => void
+	onProviderComplete: (connection: NewConnection) => void | Promise<void>
 }
 
 export function DetailsStep({ onProviderComplete }: Props) {

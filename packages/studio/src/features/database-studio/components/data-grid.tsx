@@ -132,6 +132,10 @@ type Props = {
 	readOnlyReason?: string | null
 	/** True when edits are staged in dry-edit mode instead of saved immediately. */
 	isDryEditMode?: boolean
+	hasActiveFilters?: boolean
+	onClearFilters?: () => void
+	onAddRecord?: () => void
+	onGoToFirstPage?: () => void
 }
 
 const EDIT_HINT_STORAGE_KEY = 'dora:grid-edit-hint-dismissed'
@@ -205,7 +209,11 @@ export const DataGrid = memo(function DataGrid({
 	onFilterColumn,
 	liveMessage,
 	readOnlyReason,
-	isDryEditMode = false
+	isDryEditMode = false,
+	hasActiveFilters,
+	onClearFilters,
+	onAddRecord,
+	onGoToFirstPage
 }: Props) {
 	const lastClickedRowRef = useRef<number | null>(null)
 	const gridId = `data-grid-${useId().replace(/:/g, '')}`
@@ -773,6 +781,11 @@ export const DataGrid = memo(function DataGrid({
 							highlightedRows={highlightedRows}
 							masked={masked}
 							setEditValue={setEditValue}
+							hasActiveFilters={hasActiveFilters}
+							onClearFilters={onClearFilters}
+							onAddRecord={onAddRecord}
+							isBeyondFirstPage={rowNumberOffset > 0}
+							onGoToFirstPage={onGoToFirstPage}
 						/>
 					</table>
 				</GridContextMenu>
