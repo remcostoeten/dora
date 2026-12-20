@@ -1,7 +1,6 @@
 import { ArrowUpRight, Check, Copy } from 'lucide-react'
 import { useState } from 'react'
 import { siteConfig } from '@studio/config/site'
-import { getEnv } from '@studio/core/env'
 import { isTauriRuntime } from '@studio/core/platform'
 import { replayTour } from '@studio/features/onboarding'
 import { CURRENT_VERSION } from '@studio/features/sidebar/changelog-data'
@@ -25,7 +24,7 @@ function ExternalLink({ href, children }: { href: string; children: string }) {
 export function AboutScreen() {
 	const [copied, setCopied] = useState(false)
 	const desktop = isTauriRuntime()
-	const buildSha = desktop ? getEnv('VITE_BUILD_SHA') : undefined
+	const buildSha: string | undefined = import.meta.env?.VITE_BUILD_SHA
 	const version = buildSha ? `${CURRENT_VERSION} (${buildSha.slice(0, 7)})` : CURRENT_VERSION
 
 	async function handleCopyVersionInfo() {

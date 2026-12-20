@@ -13,7 +13,8 @@
 function readViteEnv(): Record<string, unknown> {
 	try {
 		// `import.meta.env` is a real object under Vite, undefined elsewhere.
-		return import.meta.env ?? {}
+		const meta = import.meta as unknown as { env?: Record<string, unknown> }
+		return meta?.env ?? {}
 	} catch {
 		return {}
 	}
