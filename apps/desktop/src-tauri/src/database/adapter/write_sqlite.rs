@@ -3,41 +3,111 @@ use async_trait::async_trait;
 
 use super::grid_sql;
 use super::read::SqliteAdapter;
-use super::write::{
-    duplicate_outcome, duplicate_rows_in_order, insert_rows_concurrently, require_copyable_columns,
-    update_cells_concurrently, WriteAdapter,
-};
+use super::write::{duplicate_outcome, require_copyable_columns, WriteAdapter};
 use crate::database::ident::quote_ansi;
 use crate::database::maintenance;
 use crate::database::maintenance::{DumpResult, SoftDeleteResult, TruncateResult};
 use crate::database::services::mutation::{json_to_sqlite_value, CellUpdate, MutationResult};
 use crate::Error;
+use serde_json::{Map, Value};
 
 impl SqliteAdapter {
-    fn run_sql(&self, sql: &str) -> Result<(), Error> {
-        let conn = self
+    fn write_batch<T>(
+        &self,
+        verb: &str,
+        items: Vec<T>,
+        write: impl Fn(&rusqlite::Connection, T) -> Result<MutationResult, Error>,
+    ) -> Result<MutationResult, Error> {
+        let mut conn = self
             .connection()
             .lock()
             .map_err(|_| Error::Internal("Mutex poisoned".into()))?;
-        conn.execute_batch(sql)?;
-        Ok(())
+        let tx = conn.transaction()?;
+        let mut affected_rows = 0;
+        for item in items {
+            affected_rows += write(&tx, item)?.affected_rows;
+        }
+        tx.commit()?;
+        Ok(MutationResult {
+            success: affected_rows > 0,
+            affected_rows,
+            message: Some(format!("{verb} {affected_rows} row(s)")),
+        })
+    }
+}
+
+fn update_cell(
+    conn: &rusqlite::Connection,
+    table: &str,
+    pk_column: &str,
+    pk_value: Value,
+    column: &str,
+    new_value: Value,
+) -> Result<MutationResult, Error> {
+    let query = grid_sql::update_cell_sql(table, column, pk_column);
+    let new_val = json_to_sqlite_value(&new_value);
+    let pk_val = json_to_sqlite_value(&pk_value);
+    let result = conn.execute(
+        &query,
+        [
+            &new_val as &dyn rusqlite::ToSql,
+            &pk_val as &dyn rusqlite::ToSql,
+        ],
+    )?;
+
+    Ok(MutationResult {
+        success: result > 0,
+        affected_rows: result,
+        message: if result > 0 {
+            Some(format!("Updated {} row(s)", result))
+        } else {
+            Some("No rows were updated".to_string())
+        },
+    })
+}
+
+fn insert_row(
+    conn: &rusqlite::Connection,
+    table: &str,
+    row_data: Map<String, Value>,
+) -> Result<MutationResult, Error> {
+    if row_data.is_empty() {
+        return Ok(MutationResult {
+            success: false,
+            affected_rows: 0,
+            message: Some("No data to insert".to_string()),
+        });
     }
 
-    fn finish_transaction(
-        &self,
-        result: Result<MutationResult, Error>,
-    ) -> Result<MutationResult, Error> {
-        match result {
-            Ok(result) => {
-                self.run_sql("COMMIT")?;
-                Ok(result)
-            }
-            Err(error) => {
-                let _ = self.run_sql("ROLLBACK");
-                Err(error)
-            }
-        }
-    }
+    let query = grid_sql::insert_row_sql(table, row_data.keys().map(String::as_str));
+    let params: Vec<rusqlite::types::Value> = row_data.values().map(json_to_sqlite_value).collect();
+    let params_ref: Vec<&dyn rusqlite::ToSql> =
+        params.iter().map(|p| p as &dyn rusqlite::ToSql).collect();
+    conn.execute(&query, params_ref.as_slice())?;
+
+    Ok(MutationResult {
+        success: true,
+        affected_rows: 1,
+        message: Some("Inserted 1 row".to_string()),
+    })
+}
+
+fn duplicate_row(
+    conn: &rusqlite::Connection,
+    table: &str,
+    pk_column: &str,
+    pk_value: Value,
+) -> Result<MutationResult, Error> {
+    let columns: Vec<String> = conn
+        .prepare(grid_sql::COPYABLE_COLUMNS_SQL)?
+        .query_map([table, pk_column], |row| row.get::<_, String>(0))?
+        .collect::<Result<_, _>>()?;
+    require_copyable_columns(&columns)?;
+
+    let query = grid_sql::duplicate_row_sql(&quote_ansi(table), &columns, pk_column);
+    let pk_val = json_to_sqlite_value(&pk_value);
+    let rows = conn.execute(&query, [&pk_val as &dyn rusqlite::ToSql])?;
+    duplicate_outcome(rows, table, pk_column)
 }
 
 #[async_trait]
@@ -45,36 +115,41 @@ impl WriteAdapter for SqliteAdapter {
     async fn update_cells(
         &self,
         table: String,
-        schema: Option<String>,
+        _schema: Option<String>,
         pk_column: String,
         cells: Vec<CellUpdate>,
     ) -> Result<MutationResult, Error> {
-        self.run_sql("BEGIN")?;
-        let result = update_cells_concurrently(self, table, schema, pk_column, cells).await;
-        self.finish_transaction(result)
+        self.write_batch("Updated", cells, |conn, cell| {
+            update_cell(
+                conn,
+                &table,
+                &pk_column,
+                cell.primary_key_value,
+                &cell.column_name,
+                cell.new_value,
+            )
+        })
     }
 
     async fn insert_rows(
         &self,
         table: String,
-        schema: Option<String>,
+        _schema: Option<String>,
         rows: Vec<serde_json::Map<String, serde_json::Value>>,
     ) -> Result<MutationResult, Error> {
-        self.run_sql("BEGIN")?;
-        let result = insert_rows_concurrently(self, table, schema, rows).await;
-        self.finish_transaction(result)
+        self.write_batch("Inserted", rows, |conn, row| insert_row(conn, &table, row))
     }
 
     async fn duplicate_rows(
         &self,
         table: String,
-        schema: Option<String>,
+        _schema: Option<String>,
         pk_column: String,
         pk_values: Vec<serde_json::Value>,
     ) -> Result<MutationResult, Error> {
-        self.run_sql("BEGIN")?;
-        let result = duplicate_rows_in_order(self, table, schema, pk_column, pk_values).await;
-        self.finish_transaction(result)
+        self.write_batch("Inserted", pk_values, |conn, key| {
+            duplicate_row(conn, &table, &pk_column, key)
+        })
     }
 
     async fn update_cell(
@@ -90,26 +165,7 @@ impl WriteAdapter for SqliteAdapter {
             .connection()
             .lock()
             .map_err(|_| Error::Internal("Mutex poisoned".into()))?;
-        let query = grid_sql::update_cell_sql(&table, &column, &pk_column);
-        let new_val = json_to_sqlite_value(&new_value);
-        let pk_val = json_to_sqlite_value(&pk_value);
-        let result = conn.execute(
-            &query,
-            [
-                &new_val as &dyn rusqlite::ToSql,
-                &pk_val as &dyn rusqlite::ToSql,
-            ],
-        )?;
-
-        Ok(MutationResult {
-            success: result > 0,
-            affected_rows: result,
-            message: if result > 0 {
-                Some(format!("Updated {} row(s)", result))
-            } else {
-                Some("No rows were updated".to_string())
-            },
-        })
+        update_cell(&conn, &table, &pk_column, pk_value, &column, new_value)
     }
 
     async fn delete_rows(
@@ -151,30 +207,11 @@ impl WriteAdapter for SqliteAdapter {
         _schema: Option<String>,
         row_data: serde_json::Map<String, serde_json::Value>,
     ) -> Result<MutationResult, Error> {
-        if row_data.is_empty() {
-            return Ok(MutationResult {
-                success: false,
-                affected_rows: 0,
-                message: Some("No data to insert".to_string()),
-            });
-        }
-
         let conn = self
             .connection()
             .lock()
             .map_err(|_| Error::Internal("Mutex poisoned".into()))?;
-        let query = grid_sql::insert_row_sql(&table, row_data.keys().map(String::as_str));
-        let params: Vec<rusqlite::types::Value> =
-            row_data.values().map(json_to_sqlite_value).collect();
-        let params_ref: Vec<&dyn rusqlite::ToSql> =
-            params.iter().map(|p| p as &dyn rusqlite::ToSql).collect();
-        conn.execute(&query, params_ref.as_slice())?;
-
-        Ok(MutationResult {
-            success: true,
-            affected_rows: 1,
-            message: Some("Inserted 1 row".to_string()),
-        })
+        insert_row(&conn, &table, row_data)
     }
 
     async fn duplicate_row(
@@ -188,16 +225,7 @@ impl WriteAdapter for SqliteAdapter {
             .connection()
             .lock()
             .map_err(|_| Error::Internal("Mutex poisoned".into()))?;
-        let columns: Vec<String> = conn
-            .prepare(grid_sql::COPYABLE_COLUMNS_SQL)?
-            .query_map([&table, &pk_column], |row| row.get::<_, String>(0))?
-            .collect::<Result<_, _>>()?;
-        require_copyable_columns(&columns)?;
-
-        let query = grid_sql::duplicate_row_sql(&quote_ansi(&table), &columns, &pk_column);
-        let pk_val = json_to_sqlite_value(&pk_value);
-        let rows = conn.execute(&query, [&pk_val as &dyn rusqlite::ToSql])?;
-        duplicate_outcome(rows, &table, &pk_column)
+        duplicate_row(&conn, &table, &pk_column, pk_value)
     }
 
     async fn get_blob_bytes(
@@ -419,6 +447,21 @@ mod tests {
         let conn = shared.lock().unwrap();
         let count: i64 = conn
             .query_row("SELECT COUNT(*) FROM t", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(count, 1);
+    }
+
+    #[tokio::test]
+    async fn missing_source_rolls_back_earlier_copies_and_releases_the_connection() {
+        let (adapter, shared) = setup();
+        let result = adapter
+            .duplicate_rows("t".into(), None, "id".into(), vec![json!(1), json!(9)])
+            .await;
+        assert!(result.is_err());
+        let conn = shared.try_lock().unwrap();
+        assert!(conn.is_autocommit());
+        let count: i64 = conn
+            .query_row("SELECT COUNT(*) FROM t", [], |row| row.get(0))
             .unwrap();
         assert_eq!(count, 1);
     }
