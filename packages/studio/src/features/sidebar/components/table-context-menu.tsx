@@ -73,7 +73,7 @@ export function TableContextMenu({
 							}}
 							className={
 								item.variant === 'destructive'
-									? 'text-destructive focus:text-destructive focus:bg-red-50 dark:text-red-400 dark:focus:bg-red-900/20'
+									? 'text-destructive-text focus:text-destructive-text focus:bg-red-50 dark:text-red-400 dark:focus:bg-red-900/20'
 									: ''
 							}
 						>

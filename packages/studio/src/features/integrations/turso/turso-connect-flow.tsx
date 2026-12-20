@@ -336,7 +336,7 @@ function TursoConnectFlowInner({ onComplete }: Props) {
 						Turso
 					</Label>
 					{isConnected ? (
-						<p className='mt-1 flex items-center gap-1.5 text-xs text-muted-foreground/75'>
+						<p className='mt-1 flex items-center gap-1.5 text-xs text-subtle-foreground'>
 							<Check className='h-3.5 w-3.5 shrink-0 text-emerald-500' />
 							{accountLabel ? (
 								<span>
@@ -350,7 +350,7 @@ function TursoConnectFlowInner({ onComplete }: Props) {
 							)}
 						</p>
 					) : (
-						<p className='mt-1 text-xs text-muted-foreground/75'>
+						<p className='mt-1 text-xs text-subtle-foreground'>
 							Add an API token to pick a database. Dora mints the auth token for you.
 						</p>
 					)}
@@ -399,7 +399,7 @@ function TursoConnectFlowInner({ onComplete }: Props) {
 											? 'Minting via Turso CLI…'
 											: 'Mint a token with the Turso CLI'}
 									</Button>
-									<p className='text-xs text-muted-foreground/70'>
+									<p className='text-xs text-subtle-foreground'>
 										Dora runs the Turso CLI to mint a token for you, no
 										copy-paste needed.
 									</p>
@@ -421,7 +421,7 @@ function TursoConnectFlowInner({ onComplete }: Props) {
 											? 'Waiting for Turso sign-in…'
 											: 'Sign in to Turso'}
 									</Button>
-									<p className='text-xs text-muted-foreground/70'>
+									<p className='text-xs text-subtle-foreground'>
 										{isLoggingIn
 											? "A browser window opened to finish sign-in. Come back here once it's done."
 											: "You're not signed in to the Turso CLI. This opens a browser to authenticate, then Dora can mint a token for you."}
@@ -430,7 +430,7 @@ function TursoConnectFlowInner({ onComplete }: Props) {
 							)}
 							<div className='flex items-center gap-3 py-1'>
 								<span className='h-px flex-1 bg-border/60' />
-								<span className='text-[10px] uppercase tracking-[0.18em] text-muted-foreground/60'>
+								<span className='text-[10px] uppercase tracking-[0.18em] text-subtle-foreground'>
 									or paste manually
 								</span>
 								<span className='h-px flex-1 bg-border/60' />
@@ -449,7 +449,7 @@ function TursoConnectFlowInner({ onComplete }: Props) {
 								<ExternalLink className='h-3.5 w-3.5' />
 								Create a token in the Turso dashboard
 							</Button>
-							<p className='text-xs text-muted-foreground/70'>
+							<p className='text-xs text-subtle-foreground'>
 								Opens{' '}
 								<span className='font-mono text-[11px]'>
 									app.turso.tech/settings/tokens
@@ -457,7 +457,7 @@ function TursoConnectFlowInner({ onComplete }: Props) {
 								. Create a token there, then paste it below.
 							</p>
 							<div className='space-y-1'>
-								<p className='text-xs text-muted-foreground/70'>
+								<p className='text-xs text-subtle-foreground'>
 									Or let Dora install the Turso CLI for one-click minting:
 								</p>
 								<Button
@@ -504,7 +504,7 @@ function TursoConnectFlowInner({ onComplete }: Props) {
 									</button>
 								</div>
 								<div className='flex items-center justify-between gap-2 pt-0.5'>
-									<p className='text-[11px] text-muted-foreground/60'>
+									<p className='text-[11px] text-subtle-foreground'>
 										Already have the Turso CLI?
 									</p>
 									<button
@@ -524,7 +524,7 @@ function TursoConnectFlowInner({ onComplete }: Props) {
 							</div>
 							<div className='flex items-center gap-3 py-1'>
 								<span className='h-px flex-1 bg-border/60' />
-								<span className='text-[10px] uppercase tracking-[0.18em] text-muted-foreground/60'>
+								<span className='text-[10px] uppercase tracking-[0.18em] text-subtle-foreground'>
 									paste token
 								</span>
 								<span className='h-px flex-1 bg-border/60' />
@@ -578,7 +578,7 @@ function TursoConnectFlowInner({ onComplete }: Props) {
 							Connect
 						</Button>
 					</div>
-					<p className='text-xs text-muted-foreground/70'>
+					<p className='text-xs text-subtle-foreground'>
 						Token is validated then encrypted and stored on this device only.
 					</p>
 				</div>

@@ -358,7 +358,7 @@ export function FollowerDiffButton({ connectionId, entries }: Props) {
 					</div>
 
 					{error && (
-						<div className='border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive'>
+						<div className='border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive-text'>
 							{error}
 						</div>
 					)}

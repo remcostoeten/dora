@@ -104,7 +104,7 @@ export function ErrorFallback({ error, feature, onRetry, className }: Props) {
 			)}
 		>
 			<div className='flex h-14 w-14 items-center justify-center rounded-full bg-destructive/10 mb-4'>
-				<Icon className='h-7 w-7 text-destructive' />
+				<Icon className='h-7 w-7 text-destructive-text' />
 			</div>
 
 			<h3 className='text-lg font-semibold mb-2'>

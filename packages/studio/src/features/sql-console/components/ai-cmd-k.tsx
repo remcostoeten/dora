@@ -315,7 +315,7 @@ export function AiCmdK({ open, onClose, onApplySql, activeConnectionId, isTauri 
 				</div>
 
 				{error && (
-					<div className='mx-3 mb-3 rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive font-mono'>
+					<div className='mx-3 mb-3 rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive-text font-mono'>
 						{error}
 					</div>
 				)}

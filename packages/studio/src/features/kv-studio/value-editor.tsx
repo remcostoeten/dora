@@ -269,7 +269,9 @@ export function ValueEditor({ value, isSaving, onSave, onLoadMore }: Props) {
 
 			<div className='flex items-center justify-end gap-3 border-t pt-3'>
 				{savableValue === null && (
-					<span className='text-xs text-destructive'>Every score must be a number.</span>
+					<span className='text-xs text-destructive-text'>
+						Every score must be a number.
+					</span>
 				)}
 				<Button
 					size='sm'

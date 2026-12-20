@@ -244,7 +244,7 @@ function SupabaseConnectFlowInner({ onComplete }: Props) {
 						Supabase
 					</Label>
 					{isConnected ? (
-						<p className='mt-1 flex items-center gap-1.5 text-xs text-muted-foreground/75'>
+						<p className='mt-1 flex items-center gap-1.5 text-xs text-subtle-foreground'>
 							<Check className='h-3.5 w-3.5 shrink-0 text-emerald-500' />
 							{accountLabel ? (
 								<span>
@@ -258,7 +258,7 @@ function SupabaseConnectFlowInner({ onComplete }: Props) {
 							)}
 						</p>
 					) : (
-						<p className='mt-1 text-xs text-muted-foreground/75'>
+						<p className='mt-1 text-xs text-subtle-foreground'>
 							Connect your account to pick a project without copying host details.
 						</p>
 					)}
@@ -301,7 +301,7 @@ function SupabaseConnectFlowInner({ onComplete }: Props) {
 						)}
 						{isOauthConnecting ? 'Waiting for browser…' : 'Connect with Supabase'}
 					</Button>
-					<p className='text-xs text-muted-foreground/70'>
+					<p className='text-xs text-subtle-foreground'>
 						Opens your browser to authorize Dora. Access is encrypted and stored on this
 						device only.
 					</p>
@@ -358,7 +358,7 @@ function SupabaseConnectFlowInner({ onComplete }: Props) {
 									Connect
 								</Button>
 							</div>
-							<p className='text-xs text-muted-foreground/70'>
+							<p className='text-xs text-subtle-foreground'>
 								The token is validated, then encrypted and stored on this device
 								only.
 							</p>
@@ -369,7 +369,7 @@ function SupabaseConnectFlowInner({ onComplete }: Props) {
 							onClick={function () {
 								setShowTokenFallback(true)
 							}}
-							className='text-xs text-muted-foreground/70 underline-offset-2 hover:text-foreground hover:underline'
+							className='text-xs text-subtle-foreground underline-offset-2 hover:text-foreground hover:underline'
 						>
 							Use a personal access token instead
 						</button>

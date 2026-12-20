@@ -96,7 +96,7 @@ export function SidebarBottomPanel({ table }: Props) {
 							>
 								{col.name}
 							</span>
-							<span className='text-muted-foreground/60 font-mono text-[10px] shrink-0'>
+							<span className='text-subtle-foreground font-mono text-[10px] shrink-0'>
 								{col.data_type}
 							</span>
 						</div>
@@ -108,7 +108,7 @@ export function SidebarBottomPanel({ table }: Props) {
 				<PopoverTrigger asChild>
 					<div className='flex h-10 shrink-0 items-center border-t border-sidebar-border px-3 bg-sidebar/50 cursor-pointer hover:bg-sidebar-accent/50 transition-colors'>
 						<span className='text-xs font-medium text-muted-foreground'>INDEXES</span>
-						<span className='ml-auto text-xs text-muted-foreground/60'>
+						<span className='ml-auto text-xs text-subtle-foreground'>
 							{table.indexes?.length || table.primary_key_columns?.length || 0}
 						</span>
 					</div>

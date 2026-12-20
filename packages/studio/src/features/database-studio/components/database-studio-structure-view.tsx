@@ -121,12 +121,14 @@ export function DatabaseStudioStructureView({
 										{col.nullable ? (
 											<span className='text-muted-foreground'>Yes</span>
 										) : (
-											<span className='text-warning'>No</span>
+											<span className='text-warning-text'>No</span>
 										)}
 									</td>
 									<td className='py-2 px-3'>
 										{col.primaryKey && (
-											<span className='text-warning font-medium'>PK</span>
+											<span className='text-warning-text font-medium'>
+												PK
+											</span>
 										)}
 									</td>
 									{canDropColumn && (
@@ -138,7 +140,7 @@ export function DatabaseStudioStructureView({
 												onClick={function () {
 													setColumnPendingDrop(col.name)
 												}}
-												className='text-muted-foreground/50 opacity-0 transition hover:text-destructive group-hover:opacity-100 focus:opacity-100'
+												className='text-subtle-foreground opacity-0 transition hover:text-destructive-text group-hover:opacity-100 focus:opacity-100'
 											>
 												<X className='h-4 w-4' />
 											</button>
@@ -168,7 +170,7 @@ export function DatabaseStudioStructureView({
 								onClick={function () {
 									onShowDropTableDialogChange(true)
 								}}
-								className='gap-2 text-destructive hover:text-destructive'
+								className='gap-2 text-destructive-text hover:text-destructive-text'
 							>
 								<Trash2 className='h-4 w-4' />
 								Drop Table

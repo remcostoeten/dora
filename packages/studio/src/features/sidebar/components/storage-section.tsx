@@ -17,7 +17,7 @@ type DatabaseInfo = {
 
 function StagedEditsWarning({ count }: { count: number }) {
 	return (
-		<div role='status' className='text-xs text-destructive'>
+		<div role='status' className='text-xs text-destructive-text'>
 			{formatCount(count, 'staged edit')} will be lost.
 		</div>
 	)
@@ -207,7 +207,7 @@ export function StorageSection() {
 
 			{loading && <div className='text-xs text-muted-foreground'>Loading…</div>}
 
-			{error && <div className='text-xs text-destructive break-all'>{error}</div>}
+			{error && <div className='text-xs text-destructive-text break-all'>{error}</div>}
 
 			{showAdd && (
 				<div className='space-y-2 pt-1'>
@@ -292,7 +292,7 @@ export function StorageSection() {
 					<Button
 						variant='ghost'
 						size='sm'
-						className='h-7 text-xs w-full text-destructive hover:text-destructive hover:bg-destructive/10'
+						className='h-7 text-xs w-full text-destructive-text hover:text-destructive-text hover:bg-destructive/10'
 						disabled={resetting}
 						onClick={handleReset}
 					>
@@ -301,7 +301,7 @@ export function StorageSection() {
 					</Button>
 				) : (
 					<div className='space-y-2 rounded-md border border-destructive/40 bg-destructive/5 p-2.5'>
-						<div className='text-xs font-medium text-destructive'>
+						<div className='text-xs font-medium text-destructive-text'>
 							Type <code className='font-mono font-semibold'>RESET</code> to wipe the
 							active storage database.
 						</div>

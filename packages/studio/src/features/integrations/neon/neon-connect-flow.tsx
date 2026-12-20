@@ -272,7 +272,7 @@ function NeonConnectFlowInner({ onComplete }: Props) {
 						Neon
 					</Label>
 					{isConnected ? (
-						<p className='mt-1 flex items-center gap-1.5 text-xs text-muted-foreground/75'>
+						<p className='mt-1 flex items-center gap-1.5 text-xs text-subtle-foreground'>
 							<Check className='h-3.5 w-3.5 shrink-0 text-emerald-500' />
 							{accountLabel ? (
 								<span>
@@ -286,9 +286,9 @@ function NeonConnectFlowInner({ onComplete }: Props) {
 							)}
 						</p>
 					) : (
-						<p className='mt-1 text-xs text-muted-foreground/75'>
-							Add an API key to pick a database. Dora builds the pooled connection
-							for you.
+						<p className='mt-1 text-xs text-subtle-foreground'>
+							Add an API key to pick a database. Dora builds the pooled connection for
+							you.
 						</p>
 					)}
 				</div>
@@ -386,7 +386,7 @@ function NeonConnectFlowInner({ onComplete }: Props) {
 							Connect
 						</Button>
 					</div>
-					<p className='text-xs text-muted-foreground/70'>
+					<p className='text-xs text-subtle-foreground'>
 						The key is validated, then encrypted and stored on this device only.
 					</p>
 				</div>
@@ -523,7 +523,7 @@ function NeonConnectFlowInner({ onComplete }: Props) {
 												{branch.name}
 											</span>
 											{branch.isDefault ? (
-												<span className='text-[0.65rem] uppercase tracking-wide text-muted-foreground/70'>
+												<span className='text-[0.65rem] uppercase tracking-wide text-subtle-foreground'>
 													primary
 												</span>
 											) : null}

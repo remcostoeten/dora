@@ -156,7 +156,9 @@ export function TableInfoDialog({
 						)}
 
 						{error && (
-							<div className='text-sm text-destructive py-4 text-center'>{error}</div>
+							<div className='text-sm text-destructive-text py-4 text-center'>
+								{error}
+							</div>
 						)}
 
 						{tableInfo && (

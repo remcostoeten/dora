@@ -299,7 +299,7 @@ function SourceList({ visible, activeId, current, query, onChoose }: ListProps) 
 					>
 						<div className='mb-1.5 flex items-baseline justify-between'>
 							<span className={MICRO_CLASS}>{group.label}</span>
-							<span className='text-xs text-muted-foreground/85'>{group.hint}</span>
+							<span className='text-xs text-subtle-foreground'>{group.hint}</span>
 						</div>
 						<div className='grid grid-cols-1 gap-0.5 sm:grid-cols-2'>
 							{items.map((source) => (

@@ -22,7 +22,7 @@ const TOKEN_CLASS: Record<PrismaTokenKind, string> = {
 	type: 'text-sky-400',
 	attribute: 'text-amber-400',
 	function: 'text-emerald-400',
-	comment: 'italic text-muted-foreground/60',
+	comment: 'italic text-subtle-foreground',
 	string: 'text-green-400',
 	punctuation: 'text-muted-foreground',
 	plain: 'text-foreground/90'

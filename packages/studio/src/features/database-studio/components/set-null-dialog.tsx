@@ -114,8 +114,8 @@ export function SetNullDialog({
 
 				{selectedColumn && (
 					<div className='flex items-start gap-2 p-3 bg-destructive/10 border border-destructive/20 rounded-md'>
-						<AlertTriangle className='h-4 w-4 text-destructive shrink-0 mt-0.5' />
-						<p className='text-xs text-destructive'>
+						<AlertTriangle className='h-4 w-4 text-destructive-text shrink-0 mt-0.5' />
+						<p className='text-xs text-destructive-text'>
 							This will set the "{selectedColumn}" column to NULL for all{' '}
 							{selectedCount} selected rows. This action cannot be undone.
 						</p>

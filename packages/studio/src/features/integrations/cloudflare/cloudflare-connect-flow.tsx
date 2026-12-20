@@ -242,7 +242,7 @@ function CloudflareConnectFlowInner({ onComplete }: Props) {
 						Cloudflare D1
 					</Label>
 					{isConnected ? (
-						<p className='mt-1 flex items-center gap-1.5 text-xs text-muted-foreground/75'>
+						<p className='mt-1 flex items-center gap-1.5 text-xs text-subtle-foreground'>
 							<Check className='h-3.5 w-3.5 shrink-0 text-emerald-500' />
 							{accountLabel ? (
 								<span>
@@ -256,7 +256,7 @@ function CloudflareConnectFlowInner({ onComplete }: Props) {
 							)}
 						</p>
 					) : (
-						<p className='mt-1 text-xs text-muted-foreground/75'>
+						<p className='mt-1 text-xs text-subtle-foreground'>
 							Add an API token to pick an account, then a D1 database.
 						</p>
 					)}
@@ -355,7 +355,7 @@ function CloudflareConnectFlowInner({ onComplete }: Props) {
 							Connect
 						</Button>
 					</div>
-					<p className='text-xs text-muted-foreground/70'>
+					<p className='text-xs text-subtle-foreground'>
 						Use a token with the <span className='font-medium'>D1 - Edit</span> and{' '}
 						<span className='font-medium'>Account Settings - Read</span> permissions. It
 						is validated, then encrypted and stored on this device only.

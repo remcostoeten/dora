@@ -106,7 +106,7 @@ export function ResizablePanels({
 			>
 				<GripHorizontal
 					className={cn(
-						'h-4 w-4 text-muted-foreground/50 group-hover:text-muted-foreground transition-colors',
+						'h-4 w-4 text-subtle-foreground group-hover:text-muted-foreground transition-colors',
 						isDragging && 'text-sidebar-primary'
 					)}
 				/>

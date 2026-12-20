@@ -342,7 +342,7 @@ export function SettingsView({
 						className='flex min-w-0 flex-1 items-center gap-1.5 truncate text-xs text-muted-foreground'
 					>
 						<span>Settings</span>
-						<span className='text-muted-foreground/50'>/</span>
+						<span className='text-subtle-foreground'>/</span>
 						<span className='font-medium text-foreground'>
 							{searching ? 'Search' : crumbSection.title}
 						</span>

@@ -232,7 +232,7 @@ function VercelConnectFlowInner({ onComplete }: Props) {
 						Vercel Postgres
 					</Label>
 					{isConnected ? (
-						<p className='mt-1 flex items-center gap-1.5 text-xs text-muted-foreground/75'>
+						<p className='mt-1 flex items-center gap-1.5 text-xs text-subtle-foreground'>
 							<Check className='h-3.5 w-3.5 shrink-0 text-emerald-500' />
 							{accountLabel ? (
 								<span>
@@ -246,7 +246,7 @@ function VercelConnectFlowInner({ onComplete }: Props) {
 							)}
 						</p>
 					) : (
-						<p className='mt-1 text-xs text-muted-foreground/75'>
+						<p className='mt-1 text-xs text-subtle-foreground'>
 							Add an access token to pick a store. Dora reads its connection string
 							when it can.
 						</p>
@@ -346,7 +346,7 @@ function VercelConnectFlowInner({ onComplete }: Props) {
 							Connect
 						</Button>
 					</div>
-					<p className='text-xs text-muted-foreground/70'>
+					<p className='text-xs text-subtle-foreground'>
 						The token is validated, then encrypted and stored on this device only.
 					</p>
 				</div>
@@ -486,7 +486,7 @@ function VercelConnectFlowInner({ onComplete }: Props) {
 										autoComplete='off'
 										className='h-9 bg-background/70'
 									/>
-									<p className='text-[11px] text-muted-foreground/70'>
+									<p className='text-[11px] text-subtle-foreground'>
 										Vercel marks this store&apos;s connection string as
 										sensitive, so it can&apos;t be read via the API. Copy
 										POSTGRES_URL from the store&apos;s settings and paste it

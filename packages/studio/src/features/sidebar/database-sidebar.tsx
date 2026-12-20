@@ -151,7 +151,7 @@ function SchemaErrorState({ schemaError, onRetry }: SchemaErrorProps) {
 		<div className='flex flex-col items-center justify-center h-40 px-4 py-6 gap-3'>
 			<div className='flex h-10 w-10 items-center justify-center rounded-full bg-destructive/10'>
 				<svg
-					className='h-5 w-5 text-destructive'
+					className='h-5 w-5 text-destructive-text'
 					xmlns='http://www.w3.org/2000/svg'
 					fill='none'
 					viewBox='0 0 24 24'

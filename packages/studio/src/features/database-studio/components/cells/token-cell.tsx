@@ -28,7 +28,7 @@ export function TokenCell({ value }: Props) {
 		<div className='group flex items-center gap-2 min-w-0'>
 			<div className='font-mono text-xs text-muted-foreground group-hover:text-foreground transition-colors truncate'>
 				<span className='text-foreground/80'>{start}</span>
-				<span className='text-muted-foreground/40'>...</span>
+				<span className='text-subtle-foreground'>...</span>
 				<span className='text-foreground/80'>{end}</span>
 			</div>
 			<button

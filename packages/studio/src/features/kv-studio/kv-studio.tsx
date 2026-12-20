@@ -281,7 +281,7 @@ export function KvStudio({
 			</header>
 
 			{error && (
-				<div className='flex items-center gap-2 border-b border-destructive/20 bg-destructive/5 px-4 py-2 text-xs text-destructive'>
+				<div className='flex items-center gap-2 border-b border-destructive/20 bg-destructive/5 px-4 py-2 text-xs text-destructive-text'>
 					<AlertTriangle className='size-3.5' />
 					<span className='flex-1'>{error}</span>
 					<Button
@@ -480,7 +480,7 @@ export function KvStudio({
 											aria-label='Delete key'
 											variant='outline'
 											size='icon'
-											className='text-destructive hover:bg-destructive/10 hover:text-destructive'
+											className='text-destructive-text hover:bg-destructive/10 hover:text-destructive-text'
 											onClick={() =>
 												setConfirm({ kind: 'delete', key: selectedKey })
 											}

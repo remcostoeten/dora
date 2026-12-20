@@ -186,7 +186,7 @@ export function QueryHistoryPanel({
 								removeFromHistory(item.id)
 							}}
 						>
-							<Trash2 className='h-3 w-3 text-muted-foreground hover:text-destructive' />
+							<Trash2 className='h-3 w-3 text-muted-foreground hover:text-destructive-text' />
 						</Button>
 					</div>
 				</div>
@@ -254,7 +254,7 @@ export function QueryHistoryPanel({
 							variant='ghost'
 							size='sm'
 							onClick={handleClear}
-							className='h-6 px-2 text-xs text-muted-foreground hover:text-destructive'
+							className='h-6 px-2 text-xs text-muted-foreground hover:text-destructive-text'
 						>
 							Clear
 						</Button>

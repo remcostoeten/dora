@@ -107,7 +107,7 @@ function createToolbarKeyHandler(onEscapeToGrid?: () => void) {
 function ShortcutBadge({ children }: { children: React.ReactNode }) {
 	return (
 		<span
-			className='ml-1 hidden lg:inline-flex h-4.5 min-w-[20px] items-center justify-center rounded-md border border-border/60 bg-muted/40 px-1 font-sans text-[9px] font-medium text-muted-foreground/80 tracking-tight'
+			className='ml-1 hidden lg:inline-flex h-4.5 min-w-[20px] items-center justify-center rounded-md border border-border/60 bg-muted/40 px-1 font-sans text-[9px] font-medium text-subtle-foreground tracking-tight'
 			aria-hidden='true'
 		>
 			{children}
@@ -432,7 +432,7 @@ export const SelectionActionBar = forwardRef<HTMLDivElement, Props>(function Sel
 				)}
 				{focusShortcut && (
 					<span
-						className='hidden lg:inline-flex items-center gap-1 text-[10px] text-muted-foreground/70 whitespace-nowrap'
+						className='hidden lg:inline-flex items-center gap-1 text-[10px] text-subtle-foreground whitespace-nowrap'
 						title={`Press ${focusShortcut} to reach these actions from the grid, Escape to go back`}
 						aria-hidden='true'
 					>
@@ -635,8 +635,8 @@ export const SelectionActionBar = forwardRef<HTMLDivElement, Props>(function Sel
 						className={cn(
 							'text-xs gap-1.5 shrink-0',
 							isFloating
-								? 'h-8 rounded-lg px-2.5 text-destructive bg-destructive/[0.08] hover:bg-destructive/[0.15] dark:text-red-400'
-								: 'h-7 rounded-lg px-2.5 text-destructive bg-destructive/[0.08] hover:bg-destructive/[0.15] dark:text-red-400'
+								? 'h-8 rounded-lg px-2.5 text-destructive-text bg-destructive/[0.08] hover:bg-destructive/[0.15] dark:text-red-400'
+								: 'h-7 rounded-lg px-2.5 text-destructive-text bg-destructive/[0.08] hover:bg-destructive/[0.15] dark:text-red-400'
 						)}
 						onClick={onDelete}
 						title={`Delete ${rowLabel} (Del)`}

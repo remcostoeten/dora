@@ -98,7 +98,7 @@ export function RowDetailPanel({ open, onClose, row, columns, tableName }: Props
 										{col.name}
 									</span>
 									{col.primaryKey && (
-										<span className='text-[10px] px-1.5 py-0.5 rounded bg-warning/20 text-warning font-medium'>
+										<span className='text-[10px] px-1.5 py-0.5 rounded bg-warning/20 text-warning-text font-medium'>
 											PK
 										</span>
 									)}

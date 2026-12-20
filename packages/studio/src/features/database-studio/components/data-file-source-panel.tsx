@@ -42,7 +42,7 @@ function statusBadgeClass(status: DataFileSourceEntry['status']): string {
 		case 'missing':
 			return 'border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300'
 		case 'failed':
-			return 'border-destructive/30 bg-destructive/10 text-destructive'
+			return 'border-destructive/30 bg-destructive/10 text-destructive-text'
 		default:
 			return ''
 	}
@@ -243,7 +243,7 @@ export function DataFileSourcePanel({
 													type='button'
 													variant='outline'
 													size='sm'
-													className='h-7 gap-1 px-2 text-xs text-destructive hover:text-destructive'
+													className='h-7 gap-1 px-2 text-xs text-destructive-text hover:text-destructive-text'
 													disabled={isRecovering}
 													onClick={() => onRemove(entry.path)}
 												>

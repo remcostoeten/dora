@@ -270,13 +270,13 @@ export function BuildCacheSection() {
 			) : null}
 
 			{message ? <div className='text-xs text-green-500'>{message}</div> : null}
-			{error ? <div className='break-all text-xs text-destructive'>{error}</div> : null}
+			{error ? <div className='break-all text-xs text-destructive-text'>{error}</div> : null}
 
 			<div className='border-t border-sidebar-border pt-2'>
 				<Button
 					variant='ghost'
 					size='sm'
-					className='h-7 w-full text-xs text-destructive hover:bg-destructive/10 hover:text-destructive'
+					className='h-7 w-full text-xs text-destructive-text hover:bg-destructive/10 hover:text-destructive-text'
 					disabled={selected.size === 0 || cleaning || !isTauriRuntime()}
 					onClick={function () {
 						void handleClean()

@@ -239,7 +239,7 @@ function XataConnectFlowInner({ onComplete }: Props) {
 						Xata
 					</Label>
 					{isConnected ? (
-						<p className='mt-1 flex items-center gap-1.5 text-xs text-muted-foreground/75'>
+						<p className='mt-1 flex items-center gap-1.5 text-xs text-subtle-foreground'>
 							<Check className='h-3.5 w-3.5 shrink-0 text-emerald-500' />
 							{accountLabel ? (
 								<span>
@@ -253,7 +253,7 @@ function XataConnectFlowInner({ onComplete }: Props) {
 							)}
 						</p>
 					) : (
-						<p className='mt-1 text-xs text-muted-foreground/75'>
+						<p className='mt-1 text-xs text-subtle-foreground'>
 							Add an API key to pick a database. Dora mints its Postgres connection
 							string for you.
 						</p>
@@ -353,7 +353,7 @@ function XataConnectFlowInner({ onComplete }: Props) {
 							Connect
 						</Button>
 					</div>
-					<p className='text-xs text-muted-foreground/70'>
+					<p className='text-xs text-subtle-foreground'>
 						The key is validated, then encrypted and stored on this device only.
 					</p>
 				</div>
@@ -468,7 +468,7 @@ function XataConnectFlowInner({ onComplete }: Props) {
 							className='sticky bottom-0 z-10 -mx-4 -mb-4 space-y-3 border-t border-border/60 bg-card/95 px-4 py-3 shadow-[0_-18px_32px_-28px_hsl(var(--foreground)/0.45)]'
 						>
 							{selectedUnreachable ? (
-								<p className='text-[11px] text-muted-foreground/70'>
+								<p className='text-[11px] text-subtle-foreground'>
 									Xata reports this database as not reachable over Postgres.
 									Enable its Postgres endpoint in the dashboard, then Refresh.
 								</p>

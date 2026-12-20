@@ -529,7 +529,7 @@ export function AiKeysSection({ activeProvider: assistantProvider, onKeysChange 
 
 				<label className='block space-y-1'>
 					<span className='text-xs text-muted-foreground'>Model to test against</span>
-					<p className='text-xs leading-snug text-muted-foreground/80'>
+					<p className='text-xs leading-snug text-subtle-foreground'>
 						Cloud models your {activeProvider.label} API key can call. Nothing is
 						installed on your device. Pick any model your account supports.
 					</p>
@@ -641,7 +641,7 @@ export function AiKeysSection({ activeProvider: assistantProvider, onKeysChange 
 					<div
 						className={cn(
 							'text-xs font-mono',
-							settingsTest.ok ? 'text-emerald-500' : 'text-destructive'
+							settingsTest.ok ? 'text-emerald-500' : 'text-destructive-text'
 						)}
 					>
 						{settingsTest.ok ? '✓' : '✗'} {settingsTest.message}
@@ -735,7 +735,8 @@ export function AiKeysSection({ activeProvider: assistantProvider, onKeysChange 
 							size='sm'
 							className={cn(
 								'h-6 px-2 text-xs',
-								!isDeleteArmed && 'text-destructive hover:text-destructive'
+								!isDeleteArmed &&
+									'text-destructive-text hover:text-destructive-text'
 							)}
 							onClick={(event) => {
 								if (!isDeleteArmed) {
@@ -798,7 +799,7 @@ export function AiKeysSection({ activeProvider: assistantProvider, onKeysChange 
 						<div
 							className={cn(
 								'text-xs font-mono',
-								testNew.ok ? 'text-emerald-500' : 'text-destructive'
+								testNew.ok ? 'text-emerald-500' : 'text-destructive-text'
 							)}
 						>
 							{testNew.ok ? '✓' : '✗'} {testNew.message}

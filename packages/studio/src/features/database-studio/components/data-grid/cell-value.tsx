@@ -20,7 +20,7 @@ function JsonCell({ value }: { value: object }) {
 		return (
 			<button
 				tabIndex={-1}
-				className='flex items-center gap-1 text-warning hover:text-warning/80 font-mono text-xs transition-colors'
+				className='flex items-center gap-1 text-warning-text hover:text-warning/80 font-mono text-xs transition-colors'
 				onClick={function (e) {
 					e.stopPropagation()
 					setExpanded(true)
@@ -41,7 +41,7 @@ function JsonCell({ value }: { value: object }) {
 		>
 			<button
 				tabIndex={-1}
-				className='flex items-center gap-1 text-warning hover:text-warning/80 transition-colors mb-1'
+				className='flex items-center gap-1 text-warning-text hover:text-warning/80 transition-colors mb-1'
 				onClick={function () {
 					setExpanded(false)
 				}}

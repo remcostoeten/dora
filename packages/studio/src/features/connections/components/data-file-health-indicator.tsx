@@ -29,7 +29,7 @@ function healthBadgeClass(health: DataFileHealth): string {
 		case 'connected-with-issues':
 			return 'border-amber-500/30 bg-amber-500/10 text-amber-800 dark:text-amber-200'
 		case 'unavailable':
-			return 'border-destructive/30 bg-destructive/10 text-destructive'
+			return 'border-destructive/30 bg-destructive/10 text-destructive-text'
 	}
 }
 

@@ -10,7 +10,7 @@ type StringKey = { [Key in FormKey]: FormState[Key] extends string ? Key : never
 type BooleanKey = { [Key in FormKey]: FormState[Key] extends boolean ? Key : never }[FormKey]
 
 export const FIELD_CLASS =
-	'h-9 w-full min-w-0 border border-border/70 bg-foreground/[0.03] px-2.5 text-sm outline-none transition-colors duration-150 placeholder:text-muted-foreground/70 hover:bg-foreground/[0.055] focus:bg-focus aria-[invalid=true]:border-red-500/55 aria-[invalid=true]:bg-red-500/[0.07]'
+	'h-9 w-full min-w-0 border border-border/70 bg-foreground/[0.03] px-2.5 text-sm outline-none transition-colors duration-150 placeholder:text-subtle-foreground hover:bg-foreground/[0.055] focus:bg-focus aria-[invalid=true]:border-red-500/55 aria-[invalid=true]:bg-red-500/[0.07]'
 
 export const MICRO_CLASS = 'text-xs uppercase tracking-[0.18em] text-muted-foreground'
 

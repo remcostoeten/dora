@@ -135,7 +135,7 @@ export const GridHeader = memo(function GridHeader({
 										<ArrowDown className='h-3 w-3 text-primary shrink-0' />
 									)
 								) : (
-									<ArrowUpDown className='h-3 w-3 text-muted-foreground/0 group-hover:text-muted-foreground/50 shrink-0' />
+									<ArrowUpDown className='h-3 w-3 text-muted-foreground/0 group-hover:text-subtle-foreground shrink-0' />
 								)}
 							</div>
 

@@ -182,7 +182,7 @@ export function AddRecordDialog({
 								>
 									{col.name}
 									{!col.nullable && (
-										<span className='text-destructive ml-1'>*</span>
+										<span className='text-destructive-text ml-1'>*</span>
 									)}
 								</label>
 								<div className='col-span-2'>
