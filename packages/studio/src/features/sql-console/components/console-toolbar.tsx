@@ -12,14 +12,18 @@ import {
 	Bookmark,
 	Database,
 	BookOpen,
-	Gauge
+	Gauge,
+	MoreHorizontal
 } from 'lucide-react'
 
 import { Button } from '@studio/shared/ui/button'
 import {
 	DropdownMenu,
+	DropdownMenuCheckboxItem,
 	DropdownMenuContent,
 	DropdownMenuItem,
+	DropdownMenuSeparator,
+	DropdownMenuShortcut,
 	DropdownMenuTrigger
 } from '@studio/shared/ui/dropdown-menu'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@studio/shared/ui/tooltip'
@@ -185,6 +189,8 @@ export function ConsoleHeader({
 	)
 }
 
+const MENU_TOGGLE_CLASS = 'py-2 pl-9 [&>span:first-child]:left-3'
+
 type ActionBarProps = {
 	onToggleRightSidebar: () => void
 	showRightSidebar: boolean
@@ -233,7 +239,7 @@ export function EditorActionBar({
 							<Button
 								size='sm'
 								variant='ghost'
-								className='h-7 gap-1.5 rounded-md px-2 text-xs font-medium text-muted-foreground transition-[background-color,color,transform] duration-150 ease-out hover:bg-sidebar-accent hover:text-sidebar-foreground active:scale-[0.97]'
+								className='hidden h-7 gap-1.5 rounded-md px-2 text-xs font-medium text-muted-foreground transition-[background-color,color,transform] duration-150 ease-out hover:bg-sidebar-accent hover:text-sidebar-foreground active:scale-[0.97] @[14rem]:inline-flex'
 								onClick={onSave}
 								aria-label='Save to Snippet Library'
 							>
@@ -254,7 +260,7 @@ export function EditorActionBar({
 							<Button
 								size='sm'
 								variant='ghost'
-								className='h-7 gap-1.5 rounded-md px-2 text-xs font-medium text-muted-foreground transition-[background-color,color,transform] duration-150 ease-out hover:bg-sidebar-accent hover:text-sidebar-foreground active:scale-[0.97]'
+								className='hidden h-7 gap-1.5 rounded-md px-2 text-xs font-medium text-muted-foreground transition-[background-color,color,transform] duration-150 ease-out hover:bg-sidebar-accent hover:text-sidebar-foreground active:scale-[0.97] @[14rem]:inline-flex'
 								onClick={onAskAi}
 								aria-label='Ask AI to write SQL'
 							>
@@ -269,57 +275,147 @@ export function EditorActionBar({
 					</Tooltip>
 				)}
 
-				{onPrettify && (
-					<ToolbarIconButton label='Format code (Shift+Alt+F)' onClick={onPrettify}>
-						<AlignLeft className='h-3.5 w-3.5' />
-					</ToolbarIconButton>
-				)}
+				<div className='hidden items-center gap-1 @lg:flex'>
+					{onPrettify && (
+						<ToolbarIconButton label='Format code (Shift+Alt+F)' onClick={onPrettify}>
+							<AlignLeft className='h-3.5 w-3.5' />
+						</ToolbarIconButton>
+					)}
 
-				{onShowJsonToggle && (
-					<ToolbarIconButton
-						label='Toggle JSON view'
-						active={showJson}
-						onClick={onShowJsonToggle}
-					>
-						<Braces className='h-3.5 w-3.5' />
-					</ToolbarIconButton>
-				)}
+					{onShowJsonToggle && (
+						<ToolbarIconButton
+							label='Toggle JSON view'
+							active={showJson}
+							onClick={onShowJsonToggle}
+						>
+							<Braces className='h-3.5 w-3.5' />
+						</ToolbarIconButton>
+					)}
 
-				{onToggleFilter && (
-					<ToolbarIconButton
-						label='Toggle filter'
-						active={showFilter}
-						onClick={onToggleFilter}
-					>
-						<Filter className='h-3.5 w-3.5' />
-					</ToolbarIconButton>
-				)}
+					{onToggleFilter && (
+						<ToolbarIconButton
+							label='Toggle filter'
+							active={showFilter}
+							onClick={onToggleFilter}
+						>
+							<Filter className='h-3.5 w-3.5' />
+						</ToolbarIconButton>
+					)}
 
-				{onExplainQuery && (
-					<ToolbarIconButton label='Explain this query with AI' onClick={onExplainQuery}>
-						<BookOpen className='h-3.5 w-3.5' />
-					</ToolbarIconButton>
-				)}
+					{onExplainQuery && (
+						<ToolbarIconButton
+							label='Explain this query with AI'
+							onClick={onExplainQuery}
+						>
+							<BookOpen className='h-3.5 w-3.5' />
+						</ToolbarIconButton>
+					)}
 
-				{onExplainAnalyze && (
-					<ToolbarIconButton label='Run with EXPLAIN ANALYZE' onClick={onExplainAnalyze}>
-						<Gauge className='h-3.5 w-3.5' />
-					</ToolbarIconButton>
-				)}
+					{onExplainAnalyze && (
+						<ToolbarIconButton
+							label='Run with EXPLAIN ANALYZE'
+							onClick={onExplainAnalyze}
+						>
+							<Gauge className='h-3.5 w-3.5' />
+						</ToolbarIconButton>
+					)}
 
-				{onExport && (
-					<DropdownMenu>
-						<DropdownMenuTrigger asChild>
-							<ToolbarIconButton label='Export results' disabled={!hasResults}>
-								<Download className='h-3.5 w-3.5' />
-							</ToolbarIconButton>
-						</DropdownMenuTrigger>
-						<DropdownMenuContent align='start'>
-							<DropdownMenuItem onClick={onExport}>Export as JSON</DropdownMenuItem>
-							<DropdownMenuItem onClick={onExportCsv}>Export as CSV</DropdownMenuItem>
-						</DropdownMenuContent>
-					</DropdownMenu>
-				)}
+					{onExport && (
+						<DropdownMenu>
+							<DropdownMenuTrigger asChild>
+								<ToolbarIconButton label='Export results' disabled={!hasResults}>
+									<Download className='h-3.5 w-3.5' />
+								</ToolbarIconButton>
+							</DropdownMenuTrigger>
+							<DropdownMenuContent align='start'>
+								<DropdownMenuItem onClick={onExport}>
+									Export as JSON
+								</DropdownMenuItem>
+								<DropdownMenuItem onClick={onExportCsv}>
+									Export as CSV
+								</DropdownMenuItem>
+							</DropdownMenuContent>
+						</DropdownMenu>
+					)}
+				</div>
+
+				<DropdownMenu>
+					<DropdownMenuTrigger asChild>
+						<ToolbarIconButton label='More actions' className='@lg:hidden'>
+							<MoreHorizontal className='h-3.5 w-3.5' />
+						</ToolbarIconButton>
+					</DropdownMenuTrigger>
+					<DropdownMenuContent align='start' className='min-w-52'>
+						{onSave && (
+							<DropdownMenuItem onClick={onSave}>
+								<Bookmark className='h-4 w-4' />
+								Save snippet
+								<DropdownMenuShortcut>
+									{formatShortcut('mod+s')}
+								</DropdownMenuShortcut>
+							</DropdownMenuItem>
+						)}
+						{onAskAi && (
+							<DropdownMenuItem onClick={onAskAi}>
+								<Sparkles className='h-4 w-4' />
+								Ask AI
+								<DropdownMenuShortcut>
+									{formatShortcut('mod+i')}
+								</DropdownMenuShortcut>
+							</DropdownMenuItem>
+						)}
+						<DropdownMenuSeparator />
+						{onPrettify && (
+							<DropdownMenuItem onClick={onPrettify}>
+								<AlignLeft className='h-4 w-4' />
+								Format code
+							</DropdownMenuItem>
+						)}
+						{onExplainQuery && (
+							<DropdownMenuItem onClick={onExplainQuery}>
+								<BookOpen className='h-4 w-4' />
+								Explain with AI
+							</DropdownMenuItem>
+						)}
+						{onExplainAnalyze && (
+							<DropdownMenuItem onClick={onExplainAnalyze}>
+								<Gauge className='h-4 w-4' />
+								Run with EXPLAIN ANALYZE
+							</DropdownMenuItem>
+						)}
+						{onToggleFilter && (
+							<DropdownMenuCheckboxItem
+								checked={showFilter}
+								onCheckedChange={onToggleFilter}
+								className={MENU_TOGGLE_CLASS}
+							>
+								Show filter
+							</DropdownMenuCheckboxItem>
+						)}
+						{onShowJsonToggle && (
+							<DropdownMenuCheckboxItem
+								checked={showJson}
+								onCheckedChange={onShowJsonToggle}
+								className={MENU_TOGGLE_CLASS}
+							>
+								Show as JSON
+							</DropdownMenuCheckboxItem>
+						)}
+						{onExport && (
+							<>
+								<DropdownMenuSeparator />
+								<DropdownMenuItem onClick={onExport} disabled={!hasResults}>
+									<Download className='h-4 w-4' />
+									Export as JSON
+								</DropdownMenuItem>
+								<DropdownMenuItem onClick={onExportCsv} disabled={!hasResults}>
+									<Download className='h-4 w-4' />
+									Export as CSV
+								</DropdownMenuItem>
+							</>
+						)}
+					</DropdownMenuContent>
+				</DropdownMenu>
 			</div>
 
 			<div className='flex shrink-0 items-center gap-1.5'>
@@ -341,7 +437,7 @@ export function EditorActionBar({
 						onClick={onRun}
 					>
 						<Play className='h-3.5 w-3.5 fill-current' />
-						<span>Run</span>
+						<span className='sr-only @[14rem]:not-sr-only'>Run</span>
 						<Kbd className='hidden border-white/40 bg-black/40 text-white @3xl:inline-flex'>
 							{formatShortcut('mod+enter')}
 						</Kbd>
