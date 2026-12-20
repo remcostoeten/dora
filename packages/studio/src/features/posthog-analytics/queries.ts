@@ -13,8 +13,11 @@ export type AnalyticsFilters = {
 	excludeLocalhost: boolean
 	/** Size of the reporting window, in days. */
 	days: number
-	/** Active drill-downs, e.g. `{ site: 'dora.dev', event: '$pageview' }`. */
-	drills: Partial<Record<DrillKey, string>>
+	/**
+	 * Active drill-downs, e.g. `{ site: 'dora.dev', event: '$pageview' }`. Null
+	 * selects the events that have no value for that property.
+	 */
+	drills: Partial<Record<DrillKey, string | null>>
 }
 
 export const DAY_RANGES = [7, 14, 30, 90] as const
@@ -38,6 +41,17 @@ export const DRILL_LABELS: Record<DrillKey, string> = {
 	referrer: 'Referrer',
 	country: 'Country',
 	device: 'Device'
+}
+
+/** What a panel shows for events without a value for the property. */
+export const MISSING_LABELS: Record<DrillKey, string> = {
+	site: '(unknown)',
+	event: '(unknown)',
+	path: '(direct)',
+	browser: '(unknown)',
+	referrer: '(direct)',
+	country: '(unknown)',
+	device: '(unknown)'
 }
 
 const LOCALHOST_HOSTS = ['localhost', '127.0.0.1', '0.0.0.0', '[::1]']
@@ -67,8 +81,12 @@ function filterPredicate(filters: AnalyticsFilters): string {
 	}
 
 	for (const [key, value] of Object.entries(filters.drills)) {
-		if (!value) continue
-		clauses.push(`${DRILL_EXPRESSIONS[key as DrillKey]} = ${quote(value)}`)
+		const expression = DRILL_EXPRESSIONS[key as DrillKey]
+		clauses.push(
+			value
+				? `${expression} = ${quote(value)}`
+				: `(${expression} IS NULL OR ${expression} = '')`
+		)
 	}
 
 	return clauses.length === 0 ? '' : ` AND ${clauses.join(' AND ')}`
@@ -185,11 +203,16 @@ export function toNumber(value: unknown): number {
 	return Number.isFinite(parsed) ? parsed : 0
 }
 
+/** Reads a HogQL cell as a property value, with null for a missing one. */
+export function toValue(value: unknown): string | null {
+	if (value === null || value === undefined) return null
+	const text = String(value)
+	return ['', 'NULL'].includes(text.trim()) ? null : text
+}
+
 /** Coerces a HogQL cell into a display string, mapping empty/null to a label. */
 export function toLabel(value: unknown, fallback: string): string {
-	if (value === null || value === undefined) return fallback
-	const text = String(value).trim()
-	return text === '' || text === 'NULL' ? fallback : text
+	return toValue(value)?.trim() ?? fallback
 }
 
 /**

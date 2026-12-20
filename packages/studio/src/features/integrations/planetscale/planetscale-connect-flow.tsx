@@ -78,6 +78,9 @@ export function PlanetscaleConnectFlow({ onComplete }: Props) {
 function PlanetscaleConnectFlowInner({ onComplete }: Props) {
 	const [isConnected, setIsConnected] = useState(false)
 	const [organization, setOrganization] = useState<PlanetscaleOrganization | null>(null)
+	const [accountAttempt, setAccountAttempt] = useState(0)
+	const [isLoadingAccount, setIsLoadingAccount] = useState(false)
+	const [accountError, setAccountError] = useState<string | null>(null)
 	const [tokenInput, setTokenInput] = useState('')
 	const [isAuthorizing, setIsAuthorizing] = useState(false)
 	const [authError, setAuthError] = useState<string | null>(null)
@@ -91,10 +94,15 @@ function PlanetscaleConnectFlowInner({ onComplete }: Props) {
 	const [tokenUrlCopied, setTokenUrlCopied] = useState(false)
 	const tokenUrlCopyTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 	const organizationName = organization?.name ?? null
-	const { databases, isLoading, error, refresh, reset } = usePlanetscaleDatabases(
-		isConnected,
-		organizationName
-	)
+	const {
+		databases,
+		isLoading: isLoadingDatabases,
+		error: databasesError,
+		refresh,
+		reset
+	} = usePlanetscaleDatabases(isConnected, organizationName)
+	const isLoading = isLoadingAccount || isLoadingDatabases
+	const error = accountError ?? databasesError
 
 	// Hydrate from a token stored in a previous session so a returning user lands
 	// straight on the database picker.
@@ -120,6 +128,8 @@ function PlanetscaleConnectFlowInner({ onComplete }: Props) {
 	// confirm they're connected as the right account before picking a database.
 	useEffect(
 		function loadAccount() {
+			setAccountError(null)
+			setIsLoadingAccount(isConnected)
 			if (!isConnected) {
 				setOrganization(null)
 				return
@@ -129,14 +139,19 @@ function PlanetscaleConnectFlowInner({ onComplete }: Props) {
 				.then(function (orgs) {
 					if (!cancelled) setOrganization(orgs[0] ?? null)
 				})
-				.catch(function () {
-					if (!cancelled) setOrganization(null)
+				.catch(function (error) {
+					if (cancelled) return
+					setOrganization(null)
+					setAccountError(formatBackendError(error))
+				})
+				.finally(function () {
+					if (!cancelled) setIsLoadingAccount(false)
 				})
 			return function () {
 				cancelled = true
 			}
 		},
-		[isConnected]
+		[isConnected, accountAttempt]
 	)
 
 	const accountLabel = useMemo(
@@ -524,7 +539,8 @@ function PlanetscaleConnectFlowInner({ onComplete }: Props) {
 							type='button'
 							variant='outline'
 							onClick={function () {
-								void refresh()
+								if (organizationName) void refresh()
+								else setAccountAttempt((attempt) => attempt + 1)
 							}}
 							disabled={isLoading}
 							className='h-9 shrink-0 gap-1.5 border-border/70 px-3'

@@ -169,4 +169,51 @@ describe('SqlResults', function () {
 		expect(mutateAsync).toHaveBeenCalledTimes(1)
 		expect(screen.getByDisplayValue('Alicia')).toBeInTheDocument()
 	})
+
+	it('keeps the line breaks of a multi-line value', async function () {
+		const result = {
+			columns: ['id', 'name'],
+			rows: [{ id: 1, name: 'one\r\ntwo' }],
+			rowCount: 1,
+			executionTime: 5,
+			queryType: 'SELECT',
+			sourceTable: 'users',
+			columnDefinitions: [
+				{ name: 'id', primaryKey: true },
+				{ name: 'name', primaryKey: false }
+			]
+		} as any
+
+		render(
+			<TooltipProvider>
+				<dataProviderModule.DataProvider forceMock>
+					<SqlResults
+						result={result}
+						viewMode='table'
+						onViewModeChange={function () {}}
+						onExport={function () {}}
+						connectionId='conn-1'
+					/>
+				</dataProviderModule.DataProvider>
+			</TooltipProvider>
+		)
+
+		fireEvent.doubleClick(await screen.findByText(/one/))
+		fireEvent.keyDown(screen.getByRole('textbox'), { key: 'Enter' })
+		expect(screen.queryByRole('textbox')).toBeNull()
+		expect(updateCellMutate).not.toHaveBeenCalled()
+
+		fireEvent.doubleClick(screen.getByText(/one/))
+		const editor = screen.getByRole('textbox')
+		fireEvent.change(editor, { target: { value: 'one\ntwo!' } })
+		fireEvent.keyDown(editor, { key: 'Enter', shiftKey: true })
+		expect(updateCellMutate).not.toHaveBeenCalled()
+		fireEvent.keyDown(editor, { key: 'Enter' })
+		await act(async () => {})
+
+		expect(updateCellMutate).toHaveBeenCalledTimes(1)
+		expect(updateCellMutate).toHaveBeenCalledWith(
+			expect.objectContaining({ columnName: 'name', newValue: 'one\r\ntwo!' })
+		)
+	})
 })

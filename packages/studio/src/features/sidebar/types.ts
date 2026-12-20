@@ -3,6 +3,7 @@ export type TableItem = {
 	name: string
 	rowCount: number | string
 	type: 'table' | 'view' | 'materialized-view'
+	schemaName?: string
 	sortedColumns?: SortedColumn[]
 }
 

@@ -153,3 +153,86 @@ describe('restoring a closed tab', () => {
 		expect(readStoredQuery('a')).toBe('SELECT 1 FROM a')
 	})
 })
+
+describe('snippets on query tabs', () => {
+	let store: ReturnType<typeof useQueryTabs>
+
+	function Capture() {
+		store = useQueryTabs()
+		return null
+	}
+
+	function renderStore() {
+		return render(
+			<QueryTabProvider connectionId='a'>
+				<Capture />
+			</QueryTabProvider>
+		)
+	}
+
+	beforeEach(() => {
+		localStorage.clear()
+	})
+
+	it('keeps a snippet on its own tab and not on new or duplicated ones', () => {
+		renderStore()
+		const firstId = store.activeTabId
+		act(() => store.setTabSnippet(firstId, 'sql', '7'))
+
+		act(() => store.addTab())
+		expect(store.activeTab.snippetIds).toEqual({ sql: null, drizzle: null })
+
+		act(() => store.duplicateTab(firstId))
+		expect(store.activeTab.title).toContain('(copy)')
+		expect(store.activeTab.snippetIds).toEqual({ sql: null, drizzle: null })
+		expect(store.tabs[0].snippetIds.sql).toBe('7')
+	})
+
+	it('survives a reload and closing and restoring the tab', () => {
+		const view = renderStore()
+		act(() => store.setTabSnippet(store.activeTabId, 'sql', '7'))
+		view.unmount()
+
+		renderStore()
+		const tab = store.activeTab
+		expect(tab.snippetIds.sql).toBe('7')
+
+		act(() => store.addTab())
+		act(() => store.closeTab(tab.id))
+		act(() => store.restoreTab(tab, 0))
+		expect(store.activeTab.snippetIds.sql).toBe('7')
+	})
+
+	it('remembers one snippet per mode', () => {
+		renderStore()
+		act(() => store.setTabSnippet(store.activeTabId, 'sql', '7'))
+		act(() => store.setTabSnippet(store.activeTabId, 'drizzle', '8'))
+		expect(store.activeTab.snippetIds).toEqual({ sql: '7', drizzle: '8' })
+
+		act(() => store.setTabSnippet(store.activeTabId, 'drizzle', null))
+		expect(store.activeTab.snippetIds).toEqual({ sql: '7', drizzle: null })
+	})
+
+	it('keeps the snippet of tabs saved with a single slot', () => {
+		seed('a', 'SELECT 1 FROM a')
+		const stored = JSON.parse(localStorage.getItem(storageKey('a'))!)
+		stored.tabs[0].snippet = { id: '7', mode: 'drizzle' }
+		localStorage.setItem(storageKey('a'), JSON.stringify(stored))
+
+		renderStore()
+
+		expect(store.activeTab.snippetIds).toEqual({ sql: null, drizzle: '7' })
+		expect(store.activeTab).not.toHaveProperty('snippet')
+	})
+
+	it('lets go of a deleted snippet everywhere', () => {
+		renderStore()
+		act(() => store.setTabSnippet(store.activeTabId, 'sql', '7'))
+		act(() => store.addTab())
+		act(() => store.setTabSnippet(store.activeTabId, 'sql', '8'))
+
+		act(() => store.forgetSnippet('7'))
+
+		expect(store.tabs.map((tab) => tab.snippetIds.sql)).toEqual([null, '8'])
+	})
+})

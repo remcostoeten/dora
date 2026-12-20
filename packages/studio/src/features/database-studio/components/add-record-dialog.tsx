@@ -2,6 +2,7 @@ import { Spinner } from '@studio/shared/ui/spinner'
 import { useState, useEffect } from 'react'
 import { Button } from '@studio/shared/ui/button'
 import type { ColumnDefinition } from '../types'
+import { hasLineBreak, keepLineBreaks } from './data-grid/use-cell-editing'
 import { StudioDialog } from './studio-dialog'
 
 function toFieldText(value: unknown): string {
@@ -66,15 +67,25 @@ export function AddRecordDialog({
 		e.preventDefault()
 		const rowData: Record<string, unknown> = {}
 		for (const col of columns) {
-			const text = formData[col.name] ?? ''
+			const text = getFieldText(col)
 			if (mode === 'edit' && !isEdited(col)) continue
 			rowData[col.name] = holdsJson(col) && text !== '' ? JSON.parse(text) : text
 		}
 		onSubmit(rowData)
 	}
 
+	function getFieldText(col: ColumnDefinition) {
+		return keepLineBreaks(formData[col.name] ?? '', toFieldText(initialData?.[col.name]))
+	}
+
 	function isEdited(col: ColumnDefinition) {
-		return (formData[col.name] ?? '') !== toFieldText(initialData?.[col.name])
+		return getFieldText(col) !== toFieldText(initialData?.[col.name])
+	}
+
+	function handleTextAreaKeyDown(e: React.KeyboardEvent<HTMLTextAreaElement>) {
+		if (e.key !== 'Enter' || e.shiftKey || e.nativeEvent.isComposing) return
+		e.preventDefault()
+		if (!isLoading) e.currentTarget.form?.requestSubmit()
 	}
 
 	function holdsJson(col: ColumnDefinition) {
@@ -143,6 +154,26 @@ export function AddRecordDialog({
 			>
 				<div className='flex-1 overflow-y-auto space-y-4 p-4'>
 					{editableColumns.map(function renderField(col) {
+						const fieldProps = {
+							id: col.name,
+							disabled: mode === 'edit' && col.primaryKey,
+							value: formData[col.name] || '',
+							onChange: function onFieldInput(
+								e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>
+							) {
+								const isBroken =
+									holdsJson(col) &&
+									e.target.value !== '' &&
+									!isValidJson(e.target.value)
+								e.target.setCustomValidity(isBroken ? 'Enter valid JSON' : '')
+								handleFieldChange(col.name, e.target.value)
+							},
+							placeholder: col.nullable ? 'NULL' : `Enter ${col.type}`,
+							required:
+								!col.nullable &&
+								(mode !== 'edit' || (isEdited(col) && !isTextType(col.type)))
+						}
+
 						return (
 							<div key={col.name} className='grid grid-cols-3 items-center gap-4'>
 								<label
@@ -155,29 +186,19 @@ export function AddRecordDialog({
 									)}
 								</label>
 								<div className='col-span-2'>
-									<input
-										id={col.name}
-										type='text'
-										disabled={mode === 'edit' && col.primaryKey}
-										value={formData[col.name] || ''}
-										onChange={function onFieldInput(e) {
-											const isBroken =
-												holdsJson(col) &&
-												e.target.value !== '' &&
-												!isValidJson(e.target.value)
-											e.target.setCustomValidity(
-												isBroken ? 'Enter valid JSON' : ''
-											)
-											handleFieldChange(col.name, e.target.value)
-										}}
-										placeholder={col.nullable ? 'NULL' : `Enter ${col.type}`}
-										required={
-											!col.nullable &&
-											(mode !== 'edit' ||
-												(isEdited(col) && !isTextType(col.type)))
-										}
-										className='w-full h-9 px-3 rounded-md border border-sidebar-border bg-sidebar text-sm text-foreground placeholder:text-muted-foreground transition-colors duration-150 focus-visible:bg-focus disabled:opacity-60'
-									/>
+									{hasLineBreak(toFieldText(initialData?.[col.name])) ? (
+										<textarea
+											{...fieldProps}
+											onKeyDown={handleTextAreaKeyDown}
+											className='block w-full h-28 resize-none px-3 py-2 rounded-md border border-sidebar-border bg-sidebar text-sm text-foreground placeholder:text-muted-foreground transition-colors duration-150 focus-visible:bg-focus disabled:opacity-60'
+										/>
+									) : (
+										<input
+											{...fieldProps}
+											type='text'
+											className='w-full h-9 px-3 rounded-md border border-sidebar-border bg-sidebar text-sm text-foreground placeholder:text-muted-foreground transition-colors duration-150 focus-visible:bg-focus disabled:opacity-60'
+										/>
+									)}
 									<span className='text-xs text-muted-foreground mt-1'>
 										{col.type}
 									</span>

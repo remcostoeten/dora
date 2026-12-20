@@ -10,6 +10,9 @@ import {
 } from '@studio/core/settings/editor-themes'
 import { remeasureMonacoFonts } from '@studio/shared/lib/font-loader'
 import { toast } from '@studio/shared/ui/notifier'
+import type { DatabaseType } from '@studio/features/connections/types'
+import { runStatement } from '../lib/run-statement'
+import { findSqlStatementAtLine } from '../lib/sql-statements'
 import type { TableInfo } from '../types'
 
 type Props = {
@@ -21,6 +24,7 @@ type Props = {
 	onModeChange?: (mode: 'sql' | 'drizzle') => void
 	isExecuting: boolean
 	tables: TableInfo[]
+	databaseType?: DatabaseType
 }
 
 const RUN_GLYPH_MARGIN_STYLE = {
@@ -174,7 +178,8 @@ export function SqlEditor({
 	onSave,
 	onModeChange,
 	isExecuting,
-	tables
+	tables,
+	databaseType
 }: Props) {
 	const [editorFontSize] = useSetting('editorFontSize')
 	const [editorThemeSetting] = useSetting('editorTheme')
@@ -193,6 +198,7 @@ export function SqlEditor({
 	const onExecuteRef = useRef(onExecute)
 	const onSaveRef = useRef(onSave)
 	const onModeChangeRef = useRef(onModeChange)
+	const databaseTypeRef = useRef(databaseType)
 	const completionProviderRef = useRef<Monaco.IDisposable | null>(null)
 
 	useEffect(() => {
@@ -206,6 +212,10 @@ export function SqlEditor({
 	useEffect(() => {
 		onModeChangeRef.current = onModeChange
 	}, [onModeChange])
+
+	useEffect(() => {
+		databaseTypeRef.current = databaseType
+	}, [databaseType])
 
 	function getThemeFromDocument(): MonacoTheme {
 		if (typeof document !== 'undefined') {
@@ -340,6 +350,13 @@ export function SqlEditor({
 			triggerExecution(editor)
 		})
 
+		editor.addCommand(
+			monaco.KeyMod.CtrlCmd | monaco.KeyMod.Shift | monaco.KeyCode.Enter,
+			() => {
+				triggerExecution(editor)
+			}
+		)
+
 		editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyS, () => {
 			onSaveRef.current?.()
 		})
@@ -352,23 +369,22 @@ export function SqlEditor({
 			onModeChangeRef.current?.('drizzle')
 		})
 
-		// Add "Run line" glyph margin listener
-		editor.onMouseDown((e) => {
-			if (e.target.type === monaco.editor.MouseTargetType.GUTTER_GLYPH_MARGIN) {
-				const lineNumber = e.target.position?.lineNumber
-				if (lineNumber) {
-					const model = editor.getModel()
-					if (model) {
-						const content = model.getLineContent(lineNumber)
-						if (content && content.trim() && !content.trim().startsWith('--')) {
-							onExecuteRef.current(content)
-						}
-					}
-				}
-			}
+		const gutterListener = editor.onMouseDown((e) => {
+			if (e.target.type !== monaco.editor.MouseTargetType.GUTTER_GLYPH_MARGIN) return
+			const lineNumber = e.target.position?.lineNumber
+			const model = editor.getModel()
+			if (!lineNumber || !model) return
+			const content = model.getLineContent(lineNumber).trim()
+			if (!content || content.startsWith('--')) return
+			runStatement(
+				findSqlStatementAtLine(model.getValue(), lineNumber, databaseTypeRef.current),
+				(sql) => onExecuteRef.current(sql)
+			)
 		})
 
 		updateDecorations(editor, monaco)
+
+		return () => gutterListener.dispose()
 	}
 
 	// Update decorations whenever content changes
@@ -642,7 +658,7 @@ export function SqlEditor({
 					options: {
 						isWholeLine: false,
 						glyphMarginClassName: 'run-glyph-margin',
-						glyphMarginHoverMessage: { value: 'Run Line' }
+						glyphMarginHoverMessage: { value: 'Run statement' }
 					}
 				})
 			}

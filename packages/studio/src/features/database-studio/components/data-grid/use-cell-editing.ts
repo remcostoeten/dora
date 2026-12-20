@@ -6,10 +6,41 @@ import { getCellKey } from './selection'
 import { CellPosition, EditingCell } from './types'
 import { areValuesEqual } from '@studio/shared/utils/value-equality'
 
-function valueToEditString(value: unknown): string {
+export function valueToEditString(value: unknown): string {
 	if (value === null || value === undefined) return ''
 	if (typeof value === 'object') return JSON.stringify(value, null, 2)
 	return String(value)
+}
+
+/**
+ * @name hasLineBreak
+ * @description Whether a text spans several lines. Single-line inputs drop
+ * line breaks, so such a text has to be edited in a textarea.
+ *
+ * @example
+ * hasLineBreak('one\ntwo') // true
+ */
+export function hasLineBreak(text: string): boolean {
+	return /[\r\n]/.test(text)
+}
+
+/**
+ * @name keepLineBreaks
+ * @description Gives text from a textarea the line break style of the original
+ * value, because a textarea turns every line break into \n. An original that
+ * mixes styles has no single style to restore, so the text is left as it is.
+ *
+ * @example
+ * keepLineBreaks('one\ntwo!', 'one\r\ntwo') // 'one\r\ntwo!'
+ */
+export function keepLineBreaks(text: string, original: string): string {
+	const styles = new Set(original.match(/\r\n|\r|\n/g))
+	const [style] = styles
+	return styles.size === 1 ? text.replace(/\r\n|\r|\n/g, style) : text
+}
+
+export type ActiveCellEdit = EditingCell & {
+	isMultiline: boolean
 }
 
 type UseCellEditingArgs = {
@@ -35,9 +66,9 @@ export function useCellEditing({
 	setFocusedCell,
 	updateCellSelection
 }: UseCellEditingArgs) {
-	const [editingCell, setEditingCell] = useState<EditingCell | null>(null)
+	const [editingCell, setEditingCell] = useState<ActiveCellEdit | null>(null)
 	const [editValue, setEditValue] = useState<string>('')
-	const editInputRef = useRef<HTMLInputElement | HTMLSelectElement>(null)
+	const editInputRef = useRef<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>(null)
 	const editValueRef = useRef(editValue)
 	editValueRef.current = editValue
 	const originalEditValueRef = useRef<string>('')
@@ -69,11 +100,15 @@ export function useCellEditing({
 	const handleCellDoubleClick = useCallback(
 		function (rowIndex: number, columnName: string, currentValue: unknown) {
 			if (!onCellEdit) return
-			const nextEditingCell = { rowIndex, columnName }
+			const originalValue = valueToEditString(currentValue)
+			const nextEditingCell = {
+				rowIndex,
+				columnName,
+				isMultiline: hasLineBreak(originalValue)
+			}
 			editingCellRef.current = nextEditingCell
 			editSelectModeRef.current = 'all'
 			setEditingCell(nextEditingCell)
-			const originalValue = valueToEditString(currentValue)
 			originalEditValueRef.current = originalValue
 			setEditValue(originalValue)
 		},
@@ -86,7 +121,7 @@ export function useCellEditing({
 	const startTypeEdit = useCallback(
 		function (rowIndex: number, columnName: string, currentValue: unknown, char: string) {
 			if (!onCellEdit) return
-			const nextEditingCell = { rowIndex, columnName }
+			const nextEditingCell = { rowIndex, columnName, isMultiline: false }
 			editingCellRef.current = nextEditingCell
 			editSelectModeRef.current = 'end'
 			originalEditValueRef.current = valueToEditString(currentValue)
@@ -99,7 +134,7 @@ export function useCellEditing({
 	const commitEdit = useCallback(
 		function ({ clear, refocus, fill }: { clear: boolean; refocus: boolean; fill?: boolean }) {
 			const cell = editingCellRef.current
-			const value = editValueRef.current
+			const value = keepLineBreaks(editValueRef.current, originalEditValueRef.current)
 			if (fill && cell && onBatchCellEdit && selectedCellsRef.current.size > 1) {
 				const editedCol = columns.findIndex((column) => column.name === cell.columnName)
 				const targets = new Set(selectedCellsRef.current)
@@ -225,14 +260,18 @@ export function useCellEditing({
 			}
 
 			const newPos = { row: nextRow, col: nextCol }
-			const nextEditingCell = { rowIndex: nextRow, columnName: columns[nextCol].name }
+			const nextValue = valueToEditString(rows[nextRow][columns[nextCol].name])
+			const nextEditingCell = {
+				rowIndex: nextRow,
+				columnName: columns[nextCol].name,
+				isMultiline: hasLineBreak(nextValue)
+			}
 			setFocusedCell(newPos)
 			setAnchorCell(newPos)
 			updateCellSelection(new Set([getCellKey(nextRow, nextCol)]))
 			editingCellRef.current = nextEditingCell
 			editSelectModeRef.current = 'all'
 			setEditingCell(nextEditingCell)
-			const nextValue = valueToEditString(rows[nextRow][columns[nextCol].name])
 			originalEditValueRef.current = nextValue
 			setEditValue(nextValue)
 		},
@@ -243,6 +282,7 @@ export function useCellEditing({
 		function (e: React.KeyboardEvent) {
 			const hasCommandModifier = e.ctrlKey || e.metaKey || e.altKey
 			if (e.key === 'Enter' && !hasCommandModifier) {
+				if (e.shiftKey && editingCellRef.current?.isMultiline) return
 				e.preventDefault()
 				handleSaveEdit()
 			} else if (e.key === 'Escape') {
@@ -266,9 +306,9 @@ export function useCellEditing({
 			const input = editInputRef.current
 			if (!input) return
 			input.focus()
-			// Caret/selection seeding only applies to the free-text input editor;
+			// Caret/selection seeding only applies to the free-text editors;
 			// a dropdown editor (HTMLSelectElement) has neither.
-			if (input instanceof HTMLInputElement) {
+			if (!(input instanceof HTMLSelectElement)) {
 				if (editSelectModeRef.current === 'end') {
 					const end = input.value.length
 					input.setSelectionRange(end, end)

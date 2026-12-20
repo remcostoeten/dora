@@ -1,10 +1,12 @@
 import { createStore, type StoreApi } from 'zustand/vanilla'
 import type { Connection, DatabaseType } from '../../types'
-import { PROVIDER_CONFIGS } from '../../utils/providers'
+import { PROVIDER_CONFIGS, sanitizeConnectionUrl } from '../../utils/providers'
 import {
 	buildConnectionStringFromForm,
 	connectionToForm,
+	fieldsFromUrl,
 	formToConnection,
+	paramsLostInFields,
 	suggestName,
 	type NewConnection
 } from './connection-mapping'
@@ -18,6 +20,7 @@ import {
 	type FilledFrom,
 	type FormKey,
 	type FormState,
+	type ServerEngine,
 	type SourceId,
 	type SourceKind,
 	type Step,
@@ -210,15 +213,55 @@ function initialState(original: Connection | null): DialogState {
 	}
 }
 
-function parsedFields(found: UrlDetection): Partial<FormState> {
-	return {
-		host: found.host,
-		port: found.port,
-		user: found.user,
-		password: found.password,
-		database: found.database,
-		ssl: found.ssl
+function schemeOf(engine: DatabaseType): string {
+	return PROVIDER_CONFIGS[engine].protocols[0]
+}
+
+function withScheme(url: string, scheme: string): string {
+	return url.replace(/^[^:]+/, scheme)
+}
+
+function savableUrl(found: UrlDetection): string {
+	const url = found.typo ? withScheme(found.raw, found.typo.to) : found.raw
+	const namesTls = [...new URL(url).searchParams.keys()].some((key) => /ssl|tls/i.test(key))
+	const providerRequiresTls = found.ssl && !namesTls && found.engine !== 'mssql'
+	return providerRequiresTls ? `${url}${url.includes('?') ? '&' : '?'}sslmode=require` : url
+}
+
+function libsqlUrlOf(found: UrlDetection): string {
+	const [base, query = ''] = withScheme(found.raw, 'libsql').split('?')
+	const params = query.split('&').filter((param) => param && !param.startsWith('authToken='))
+	return base.replace(/\/$/, '') + (params.length > 0 ? `?${params.join('&')}` : '')
+}
+
+function connectionStringFor(source: ServerEngine, form: FormState): string {
+	const found = detect(form.connStr)
+	if (found?.kind !== 'url') return buildConnectionStringFromForm(source, form)
+	if (schemeOf(found.engine) === schemeOf(source)) return form.connStr
+	return withScheme(found.raw, schemeOf(source))
+}
+
+function connectionStringFromFields(source: ServerEngine, form: FormState): string {
+	const found = detect(form.connStr)
+	const isUnchanged =
+		found?.kind === 'url' &&
+		schemeOf(found.engine) === schemeOf(source) &&
+		Object.entries(fieldsFromUrl(found)).every(([key, value]) => form[key as FormKey] === value)
+	if (!isUnchanged) return buildConnectionStringFromForm(source, form)
+	return found.pooler === form.pooler
+		? form.connStr
+		: togglePoolerInUrl(form.connStr, form.pooler)
+}
+
+function localProxyUrl(source: ServerEngine, form: FormState): string {
+	if (detect(form.connStr)?.kind !== 'url') return buildConnectionStringFromForm(source, form)
+	const url = new URL(sanitizeConnectionUrl(form.connStr))
+	url.hostname = 'localhost'
+	url.port = '5432'
+	for (const key of ['sslmode', 'ssl']) {
+		if (url.searchParams.has(key)) url.searchParams.delete(key)
 	}
+	return url.toString()
 }
 
 function togglePoolerInUrl(url: string, enabled: boolean): string {
@@ -283,7 +326,7 @@ export function createDialogStore({ original, deps }: Params): DialogStore {
 			const found = detect(form.connStr)
 			if (found?.kind !== 'url' || !isServerEngine(found.engine))
 				return { form, switched: null }
-			const next = { ...form, ...parsedFields(found), pooler: found.pooler || form.pooler }
+			const next = { ...form, ...fieldsFromUrl(found), pooler: found.pooler || form.pooler }
 			const state = get()
 			const changed =
 				!state.original && (found.engine !== state.source || found.provider !== state.via)
@@ -333,7 +376,7 @@ export function createDialogStore({ original, deps }: Params): DialogStore {
 					sslWhy,
 					form:
 						isServerEngine(id) && form.useString
-							? { ...form, connStr: buildConnectionStringFromForm(id, form) }
+							? { ...form, connStr: connectionStringFor(id, form) }
 							: form,
 					query: '',
 					step: 'details',
@@ -359,7 +402,7 @@ export function createDialogStore({ original, deps }: Params): DialogStore {
 					form.path = detection.path
 				} else if (detection.kind === 'url' && detection.engine === 'libsql') {
 					source = 'libsql'
-					form.url = `libsql://${detection.host}`
+					form.url = libsqlUrlOf(detection)
 					form.token = detection.token
 					via = detection.provider
 					focus = detection.token ? 'test-btn' : 'token'
@@ -370,15 +413,20 @@ export function createDialogStore({ original, deps }: Params): DialogStore {
 					source = detection.engine
 					form = { ...blankForm(), ...carriedSsh(state.form) }
 					if (detection.kind === 'url') {
+						const connStr = savableUrl(detection)
+						const useString =
+							(state.step === 'details' && state.form.useString) ||
+							paramsLostInFields(detection.engine, connStr).length > 0
 						form = {
 							...form,
-							...parsedFields(detection),
+							...fieldsFromUrl(detection),
 							pooler: detection.pooler && detection.engine === 'postgres',
-							connStr: detection.raw
+							useString,
+							connStr
 						}
 						via = detection.provider
 						sslWhy = detection.sslWhy
-						focus = detection.password ? 'test-btn' : 'password'
+						if (!detection.password) focus = useString ? 'connStr' : 'password'
 					} else {
 						form.port = String(PROVIDER_CONFIGS[detection.engine].defaultPort)
 						focus = 'host'
@@ -387,6 +435,7 @@ export function createDialogStore({ original, deps }: Params): DialogStore {
 					return false
 				}
 
+				const keepsName = state.nameTouched && state.name.trim() !== ''
 				set({
 					source,
 					form,
@@ -394,8 +443,8 @@ export function createDialogStore({ original, deps }: Params): DialogStore {
 					sslWhy,
 					filledFrom: from,
 					query: '',
-					nameTouched: false,
-					name: '',
+					nameTouched: keepsName,
+					name: keepsName ? state.name : '',
 					step: 'details',
 					test: { name: 'idle' },
 					testStale: false,
@@ -492,14 +541,14 @@ export function createDialogStore({ original, deps }: Params): DialogStore {
 					form = {
 						...form,
 						useString,
-						connStr: buildConnectionStringFromForm(state.source, form)
+						connStr: connectionStringFromFields(state.source, form)
 					}
 				} else {
 					const found = detect(form.connStr)
 					form = {
 						...form,
 						useString,
-						...(found?.kind === 'url' ? parsedFields(found) : {})
+						...(found?.kind === 'url' ? fieldsFromUrl(found) : {})
 					}
 				}
 				let errors = state.errors
@@ -516,8 +565,7 @@ export function createDialogStore({ original, deps }: Params): DialogStore {
 				const state = get()
 				if (!state.source || !isServerEngine(state.source)) return
 				let form: FormState = { ...state.form, host: 'localhost', port: '5432', ssl: false }
-				if (form.useString)
-					form = { ...form, connStr: buildConnectionStringFromForm(state.source, form) }
+				if (form.useString) form = { ...form, connStr: localProxyUrl(state.source, form) }
 				set({
 					form,
 					via: 'fly proxy',

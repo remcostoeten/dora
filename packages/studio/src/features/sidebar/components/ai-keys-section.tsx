@@ -138,6 +138,7 @@ type TestState = { id: number; ok?: boolean; message?: string; testing: boolean 
 
 type Props = {
 	activeProvider?: string | null
+	onKeysChange?: () => void
 }
 
 function isKeyProvider(value: string | null | undefined): value is KeyProvider {
@@ -176,7 +177,7 @@ function groupModels(options: AiModelOption[]) {
 	})
 }
 
-export function AiKeysSection({ activeProvider: assistantProvider }: Props) {
+export function AiKeysSection({ activeProvider: assistantProvider, onKeysChange }: Props) {
 	const isTauri = useIsTauri()
 	const assistantUsesApiKey = isKeyProvider(assistantProvider)
 	const [expanded, setExpanded] = useState(false)
@@ -358,13 +359,21 @@ export function AiKeysSection({ activeProvider: assistantProvider }: Props) {
 			setLabel('')
 			setTestNew({ testing: false })
 			setShowAdd(false)
+			onKeysChange?.()
 			await load()
+			return
 		}
+		toast({
+			title: `Could not save the ${activeProvider.label} key`,
+			description: res.error.detail,
+			variant: 'destructive'
+		})
 	}
 
 	async function handleDelete(key: AiApiKeyRecord) {
 		const res = await commands.aiKeysDelete(key.id)
 		if (res.status === 'ok') {
+			onKeysChange?.()
 			await load()
 			return
 		}
@@ -425,9 +434,18 @@ export function AiKeysSection({ activeProvider: assistantProvider }: Props) {
 		})
 	}
 
-	async function handleToggleActive(id: number, next: boolean) {
-		const res = await commands.aiKeysSetActive(id, next)
-		if (res.status === 'ok') await load()
+	async function handleToggleActive(key: AiApiKeyRecord, next: boolean) {
+		const res = await commands.aiKeysSetActive(key.id, next)
+		if (res.status === 'ok') {
+			onKeysChange?.()
+			await load()
+			return
+		}
+		toast({
+			title: `Could not ${next ? 'enable' : 'disable'} ${key.label}`,
+			description: res.error.detail,
+			variant: 'destructive'
+		})
 	}
 
 	if (!assistantUsesApiKey && !expanded) {
@@ -637,7 +655,13 @@ export function AiKeysSection({ activeProvider: assistantProvider }: Props) {
 				</div>
 			)}
 
-			{keys.length === 0 && !loading && (
+			{!isTauri && (
+				<div className='text-xs text-muted-foreground'>
+					API keys can only be saved in the desktop app.
+				</div>
+			)}
+
+			{isTauri && keys.length === 0 && !loading && (
 				<div className='text-xs text-muted-foreground italic'>
 					No saved keys for {activeProvider.label}. Add one below or set{' '}
 					<code className='font-mono'>{activeProvider.envVar}</code>.
@@ -655,7 +679,7 @@ export function AiKeysSection({ activeProvider: assistantProvider }: Props) {
 						<button
 							type='button'
 							onClick={function () {
-								void handleToggleActive(key.id, !key.is_active)
+								void handleToggleActive(key, !key.is_active)
 							}}
 							className={cn(
 								// Active = filled dot, inactive = hollow ring. The shape
@@ -744,6 +768,7 @@ export function AiKeysSection({ activeProvider: assistantProvider }: Props) {
 					variant='outline'
 					size='sm'
 					className='h-7 w-full text-xs'
+					disabled={!isTauri}
 					onClick={function () {
 						setShowAdd(true)
 					}}

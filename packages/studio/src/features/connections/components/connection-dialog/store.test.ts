@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { Connection } from '../../types'
+import { frontendToBackendDatabaseInfo } from '../../utils/mapping'
 import { detect } from './detect'
 import {
 	createDialogStore,
@@ -90,6 +91,85 @@ describe('dialog store', () => {
 			form: expect.objectContaining({ url: 'libsql://shop-edge.turso.io' })
 		})
 		expect(state().focusRequest?.target).toBe('token')
+	})
+
+	it('keeps the port and extra parameters of a libSQL URL but not its token', () => {
+		const { state } = setup()
+		state().applyDetection(foundUrl('libsql://127.0.0.1:8081/?tls=0&authToken=secret'), 'url')
+		expect(state().form).toMatchObject({
+			url: 'libsql://127.0.0.1:8081?tls=0',
+			token: 'secret'
+		})
+	})
+
+	it('saves a pasted URL with the TLS mode and parameters it came with', async () => {
+		const url =
+			'postgres://app:pw@db.acme.io/shop?sslmode=verify-full&options=-c%20search_path%3Dapp'
+		const { state, onSave } = setup()
+		state().applyDetection(foundUrl(url), 'url')
+		expect(state().form.useString).toBe(true)
+		await state().saveAnyway()
+		const saved = onSave.mock.calls[0][0]
+		expect(frontendToBackendDatabaseInfo({ ...saved, id: 'x', createdAt: 0 })).toMatchObject({
+			Postgres: { connection_string: url }
+		})
+	})
+
+	it.each([
+		'mysql://u:p@db.acme.io/shop?require_ssl=true',
+		'postgres://u:p@db.acme.io/shop?sslmode=disable',
+		'sqlserver://sa:pw@db.acme.io/shop?encrypt=false',
+		'postgresql://u:p@db.acme.io:26257/shop?sslmode=require&simple_query=true'
+	])('keeps %s as a connection string', async (url) => {
+		const { state, onSave } = setup()
+		state().applyDetection(foundUrl(url), 'url')
+		await state().saveAnyway()
+		const saved = onSave.mock.calls[0][0]
+		expect(
+			JSON.stringify(frontendToBackendDatabaseInfo({ ...saved, id: 'x', createdAt: 0 }))
+		).toContain(url)
+	})
+
+	it('still requires TLS for a provider that needs it when the URL does not say so', () => {
+		const { state } = setup()
+		state().applyDetection(
+			foundUrl('mysql://u:p@aws.connect.psdb.cloud/shop?charset=utf8mb4'),
+			'url'
+		)
+		expect(state().form).toMatchObject({
+			useString: true,
+			connStr: 'mysql://u:p@aws.connect.psdb.cloud/shop?charset=utf8mb4&sslmode=require'
+		})
+	})
+
+	it('keeps the parameters when the same engine is picked again or Fields is only visited', () => {
+		const url = 'postgres://app:pw@db.acme.io/shop?sslmode=verify-full&application_name=dora'
+		const { state } = setup()
+		state().applyDetection(foundUrl(url), 'url')
+		state().back()
+		state().chooseSource('postgres')
+		expect(state().form.connStr).toBe(url)
+		state().setUseString(false)
+		state().setUseString(true)
+		expect(state().form.connStr).toBe(url)
+	})
+
+	it('points a pasted Fly.io URL at the local proxy without dropping its parameters', () => {
+		const { state } = setup()
+		state().applyDetection(
+			foundUrl('postgres://u:p@acme-db.fly.dev/shop?sslmode=verify-full&application_name=x'),
+			'url'
+		)
+		state().switchToFlyProxy()
+		expect(state().form.connStr).toBe('postgres://u:p@localhost:5432/shop?application_name=x')
+	})
+
+	it('keeps a typed name when a URL is pasted over the details', () => {
+		const { state } = setup()
+		state().chooseSource('postgres')
+		state().setName('Production')
+		state().applyDetection(foundUrl('postgres://u:p@db.acme.io/shop'), 'url')
+		expect(effectiveName(state())).toBe('Production')
 	})
 
 	it('refuses detections it cannot apply', () => {

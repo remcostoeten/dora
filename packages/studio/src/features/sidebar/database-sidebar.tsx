@@ -10,7 +10,7 @@ import { useAdapter, useSchema } from '@studio/core/data-provider'
 import { renameTabTable, useActiveTableId } from '@studio/core/workspace-store'
 import { useIsTauri } from '@studio/core/data-provider/context'
 import { getAdapterError } from '@studio/core/data-provider/types'
-import type { DatabaseSchema, TableInfo } from '@studio/lib/bindings'
+import type { DatabaseSchema } from '@studio/lib/bindings'
 import { commands } from '@studio/lib/bindings'
 import { getAppearanceSettings, applyAppearanceToDOM } from '@studio/shared/lib/appearance-store'
 import { loadFontPair } from '@studio/shared/lib/font-loader'
@@ -39,9 +39,15 @@ import { SidebarBottomPanel } from './components/sidebar-bottom-panel'
 import { TableInfoDialog } from './components/table-info-dialog'
 import { TableList } from './components/table-list'
 import type { TableRightClickAction } from './components/table-list'
-import { TableSearch, FilterState } from './components/table-search'
+import { TableSearch } from './components/table-search'
 import { useSidebarWidth, SIDEBAR_MIN_WIDTH, SIDEBAR_MAX_WIDTH } from './hooks/use-sidebar-width'
-import { Schema, TableItem } from './types'
+import { Schema } from './types'
+import {
+	listSchemaNames,
+	listSidebarTables,
+	resolveVisibleSchema,
+	tablesInSchema
+} from './visible-schema'
 import { cn } from '@studio/shared/utils/cn'
 import { noop } from '@studio/shared/utils/noop'
 import {
@@ -60,12 +66,6 @@ import { prefetchTableSnapshot } from '../database-studio/utils/table-snapshot'
 import { EmptyState } from '@studio/shared/ui/empty-state'
 import { IconStack, SearchIllustration } from '@studio/shared/ui/empty-state-illustrations'
 
-const DEFAULT_FILTERS: FilterState = {
-	showTables: true,
-	showViews: true,
-	showMaterializedViews: true
-}
-
 const EXPORT_PAGE_SIZE = 10_000
 
 const TABLE_WRITE_ACTIONS = new Set<TableRightClickAction>([
@@ -75,6 +75,7 @@ const TABLE_WRITE_ACTIONS = new Set<TableRightClickAction>([
 	'truncate'
 ])
 
+const ALL_SCHEMAS_ID = ''
 const NO_SORTING_TABLES: string[] = []
 const NO_CONNECTIONS: Connection[] = []
 
@@ -179,10 +180,17 @@ function SchemaErrorState({ schemaError, onRetry }: SchemaErrorProps) {
 
 type ActiveTablePanelProps = {
 	schema: DatabaseSchema
+	onActiveTableChange: (tableId: string) => void
 }
 
-function ActiveTablePanel({ schema }: ActiveTablePanelProps) {
+function ActiveTablePanel({ schema, onActiveTableChange }: ActiveTablePanelProps) {
 	const activeTableId = useActiveTableId()
+	useEffect(
+		function showActiveTable() {
+			if (activeTableId) onActiveTableChange(activeTableId)
+		},
+		[activeTableId, onActiveTableChange]
+	)
 	const activeTable = useMemo(
 		function () {
 			if (!activeTableId) return null
@@ -292,9 +300,8 @@ const DatabaseSidebarView = memo(function DatabaseSidebarView({
 		}
 	}
 
-	const [selectedSchema, setSelectedSchema] = useState<Schema | undefined>()
+	const [chosenSchemas, setChosenSchemas] = useState<Record<string, string | null>>({})
 	const [searchValue, setSearchValue] = useState('')
-	const [filters, setFilters] = useState<FilterState>(DEFAULT_FILTERS)
 	const [selectedTableIds, setSelectedTableIds] = useState<string[]>([])
 	const [isMultiSelectMode, setIsMultiSelectMode] = useState(false)
 	const [editingTableId] = useState<string | undefined>()
@@ -355,29 +362,50 @@ const DatabaseSidebarView = memo(function DatabaseSidebarView({
 		[schemaQuery.isError, schemaQuery.error]
 	)
 
-	useEffect(
-		function syncSelectedSchema() {
-			if (!schema || schema.schemas.length === 0 || !activeConnectionId) {
-				setSelectedSchema(undefined)
-				return
-			}
-			setSelectedSchema(function (current) {
-				if (current && schema.schemas.includes(current.name)) return current
-				return {
-					id: schema.schemas[0],
-					name: schema.schemas[0],
-					databaseId: activeConnectionId
-				}
-			})
+	const chosenSchema = activeConnectionId ? chosenSchemas[activeConnectionId] : undefined
+	const visibleSchema = useMemo(
+		() => (schema ? resolveVisibleSchema(schema, chosenSchema) : null),
+		[schema, chosenSchema]
+	)
+
+	const selectionScope = `${activeConnectionId ?? ''}\n${visibleSchema ?? ''}`
+	const [selectedScope, setSelectedScope] = useState(selectionScope)
+	if (selectedScope !== selectionScope) {
+		setSelectedScope(selectionScope)
+		setSelectedTableIds([])
+		setBulkActionConfirm({ open: false, action: null })
+	}
+
+	const showSchema = useCallback(
+		function (name: string | null) {
+			if (!activeConnectionId) return
+			setChosenSchemas((current) =>
+				current[activeConnectionId] === name
+					? current
+					: { ...current, [activeConnectionId]: name }
+			)
 		},
-		[schema, activeConnectionId]
+		[activeConnectionId]
+	)
+
+	const showSchemaOfTable = useCallback(
+		function (tableId: string) {
+			const { schemaName } = getTableRefParts(tableId)
+			if (!activeConnectionId || !schemaName) return
+			setChosenSchemas((current) =>
+				current[activeConnectionId] === null || current[activeConnectionId] === schemaName
+					? current
+					: { ...current, [activeConnectionId]: schemaName }
+			)
+		},
+		[activeConnectionId]
 	)
 
 	useEffect(
 		function handleAutoSelectFirstTable() {
-			if (!autoSelectFirstTable || !schema || schema.tables.length === 0 || !onTableSelect)
-				return
-			const firstTable = pickDefaultQueryTable(schema.tables) ?? schema.tables[0]
+			if (!autoSelectFirstTable || !onTableSelect || !schema) return
+			const firstTable = pickDefaultQueryTable(tablesInSchema(schema, visibleSchema))
+			if (!firstTable) return
 			onTableSelect(getTableRefId(firstTable), firstTable.name)
 			if (onAutoSelectComplete) {
 				onAutoSelectComplete()
@@ -387,44 +415,9 @@ const DatabaseSidebarView = memo(function DatabaseSidebarView({
 		[schema, autoSelectFirstTable]
 	)
 
-	const tables = useMemo(
-		function (): TableItem[] {
-			if (!schema) return []
-			return schema.tables.map(function (table: TableInfo) {
-				return {
-					id: getTableRefId(table),
-					name: table.name,
-					rowCount: table.row_count_estimate ?? 0,
-					type: 'table' as const
-				}
-			})
-		},
-		[schema]
-	)
-
-	const filteredTables = useMemo(
-		function () {
-			if (!schema) return []
-
-			return tables
-				.filter(function (table) {
-					if (
-						searchValue &&
-						!table.name.toLowerCase().includes(searchValue.toLowerCase())
-					) {
-						return false
-					}
-					return true
-				})
-				.filter(function (table) {
-					if (table.type === 'table' && !filters.showTables) return false
-					if (table.type === 'view' && !filters.showViews) return false
-					if (table.type === 'materialized-view' && !filters.showMaterializedViews)
-						return false
-					return true
-				})
-		},
-		[schema, tables, searchValue, filters]
+	const listedTables = useMemo(
+		() => (schema ? listSidebarTables(schema, visibleSchema, searchValue) : []),
+		[schema, visibleSchema, searchValue]
 	)
 
 	const activeConnection = useMemo(
@@ -933,14 +926,21 @@ const DatabaseSidebarView = memo(function DatabaseSidebarView({
 		[schema, tableInfoTarget]
 	)
 
-	const availableSchemas =
-		schema?.schemas.map(function (s) {
-			return {
-				id: s,
-				name: s,
-				databaseId: activeConnectionId || 'unknown'
-			}
-		}) || []
+	const availableSchemas = useMemo(
+		function (): Schema[] {
+			const names = schema ? listSchemaNames(schema) : []
+			if (names.length < 2) return []
+			const databaseId = activeConnectionId || 'unknown'
+			return [
+				{ id: ALL_SCHEMAS_ID, name: 'All schemas', databaseId },
+				...names.map((name) => ({ id: name, name, databaseId }))
+			]
+		},
+		[schema, activeConnectionId]
+	)
+	const selectedSchema = availableSchemas.find(
+		(item) => item.id === (visibleSchema ?? ALL_SCHEMAS_ID)
+	)
 
 	return (
 		<div
@@ -990,11 +990,13 @@ const DatabaseSidebarView = memo(function DatabaseSidebarView({
 
 			{schema && (
 				<div className='flex flex-col gap-2 px-2 py-2 border-t border-sidebar-border shrink-0'>
-					{availableSchemas.length > 1 && selectedSchema && (
+					{selectedSchema && (
 						<SchemaSelector
 							schemas={availableSchemas}
 							selectedSchema={selectedSchema}
-							onSchemaChange={setSelectedSchema}
+							onSchemaChange={(next) =>
+								showSchema(next.id === ALL_SCHEMAS_ID ? null : next.id)
+							}
 						/>
 					)}
 
@@ -1002,8 +1004,6 @@ const DatabaseSidebarView = memo(function DatabaseSidebarView({
 						connectionId={activeConnectionId}
 						searchValue={searchValue}
 						onSearchChange={setSearchValue}
-						filters={filters}
-						onFiltersChange={setFilters}
 						onRefresh={on.refreshClick}
 					/>
 				</div>
@@ -1023,18 +1023,22 @@ const DatabaseSidebarView = memo(function DatabaseSidebarView({
 						/>
 					) : schemaError ? (
 						<SchemaErrorState schemaError={schemaError} onRetry={refreshSchema} />
-					) : filteredTables.length === 0 ? (
+					) : listedTables.length === 0 ? (
 						<EmptyState
 							size='xs'
 							headingLevel='h3'
 							loop
 							illustration={<SearchIllustration />}
-							title='No tables found'
+							title={
+								visibleSchema && !searchValue.trim()
+									? `No tables found in ${visibleSchema}`
+									: 'No tables found'
+							}
 						/>
 					) : (
 						<div className='relative'>
 							<TableList
-								tables={filteredTables}
+								tables={listedTables}
 								selectedTableIds={selectedTableIds}
 								isMultiSelectMode={isMultiSelectMode}
 								activeSortingTableIds={NO_SORTING_TABLES}
@@ -1052,7 +1056,9 @@ const DatabaseSidebarView = memo(function DatabaseSidebarView({
 					)}
 				</ScrollArea>
 
-				{schema ? <ActiveTablePanel schema={schema} /> : null}
+				{schema ? (
+					<ActiveTablePanel schema={schema} onActiveTableChange={showSchemaOfTable} />
+				) : null}
 			</div>
 
 			{isMultiSelectMode && canAlterTables && selectedTableIds.length > 0 && (
@@ -1146,6 +1152,14 @@ const DatabaseSidebarView = memo(function DatabaseSidebarView({
 								: `Are you sure you want to truncate ${selectedTableIds.length} table${selectedTableIds.length > 1 ? 's' : ''}? All data will be permanently deleted.`}
 						</AlertDialogDescription>
 					</AlertDialogHeader>
+					<ul
+						aria-label='Selected tables'
+						className='max-h-48 overflow-y-auto rounded-md bg-muted/40 px-3 py-2 font-mono text-xs break-all'
+					>
+						{selectedTableIds.map((id) => (
+							<li key={id}>{id}</li>
+						))}
+					</ul>
 					<AlertDialogFooter>
 						<AlertDialogCancel>Cancel</AlertDialogCancel>
 						<AlertDialogAction

@@ -1,6 +1,7 @@
 export {
 	PendingEditsProvider,
 	usePendingEdits,
+	countStagedEdits,
 	setDefaultDryEditMode,
 	type PendingEdit
 } from './pending-edits-store'

@@ -70,4 +70,42 @@ describe('cell editor', () => {
 
 		expect(spies.onCellEdit.mock.calls).toEqual([[0, 'email', 'new@example.com']])
 	})
+
+	it('keeps the line breaks of a multi-line value', async () => {
+		const user = userEvent.setup()
+		const spies = createGridSpies()
+		const rows = [{ id: 1, name: 'one\ntwo', email: 'a\r\nb' }, ...createPeople(1)]
+		render(<GridHarness spies={spies} rows={rows} />)
+
+		await user.dblClick(getCell('0:1'))
+		const editor = screen.getByRole('textbox', { name: 'Edit name in row 1' })
+		expect(editor).toHaveFocus()
+		await user.keyboard('{End}!{Shift>}{Enter}{/Shift}three{Tab}')
+		await user.keyboard('{End}!{Enter}')
+
+		expect(spies.onCellEdit.mock.calls).toEqual([
+			[0, 'name', 'one\ntwo!\nthree'],
+			[0, 'email', 'a\r\nb!']
+		])
+		expect(screen.queryByRole('textbox')).toBeNull()
+		expect(screen.getByRole('grid')).toHaveFocus()
+	})
+
+	it('never writes an untouched or cancelled multi-line value', async () => {
+		const user = userEvent.setup()
+		const spies = createGridSpies()
+		const rows = [{ id: 1, name: 'one\r\ntwo\nthree', email: 'a\r\nb' }]
+		render(<GridHarness spies={spies} rows={rows} />)
+
+		await user.dblClick(getCell('0:1'))
+		await user.keyboard('{Tab}{Enter}')
+		await user.dblClick(getCell('0:1'))
+		await user.keyboard('{End}x{Escape}')
+		await user.dblClick(getCell('0:2'))
+		await new Promise((resolve) => setTimeout(resolve, 300))
+		fireEvent.blur(screen.getByRole('textbox', { name: 'Edit email in row 1' }))
+
+		expect(screen.queryByRole('textbox')).toBeNull()
+		expect(spies.onCellEdit).not.toHaveBeenCalled()
+	})
 })

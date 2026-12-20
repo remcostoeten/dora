@@ -4,9 +4,11 @@ import { PersistentEditor, type EditorMount } from '@studio/core/editor-host'
 import { useSetting } from '@studio/core/settings'
 import { loadTheme, isBuiltinTheme, MonacoTheme } from '@studio/core/settings/editor-themes'
 import { remeasureMonacoFonts } from '@studio/shared/lib/font-loader'
+import { runStatement } from '@studio/features/sql-console/lib/run-statement'
 import { toast } from '@studio/shared/ui/notifier'
 import { pickDefaultQueryTable } from '@studio/shared/utils/default-query-table'
 import { SchemaColumn, SchemaTable } from '../types'
+import { findDrizzleStatementAtLine } from '../utils/drizzle-statement'
 import {
 	getDbName,
 	getTableMatch,
@@ -2262,7 +2264,7 @@ export function CodeEditor({
 			}
 		})
 
-		editor.onDidChangeModelContent(function (event) {
+		const suggestListener = editor.onDidChangeModelContent(function (event) {
 			const latestChange = event.changes[event.changes.length - 1]
 			const insertedText = latestChange ? latestChange.text : ''
 			if (shouldSuggest(insertedText)) {
@@ -2273,6 +2275,13 @@ export function CodeEditor({
 		editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.Enter, function () {
 			triggerExecution(editor)
 		})
+
+		editor.addCommand(
+			monaco.KeyMod.CtrlCmd | monaco.KeyMod.Shift | monaco.KeyCode.Enter,
+			function () {
+				triggerExecution(editor)
+			}
+		)
 
 		editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyS, function () {
 			onSaveRef.current?.()
@@ -2286,22 +2295,18 @@ export function CodeEditor({
 			onModeChangeRef.current?.('drizzle')
 		})
 
-		editor.onMouseDown(function (e) {
-			if (e.target.type === monaco.editor.MouseTargetType.GUTTER_GLYPH_MARGIN) {
-				const lineNumber = e.target.position?.lineNumber
-				if (lineNumber) {
-					const model = editor.getModel()
-					if (model) {
-						const content = model.getLineContent(lineNumber)
-						if (content && content.trim()) {
-							onExecuteRef.current(content)
-						}
-					}
-				}
-			}
+		const gutterListener = editor.onMouseDown(function (e) {
+			if (e.target.type !== monaco.editor.MouseTargetType.GUTTER_GLYPH_MARGIN) return
+			const lineNumber = e.target.position?.lineNumber
+			if (lineNumber) runStatementAtLine(editor, lineNumber)
 		})
 
 		updateDecorations(editor, monaco)
+
+		return () => {
+			suggestListener.dispose()
+			gutterListener.dispose()
+		}
 	}
 
 	useEffect(
@@ -2337,7 +2342,7 @@ export function CodeEditor({
 					options: {
 						isWholeLine: false,
 						glyphMarginClassName: 'run-glyph-margin',
-						glyphMarginHoverMessage: { value: 'Run Line' }
+						glyphMarginHoverMessage: { value: 'Run statement' }
 					}
 				})
 			}
@@ -2346,23 +2351,28 @@ export function CodeEditor({
 		decorRef.current = editor.deltaDecorations(decorRef.current, newDecorations)
 	}
 
+	function runStatementAtLine(editor: EditorRef, lineNumber: number): void {
+		const model = editor.getModel()
+		const content = model?.getLineContent(lineNumber).trim()
+		if (!model || !content || content.startsWith('//') || content.startsWith('/*')) return
+		runStatement(findDrizzleStatementAtLine(model.getValue(), lineNumber), (code) =>
+			onExecuteRef.current(code)
+		)
+	}
+
 	function triggerExecution(editor: EditorRef): void {
 		const selection = editor.getSelection()
 		const model = editor.getModel()
 
 		if (!selection || !model) return
 
-		let codeToRun = ''
-
-		if (!selection.isEmpty()) {
-			codeToRun = model.getValueInRange(selection)
-		} else {
+		if (selection.isEmpty()) {
 			const position = editor.getPosition()
-			if (position) {
-				codeToRun = model.getLineContent(position.lineNumber)
-			}
+			if (position) runStatementAtLine(editor, position.lineNumber)
+			return
 		}
 
+		const codeToRun = model.getValueInRange(selection)
 		if (codeToRun.trim()) {
 			onExecuteRef.current(codeToRun)
 		}

@@ -1,25 +1,11 @@
-import { Filter, RefreshCw } from 'lucide-react'
+import { RefreshCw } from 'lucide-react'
 import { Button } from '@studio/shared/ui/button'
 import { Spinner } from '@studio/shared/ui/spinner'
-import {
-	DropdownMenu,
-	DropdownMenuContent,
-	DropdownMenuCheckboxItem,
-	DropdownMenuTrigger
-} from '@studio/shared/ui/dropdown-menu'
 import { Input } from '@studio/shared/ui/input'
-
-type FilterState = {
-	showTables: boolean
-	showViews: boolean
-	showMaterializedViews: boolean
-}
 
 type Props = {
 	searchValue: string
 	onSearchChange: (value: string) => void
-	filters: FilterState
-	onFiltersChange: (filters: FilterState) => void
 	onRefresh: () => void
 	isRefreshing?: boolean
 }
@@ -27,8 +13,6 @@ type Props = {
 export function TableSearch({
 	searchValue,
 	onSearchChange,
-	filters,
-	onFiltersChange,
 	onRefresh,
 	isRefreshing = false
 }: Props) {
@@ -43,45 +27,6 @@ export function TableSearch({
 				/>
 			</div>
 
-			<DropdownMenu>
-				<DropdownMenuTrigger asChild>
-					<Button
-						variant='ghost'
-						size='icon'
-						aria-label='Filter tables'
-						className='h-8 w-8 text-muted-foreground hover:text-sidebar-foreground hover:bg-sidebar-accent shrink-0'
-					>
-						<Filter className='h-4 w-4' />
-					</Button>
-				</DropdownMenuTrigger>
-				<DropdownMenuContent align='end' className='w-[200px]'>
-					<DropdownMenuCheckboxItem
-						checked={filters.showTables}
-						onCheckedChange={(checked) =>
-							onFiltersChange({ ...filters, showTables: checked })
-						}
-					>
-						Show tables
-					</DropdownMenuCheckboxItem>
-					<DropdownMenuCheckboxItem
-						checked={filters.showViews}
-						onCheckedChange={(checked) =>
-							onFiltersChange({ ...filters, showViews: checked })
-						}
-					>
-						Show views
-					</DropdownMenuCheckboxItem>
-					<DropdownMenuCheckboxItem
-						checked={filters.showMaterializedViews}
-						onCheckedChange={(checked) =>
-							onFiltersChange({ ...filters, showMaterializedViews: checked })
-						}
-					>
-						Show materialized views
-					</DropdownMenuCheckboxItem>
-				</DropdownMenuContent>
-			</DropdownMenu>
-
 			<Button
 				variant='ghost'
 				size='icon'
@@ -95,5 +40,3 @@ export function TableSearch({
 		</div>
 	)
 }
-
-export type { FilterState }

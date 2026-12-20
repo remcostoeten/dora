@@ -4,6 +4,7 @@ import { Copy, Network } from 'lucide-react'
 import { Button } from '@studio/shared/ui/button'
 import { ScrollArea } from '@studio/shared/ui/scroll-area'
 import { cn } from '@studio/shared/utils/cn'
+import { isAnalyzedPlan } from '../lib/explain-sql'
 import type { SqlQueryResult } from '../types'
 
 type Props = {
@@ -261,6 +262,9 @@ export function QueryPlanPanel({ result }: Props) {
 					<Network className='h-3.5 w-3.5' />
 					<span className='font-medium text-sidebar-foreground'>Query plan</span>
 					<span className='text-[11px]'>{result.executionTime}ms</span>
+					{!isAnalyzedPlan(result.executedQuery) && (
+						<span className='text-[11px]'>Estimated, the statement did not run</span>
+					)}
 				</div>
 				<Button
 					variant='ghost'

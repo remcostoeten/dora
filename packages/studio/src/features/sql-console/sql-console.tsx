@@ -39,8 +39,9 @@ import {
 	getSqlConsoleSidebarStateForWidth,
 	getSqlConsoleSidebarWidthOnOpen
 } from './sidebar-state'
+import { buildExplainSql } from './lib/explain-sql'
 import { useQueryHistory } from './stores/query-history-store'
-import { QueryTabProvider, useQueryTabs } from './stores/tab-store'
+import { QueryTabProvider, dropSnippets, useQueryTabs } from './stores/tab-store'
 import { clearTableSnapshots, useActiveTab } from '@studio/core/workspace-store'
 import { isConnectionUnavailableError } from '@studio/shared/utils/error-messages'
 import { Skeleton } from '@studio/shared/ui/skeleton'
@@ -136,6 +137,7 @@ function SqlConsoleInner({ activeConnectionId, getConnectionName }: Props) {
 	const viewMode = activeTab.viewMode
 	const chartConfig = activeTab.chartConfig
 	const historyEntryId = activeTab.historyEntryId
+	const activeSnippetId = mode === 'prisma' ? null : activeTab.snippetIds[mode]
 
 	function setMode(m: 'sql' | 'drizzle' | 'prisma') {
 		tabStore.setTabMode(activeTab.id, m)
@@ -175,7 +177,6 @@ function SqlConsoleInner({ activeConnectionId, getConnectionName }: Props) {
 	}
 
 	const [snippets, setSnippets] = useState<SqlSnippet[]>([])
-	const [activeSnippetId, setActiveSnippetId] = useState<string | null>('playground')
 	const [showRightSidebar, setShowRightSidebar] = useState(true)
 	const [sidebarWidth, setSidebarWidth] = useState(DEFAULT_SQL_CONSOLE_SIDEBAR_WIDTH)
 	const sbwRef = useRef(DEFAULT_SQL_CONSOLE_SIDEBAR_WIDTH)
@@ -215,6 +216,8 @@ function SqlConsoleInner({ activeConnectionId, getConnectionName }: Props) {
 	// cancels or silences a query running in another tab.
 	const cancelledTabsRef = useRef<Set<string>>(new Set())
 	const inFlightQueryIdsRef = useRef<Map<string, number[]>>(new Map())
+	const deletedSnippetIdsRef = useRef<Set<string>>(new Set())
+	const isSavingSnippetRef = useRef(false)
 	const [autoExpandFolder, setAutoExpandFolder] = useState<string | null>(null)
 	const [showFilter, setShowFilter] = useState(false)
 	const [showHistory, setShowHistory] = useState(false)
@@ -404,6 +407,7 @@ function SqlConsoleInner({ activeConnectionId, getConnectionName }: Props) {
 					'sqlContent',
 					buildDefaultSqlQuery(tableName, connectionType)
 				)
+				tabStore.setTabSnippet(activeTab.id, 'sql', null)
 			})
 		},
 		[activeTab.id, tabStore, connections, activeConnectionId]
@@ -416,6 +420,7 @@ function SqlConsoleInner({ activeConnectionId, getConnectionName }: Props) {
 			return receiveInSqlConsole('dora-open-sql-content', ({ sql }) => {
 				tabStore.setTabMode(activeTab.id, 'sql')
 				tabStore.updateTabContent(activeTab.id, 'sqlContent', sql)
+				tabStore.setTabSnippet(activeTab.id, 'sql', null)
 			})
 		},
 		[activeTab.id, tabStore]
@@ -518,6 +523,7 @@ function SqlConsoleInner({ activeConnectionId, getConnectionName }: Props) {
 
 						const historyId = addToHistory({
 							query: queryToRun,
+							mode: 'sql',
 							connectionId: activeConnectionId,
 							executionTimeMs: res.data.executionTime || 0,
 							success: true,
@@ -554,6 +560,18 @@ function SqlConsoleInner({ activeConnectionId, getConnectionName }: Props) {
 							sourceTable: extractMutationSourceTable(queryToRun),
 							executedQuery: sqlToRun
 						})
+
+						const historyId = addToHistory({
+							query: queryToRun,
+							mode: 'drizzle',
+							connectionId: activeConnectionId,
+							executionTimeMs: res.data.executionTime || 0,
+							success: !res.data.error,
+							error: res.data.error,
+							rowCount: res.data.rowCount,
+							chartConfig
+						})
+						tabStore.setTabHistoryEntry(activeTab.id, historyId)
 
 						// Drizzle queries may also mutate data (insert, update, delete).
 						const lowerQuery = queryToRun.toLowerCase()
@@ -597,6 +615,7 @@ function SqlConsoleInner({ activeConnectionId, getConnectionName }: Props) {
 				if (!wasCancelled) {
 					const historyId = addToHistory({
 						query: historyQuery,
+						mode: nextMode === 'sql' ? 'sql' : 'drizzle',
 						connectionId: activeConnectionId || null,
 						executionTimeMs: 0,
 						success: false,
@@ -667,7 +686,11 @@ function SqlConsoleInner({ activeConnectionId, getConnectionName }: Props) {
 				duration: 8000,
 				action: {
 					label: 'Undo',
-					onClick: () => tabStore.restoreTab(closedTab, index)
+					onClick: () =>
+						tabStore.restoreTab(
+							dropSnippets(closedTab, (id) => deletedSnippetIdsRef.current.has(id)),
+							index
+						)
 				}
 			})
 		},
@@ -687,17 +710,9 @@ function SqlConsoleInner({ activeConnectionId, getConnectionName }: Props) {
 		[adapter]
 	)
 
-	const activeDialect = useMemo(() => {
-		const connection = connections?.find(function (c) {
-			return c.id === activeConnectionId
-		})
-		if (!connection) return 'unknown'
-		const type = connection.type
-		if (type === 'sqlite' || type === 'libsql' || type === 'duckdb') return 'sqlite'
-		if (type === 'postgres' || type === 'cockroach') return 'postgres'
-		if (type === 'mysql' || type === 'mariadb') return 'mysql'
-		return 'unknown'
-	}, [connections, activeConnectionId])
+	const databaseType = connections?.find(
+		(connection) => connection.id === activeConnectionId
+	)?.type
 
 	const handleExplainQuery = useCallback(() => {
 		const query = (mode === 'sql' ? readLiveSql() : readLiveDrizzle()).trim()
@@ -706,28 +721,20 @@ function SqlConsoleInner({ activeConnectionId, getConnectionName }: Props) {
 	}, [mode, readLiveSql, readLiveDrizzle])
 
 	const handleExplainAnalyze = useCallback(() => {
-		const baseQuery = readLiveSql().trim().replace(/;\s*$/, '')
-		if (!baseQuery) return
-
-		let explained: string
-		if (activeDialect === 'sqlite') {
-			// SQLite does not support EXPLAIN ANALYZE; use EXPLAIN QUERY PLAN.
-			explained = `EXPLAIN QUERY PLAN ${baseQuery}`
-		} else if (activeDialect === 'postgres') {
-			explained = `EXPLAIN (ANALYZE, FORMAT JSON) ${baseQuery}`
-		} else {
-			// MySQL / MariaDB / unknown: best-effort text plan.
-			explained = `EXPLAIN ANALYZE ${baseQuery}`
+		const explained = buildExplainSql(readLiveSql(), databaseType)
+		if (!explained.ok) {
+			toast.error(explained.message)
+			return
 		}
 
 		if (mode !== 'sql') {
 			setMode('sql')
 		}
-		handleExecute(explained, 'sql').catch(function (error) {
-			console.error('Failed to run EXPLAIN ANALYZE:', error)
-			notifyFailure('Failed to run EXPLAIN ANALYZE', error)
+		handleExecute(explained.sql, 'sql').catch(function (error) {
+			console.error('Failed to show the query plan:', error)
+			notifyFailure('Failed to show the query plan', error)
 		})
-	}, [activeDialect, readLiveSql, mode, handleExecute])
+	}, [databaseType, readLiveSql, mode, handleExecute])
 
 	useEffect(
 		function registerCaptureHelpers() {
@@ -791,6 +798,11 @@ function SqlConsoleInner({ activeConnectionId, getConnectionName }: Props) {
 					} else {
 						setCurrentDrizzleQuery(detail.query)
 					}
+					tabStore.setTabSnippet(
+						activeTab.id,
+						targetMode === 'sql' ? 'sql' : 'drizzle',
+						null
+					)
 
 					if (detail.execute) {
 						requestAnimationFrame(function () {
@@ -913,7 +925,7 @@ function SqlConsoleInner({ activeConnectionId, getConnectionName }: Props) {
 		(id: string) => {
 			const snippet = snippets.find((s) => s.id === id)
 			if (snippet) {
-				setActiveSnippetId(id)
+				tabStore.setTabSnippet(activeTab.id, mode === 'sql' ? 'sql' : 'drizzle', id)
 				// Load content into the current mode's editor
 				if (mode === 'sql') {
 					setCurrentSqlQuery(snippet.content)
@@ -922,7 +934,7 @@ function SqlConsoleInner({ activeConnectionId, getConnectionName }: Props) {
 				}
 			}
 		},
-		[snippets, mode]
+		[snippets, mode, activeTab.id, tabStore]
 	)
 
 	const handleNewSnippet = useCallback(
@@ -934,24 +946,24 @@ function SqlConsoleInner({ activeConnectionId, getConnectionName }: Props) {
 				parentFolderId = parseInt(parentId.replace('folder-', ''), 10)
 			}
 
+			const tabId = activeTab.id
 			const currentContent = mode === 'sql' ? readLiveSql() : readLiveDrizzle()
 			const name = `Snippet ${snippets.length + 1}`
 
 			try {
-				const res = await adapter.saveScript(
-					name,
-					currentContent ||
-						(mode === 'sql' ? '-- New SQL query' : '// New Drizzle query'),
-					activeConnectionId,
-					null,
-					parentFolderId
-				)
-				if (res.ok) {
-					const newId = res.data.toString()
-					await loadSnippets()
-					setActiveSnippetId(newId)
-					if (parentId) setAutoExpandFolder(parentId)
-				}
+				const newId = requireOk(
+					await adapter.saveScript(
+						name,
+						currentContent ||
+							(mode === 'sql' ? '-- New SQL query' : '// New Drizzle query'),
+						activeConnectionId,
+						null,
+						parentFolderId
+					)
+				).toString()
+				tabStore.setTabSnippet(tabId, mode === 'sql' ? 'sql' : 'drizzle', newId)
+				await loadSnippets()
+				if (parentId) setAutoExpandFolder(parentId)
 			} catch (error) {
 				console.error('Failed to save snippet:', error)
 				notifyFailure('Failed to save snippet', error)
@@ -964,11 +976,13 @@ function SqlConsoleInner({ activeConnectionId, getConnectionName }: Props) {
 			readLiveSql,
 			readLiveDrizzle,
 			adapter,
-			loadSnippets
+			loadSnippets,
+			activeTab.id,
+			tabStore
 		]
 	)
 
-	const handleSaveSnippet = useCallback(async () => {
+	const saveSnippet = useCallback(async () => {
 		if (!activeConnectionId) return
 		const currentContent = mode === 'sql' ? readLiveSql() : readLiveDrizzle()
 
@@ -1012,44 +1026,15 @@ function SqlConsoleInner({ activeConnectionId, getConnectionName }: Props) {
 		handleNewSnippet
 	])
 
-	const handleSaveActiveSnippetFromEditor = useCallback(async () => {
-		if (!activeConnectionId || !activeSnippetId) return
-		const active = snippets.find((s) => s.id === activeSnippetId && !s.isFolder)
-		if (!active) return
-
-		let folderId: number | null = null
-		if (active.parentId?.startsWith('folder-')) {
-			folderId = parseInt(active.parentId.replace('folder-', ''), 10)
-		}
-
-		const currentContent = mode === 'sql' ? readLiveSql() : readLiveDrizzle()
-
+	const handleSaveSnippet = useCallback(async () => {
+		if (isSavingSnippetRef.current) return
+		isSavingSnippetRef.current = true
 		try {
-			requireOk(
-				await adapter.updateScript(
-					parseInt(active.id, 10),
-					active.name,
-					currentContent,
-					activeConnectionId,
-					null,
-					folderId
-				)
-			)
-			await loadSnippets()
-		} catch (error) {
-			console.error('Failed to update snippet:', error)
-			notifyFailure('Failed to update snippet', error)
+			await saveSnippet()
+		} finally {
+			isSavingSnippetRef.current = false
 		}
-	}, [
-		activeConnectionId,
-		activeSnippetId,
-		adapter,
-		readLiveDrizzle,
-		readLiveSql,
-		loadSnippets,
-		mode,
-		snippets
-	])
+	}, [saveSnippet])
 
 	const handleNewFolder = useCallback(
 		async (parentId?: string | null) => {
@@ -1133,13 +1118,15 @@ function SqlConsoleInner({ activeConnectionId, getConnectionName }: Props) {
 
 			try {
 				requireOk(await adapter.deleteScript(parseInt(id, 10)))
+				deletedSnippetIdsRef.current.add(id)
+				tabStore.forgetSnippet(id)
 				await loadSnippets()
 			} catch (error) {
 				console.error('Failed to delete snippet:', error)
 				notifyFailure('Failed to delete snippet', error)
 			}
 		},
-		[activeConnectionId, adapter, loadSnippets]
+		[activeConnectionId, adapter, loadSnippets, tabStore]
 	)
 
 	const $ = useShortcut()
@@ -1261,7 +1248,7 @@ function SqlConsoleInner({ activeConnectionId, getConnectionName }: Props) {
 			{ description: 'New query tab' }
 		)
 
-	$.bind('ctrl+w')
+	$.bind(sqlShortcuts.closeTab.combo)
 		.in('sql-console')
 		.on(
 			function () {
@@ -1269,7 +1256,7 @@ function SqlConsoleInner({ activeConnectionId, getConnectionName }: Props) {
 					void handleCloseQueryTab(activeTab.id)
 				}
 			},
-			{ description: 'Close current tab' }
+			{ description: sqlShortcuts.closeTab.description }
 		)
 
 	$.bind('ctrl+tab')
@@ -1320,11 +1307,18 @@ function SqlConsoleInner({ activeConnectionId, getConnectionName }: Props) {
 								currentConnectionId={activeConnectionId}
 								getConnectionName={getConnectionName}
 								onSelectQuery={function (item) {
-									if (mode === 'sql') {
+									const targetMode = item.mode ?? mode
+									if (targetMode !== mode) setMode(targetMode)
+									if (targetMode === 'sql') {
 										setCurrentSqlQuery(item.query)
 									} else {
 										setCurrentDrizzleQuery(item.query)
 									}
+									tabStore.setTabSnippet(
+										activeTab.id,
+										targetMode === 'sql' ? 'sql' : 'drizzle',
+										null
+									)
 									tabStore.setTabChartConfig(
 										activeTab.id,
 										item.chartConfig ?? null
@@ -1381,12 +1375,11 @@ function SqlConsoleInner({ activeConnectionId, getConnectionName }: Props) {
 															onExecute={(code) =>
 																handleExecute(code)
 															}
-															onSave={
-																handleSaveActiveSnippetFromEditor
-															}
+															onSave={handleSaveSnippet}
 															onModeChange={setMode}
 															isExecuting={isExecuting}
 															tables={tables}
+															databaseType={databaseType}
 														/>
 													) : (
 														<CodeEditor
@@ -1396,9 +1389,7 @@ function SqlConsoleInner({ activeConnectionId, getConnectionName }: Props) {
 															onExecute={function (code) {
 																handleExecute(code)
 															}}
-															onSave={
-																handleSaveActiveSnippetFromEditor
-															}
+															onSave={handleSaveSnippet}
 															onModeChange={setMode}
 															isExecuting={isExecuting}
 															tables={drizzleTables}

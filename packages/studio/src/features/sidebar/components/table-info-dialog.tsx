@@ -12,6 +12,7 @@ import {
 	DialogTitle,
 	DialogDescription
 } from '@studio/shared/ui/dialog'
+import { buildTableInfoQueries } from '../table-info-queries'
 
 type TableMetrics = {
 	tableSizeMb: string
@@ -66,7 +67,7 @@ export function TableInfoDialog({
 
 	useEffect(
 		function fetchMetrics() {
-			if (!open || !tableName || !connectionId) return
+			if (!open || !tableInfo || !connectionId) return
 
 			const isPostgres = connectionType === 'postgres'
 
@@ -81,31 +82,13 @@ export function TableInfoDialog({
 			setError(null)
 			setMetrics(null)
 
+			const queries = buildTableInfoQueries(tableInfo)
+
 			async function loadMetrics() {
 				try {
-					// simple escape for single quotes
-					const safeTableName = tableName.replace(/'/g, "''")
-
-					const sizeQuery = `
-          SELECT
-            pg_table_size('"${safeTableName}"') as table_size,
-            pg_indexes_size('"${safeTableName}"') as index_size,
-            pg_total_relation_size('"${safeTableName}"') as total_size
-        `
-
-					const statsQuery = `
-          SELECT
-            n_live_tup as row_count,
-            n_dead_tup as dead_tuples,
-            last_vacuum,
-            last_analyze
-          FROM pg_stat_user_tables
-          WHERE relname = '${safeTableName}'
-        `
-
 					const [sizeResult, statsResult] = await Promise.all([
-						adapter.executeQuery(connectionId, sizeQuery),
-						adapter.executeQuery(connectionId, statsQuery)
+						adapter.executeQuery(connectionId, queries.size),
+						adapter.executeQuery(connectionId, queries.stats)
 					])
 
 					if (!sizeResult.ok) {
@@ -118,38 +101,15 @@ export function TableInfoDialog({
 					let firstDate: string | null = null
 					let lastDate: string | null = null
 
-					const schemaResult = await adapter.getSchema(connectionId)
-					if (schemaResult.ok) {
-						const schemaTable = schemaResult.data.tables.find(function (t) {
-							return t.name === tableInfo?.name || t.name === tableName
-						})
-						if (schemaTable) {
-							const timestampCol = schemaTable.columns.find(function (c) {
-								const type = c.data_type.toLowerCase()
-								return (
-									type.includes('timestamp') ||
-									type.includes('datetime') ||
-									type === 'date'
-								)
-							})
-
-							if (timestampCol) {
-								const dateRangeQuery = `
-                SELECT
-                  MIN("${timestampCol.name}") as first_date,
-                  MAX("${timestampCol.name}") as last_date
-                FROM "${tableName}"
-              `
-								const dateResult = await adapter.executeQuery(
-									connectionId,
-									dateRangeQuery
-								)
-								if (dateResult.ok && dateResult.data.rows[0]) {
-									const row = dateResult.data.rows[0]
-									firstDate = row.first_date ? String(row.first_date) : null
-									lastDate = row.last_date ? String(row.last_date) : null
-								}
-							}
+					if (queries.dateRange) {
+						const dateResult = await adapter.executeQuery(
+							connectionId,
+							queries.dateRange
+						)
+						if (dateResult.ok && dateResult.data.rows[0]) {
+							const row = dateResult.data.rows[0]
+							firstDate = row.first_date ? String(row.first_date) : null
+							lastDate = row.last_date ? String(row.last_date) : null
 						}
 					}
 

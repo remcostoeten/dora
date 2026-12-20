@@ -600,6 +600,9 @@ export function setPostgresPoolerMode(url: string, enabled: boolean): string {
 		if (!['postgres:', 'postgresql:', 'ecto:'].includes(parsed.protocol)) {
 			return url
 		}
+		if (enabled === (parsed.searchParams.get('simple_query') === 'true')) {
+			return parsed.toString()
+		}
 
 		if (enabled) {
 			parsed.searchParams.set('simple_query', 'true')
