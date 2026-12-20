@@ -89,6 +89,11 @@ import {
 } from './utils/table-snapshot'
 import { appendRows, removeRowsByPrimaryKey } from './utils/studio-data'
 import {
+	getTableEditReadiness,
+	resolveStatusBarEditState,
+	type SaveFeedbackState
+} from './utils/edit-readiness'
+import {
 	FilterConjunction,
 	FilterDescriptor,
 	FilterGroup,
@@ -277,6 +282,25 @@ export function DatabaseStudio({
 	} = usePendingEdits(activeConnectionId)
 	const workspaceStateKey = `${activeConnectionId ?? 'no-connection'}:${tableId ?? 'no-table'}`
 	const [isApplyingEdits, setIsApplyingEdits] = useState(false)
+	const [saveFeedback, setSaveFeedback] = useState<SaveFeedbackState>({ state: 'idle' })
+	useEffect(
+		function resetSaveFeedbackOnTableChange() {
+			setSaveFeedback({ state: 'idle' })
+		},
+		[workspaceStateKey]
+	)
+	useEffect(
+		function clearSavedFeedbackAfterDelay() {
+			if (saveFeedback.state !== 'saved') return
+			const timer = setTimeout(function () {
+				setSaveFeedback({ state: 'idle' })
+			}, 4000)
+			return function () {
+				clearTimeout(timer)
+			}
+		},
+		[saveFeedback]
+	)
 	const [tableData, setTableData] = useWorkspaceState<TableData | null>(
 		`${workspaceStateKey}:table-data`,
 		() => (initialSnapshot ? snapshotToTableData(initialSnapshot) : null)
@@ -1057,7 +1081,8 @@ export function DatabaseStudio({
 		trackCellMutation,
 		trackBatchCellMutation,
 		notifyMissingPrimaryKey,
-		notifyActionFailure
+		notifyActionFailure,
+		onSaveStatusChange: setSaveFeedback
 	})
 
 	const {
@@ -1576,6 +1601,17 @@ export function DatabaseStudio({
 							onHideColumn={handleGridHideColumn}
 							onFilterColumn={handleGridFilterColumn}
 							liveMessage={gridLiveMessage}
+							readOnlyReason={
+								getTableEditReadiness({
+									columns: tableData.columns,
+									canEditRows,
+									masked: privacyMaskData,
+									isDataFileSession: activeConnection
+										? isDataFileSessionConnection(activeConnection)
+										: false
+								}).reason
+							}
+							isDryEditMode={isDryEditMode}
 						/>
 					</div>
 				)}
@@ -1632,6 +1668,23 @@ export function DatabaseStudio({
 					executionTime={tableData?.executionTime ?? 0}
 					showLiveMonitor={showLiveMonitor}
 					isPending={!isGridShown}
+					readOnlyReason={
+						tableData
+							? getTableEditReadiness({
+									columns: tableData.columns,
+									canEditRows,
+									masked: privacyMaskData,
+									isDataFileSession: activeConnection
+										? isDataFileSessionConnection(activeConnection)
+										: false
+								}).reason
+							: null
+					}
+					editStatus={resolveStatusBarEditState({
+						saveFeedback,
+						isSaving: updateCell.isPending || updateCells.isPending || isApplyingEdits,
+						stagedCount: pendingEditCount
+					})}
 				/>
 			)}
 

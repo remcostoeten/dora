@@ -11,6 +11,7 @@ import { resolveCellChanges, type RequestedCellEdit } from '../utils/cell-change
 import { patchSnapshotRows } from '../utils/table-snapshot'
 import { normalizeValueForInsert } from '../utils/studio-data'
 import type { TableData } from '../types'
+import type { SaveFeedbackState } from '../utils/edit-readiness'
 import { findSinglePrimaryKey } from '../utils/primary-key'
 
 type PendingEdit = {
@@ -83,6 +84,7 @@ type Args = {
 	) => void
 	notifyMissingPrimaryKey: (actionLabel: string) => void
 	notifyActionFailure: (title: string, error: unknown) => void
+	onSaveStatusChange?: (status: SaveFeedbackState) => void
 }
 
 export function useDatabaseStudioEdits(args: Args) {
@@ -109,7 +111,8 @@ export function useDatabaseStudioEdits(args: Args) {
 		trackCellMutation,
 		trackBatchCellMutation,
 		notifyMissingPrimaryKey,
-		notifyActionFailure
+		notifyActionFailure,
+		onSaveStatusChange
 	} = args
 
 	function handleCellEdit(rowIndex: number, columnName: string, newValue: unknown) {
@@ -174,6 +177,7 @@ export function useDatabaseStudioEdits(args: Args) {
 			return { ...prev, rows: newRows }
 		})
 
+		onSaveStatusChange?.({ state: 'saving', count: 1 })
 		updateCell.mutate(
 			{
 				connectionId: activeConnectionId,
@@ -205,6 +209,7 @@ export function useDatabaseStudioEdits(args: Args) {
 						}
 						return cachedRow
 					})
+					onSaveStatusChange?.({ state: 'saved', count: 1 })
 				},
 				onError: function (error) {
 					setTableData(function (prev) {
@@ -215,6 +220,10 @@ export function useDatabaseStudioEdits(args: Args) {
 							[columnName]: previousValue
 						}
 						return { ...prev, rows: revertedRows }
+					})
+					onSaveStatusChange?.({
+						state: 'failed',
+						message: error instanceof Error ? error.message : String(error)
 					})
 					notifyActionFailure('Failed to update cell', error)
 				}
@@ -279,6 +288,7 @@ export function useDatabaseStudioEdits(args: Args) {
 		if (edits.length === 0) return
 
 		setIsApplyingEdits(true)
+		onSaveStatusChange?.({ state: 'saving', count: edits.length })
 		try {
 			const outcomes = await Promise.allSettled(
 				edits.map(function (edit) {
@@ -367,12 +377,20 @@ export function useDatabaseStudioEdits(args: Args) {
 					return { ...current, rows }
 				})
 
+				const failureDetail = describeFailedEdits(failed)
+				onSaveStatusChange?.({ state: 'failed', message: failureDetail })
 				notifyActionFailure(
 					`Failed to apply ${failed.length} of ${edits.length} change(s)`,
-					describeFailedEdits(failed)
+					failureDetail
 				)
+			} else if (applied.length > 0) {
+				onSaveStatusChange?.({ state: 'saved', count: applied.length })
 			}
 		} catch (error) {
+			onSaveStatusChange?.({
+				state: 'failed',
+				message: error instanceof Error ? error.message : String(error)
+			})
 			notifyActionFailure('Failed to apply changes', error)
 		} finally {
 			setIsApplyingEdits(false)
@@ -382,6 +400,7 @@ export function useDatabaseStudioEdits(args: Args) {
 	function handleDiscardPendingEdits() {
 		if (!tableId) return
 		clearEdits(tableId)
+		onSaveStatusChange?.({ state: 'idle' })
 		loadTableData()
 	}
 
@@ -448,6 +467,7 @@ export function useDatabaseStudioEdits(args: Args) {
 			return { ...prev, rows: prev.rows.map(applyChangesToRow) }
 		})
 
+		onSaveStatusChange?.({ state: 'saving', count: changes.length })
 		try {
 			await updateCells.mutateAsync({
 				connectionId: activeConnectionId,
@@ -476,9 +496,14 @@ export function useDatabaseStudioEdits(args: Args) {
 				})
 			)
 			patchSnapshotRows(activeConnectionId, tableRefName, applyChangesToRow)
+			onSaveStatusChange?.({ state: 'saved', count: changes.length })
 			return true
 		} catch (error) {
 			setTableData(snapshot)
+			onSaveStatusChange?.({
+				state: 'failed',
+				message: error instanceof Error ? error.message : String(error)
+			})
 			notifyActionFailure('Failed to update cells', error)
 			return false
 		}
