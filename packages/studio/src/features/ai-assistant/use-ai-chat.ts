@@ -4,7 +4,6 @@ import { useIsTauri } from '@studio/core/data-provider'
 import { commands } from '@studio/lib/bindings'
 import type { AiStreamEvent } from '@studio/lib/bindings'
 import { buildChatMessages } from './build-prompt'
-import { buildMockChatResponse, streamMockText } from './mock-ai'
 import { createStreamBatcher } from './stream-batch'
 import { buildThreadKey, useAiAssistantStore } from './store'
 import type { AiAssistantContext, ChatMessage } from './types'
@@ -131,6 +130,7 @@ export function useAiChat(connectionId: string | null): UseAiChatResult {
 
 			if (!isTauri) {
 				try {
+					const { buildMockChatResponse, streamMockText } = await import('./mock-ai')
 					await streamMockText({
 						text: buildMockChatResponse(text, activeConnectionId),
 						onToken(token) {

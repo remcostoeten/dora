@@ -1,13 +1,27 @@
+import { lazy, Suspense, useState } from 'react'
 import { Info, Settings, Sparkles } from 'lucide-react'
 import type { Theme } from '@studio/shared/lib/appearance-store'
 import { Button } from '@studio/shared/ui/button'
 import { Popover, PopoverTrigger, PopoverContent } from '@studio/shared/ui/popover'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@studio/shared/ui/tooltip'
-import { ChangelogPanel } from './changelog-panel'
 import { ProjectInfoPanel } from './project-info-panel'
-import { CURRENT_VERSION } from '../changelog-data'
+import { CURRENT_VERSION } from '../current-version'
 import { SidebarPanelToggle } from './sidebar-panel-toggle'
 import { ThemeSwatches } from './theme-swatches'
+
+function loadChangelogPanel() {
+	return import('./changelog-panel')
+}
+
+function preloadChangelogPanel() {
+	void loadChangelogPanel().catch(function ignorePreloadFailure() {})
+}
+
+const ChangelogPanel = lazy(function () {
+	return loadChangelogPanel().then(function (m) {
+		return { default: m.ChangelogPanel }
+	})
+})
 
 type ToolbarAction = 'project-info' | 'theme' | 'settings' | 'changelog'
 
@@ -29,6 +43,8 @@ type Props = {
 }
 
 export function BottomToolbar({ onAction, onToggleSidebar, isSidebarOpen = true }: Props) {
+	const [changelogOpened, setChangelogOpened] = useState(false)
+
 	return (
 		<div className='flex shrink-0 items-end justify-between gap-2 border-t border-sidebar-border px-2 py-1.5'>
 			<div className='flex min-w-0 flex-col items-start gap-1'>
@@ -37,7 +53,12 @@ export function BottomToolbar({ onAction, onToggleSidebar, isSidebarOpen = true 
 					{TOOLBAR_ITEMS.map(function (item) {
 						if (item.id === 'changelog') {
 							return (
-								<Popover key={item.id}>
+								<Popover
+									key={item.id}
+									onOpenChange={function (open) {
+										if (open) setChangelogOpened(true)
+									}}
+								>
 									<PopoverTrigger asChild>
 										<div>
 											<Tooltip>
@@ -46,6 +67,8 @@ export function BottomToolbar({ onAction, onToggleSidebar, isSidebarOpen = true 
 														variant='ghost'
 														size='icon'
 														aria-label={item.label}
+														onPointerEnter={preloadChangelogPanel}
+														onFocus={preloadChangelogPanel}
 														className='h-6 w-6 text-muted-foreground hover:text-sidebar-foreground hover:bg-sidebar-accent'
 													>
 														<item.icon className='h-4 w-4' />
@@ -67,7 +90,17 @@ export function BottomToolbar({ onAction, onToggleSidebar, isSidebarOpen = true 
 												'min(calc(var(--app-height) - 1rem), var(--radix-popover-content-available-height), 640px)'
 										}}
 									>
-										<ChangelogPanel />
+										{changelogOpened && (
+											<Suspense
+												fallback={
+													<div className='p-4 text-xs text-muted-foreground'>
+														Loading changelog…
+													</div>
+												}
+											>
+												<ChangelogPanel />
+											</Suspense>
+										)}
 									</PopoverContent>
 								</Popover>
 							)

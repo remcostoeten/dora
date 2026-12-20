@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useIsTauri } from '@studio/core/data-provider'
 import { commands, type AiStatus } from '@studio/lib/bindings'
-import { buildMockAiStatus } from './mock-ai'
 
 type UseAiStatusResult = {
 	status: AiStatus | null
@@ -21,6 +20,7 @@ export function useAiStatus(enabled = true): UseAiStatusResult {
 			if (!enabled) return
 
 			if (isMock) {
+				const { buildMockAiStatus } = await import('./mock-ai')
 				setStatus(buildMockAiStatus())
 				return
 			}

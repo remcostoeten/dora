@@ -4,11 +4,6 @@ import { Spinner } from '@studio/shared/ui/spinner'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useIsTauri } from '@studio/core/data-provider'
 import {
-	buildMockOllamaCatalog,
-	buildMockOllamaStatus,
-	streamMockOllamaPull
-} from '@studio/features/ai-assistant/mock-ai'
-import {
 	commands,
 	type OllamaCatalogEntry,
 	type OllamaInstallEvent,
@@ -114,6 +109,9 @@ export function OllamaModelsSection() {
 			}
 			try {
 				if (!isTauri) {
+					const { buildMockOllamaCatalog, buildMockOllamaStatus } =
+						await import('@studio/features/ai-assistant/mock-ai')
+					if (!mountedRef.current) return
 					setStatus(buildMockOllamaStatus())
 					setCatalog(buildMockOllamaCatalog())
 					return
@@ -242,6 +240,8 @@ export function OllamaModelsSection() {
 
 			try {
 				if (!isTauri) {
+					const { streamMockOllamaPull } =
+						await import('@studio/features/ai-assistant/mock-ai')
 					await streamMockOllamaPull({
 						model: name,
 						onEvent: handleEvent,
@@ -339,6 +339,8 @@ export function OllamaModelsSection() {
 						total: 1_500_000_000,
 						percent: 0
 					})
+					const { streamMockOllamaPull } =
+						await import('@studio/features/ai-assistant/mock-ai')
 					await streamMockOllamaPull({
 						model: 'ollama',
 						onEvent: function (event) {

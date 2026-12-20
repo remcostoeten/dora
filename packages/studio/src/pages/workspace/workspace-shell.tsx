@@ -1,4 +1,13 @@
-import { memo, useCallback, type ReactNode } from 'react'
+import {
+	lazy,
+	memo,
+	Suspense,
+	useCallback,
+	useEffect,
+	useRef,
+	useState,
+	type ReactNode
+} from 'react'
 import { LiveMonitorProvider } from '@studio/core/live-monitor'
 import { useSettings } from '@studio/core/settings'
 import {
@@ -13,7 +22,11 @@ import {
 	useWorkspaceSelector
 } from '@studio/core/workspace-store'
 import { NavigationSidebar, SidebarProvider } from '@studio/features/app-sidebar'
-import { OnboardingTour } from '@studio/features/onboarding'
+import {
+	TOUR_REPLAY_EVENT,
+	recordTourLaunch,
+	shouldShowTour
+} from '@studio/features/onboarding/launch-state'
 import { UpdateOverlays } from '@studio/features/updater/update-overlays'
 import { UpdateScheduler } from '@studio/features/updater/update-scheduler'
 import { DatabaseSidebar } from '@studio/features/sidebar/database-sidebar'
@@ -29,11 +42,44 @@ import { WorkspaceViewsHost } from './workspace-views-host'
 /** Views that render the database panel alongside them. */
 const VIEWS_WITH_DATABASE_PANEL = new Set(['sql-console', 'database-studio'])
 
+const LazyOnboardingTour = lazy(function () {
+	return import('@studio/features/onboarding/onboarding-tour').then(function (m) {
+		return { default: m.OnboardingTour }
+	})
+})
+
+const Onboarding = memo(function OnboardingHost() {
+	const launchCountRef = useRef<number | null>(null)
+	if (launchCountRef.current === null) {
+		launchCountRef.current = recordTourLaunch(window.location.search)
+	}
+	const [shouldMount, setShouldMount] = useState(function () {
+		return shouldShowTour(launchCountRef.current ?? 0)
+	})
+
+	useEffect(function listenForReplay() {
+		function onReplay() {
+			setShouldMount(true)
+		}
+		window.addEventListener(TOUR_REPLAY_EVENT, onReplay)
+		return function () {
+			window.removeEventListener(TOUR_REPLAY_EVENT, onReplay)
+		}
+	}, [])
+
+	if (!shouldMount) return null
+
+	return (
+		<Suspense fallback={null}>
+			<LazyOnboardingTour initialOpen />
+		</Suspense>
+	)
+})
+
 const UrlSync = memo(WorkspaceUrlSync)
 const ViewsHost = memo(WorkspaceViewsHost)
 const Dialogs = memo(WorkspaceDialogs)
 const AiAssistantPanel = memo(AiAssistantPanelHost)
-const Onboarding = memo(OnboardingTour)
 const Sidebar = memo(DatabaseSidebar)
 
 const AI_ASSISTANT_TOGGLE = <AiAssistantToggle />

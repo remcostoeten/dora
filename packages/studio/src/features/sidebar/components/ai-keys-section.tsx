@@ -2,7 +2,6 @@ import { Check, Plus, RefreshCw, Trash2, X, Zap } from 'lucide-react'
 import { Spinner } from '@studio/shared/ui/spinner'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useIsTauri } from '@studio/core/data-provider'
-import { buildMockProviderModels } from '@studio/features/ai-assistant/mock-ai'
 import { ModelIdInput } from '@studio/features/ai-assistant/components/model-id-input'
 import { commands, type AiApiKeyRecord, type AiModelOption } from '@studio/lib/bindings'
 import { Button } from '@studio/shared/ui/button'
@@ -255,6 +254,8 @@ export function AiKeysSection({ activeProvider: assistantProvider, onKeysChange 
 			setLoadingModels(true)
 			try {
 				if (!isTauri) {
+					const { buildMockProviderModels } =
+						await import('@studio/features/ai-assistant/mock-ai')
 					const options = buildMockProviderModels(nextProvider)
 					setModelOptions(options)
 					const fallback =

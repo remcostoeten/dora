@@ -130,12 +130,18 @@ function DictionaryHeading({ title, entry }: { title: string; entry: DictionaryE
 	)
 }
 
-export function OnboardingTour() {
+type OnboardingTourProps = {
+	/** When supplied by the lazy host, skips re-recording the launch count and uses this initial visibility. */
+	initialOpen?: boolean
+}
+
+export function OnboardingTour({ initialOpen }: OnboardingTourProps = {}) {
 	const launchCountRef = useRef<number | null>(null)
-	if (launchCountRef.current === null) {
+	if (initialOpen === undefined && launchCountRef.current === null) {
 		launchCountRef.current = recordTourLaunch(window.location.search)
 	}
 	const [open, setOpen] = useState(function () {
+		if (initialOpen !== undefined) return initialOpen
 		return shouldShowTour(launchCountRef.current ?? 0)
 	})
 	const [stepIndex, setStepIndex] = useState(0)
