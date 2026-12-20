@@ -1,3 +1,4 @@
+import { formatCount } from '@studio/shared/utils/format-count'
 import { useState } from 'react'
 import { useContainerLogs } from '../api/queries/use-container-logs'
 import { DEFAULT_LOG_TAIL, LOG_TAIL_OPTIONS } from '../constants'
@@ -48,7 +49,8 @@ export function OutputCard({ container, tab, onTabChange }: Props) {
 				{tab === 'logs' && (
 					<>
 						<span className='dk-meta dk-mono'>
-							{lineCount} lines{isRunning ? ' · streaming' : ''}
+							{formatCount(lineCount, 'line')}
+							{isRunning ? ' · streaming' : ''}
 						</span>
 						<div className='dk-card-r'>
 							<select

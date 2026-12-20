@@ -1,3 +1,4 @@
+import { getCssZoom } from '@studio/shared/lib/ui-zoom'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type React from 'react'
 import { useWorkspaceState } from '@studio/core/workspace-state'
@@ -57,7 +58,9 @@ export function useColumnResize(workspaceStateKey: string) {
 				startWidthRef.current = currentWidth
 			} else {
 				const th = (e.target as HTMLElement).closest('th')
-				startWidthRef.current = th?.getBoundingClientRect().width ?? DEFAULT_COLUMN_WIDTH
+				startWidthRef.current = th
+					? th.getBoundingClientRect().width / getCssZoom()
+					: DEFAULT_COLUMN_WIDTH
 			}
 		},
 		[columnWidths]
@@ -82,7 +85,7 @@ export function useColumnResize(workspaceStateKey: string) {
 			}
 
 			const handleMouseMove = function (e: MouseEvent) {
-				const delta = e.clientX - startXRef.current
+				const delta = (e.clientX - startXRef.current) / getCssZoom()
 				latestWidth = Math.max(MIN_COLUMN_WIDTH, startWidthRef.current + delta)
 				if (!frame) frame = requestAnimationFrame(commitWidth)
 			}

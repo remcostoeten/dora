@@ -7,7 +7,7 @@ import { cn } from '@studio/shared/utils/cn'
 
 const SOURCE_LABELS: Record<string, string> = {
 	chat: 'Assistant',
-	sql_gen: '⌘K SQL',
+	sql_gen: 'SQL generation',
 	key_test: 'Key test',
 	complete: 'Completion'
 }
@@ -107,7 +107,9 @@ export function AiUsageSection() {
 	if (!summary || (summary.total_requests === 0 && isTauri)) {
 		return (
 			<div className='space-y-2 text-xs text-muted-foreground'>
-				<p>No AI usage recorded yet. Chat, ⌘K SQL, and key tests will appear here.</p>
+				<p>
+					No AI usage recorded yet. Chat, SQL generation, and key tests will appear here.
+				</p>
 			</div>
 		)
 	}

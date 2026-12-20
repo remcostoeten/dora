@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, type RefObject } from 'react'
+import { getCssZoom } from '@studio/shared/lib/ui-zoom'
 
 const POINTER_WINDOW_MS = 500
 
@@ -38,10 +39,11 @@ export function useActiveIndicator(
 			const wasVisible = indicator.dataset.visible === 'true'
 			const navBox = nav.getBoundingClientRect()
 			const targetBox = target.getBoundingClientRect()
+			const zoom = getCssZoom()
 			indicator.dataset.animate = String(animate && wasVisible)
 			indicator.dataset.visible = 'true'
 			indicator.dataset.activeId = activeNavId ?? ''
-			indicator.style.transform = `translate(${targetBox.left - navBox.left}px, ${targetBox.top - navBox.top}px)`
+			indicator.style.transform = `translate(${(targetBox.left - navBox.left) / zoom}px, ${(targetBox.top - navBox.top) / zoom}px)`
 		},
 		[navRef, activeNavId]
 	)

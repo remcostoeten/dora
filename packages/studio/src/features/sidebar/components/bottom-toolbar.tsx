@@ -63,7 +63,7 @@ export function BottomToolbar({ onAction, onToggleSidebar, isSidebarOpen = true 
 										className='w-[min(420px,calc(100vw-1rem))] p-0 mb-2 ml-2 overflow-hidden'
 										style={{
 											maxHeight:
-												'min(calc(100vh - 1rem), var(--radix-popover-content-available-height), 640px)'
+												'min(calc(var(--app-height) - 1rem), var(--radix-popover-content-available-height), 640px)'
 										}}
 									>
 										<ChangelogPanel />

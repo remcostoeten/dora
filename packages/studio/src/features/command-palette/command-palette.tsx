@@ -1,3 +1,4 @@
+import { formatCount } from '@studio/shared/utils/format-count'
 import {
 	BookOpen,
 	Container,
@@ -402,7 +403,7 @@ function CommandPaletteState({
 					title: table.name,
 					subtitle: table.schema || activeConnection.database || activeConnection.name,
 					group: 'Tables',
-					hint: table.rowCount ? `${table.rowCount} rows` : undefined,
+					hint: table.rowCount ? formatCount(table.rowCount, 'row') : undefined,
 					keywords: [table.name, table.schema || '', 'table', 'data'],
 					onSelect: () => {
 						onOpenChange(false)
@@ -595,7 +596,7 @@ function CommandPaletteState({
 						'fixed left-1/2 z-50 w-[calc(100vw-1.5rem)] max-w-xl -translate-x-1/2 overflow-hidden rounded-xl border border-border bg-popover text-popover-foreground shadow-2xl shadow-black/40 focus:outline-none focus:ring-0',
 						isMobile
 							? 'bottom-[calc(env(safe-area-inset-bottom)+0.75rem)] max-h-[72dvh]'
-							: 'top-[12vh]',
+							: 'top-[calc(var(--app-height)*0.12)]',
 						dialogContentMotion
 					)}
 				>
@@ -641,7 +642,9 @@ function CommandPaletteState({
 						role='listbox'
 						className={cn(
 							'overflow-y-auto py-1.5',
-							isMobile ? 'momentum-scroll max-h-[52dvh]' : 'max-h-[52vh]'
+							isMobile
+								? 'momentum-scroll max-h-[52dvh]'
+								: 'max-h-[calc(var(--app-height)*0.52)]'
 						)}
 					>
 						{flatItems.length === 0 ? (

@@ -1,3 +1,4 @@
+import { formatCount } from '@studio/shared/utils/format-count'
 import type { Node } from '@xyflow/react'
 import { Table2 } from 'lucide-react'
 import { memo, type CSSProperties } from 'react'
@@ -89,7 +90,7 @@ function SchemaTableNavInner({
 									</span>
 									<span
 										className='sv-nav__cols'
-										title={`${table.columns.length} columns`}
+										title={formatCount(table.columns.length, 'column')}
 									>
 										{table.columns.length}
 									</span>

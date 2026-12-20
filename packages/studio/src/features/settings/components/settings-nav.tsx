@@ -157,9 +157,6 @@ export function SettingsNav({
 
 			<div className='flex items-center gap-3 border-t border-border/70 px-3.5 py-2.5 text-[11px] text-muted-foreground'>
 				<span className='inline-flex items-center gap-1.5'>
-					<Kbd>/</Kbd>Search
-				</span>
-				<span className='inline-flex items-center gap-1.5'>
 					<Kbd>esc</Kbd>Clear
 				</span>
 				<span className='inline-flex items-center gap-1.5'>

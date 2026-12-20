@@ -102,7 +102,7 @@ export function AddRecordDialog({
 					? 'Update the editable values for this record. Auto-increment primary keys are read-only.'
 					: 'Fill in the values for the new record. Primary key fields with auto-increment are excluded.'
 			}
-			className='max-w-2xl max-h-[80vh] flex flex-col overflow-hidden'
+			className='max-w-2xl max-h-[calc(var(--app-height)*0.8)] flex flex-col overflow-hidden'
 			contentClassName='flex flex-col overflow-hidden p-0'
 			footer={
 				<>

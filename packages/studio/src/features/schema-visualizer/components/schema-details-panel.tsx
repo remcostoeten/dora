@@ -1,3 +1,4 @@
+import { formatCount } from '@studio/shared/utils/format-count'
 import type { Node } from '@xyflow/react'
 import {
 	AlertTriangle,
@@ -17,7 +18,6 @@ import type { ColumnInfo } from '@studio/lib/bindings'
 import { cn } from '@studio/shared/utils/cn'
 import type { SchemaGroup, SchemaHue, TableNodeData } from '../hooks/use-schema-graph'
 import {
-	formatCount,
 	getTableChecks,
 	isIndexedColumn,
 	isPrimaryKeyColumn,
@@ -537,7 +537,7 @@ function SelectedTable({
 		table.schema || null,
 		formatCount(table.columns.length, 'column'),
 		table.rowCountEstimate !== null && table.rowCountEstimate >= 0
-			? `${table.rowCountEstimate.toLocaleString()} rows`
+			? formatCount(table.rowCountEstimate, 'row')
 			: null
 	].filter(Boolean)
 

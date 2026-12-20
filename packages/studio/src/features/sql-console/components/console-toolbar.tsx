@@ -224,7 +224,7 @@ export function EditorActionBar({
 	onExplainAnalyze
 }: ActionBarProps) {
 	return (
-		<div className='flex h-9 shrink-0 items-center justify-between gap-2 border-t border-sidebar-border bg-sidebar px-2'>
+		<div className='@container flex h-9 shrink-0 items-center justify-between gap-2 border-t border-sidebar-border bg-sidebar px-2'>
 			<div className='flex min-w-0 items-center gap-1'>
 				{onSave && (
 					<Tooltip>
@@ -237,8 +237,10 @@ export function EditorActionBar({
 								aria-label='Save to Snippet Library'
 							>
 								<Bookmark className='h-3.5 w-3.5' />
-								<span className='hidden sm:inline'>Save</span>
-								<Kbd className='ml-0.5 inline-flex'>⌘S</Kbd>
+								<span className='hidden @xl:inline'>Save</span>
+								<Kbd className='ml-0.5 hidden @3xl:inline-flex'>
+									{formatShortcut('mod+s')}
+								</Kbd>
 							</Button>
 						</TooltipTrigger>
 						<TooltipContent>Save to Snippet Library</TooltipContent>
@@ -256,8 +258,10 @@ export function EditorActionBar({
 								aria-label='Ask AI to write SQL'
 							>
 								<Sparkles className='h-3.5 w-3.5' />
-								<span className='hidden sm:inline'>Ask AI</span>
-								<Kbd className='ml-0.5 inline-flex'>{formatShortcut('mod+i')}</Kbd>
+								<span className='hidden @xl:inline'>Ask AI</span>
+								<Kbd className='ml-0.5 hidden @3xl:inline-flex'>
+									{formatShortcut('mod+i')}
+								</Kbd>
 							</Button>
 						</TooltipTrigger>
 						<TooltipContent>Ask AI to write SQL from a prompt</TooltipContent>
@@ -337,7 +341,9 @@ export function EditorActionBar({
 					>
 						<Play className='h-3.5 w-3.5 fill-current' />
 						<span>Run</span>
-						<Kbd className='inline-flex border-white/40 bg-black/40 text-white'>⌘↵</Kbd>
+						<Kbd className='hidden border-white/40 bg-black/40 text-white @3xl:inline-flex'>
+							{formatShortcut('mod+enter')}
+						</Kbd>
 					</Button>
 				) : null}
 
@@ -362,7 +368,7 @@ export function EditorActionBar({
 									transitionTimingFunction: 'cubic-bezier(0.16, 1, 0.3, 1)'
 								}}
 							/>
-							<span className='hidden lg:inline'>Snippets</span>
+							<span className='hidden @xl:inline'>Snippets</span>
 						</Button>
 					</TooltipTrigger>
 					<TooltipContent>Toggle snippets</TooltipContent>

@@ -94,8 +94,12 @@ export function PerformanceView({ windowControls }: Props) {
 
 	return (
 		<div className='settings-view flex h-full min-h-0 flex-col overflow-hidden bg-background'>
-			<header className='settings-topbar' data-tauri-drag-region='true'>
-				<span className='text-xs font-medium text-foreground'>Performance</span>
+			<header
+				className='flex h-11 shrink-0 items-center gap-2.5 border-b border-border/70 pl-4 pr-2'
+				data-tauri-drag-region='true'
+			>
+				<Gauge className='h-4 w-4 shrink-0 text-muted-foreground' aria-hidden='true' />
+				<h1 className='text-sm font-semibold text-foreground'>Performance</h1>
 				{windowControls ? (
 					<div className='ml-auto shrink-0' data-tauri-drag-region='false'>
 						{windowControls}

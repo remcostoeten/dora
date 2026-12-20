@@ -31,6 +31,7 @@ import { EmptyState } from '@studio/shared/ui/empty-state'
 import { IconStack, ProjectIllustration } from '@studio/shared/ui/empty-state-illustrations'
 import { SchemaVisualizerCanvasLoadingState } from '@studio/shared/ui/view-loading-shell'
 import { cn } from '@studio/shared/utils/cn'
+import { formatCount } from '@studio/shared/utils/format-count'
 import { getTableRefId } from '@studio/shared/utils/table-ref'
 import { RelationshipEdge } from './components/relationship-edge'
 import { SchemaDots } from './components/schema-dots'
@@ -53,7 +54,6 @@ import { useTablePulse } from './hooks/use-table-pulse'
 import {
 	buildCreateTableSql,
 	buildTableDrizzle,
-	formatCount,
 	getRelationsByTable
 } from './utils/schema-insights'
 

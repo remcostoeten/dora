@@ -1,3 +1,4 @@
+import { formatCount } from '@studio/shared/utils/format-count'
 import { Plus, Database as DatabaseIcon } from 'lucide-react'
 import { memo, useState, useMemo, useEffect, useCallback } from 'react'
 import { useIsFetching } from '@tanstack/react-query'
@@ -746,7 +747,7 @@ const DatabaseSidebarView = memo(function DatabaseSidebarView({
 				if (result.status === 'ok') {
 					toast({
 						title: 'Tables dropped',
-						description: `Successfully dropped ${selectedTableIds.length} tables.`,
+						description: `Successfully dropped ${formatCount(selectedTableIds.length, 'table')}.`,
 						variant: 'success'
 					})
 					setSelectedTableIds([])
@@ -775,7 +776,7 @@ const DatabaseSidebarView = memo(function DatabaseSidebarView({
 				if (result.status === 'ok') {
 					toast({
 						title: 'Tables truncated',
-						description: `Successfully truncated ${selectedTableIds.length} tables.`,
+						description: `Successfully truncated ${formatCount(selectedTableIds.length, 'table')}.`,
 						variant: 'success'
 					})
 					setSelectedTableIds([])

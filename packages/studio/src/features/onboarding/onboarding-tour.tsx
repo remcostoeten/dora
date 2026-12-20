@@ -1,3 +1,4 @@
+import { getCssZoom } from '@studio/shared/lib/ui-zoom'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Button } from '@studio/shared/ui/button'
 import { usePresence } from '@studio/shared/hooks/use-presence'
@@ -66,17 +67,18 @@ function measureAnchor(selector: string): Rect | null {
 	const element = document.querySelector(selector)
 	if (!element) return null
 	const rect = element.getBoundingClientRect()
+	const zoom = getCssZoom()
 	return {
-		top: rect.top - SPOTLIGHT_PADDING,
-		left: rect.left - SPOTLIGHT_PADDING,
-		width: rect.width + SPOTLIGHT_PADDING * 2,
-		height: rect.height + SPOTLIGHT_PADDING * 2
+		top: rect.top / zoom - SPOTLIGHT_PADDING,
+		left: rect.left / zoom - SPOTLIGHT_PADDING,
+		width: rect.width / zoom + SPOTLIGHT_PADDING * 2,
+		height: rect.height / zoom + SPOTLIGHT_PADDING * 2
 	}
 }
 
 function placeCard(spotlight: Rect | null, cardWidth: number, cardHeight: number): CardPosition {
-	const viewportWidth = window.innerWidth
-	const viewportHeight = window.innerHeight
+	const viewportWidth = window.innerWidth / getCssZoom()
+	const viewportHeight = window.innerHeight / getCssZoom()
 	if (!spotlight) {
 		return {
 			x: (viewportWidth - cardWidth) / 2,

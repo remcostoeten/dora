@@ -1,3 +1,4 @@
+import { formatCount } from '@studio/shared/utils/format-count'
 import { Key, Link, Hash, Type, TextQuote, Lock, Calendar, Layers } from 'lucide-react'
 import { Popover, PopoverContent, PopoverTrigger } from '@studio/shared/ui/popover'
 import { Badge } from '@studio/shared/ui/badge'
@@ -55,11 +56,11 @@ export function SidebarBottomPanel({ table }: Props) {
 			<div className='flex items-center justify-between px-3 py-2 border-b border-sidebar-border bg-sidebar/50 shrink-0'>
 				<span className='text-xs font-medium text-sidebar-foreground'>STRUCTURE</span>
 				<span className='text-xs text-muted-foreground'>
-					{table.columns.length} columns
+					{formatCount(table.columns.length, 'column')}
 				</span>
 			</div>
 
-			<div className='flex max-h-48 flex-col overflow-y-auto py-1'>
+			<div className='flex max-h-[min(12rem,calc(var(--app-height)*0.22))] flex-col overflow-y-auto py-1'>
 				{table.columns.map(function (col) {
 					const Icon = getColumnIcon(col.data_type, col.is_primary_key, !!col.foreign_key)
 					const tooltip = getColumnTooltip(

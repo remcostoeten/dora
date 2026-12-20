@@ -55,7 +55,7 @@ export function GridCheatSheetDialog({ open, onOpenChange, onReturnFocus, shortc
 				<div
 					tabIndex={0}
 					aria-label='Shortcut list'
-					className='max-h-[55vh] overflow-auto rounded-md focus-visible:bg-focus sm:columns-2 sm:gap-6'
+					className='max-h-[calc(var(--app-height)*0.55)] overflow-auto rounded-md focus-visible:bg-focus sm:columns-2 sm:gap-6'
 				>
 					{visible.length === 0 && (
 						<p className='text-sm text-muted-foreground'>No shortcut matches.</p>

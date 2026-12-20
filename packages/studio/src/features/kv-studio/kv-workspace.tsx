@@ -286,7 +286,7 @@ export function KvWorkspace({ isActive = true, windowControls }: Props) {
 								{error}
 							</p>
 						)}
-						<div className='grid max-h-[60vh] gap-4 overflow-y-auto py-5'>
+						<div className='grid max-h-[calc(var(--app-height)*0.6)] gap-4 overflow-y-auto py-5'>
 							<KvConnectionFields
 								form={form}
 								onChange={updateForm}

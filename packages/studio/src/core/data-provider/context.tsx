@@ -61,7 +61,7 @@ export function DataProvider({ children, forceMock = false }: Props) {
 					display: 'flex',
 					alignItems: 'center',
 					justifyContent: 'center',
-					height: '100vh',
+					height: 'var(--app-height, 100vh)',
 					padding: '2rem',
 					textAlign: 'center',
 					font: '14px system-ui, sans-serif'
