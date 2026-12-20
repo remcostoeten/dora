@@ -713,8 +713,9 @@ export function AiKeysSection({ activeProvider: assistantProvider }: Props) {
 								'h-6 px-2 text-xs',
 								!isDeleteArmed && 'text-destructive hover:text-destructive'
 							)}
-							onClick={() => {
+							onClick={(event) => {
 								if (!isDeleteArmed) {
+									event.currentTarget.focus({ preventScroll: true })
 									setArmedKeyId(key.id)
 									return
 								}

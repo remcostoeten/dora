@@ -1,5 +1,6 @@
 import { commands } from '@studio/lib/bindings'
 import { formatBackendError } from '@studio/shared/utils/backend-error'
+import { readWholeValue } from './read-whole-value'
 import type { KvAdapter, KvCommandResult, KvValueType } from './types'
 
 type CommandResult<T> = { status: 'ok'; data: T } | { status: 'error'; error: unknown }
@@ -57,14 +58,17 @@ export function createTauriKvAdapter(connectionId: string): KvAdapter {
 		return binaryByLabel.get(value) ?? { encoding: 'utf_8', value }
 	}
 
-	async function readValue(key: string, limit = 200) {
-		return unwrap(
-			await commands.kvRead(connectionId, {
-				key: toWire(key),
-				cursor: null,
-				offset: 0,
-				limit
-			})
+	function readValue(key: string, limit = 200) {
+		return readWholeValue(
+			async (position, pageLimit) =>
+				unwrap(
+					await commands.kvRead(connectionId, {
+						key: toWire(key),
+						...position,
+						limit: pageLimit
+					})
+				).value,
+			limit
 		)
 	}
 
@@ -87,42 +91,42 @@ export function createTauriKvAdapter(connectionId: string): KvAdapter {
 		},
 
 		async getValue(key, options) {
-			const result = await readValue(key, options?.limit)
-			switch (result.value.type) {
+			const value = await readValue(key, options?.limit)
+			switch (value.type) {
 				case 'string':
 					return {
 						type: 'string',
-						value: label(result.value.value),
-						truncated: result.value.truncated
+						value: label(value.value),
+						truncated: value.truncated
 					}
 				case 'hash':
 					return {
 						type: 'hash',
-						entries: result.value.entries.map(function (entry) {
+						entries: value.entries.map(function (entry) {
 							return { field: label(entry.field), value: label(entry.value) }
 						}),
-						truncated: result.value.cursor !== 0
+						truncated: value.cursor !== 0
 					}
 				case 'list':
 					return {
 						type: 'list',
-						items: result.value.items.map(label),
-						total: result.value.total_items,
-						truncated: result.value.has_more
+						items: value.items.map(label),
+						total: value.total_items,
+						truncated: value.has_more
 					}
 				case 'set':
 					return {
 						type: 'set',
-						members: result.value.members.map(label),
-						truncated: result.value.cursor !== 0
+						members: value.members.map(label),
+						truncated: value.cursor !== 0
 					}
 				case 'sorted_set':
 					return {
 						type: 'zset',
-						members: result.value.members.map(function (member) {
+						members: value.members.map(function (member) {
 							return { member: label(member.member), score: member.score }
 						}),
-						truncated: result.value.cursor !== 0
+						truncated: value.cursor !== 0
 					}
 			}
 		},
@@ -135,7 +139,7 @@ export function createTauriKvAdapter(connectionId: string): KvAdapter {
 				)
 				return
 			}
-			const previous = await this.getValue(key, { limit: 1_000 })
+			const previous = await this.getValue(key, { limit: Number.POSITIVE_INFINITY })
 			if (previous.truncated) throw new Error(PARTIAL_VALUE_ERROR)
 			if (value.type === 'hash' && previous.type === 'hash') {
 				const nextFields = new Set(value.entries.map((entry) => entry.field))

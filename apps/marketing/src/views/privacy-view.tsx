@@ -178,6 +178,10 @@ export default function PrivacyView() {
                         </Item>
                         <Item>AI chats, and AI token and cost totals</Item>
                         <Item>
+                            some table and column names, column types and row
+                            counts, so the last screen shows at once on launch
+                        </Item>
+                        <Item>
                             row values from up to 20 recently viewed tables. To
                             delete them and stop saving them, turn off "Remember
                             table contents" in Settings, then Privacy, or turn

@@ -199,9 +199,14 @@ export function KvWorkspace({ isActive = true, windowControls }: Props) {
 						}
 						variant={isRemoveArmed ? 'destructive' : 'ghost'}
 						size={isRemoveArmed ? 'sm' : 'icon-sm'}
-						onClick={() =>
-							isRemoveArmed ? void removeConnection(selected) : setIsRemoveArmed(true)
-						}
+						onClick={(event) => {
+							if (isRemoveArmed) {
+								void removeConnection(selected)
+								return
+							}
+							event.currentTarget.focus({ preventScroll: true })
+							setIsRemoveArmed(true)
+						}}
 						onBlur={() => setIsRemoveArmed(false)}
 						onKeyDown={(event) => {
 							if (event.key === 'Escape') setIsRemoveArmed(false)

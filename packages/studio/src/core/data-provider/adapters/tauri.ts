@@ -981,7 +981,8 @@ async function executeStreamingQuery(
 		statement.pageCount,
 		async (pageIndex) => {
 			const pageResult = await commands.fetchPage(queryId, pageIndex)
-			return pageResult.status === 'ok' ? pageResult.data : null
+			if (pageResult.status !== 'ok') throw new Error(formatError(pageResult.error))
+			return pageResult.data
 		}
 	)
 	for (const [pageIndex, page] of statement.pages) rowSource.push(pageIndex, page)

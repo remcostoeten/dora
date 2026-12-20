@@ -172,7 +172,7 @@ export function useDatabaseStudioDraftRow(args: Args) {
 			},
 			{
 				onSuccess: function onInsertSuccess() {
-					closeRecordDialog()
+					if (latestRef.current.editingRowState === null) closeRecordDialog()
 					onLoadTableData()
 				},
 				onError: function onInsertError(error: unknown) {

@@ -499,7 +499,7 @@ export function KvStudio({
 										value={selectedValue}
 										isSaving={isSaving}
 										onSave={(value) => void saveValue(value)}
-										onLoadMore={() => setValueLimit((limit) => limit * 2)}
+										onLoadMore={() => setValueLimit((limit) => limit * 10)}
 									/>
 								) : null}
 							</div>

@@ -158,6 +158,7 @@ export function AddRecordDialog({
 									<input
 										id={col.name}
 										type='text'
+										disabled={mode === 'edit' && col.primaryKey}
 										value={formData[col.name] || ''}
 										onChange={function onFieldInput(e) {
 											const isBroken =
@@ -175,7 +176,7 @@ export function AddRecordDialog({
 											(mode !== 'edit' ||
 												(isEdited(col) && !isTextType(col.type)))
 										}
-										className='w-full h-9 px-3 rounded-md border border-sidebar-border bg-sidebar text-sm text-foreground placeholder:text-muted-foreground transition-colors duration-150 focus-visible:bg-focus'
+										className='w-full h-9 px-3 rounded-md border border-sidebar-border bg-sidebar text-sm text-foreground placeholder:text-muted-foreground transition-colors duration-150 focus-visible:bg-focus disabled:opacity-60'
 									/>
 									<span className='text-xs text-muted-foreground mt-1'>
 										{col.type}

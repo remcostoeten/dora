@@ -86,7 +86,13 @@ type EditingCell = {
 	rowData: Record<string, unknown>
 	column: string
 	originalValue: unknown
+	originalText: string
 	value: string
+}
+
+function toEditText(value: unknown): string {
+	if (value === null || value === undefined) return ''
+	return typeof value === 'object' ? JSON.stringify(value) : String(value)
 }
 
 function formatCellTitle(value: unknown): string {
@@ -164,7 +170,7 @@ const ResultRow = memo(function ResultRow({
 							isMutable && !masked ? 'cursor-cell' : 'cursor-default'
 						)}
 						onDoubleClick={() => {
-							if (!isMutable || masked) return
+							if (!isMutable || masked || isEditing) return
 							onStartEdit(row, col, cellValue)
 						}}
 					>
@@ -363,13 +369,18 @@ export const SqlResults = memo(function SqlResults({
 			rowData,
 			column,
 			originalValue: value,
-			value: value === null ? '' : String(value)
+			originalText: toEditText(value),
+			value: toEditText(value)
 		})
 	}
 
 	async function handleSaveCell() {
 		if (!editingCell || !result || !connectionId || !mutationContext) return
 		if (isSavingEditRef.current) return
+		if (editingCell.value === editingCell.originalText) {
+			setEditingCell(null)
+			return
+		}
 		isSavingEditRef.current = true
 
 		const row = editingCell.rowData

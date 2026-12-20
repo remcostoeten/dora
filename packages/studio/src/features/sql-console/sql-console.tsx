@@ -646,9 +646,23 @@ function SqlConsoleInner({ activeConnectionId, getConnectionName }: Props) {
 				inFlightQueryIdsRef.current.delete(tabId)
 			}
 			const index = tabStore.tabs.findIndex((tab) => tab.id === tabId)
-			const closedTab = tabStore.tabs[index]
+			const tab = tabStore.tabs[index]
+			if (!tab || tabStore.tabs.length <= 1) return
+			const closedTab = {
+				...tab,
+				sqlContent:
+					getEditorModels('sql').get(`sql:${tabId}`)?.getValue() ?? tab.sqlContent,
+				drizzleContent:
+					getEditorModels('typescript').get(`drizzle:${tabId}`)?.getValue() ??
+					tab.drizzleContent
+			}
+			const isUntouched =
+				!tab.isDirty &&
+				tab.lastExecutedAt === null &&
+				closedTab.sqlContent === tab.sqlContent &&
+				closedTab.drizzleContent === tab.drizzleContent
 			tabStore.closeTab(tabId)
-			if (!closedTab?.isDirty || tabStore.tabs.length <= 1) return
+			if (isUntouched) return
 			toast.info(`Closed ${closedTab.title}`, {
 				duration: 8000,
 				action: {
