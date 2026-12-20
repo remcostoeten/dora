@@ -180,16 +180,6 @@ function err<T>(error: string): AdapterResult<T> {
 	return { ok: false, error }
 }
 
-function delay(ms: number): Promise<void> {
-	return new Promise(function (resolve) {
-		setTimeout(resolve, ms)
-	})
-}
-
-function randomDelay(): Promise<void> {
-	return delay(50 + Math.random() * 100)
-}
-
 /** Evaluates a single leaf condition against a row (mock in-memory filtering). */
 function evalCondition(row: Record<string, unknown>, f: FilterCondition): boolean {
 	const val = row[f.column]
@@ -406,7 +396,6 @@ export function createMockAdapter(): DataAdapter {
 export function buildMockAdapter(): DataAdapter {
 	return {
 		async bootstrap(): Promise<AdapterResult<BootstrapSnapshot>> {
-			await randomDelay()
 			if (store.connections.length === 0 && MOCK_CONNECTIONS.length > 0) {
 				store.connections = [...MOCK_CONNECTIONS]
 			}
@@ -433,7 +422,6 @@ export function buildMockAdapter(): DataAdapter {
 		},
 
 		async getConnections(): Promise<AdapterResult<Connection[]>> {
-			await randomDelay()
 			// Use stored connections which might include added ones
 			if (store.connections.length === 0 && MOCK_CONNECTIONS.length > 0) {
 				store.connections = [...MOCK_CONNECTIONS]
@@ -445,7 +433,6 @@ export function buildMockAdapter(): DataAdapter {
 			name: string,
 			databaseType: DatabaseInfo
 		): Promise<AdapterResult<Connection>> {
-			await randomDelay()
 			const newConn: ConnectionInfo = {
 				id: 'mock-conn-' + Date.now(),
 				name,
@@ -470,7 +457,6 @@ export function buildMockAdapter(): DataAdapter {
 			databaseType: DatabaseInfo,
 			_clearPassword = false
 		): Promise<AdapterResult<Connection>> {
-			await randomDelay()
 			const idx = store.connections.findIndex(function (c) {
 				return c.id === id
 			})
@@ -489,7 +475,6 @@ export function buildMockAdapter(): DataAdapter {
 		},
 
 		async removeConnection(id: string): Promise<AdapterResult<void>> {
-			await randomDelay()
 			store.connections = store.connections.filter(function (c) {
 				return c.id !== id
 			})
@@ -498,7 +483,6 @@ export function buildMockAdapter(): DataAdapter {
 		},
 
 		async connectToDatabase(connectionId: string) {
-			await randomDelay()
 			const conn =
 				MOCK_CONNECTIONS.find(function (c) {
 					return c.id === connectionId
@@ -513,7 +497,6 @@ export function buildMockAdapter(): DataAdapter {
 		},
 
 		async getDataFileSourceStatus(connectionId: string) {
-			await randomDelay()
 			const conn = MOCK_CONNECTIONS.find(function (c) {
 				return c.id === connectionId
 			})
@@ -534,7 +517,6 @@ export function buildMockAdapter(): DataAdapter {
 		},
 
 		async retryDataFileRegistration(connectionId: string) {
-			await randomDelay()
 			const conn = MOCK_CONNECTIONS.find(function (c) {
 				return c.id === connectionId
 			})
@@ -558,7 +540,6 @@ export function buildMockAdapter(): DataAdapter {
 			destinationPath: string,
 			overwrite: boolean
 		) {
-			await randomDelay()
 			const conn = MOCK_CONNECTIONS.find(function (c) {
 				return c.id === connectionId
 			})
@@ -581,7 +562,6 @@ export function buildMockAdapter(): DataAdapter {
 		},
 
 		async importFilesIntoDuckdb(connectionId: string, filePaths: string[]) {
-			await randomDelay()
 			const conn = MOCK_CONNECTIONS.find(function (c) {
 				return c.id === connectionId
 			})
@@ -607,17 +587,14 @@ export function buildMockAdapter(): DataAdapter {
 		},
 
 		async disconnectFromDatabase(_connectionId: string): Promise<AdapterResult<void>> {
-			await randomDelay()
 			return ok(undefined)
 		},
 
 		async testConnection(_connectionId: string): Promise<AdapterResult<boolean>> {
-			await randomDelay()
 			return ok(true)
 		},
 
 		async getSchema(connectionId: string): Promise<AdapterResult<DatabaseSchema>> {
-			await randomDelay()
 			const schema = MOCK_SCHEMAS[resolveSchemaConnectionId(connectionId)]
 			if (!schema) {
 				return err('Schema not found for connection')
@@ -669,8 +646,6 @@ export function buildMockAdapter(): DataAdapter {
 		},
 
 		async dropTable(connectionId: string, tableName: string): Promise<AdapterResult<void>> {
-			await randomDelay()
-
 			// Remove table data from store
 			const key = resolveStoreKey(connectionId, tableName)
 			delete store.tables[key]
@@ -702,8 +677,6 @@ export function buildMockAdapter(): DataAdapter {
 			tableName: string,
 			columnName: string
 		): Promise<AdapterResult<void>> {
-			await randomDelay()
-
 			const { schemaName, tableName: normalizedTableName } = getTableRefParts(tableName)
 			const schema = MOCK_SCHEMAS[connectionId]
 			const table = schema?.tables.find(function (t) {
@@ -743,7 +716,6 @@ export function buildMockAdapter(): DataAdapter {
 		},
 
 		async getDatabaseDDL(connectionId: string): Promise<AdapterResult<string>> {
-			await randomDelay()
 			return ok(`-- Mock DDL for connection ${connectionId}
 CREATE TABLE users (
     id SERIAL PRIMARY KEY,
@@ -769,8 +741,6 @@ CREATE TABLE posts (
 			conjunction?: FilterConjunction,
 			filterGroup?: FilterGroup
 		): Promise<AdapterResult<TableData>> {
-			await randomDelay()
-
 			const key = resolveStoreKey(connectionId, tableName)
 			let rows = store.tables[key]
 
@@ -915,7 +885,6 @@ CREATE TABLE posts (
 				rowCount: slicedRows.length,
 				executionTime: Date.now() - startTime
 			})
-			await delay(100 + Math.random() * 200)
 
 			return ok({
 				rows: slicedRows.slice(0, QUERY_PAGE_SIZE),
@@ -943,8 +912,6 @@ CREATE TABLE posts (
 			columnName: string,
 			newValue: JsonValue
 		): Promise<AdapterResult<MutationResult>> {
-			await randomDelay()
-
 			const key = resolveStoreKey(connectionId, tableName)
 			const rows = store.tables[key]
 
@@ -977,8 +944,6 @@ CREATE TABLE posts (
 			primaryKeyColumn: string,
 			cells: CellWrite[]
 		): Promise<AdapterResult<MutationResult>> {
-			await randomDelay()
-
 			const rows = store.tables[resolveStoreKey(connectionId, tableName)]
 			if (!rows) {
 				return err('Table not found')
@@ -1010,8 +975,6 @@ CREATE TABLE posts (
 			tableName: string,
 			rows: Record<string, JsonValue>[]
 		): Promise<AdapterResult<MutationResult>> {
-			await randomDelay()
-
 			const key = resolveStoreKey(connectionId, tableName)
 			if (!store.tables[key]) {
 				store.tables[key] = []
@@ -1036,8 +999,6 @@ CREATE TABLE posts (
 			primaryKeyColumn: string,
 			primaryKeyValues: JsonValue[]
 		): Promise<AdapterResult<MutationResult>> {
-			await randomDelay()
-
 			const key = resolveStoreKey(connectionId, tableName)
 			const rows = store.tables[key] ?? []
 			const copies = rows.filter((row) =>
@@ -1061,8 +1022,6 @@ CREATE TABLE posts (
 			primaryKeyColumn: string,
 			primaryKeyValues: JsonValue[]
 		): Promise<AdapterResult<MutationResult>> {
-			await randomDelay()
-
 			const key = resolveStoreKey(connectionId, tableName)
 			const rows = store.tables[key]
 
@@ -1092,8 +1051,6 @@ CREATE TABLE posts (
 			tableName: string,
 			rowData: Record<string, JsonValue>
 		): Promise<AdapterResult<MutationResult>> {
-			await randomDelay()
-
 			const key = resolveStoreKey(connectionId, tableName)
 
 			if (!store.tables[key]) {
@@ -1116,8 +1073,6 @@ CREATE TABLE posts (
 			connectionId: string,
 			limit?: number
 		): Promise<AdapterResult<QueryHistoryEntry[]>> {
-			await randomDelay()
-
 			const mockHistory: QueryHistoryEntry[] = [
 				{
 					id: 1,
@@ -1145,7 +1100,6 @@ CREATE TABLE posts (
 		},
 
 		async getScripts(connectionId: string | null): Promise<AdapterResult<SavedQuery[]>> {
-			await randomDelay()
 			const filtered = connectionId
 				? store.scripts.filter(function (s) {
 						return s.connection_id === connectionId
@@ -1161,7 +1115,6 @@ CREATE TABLE posts (
 			description?: string | null,
 			folderId?: number | null
 		): Promise<AdapterResult<number>> {
-			await randomDelay()
 			const id = Math.max(...store.scripts.map((s) => s.id), 0) + 1
 			const newScript: SavedQuery = {
 				id,
@@ -1193,7 +1146,6 @@ CREATE TABLE posts (
 			description?: string | null,
 			folderId?: number | null
 		): Promise<AdapterResult<void>> {
-			await randomDelay()
 			const idx = store.scripts.findIndex(function (s) {
 				return s.id === id
 			})
@@ -1213,7 +1165,6 @@ CREATE TABLE posts (
 		},
 
 		async deleteScript(id: number): Promise<AdapterResult<void>> {
-			await randomDelay()
 			store.scripts = store.scripts.filter(function (s) {
 				return s.id !== id
 			})
@@ -1223,22 +1174,18 @@ CREATE TABLE posts (
 
 		// Snippet Folder Management
 		async getSnippetFolders() {
-			await randomDelay()
 			return ok([])
 		},
 
 		async createSnippetFolder(_name: string, _parentId?: number | null) {
-			await randomDelay()
 			return ok(Math.floor(Math.random() * 1000))
 		},
 
 		async updateSnippetFolder(_id: number, _name: string) {
-			await randomDelay()
 			return ok(undefined)
 		},
 
 		async deleteSnippetFolder(_id: number) {
-			await randomDelay()
 			return ok(undefined)
 		}
 	}
