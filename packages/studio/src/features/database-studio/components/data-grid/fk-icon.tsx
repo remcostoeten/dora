@@ -1,9 +1,12 @@
 import { ArrowUpRight } from 'lucide-react'
+import { cn } from '@studio/shared/utils/cn'
 import type { ForeignKeyRef } from '../../types'
 
 type Props = {
 	foreignKey: ForeignKeyRef
 	cellValue: unknown
+	isCellFocused?: boolean
+	tabIndex?: number
 	onNavigate: (
 		referencedTable: string,
 		referencedColumn: string,
@@ -12,15 +15,21 @@ type Props = {
 	) => void
 }
 
-export function FKNavigateIcon({ foreignKey, cellValue, onNavigate }: Props) {
+export function FKNavigateIcon({
+	foreignKey,
+	cellValue,
+	isCellFocused = false,
+	tabIndex = 0,
+	onNavigate
+}: Props) {
 	if (cellValue === null || cellValue === undefined) return null
 
 	return (
 		<button
+			type='button'
 			aria-label={`Navigate to ${foreignKey.referencedTable}`}
-			// Not a tab stop — keep the grid a single tab stop; reachable by mouse
-			// (the icon only appears on cell hover).
-			tabIndex={-1}
+			data-cell-action='fk'
+			tabIndex={tabIndex}
 			onClick={(e) => {
 				e.stopPropagation()
 				onNavigate(
@@ -30,9 +39,12 @@ export function FKNavigateIcon({ foreignKey, cellValue, onNavigate }: Props) {
 					foreignKey.referencedSchema
 				)
 			}}
-			className='opacity-0 group-hover/cell:opacity-100 ml-1 shrink-0 rounded p-0.5 text-primary/60 hover:text-primary hover:bg-primary/10 transition-opacity'
+			className={cn(
+				'opacity-0 group-hover/cell:opacity-100 group-focus-within/cell:opacity-100 focus-visible:opacity-100 ml-1 shrink-0 rounded p-0.5 text-primary/60 hover:text-primary hover:bg-primary/10 focus-visible:bg-focus transition-opacity',
+				isCellFocused && 'opacity-100'
+			)}
 		>
-			<ArrowUpRight className='h-3 w-3' />
+			<ArrowUpRight className='h-3 w-3' aria-hidden='true' />
 		</button>
 	)
 }

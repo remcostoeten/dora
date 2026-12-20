@@ -252,12 +252,19 @@ const GridRow = memo(function GridRow({
 									)}
 								>
 									<span className='truncate flex-1 min-w-0 supports-[overflow:clip]:overflow-clip'>
-										{formatCellValue(row[col.name], col, masked)}
+										{formatCellValue(
+											row[col.name],
+											col,
+											masked,
+											isFocused ? 0 : -1
+										)}
 									</span>
 									{col.foreignKey && onFKNavigate && !masked && (
 										<FKNavigateIcon
 											foreignKey={col.foreignKey}
 											cellValue={row[col.name]}
+											isCellFocused={isFocused}
+											tabIndex={isFocused ? 0 : -1}
 											onNavigate={onFKNavigate}
 										/>
 									)}

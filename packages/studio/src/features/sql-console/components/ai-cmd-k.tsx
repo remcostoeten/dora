@@ -7,7 +7,9 @@ import { commands } from '@studio/lib/bindings'
 import type { AiStreamEvent } from '@studio/lib/bindings'
 import { formatAiStatusBadge, useAiStatus } from '@studio/features/ai-assistant/use-ai-status'
 import { createStreamBatcher } from '@studio/features/ai-assistant/stream-batch'
+import * as DialogPrimitive from '@radix-ui/react-dialog'
 import { Button } from '@studio/shared/ui/button'
+import { Dialog, DialogOverlay, DialogPortal, DialogTitle } from '@studio/shared/ui/dialog'
 import { cn } from '@studio/shared/utils/cn'
 
 type Props = {
@@ -242,143 +244,154 @@ export function AiCmdK({ open, onClose, onApplySql, activeConnectionId, isTauri 
 		[handleClose, lastResult, accept, generate]
 	)
 
-	if (!open) return null
-
 	const statusLabel = formatAiStatusBadge(aiStatus, isMock)
 	const providerReady = aiStatus?.ready ?? false
 	const activeProvider = aiStatus?.active_provider ?? 'groq'
 
 	return (
-		<div
-			className='fixed inset-0 z-[60] flex items-start justify-center bg-black/40'
-			onClick={handleClose}
+		<Dialog
+			open={open}
+			onOpenChange={function (nextOpen) {
+				if (!nextOpen) handleClose()
+			}}
 		>
-			<div
-				className='mt-24 w-[min(720px,90vw)] rounded-lg border border-sidebar-border bg-sidebar shadow-2xl overflow-hidden'
-				onClick={(e) => e.stopPropagation()}
-			>
-				<div className='flex items-center gap-2 border-b border-sidebar-border px-3 py-2'>
-					<Sparkles className='h-4 w-4 text-primary' />
-					<span className='text-xs font-semibold text-sidebar-foreground'>AI SQL</span>
-					<span className='text-[10px] text-muted-foreground'>
-						schema-grounded · via {activeProvider}
-					</span>
-					<span
-						className={cn(
-							'text-[10px] rounded px-1.5 py-0.5',
-							providerReady
-								? 'bg-emerald-500/10 text-emerald-500'
-								: 'bg-amber-500/10 text-amber-500'
-						)}
-						title={`Active provider: ${activeProvider}`}
-					>
-						{statusLabel}
-					</span>
-					<div className='ml-auto flex items-center gap-1'>
-						{isGenerating && <Spinner className='h-3.5 w-3.5 text-muted-foreground' />}
-						<Button
-							variant='ghost'
-							size='icon'
-							className='h-6 w-6'
-							onClick={handleClose}
-							aria-label='Close AI SQL dialog'
-						>
-							<X className='h-3.5 w-3.5' />
-						</Button>
-					</div>
-				</div>
-
-				<div className='p-3'>
-					<textarea
-						ref={promptRef}
-						value={prompt}
-						onChange={(e) => setPrompt(e.target.value)}
-						onKeyDown={handleKeyDown}
-						readOnly={isGenerating}
-						aria-busy={isGenerating}
-						aria-label='Describe the query to generate'
-						placeholder="e.g. users who signed up last week but haven't logged in"
-						className='w-full resize-none rounded-md border border-sidebar-border bg-background px-3 py-2 text-sm transition-colors duration-150 focus-visible:bg-focus read-only:opacity-50'
-						rows={2}
-					/>
-					<div className='mt-1 flex items-center justify-between text-[10px] text-muted-foreground'>
-						<span>
-							{lastResult
-								? `Enter to insert · ${formatShortcut('mod+enter')} to insert + run · ${formatShortcut('mod+r')} to regenerate · Esc to close`
-								: `Enter to generate · ${formatShortcut('mod+r')} to regenerate · Esc to close`}
+			<DialogPortal>
+				<DialogOverlay className='z-[60] bg-black/40' onClick={handleClose} />
+				<DialogPrimitive.Content
+					aria-describedby={undefined}
+					onOpenAutoFocus={function (event) {
+						event.preventDefault()
+						promptRef.current?.focus()
+					}}
+					className='fixed left-1/2 top-24 z-[60] w-[min(720px,90vw)] -translate-x-1/2 overflow-hidden rounded-lg border border-sidebar-border bg-sidebar shadow-2xl focus:outline-none'
+				>
+					<div className='flex items-center gap-2 border-b border-sidebar-border px-3 py-2'>
+						<Sparkles className='h-4 w-4 text-primary' aria-hidden='true' />
+						<DialogTitle className='text-xs font-semibold text-sidebar-foreground'>
+							AI SQL
+						</DialogTitle>
+						<span className='text-[10px] text-muted-foreground'>
+							schema-grounded · via {activeProvider}
 						</span>
-						{!activeConnectionId && (
-							<span className='text-amber-500'>
-								No active connection, schema context disabled
-							</span>
-						)}
+						<span
+							className={cn(
+								'text-[10px] rounded px-1.5 py-0.5',
+								providerReady
+									? 'bg-emerald-500/10 text-emerald-500'
+									: 'bg-amber-500/10 text-amber-500'
+							)}
+							title={`Active provider: ${activeProvider}`}
+						>
+							{statusLabel}
+						</span>
+						<div className='ml-auto flex items-center gap-1'>
+							{isGenerating && (
+								<Spinner className='h-3.5 w-3.5 text-muted-foreground' />
+							)}
+							<Button
+								variant='ghost'
+								size='icon'
+								className='h-6 w-6'
+								onClick={handleClose}
+								aria-label='Close AI SQL dialog'
+							>
+								<X className='h-3.5 w-3.5' />
+							</Button>
+						</div>
 					</div>
-				</div>
 
-				{error && (
-					<div className='mx-3 mb-3 rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive-text font-mono'>
-						{error}
-					</div>
-				)}
-
-				{streamedContent && (
-					<div className='mx-3 mb-3 rounded-md border border-sidebar-border bg-background'>
-						<div className='flex items-center justify-between border-b border-sidebar-border px-3 py-1.5'>
-							<span className='text-[10px] font-semibold uppercase tracking-wider text-muted-foreground'>
-								{lastResult ? 'Generated SQL' : 'Streaming...'}
+					<div className='p-3'>
+						<textarea
+							ref={promptRef}
+							value={prompt}
+							onChange={(e) => setPrompt(e.target.value)}
+							onKeyDown={handleKeyDown}
+							readOnly={isGenerating}
+							aria-busy={isGenerating}
+							aria-label='Describe the query to generate'
+							placeholder="e.g. users who signed up last week but haven't logged in"
+							className='w-full resize-none rounded-md border border-sidebar-border bg-background px-3 py-2 text-sm transition-colors duration-150 focus-visible:bg-focus read-only:opacity-50'
+							rows={2}
+						/>
+						<div className='mt-1 flex items-center justify-between text-[10px] text-muted-foreground'>
+							<span>
+								{lastResult
+									? `Enter to insert · ${formatShortcut('mod+enter')} to insert + run · ${formatShortcut('mod+r')} to regenerate · Esc to close`
+									: `Enter to generate · ${formatShortcut('mod+r')} to regenerate · Esc to close`}
 							</span>
-							{lastResult && (
-								<div className='flex items-center gap-1'>
-									<Button
-										variant='ghost'
-										size='sm'
-										className='h-6 px-2 text-[10px]'
-										onClick={generate}
-									>
-										Regenerate
-									</Button>
-									<Button
-										variant='ghost'
-										size='sm'
-										className='h-6 px-2 text-[10px]'
-										onClick={() => accept(false)}
-									>
-										Insert
-									</Button>
-									<Button
-										variant='default'
-										size='sm'
-										className='h-6 px-2 text-[10px]'
-										onClick={() => accept(true)}
-									>
-										Insert + Run
-									</Button>
+							{!activeConnectionId && (
+								<span className='text-amber-500'>
+									No active connection, schema context disabled
+								</span>
+							)}
+						</div>
+					</div>
+
+					{error && (
+						<div className='mx-3 mb-3 rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive-text font-mono'>
+							{error}
+						</div>
+					)}
+
+					{streamedContent && (
+						<div className='mx-3 mb-3 rounded-md border border-sidebar-border bg-background'>
+							<div className='flex items-center justify-between border-b border-sidebar-border px-3 py-1.5'>
+								<span className='text-[10px] font-semibold uppercase tracking-wider text-muted-foreground'>
+									{lastResult ? 'Generated SQL' : 'Streaming...'}
+								</span>
+								{lastResult && (
+									<div className='flex items-center gap-1'>
+										<Button
+											variant='ghost'
+											size='sm'
+											className='h-6 px-2 text-[10px]'
+											onClick={generate}
+										>
+											Regenerate
+										</Button>
+										<Button
+											variant='ghost'
+											size='sm'
+											className='h-6 px-2 text-[10px]'
+											onClick={() => accept(false)}
+										>
+											Insert
+										</Button>
+										<Button
+											variant='default'
+											size='sm'
+											className='h-6 px-2 text-[10px]'
+											onClick={() => accept(true)}
+										>
+											Insert + Run
+										</Button>
+									</div>
+								)}
+							</div>
+							<pre
+								className={cn(
+									'max-h-60 overflow-auto px-3 py-2 text-xs font-mono text-sidebar-foreground whitespace-pre-wrap',
+									!lastResult && 'opacity-70'
+								)}
+							>
+								{lastResult ? lastResult.sql : streamedContent}
+							</pre>
+							{lastResult && lastResult.explanation && (
+								<div className='border-t border-sidebar-border px-3 py-2 text-[11px] text-muted-foreground'>
+									{lastResult.explanation}
+								</div>
+							)}
+							{lastResult && lastResult.warnings.length > 0 && (
+								<div className='border-t border-amber-500/30 bg-amber-500/5 px-3 py-2 text-[11px] text-amber-600 dark:text-amber-400'>
+									{lastResult.warnings.map((w, i) => (
+										<div key={i}>⚠ {w}</div>
+									))}
 								</div>
 							)}
 						</div>
-						<pre
-							className={cn(
-								'max-h-60 overflow-auto px-3 py-2 text-xs font-mono text-sidebar-foreground whitespace-pre-wrap',
-								!lastResult && 'opacity-70'
-							)}
-						>
-							{lastResult ? lastResult.sql : streamedContent}
-						</pre>
-						{lastResult && lastResult.explanation && (
-							<div className='border-t border-sidebar-border px-3 py-2 text-[11px] text-muted-foreground'>
-								{lastResult.explanation}
-							</div>
-						)}
-						{lastResult && lastResult.warnings.length > 0 && (
-							<div className='border-t border-amber-500/30 bg-amber-500/5 px-3 py-2 text-[11px] text-amber-600 dark:text-amber-400'>
-								{lastResult.warnings.map((w, i) => (
-									<div key={i}>⚠ {w}</div>
-								))}
-							</div>
-						)}
-					</div>
-				)}
-			</div>
-		</div>
+					)}
+				</DialogPrimitive.Content>
+			</DialogPortal>
+		</Dialog>
 	)
 }

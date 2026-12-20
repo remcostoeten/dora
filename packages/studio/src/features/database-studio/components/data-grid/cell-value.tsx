@@ -8,7 +8,7 @@ import { DateCell } from '../cells/date-cell'
 import { IpCell } from '../cells/ip-cell'
 import { TokenCell } from '../cells/token-cell'
 
-function JsonCell({ value }: { value: object }) {
+function JsonCell({ value, tabIndex = 0 }: { value: object; tabIndex?: number }) {
 	const [expanded, setExpanded] = useState(false)
 	const isArray = Array.isArray(value)
 	const keys = isArray ? value.length : Object.keys(value).length
@@ -19,14 +19,18 @@ function JsonCell({ value }: { value: object }) {
 	if (!expanded) {
 		return (
 			<button
-				tabIndex={-1}
-				className='flex items-center gap-1 text-warning-text hover:text-warning/80 font-mono text-xs transition-colors'
+				type='button'
+				tabIndex={tabIndex}
+				aria-expanded={false}
+				aria-label={`Expand JSON ${summary}`}
+				data-cell-action='json'
+				className='flex items-center gap-1 rounded-sm text-warning-text hover:text-warning/80 font-mono text-xs transition-colors focus-visible:bg-focus'
 				onClick={function (e) {
 					e.stopPropagation()
 					setExpanded(true)
 				}}
 			>
-				<ChevronRight className='w-3 h-3 shrink-0' />
+				<ChevronRight className='w-3 h-3 shrink-0' aria-hidden='true' />
 				<span>{summary}</span>
 			</button>
 		)
@@ -40,13 +44,17 @@ function JsonCell({ value }: { value: object }) {
 			}}
 		>
 			<button
-				tabIndex={-1}
-				className='flex items-center gap-1 text-warning-text hover:text-warning/80 transition-colors mb-1'
+				type='button'
+				tabIndex={tabIndex}
+				aria-expanded={true}
+				aria-label={`Collapse JSON ${summary}`}
+				data-cell-action='json'
+				className='flex items-center gap-1 rounded-sm text-warning-text hover:text-warning/80 transition-colors mb-1 focus-visible:bg-focus'
 				onClick={function () {
 					setExpanded(false)
 				}}
 			>
-				<ChevronDown className='w-3 h-3 shrink-0' />
+				<ChevronDown className='w-3 h-3 shrink-0' aria-hidden='true' />
 				<span>{summary}</span>
 			</button>
 			<div className='max-h-48 overflow-auto rounded border border-sidebar-border bg-sidebar/60 p-2 space-y-0.5'>
@@ -130,7 +138,8 @@ function getColumnRenderHints(column: ColumnDefinition): ColumnRenderHints {
 export function formatCellValue(
 	value: unknown,
 	column: ColumnDefinition,
-	masked?: boolean
+	masked?: boolean,
+	interactiveTabIndex = 0
 ): React.ReactNode {
 	// Privacy mode: hide the cell contents entirely. A fixed token (not derived
 	// from the value) so neither the value nor its length leaks, and it can't be
@@ -189,13 +198,13 @@ export function formatCellValue(
 	}
 
 	if (typeof value === 'object') {
-		return <JsonCell value={value as object} />
+		return <JsonCell value={value as object} tabIndex={interactiveTabIndex} />
 	}
 
 	// JSON stored as string (common in Postgres jsonb / MySQL JSON columns)
 	if (typeof value === 'string' && hints.isJsonType) {
 		const parsed = tryParseJson(value)
-		if (parsed) return <JsonCell value={parsed} />
+		if (parsed) return <JsonCell value={parsed} tabIndex={interactiveTabIndex} />
 	}
 
 	return <span className='text-foreground'>{String(value)}</span>

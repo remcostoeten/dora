@@ -65,7 +65,8 @@ import {
 	DatabaseStudioNoTablesFound
 } from './components/database-studio-empty-states'
 import { DatabaseStudioStructureView } from './components/database-studio-structure-view'
-import { AnimatePresence } from 'framer-motion'
+import { AnimatePresence, MotionConfig } from 'framer-motion'
+import { useReducedMotionPreference } from '@studio/shared/hooks/use-reduced-motion'
 import { PendingChangesBar } from './components/pending-changes-bar'
 import { RowDetailPanel } from './components/row-detail-panel'
 import { SelectionActionBar } from './components/selection-action-bar'
@@ -176,6 +177,7 @@ export function DatabaseStudio({
 	const initialSnapshot = readDefaultPageSnapshot(activeConnectionId, tableId)
 	const adapter = useAdapter()
 	const { toast } = useToast()
+	const reduceMotion = useReducedMotionPreference()
 	const { data: connections = [] } = useConnections()
 	const schemaQuery = useSchema(activeConnectionId)
 	const activeConnection = useMemo(
@@ -1635,82 +1637,84 @@ export function DatabaseStudio({
 				)}
 			</div>
 
-			<AnimatePresence>
-				{tableData &&
-					(settings.selectionBarStyle === 'static' || !settings.selectionBarStyle) &&
-					rowsForActions.size > 0 && (
-						<SelectionActionBar
-							ref={toolbarRef}
-							selectedCount={rowsForActions.size}
-							onDelete={canEditRows ? handleBarDelete : undefined}
-							onCopy={privacyMaskData ? undefined : handleBulkCopy}
-							onSetNull={canEditRows ? handleOpenSetNull : undefined}
-							onDuplicate={canEditRows ? handleBulkDuplicate : undefined}
-							onExportJson={canExportFile ? handleExportJson : undefined}
-							onExportCsv={canExportFile ? handleExportCsv : undefined}
-							onBulkEdit={canEditRows ? handleOpenBulkEdit : undefined}
-							onSave={canEditRows ? handleApplyPendingEdits : undefined}
-							pendingEditCount={pendingEditCount}
-							onClearSelection={handleBarClearSelection}
-							focusShortcut={formatShortcutList(shortcuts.focusToolbar.combo)}
-							onEscapeToGrid={handleEscapeToGrid}
-							mode='static'
-						/>
-					)}
-			</AnimatePresence>
+			<MotionConfig reducedMotion={reduceMotion ? 'always' : 'user'}>
+				<AnimatePresence>
+					{tableData &&
+						(settings.selectionBarStyle === 'static' || !settings.selectionBarStyle) &&
+						rowsForActions.size > 0 && (
+							<SelectionActionBar
+								ref={toolbarRef}
+								selectedCount={rowsForActions.size}
+								onDelete={canEditRows ? handleBarDelete : undefined}
+								onCopy={privacyMaskData ? undefined : handleBulkCopy}
+								onSetNull={canEditRows ? handleOpenSetNull : undefined}
+								onDuplicate={canEditRows ? handleBulkDuplicate : undefined}
+								onExportJson={canExportFile ? handleExportJson : undefined}
+								onExportCsv={canExportFile ? handleExportCsv : undefined}
+								onBulkEdit={canEditRows ? handleOpenBulkEdit : undefined}
+								onSave={canEditRows ? handleApplyPendingEdits : undefined}
+								pendingEditCount={pendingEditCount}
+								onClearSelection={handleBarClearSelection}
+								focusShortcut={formatShortcutList(shortcuts.focusToolbar.combo)}
+								onEscapeToGrid={handleEscapeToGrid}
+								mode='static'
+							/>
+						)}
+				</AnimatePresence>
 
-			{(tableData || isTablePending) && (
-				<BottomStatusBar
-					pagination={pagination}
-					onPaginationChange={setPagination}
-					rowCount={tableData?.rows.length ?? 0}
-					totalCount={tableData?.totalCount ?? 0}
-					executionTime={tableData?.executionTime ?? 0}
-					showLiveMonitor={showLiveMonitor}
-					isPending={!isGridShown}
-					readOnlyReason={
-						tableData
-							? getTableEditReadiness({
-									columns: tableData.columns,
-									canEditRows,
-									masked: privacyMaskData,
-									isDataFileSession: activeConnection
-										? isDataFileSessionConnection(activeConnection)
-										: false
-								}).reason
-							: null
-					}
-					editStatus={resolveStatusBarEditState({
-						saveFeedback,
-						isSaving: updateCell.isPending || updateCells.isPending || isApplyingEdits,
-						stagedCount: pendingEditCount
-					})}
-				/>
-			)}
+				{(tableData || isTablePending) && (
+					<BottomStatusBar
+						pagination={pagination}
+						onPaginationChange={setPagination}
+						rowCount={tableData?.rows.length ?? 0}
+						totalCount={tableData?.totalCount ?? 0}
+						executionTime={tableData?.executionTime ?? 0}
+						showLiveMonitor={showLiveMonitor}
+						isPending={!isGridShown}
+						readOnlyReason={
+							tableData
+								? getTableEditReadiness({
+										columns: tableData.columns,
+										canEditRows,
+										masked: privacyMaskData,
+										isDataFileSession: activeConnection
+											? isDataFileSessionConnection(activeConnection)
+											: false
+									}).reason
+								: null
+						}
+						editStatus={resolveStatusBarEditState({
+							saveFeedback,
+							isSaving: updateCell.isPending || updateCells.isPending || isApplyingEdits,
+							stagedCount: pendingEditCount
+						})}
+					/>
+				)}
 
-			<AnimatePresence>
-				{tableData &&
-					settings.selectionBarStyle === 'floating' &&
-					rowsForActions.size > 0 && (
-						<SelectionActionBar
-							ref={toolbarRef}
-							selectedCount={rowsForActions.size}
-							onDelete={canEditRows ? handleBarDelete : undefined}
-							onCopy={privacyMaskData ? undefined : handleBulkCopy}
-							onDuplicate={canEditRows ? handleBulkDuplicate : undefined}
-							onExportJson={canExportFile ? handleExportJson : undefined}
-							onExportCsv={canExportFile ? handleExportCsv : undefined}
-							onSetNull={canEditRows ? handleOpenSetNull : undefined}
-							onBulkEdit={canEditRows ? handleOpenBulkEdit : undefined}
-							onSave={canEditRows ? handleApplyPendingEdits : undefined}
-							pendingEditCount={pendingEditCount}
-							onClearSelection={handleBarClearSelection}
-							focusShortcut={formatShortcutList(shortcuts.focusToolbar.combo)}
-							onEscapeToGrid={handleEscapeToGrid}
-							mode='floating'
-						/>
-					)}
-			</AnimatePresence>
+				<AnimatePresence>
+					{tableData &&
+						settings.selectionBarStyle === 'floating' &&
+						rowsForActions.size > 0 && (
+							<SelectionActionBar
+								ref={toolbarRef}
+								selectedCount={rowsForActions.size}
+								onDelete={canEditRows ? handleBarDelete : undefined}
+								onCopy={privacyMaskData ? undefined : handleBulkCopy}
+								onDuplicate={canEditRows ? handleBulkDuplicate : undefined}
+								onExportJson={canExportFile ? handleExportJson : undefined}
+								onExportCsv={canExportFile ? handleExportCsv : undefined}
+								onSetNull={canEditRows ? handleOpenSetNull : undefined}
+								onBulkEdit={canEditRows ? handleOpenBulkEdit : undefined}
+								onSave={canEditRows ? handleApplyPendingEdits : undefined}
+								pendingEditCount={pendingEditCount}
+								onClearSelection={handleBarClearSelection}
+								focusShortcut={formatShortcutList(shortcuts.focusToolbar.combo)}
+								onEscapeToGrid={handleEscapeToGrid}
+								mode='floating'
+							/>
+						)}
+				</AnimatePresence>
+			</MotionConfig>
 
 			{canEditRows && (
 				<QuietPendingChangesBar

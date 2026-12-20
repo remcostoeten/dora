@@ -22,6 +22,7 @@ import {
 	type ReactNode
 } from 'react'
 import { useColorScheme } from '@studio/shared/hooks/use-color-scheme'
+import { useReducedMotionPreference } from '@studio/shared/hooks/use-reduced-motion'
 import { useToast } from '@studio/shared/ui/use-toast'
 import { convertSchemaToDrizzle } from '@studio/core/data-generation/sql-to-drizzle'
 import { useAdapter } from '@studio/core/data-provider'
@@ -338,6 +339,7 @@ function SchemaVisualizerInner({
 	const rootRef = useRef<HTMLDivElement>(null)
 	const canvasRef = useRef<HTMLDivElement>(null)
 	const colorScheme = useColorScheme()
+	const reduceMotion = useReducedMotionPreference()
 	const searchInputRef = useRef<HTMLInputElement>(null)
 	const [schema, setSchema] = useState<DatabaseSchema | null>(null)
 	const [isLoading, setIsLoading] = useState(false)
@@ -510,10 +512,10 @@ function SchemaVisualizerInner({
 					: node.position.y + getNodeHeight(node.data.columns.length) / 2
 			reactFlow.setCenter(x, y, {
 				zoom: Math.max(reactFlow.getZoom(), columnIndex >= 0 ? 1 : 0.72),
-				duration: 260
+				duration: reduceMotion ? 0 : 260
 			})
 		},
-		[reactFlow]
+		[reactFlow, reduceMotion]
 	)
 
 	useEffect(() => {
@@ -545,9 +547,12 @@ function SchemaVisualizerInner({
 
 	const fitView = useCallback(
 		function fitView() {
-			void reactFlow.fitView(FIT_OPTIONS)
+			void reactFlow.fitView({
+				...FIT_OPTIONS,
+				duration: reduceMotion ? 0 : FIT_OPTIONS.duration
+			})
 		},
-		[reactFlow]
+		[reactFlow, reduceMotion]
 	)
 
 	function selectTable(tableId: string, options?: { tab?: DetailsTab; column?: string }) {
@@ -609,6 +614,7 @@ function SchemaVisualizerInner({
 		if (document.querySelector('[role="dialog"], [role="menu"]')) return
 		if (isTypingTarget(event.target)) return
 		const key = event.key
+		const zoomDuration = reduceMotion ? 0 : 200
 		if (key === '/') {
 			event.preventDefault()
 			searchInputRef.current?.focus()
@@ -625,11 +631,11 @@ function SchemaVisualizerInner({
 		} else if (key === 'l' || key === 'L') {
 			cycleEdgeStyle()
 		} else if (key === '+' || key === '=') {
-			void reactFlow.zoomIn({ duration: 200 })
+			void reactFlow.zoomIn({ duration: zoomDuration })
 		} else if (key === '-') {
-			void reactFlow.zoomOut({ duration: 200 })
+			void reactFlow.zoomOut({ duration: zoomDuration })
 		} else if (key === '0') {
-			void reactFlow.zoomTo(1, { duration: 200 })
+			void reactFlow.zoomTo(1, { duration: zoomDuration })
 		}
 	}
 

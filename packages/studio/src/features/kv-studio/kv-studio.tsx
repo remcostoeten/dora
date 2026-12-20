@@ -543,7 +543,12 @@ export function KvStudio({
 											value={command}
 											onChange={(event) => setCommand(event.target.value)}
 										/>
-										<Button type='submit' size='icon' disabled={isExecuting}>
+										<Button
+											type='submit'
+											size='icon'
+											aria-label='Run command'
+											disabled={isExecuting}
+										>
 											{isExecuting ? (
 												<Loader2 className='animate-spin' />
 											) : (

@@ -186,21 +186,35 @@ const ResultRow = memo(function ResultRow({
 				const isFloatingEditor = isEditing && isEditingMultiline
 				const cellValue = row[col]
 
+				const canEditCell = isMutable && !masked
+
 				return (
 					<td
 						key={col}
+						tabIndex={canEditCell && !isEditing ? 0 : undefined}
 						className={cn(
 							'px-3 py-1.5 text-sidebar-foreground border-b border-r border-sidebar-border last:border-r-0 font-mono whitespace-nowrap relative min-h-[30px]',
-							isMutable && !masked ? 'cursor-cell' : 'cursor-default'
+							canEditCell
+								? 'cursor-cell focus-visible:bg-focus'
+								: 'cursor-default'
 						)}
 						onDoubleClick={() => {
-							if (!isMutable || masked || isEditing) return
+							if (!canEditCell || isEditing) return
 							onStartEdit(row, col, cellValue)
+						}}
+						onKeyDown={(e) => {
+							if (!canEditCell || isEditing) return
+							if (e.target !== e.currentTarget) return
+							if (e.key === 'Enter' || e.key === 'F2') {
+								e.preventDefault()
+								onStartEdit(row, col, cellValue)
+							}
 						}}
 					>
 						{isEditing && !isFloatingEditor ? (
 							<Input
 								ref={inputRef as React.RefObject<HTMLInputElement>}
+								aria-label={`Edit ${col} in row ${rowIndex + 1}`}
 								className='h-6 w-full min-w-[100px] px-1 py-0 text-sm font-mono bg-background border-primary absolute inset-0 rounded-none z-20'
 								value={editingValue}
 								onChange={(e) => onEditValueChange(e.target.value)}
@@ -227,6 +241,7 @@ const ResultRow = memo(function ResultRow({
 								{isFloatingEditor && (
 									<textarea
 										ref={inputRef as React.RefObject<HTMLTextAreaElement>}
+										aria-label={`Edit ${col} in row ${rowIndex + 1}`}
 										className='absolute left-0 top-0 z-5 h-28 w-full min-w-[100px] resize-none border border-primary bg-background px-1 py-0 font-mono text-sm shadow-md'
 										value={editingValue}
 										onChange={(e) => onEditValueChange(e.target.value)}

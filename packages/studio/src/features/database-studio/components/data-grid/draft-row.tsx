@@ -128,6 +128,7 @@ function DraftInput({
 		onKeyDown: (e: React.KeyboardEvent<DraftField>) => {
 			handleDraftKeyDown(e, col.name, columns, onDraftSave, onDraftCancel)
 		},
+		'aria-label': `New row ${col.name}`,
 		'data-draft-col': col.name,
 		'data-no-shortcuts': 'true',
 		placeholder: col.nullable ? 'NULL' : ''

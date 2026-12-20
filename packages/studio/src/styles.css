@@ -911,6 +911,17 @@ html[data-reduce-motion='true'] *::after {
 	scroll-behavior: auto !important;
 }
 
+@media (prefers-reduced-motion: reduce) {
+	*,
+	*::before,
+	*::after {
+		animation-duration: 0.001ms !important;
+		animation-iteration-count: 1 !important;
+		transition-duration: 0.001ms !important;
+		scroll-behavior: auto !important;
+	}
+}
+
 @utility glass {
 	background: hsl(var(--popover) / 0.96);
 }

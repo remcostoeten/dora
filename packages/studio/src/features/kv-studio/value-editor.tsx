@@ -193,6 +193,7 @@ export function ValueEditor({ value, isSaving, onSave, onLoadMore }: Props) {
 									{draft.type === 'list' && (
 										<span className='flex flex-col'>
 											<button
+												type='button'
 												aria-label='Move up'
 												disabled={index === 0}
 												onClick={() => moveListItem(index, -1)}
@@ -200,6 +201,7 @@ export function ValueEditor({ value, isSaving, onSave, onLoadMore }: Props) {
 												<ChevronUp className='size-3' />
 											</button>
 											<button
+												type='button'
 												aria-label='Move down'
 												disabled={index === collection.length - 1}
 												onClick={() => moveListItem(index, 1)}
@@ -211,6 +213,13 @@ export function ValueEditor({ value, isSaving, onSave, onLoadMore }: Props) {
 									{index}
 								</div>
 								<Input
+									aria-label={
+										draft.type === 'hash'
+											? 'Field'
+											: draft.type === 'zset'
+												? 'Member'
+												: 'Value'
+									}
 									className='h-7 border-transparent bg-transparent font-mono text-xs hover:border-input'
 									value={primary}
 									onChange={(event) =>

@@ -67,6 +67,7 @@ function OperatorSelect({
 	return (
 		<div className='relative'>
 			<select
+				aria-label='Filter operator'
 				className='h-6 text-xs bg-background border border-sidebar-border rounded px-2 w-[120px] appearance-none transition-colors duration-150 focus-visible:bg-focus cursor-pointer'
 				value={value}
 				onChange={(e) => onChange(e.target.value as FilterOperator)}
@@ -96,6 +97,7 @@ function ColumnSelect({
 	return (
 		<div className='relative'>
 			<select
+				aria-label='Filter column'
 				className='h-6 text-xs bg-background border border-sidebar-border rounded px-2 min-w-[120px] appearance-none transition-colors duration-150 focus-visible:bg-focus cursor-pointer'
 				value={value}
 				onChange={(e) => onChange(e.target.value)}
@@ -261,6 +263,7 @@ function GroupEditor({
 							className='h-5 w-5 text-muted-foreground hover:text-destructive-text ml-auto'
 							onClick={onRemove}
 							title='Remove group'
+							aria-label='Remove group'
 						>
 							<Trash2 className='h-3 w-3' />
 						</Button>
