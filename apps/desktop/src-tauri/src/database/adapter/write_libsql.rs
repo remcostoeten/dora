@@ -242,34 +242,28 @@ impl WriteAdapter for LibSqlAdapter {
             });
         }
 
-        self.connection()
-            .execute("BEGIN", ())
+        let tx = self
+            .connection()
+            .transaction()
             .await
             .map_err(|e| Error::Any(anyhow!("LibSQL BEGIN failed: {}", e)))?;
-
         let mut affected_rows = 0usize;
-        let result: Result<(), Error> = async {
-            for stmt in &statements {
-                let res = self
-                    .connection()
-                    .execute(stmt, ())
-                    .await
-                    .map_err(|e| Error::Any(anyhow!("LibSQL execution failed: {}", e)))?;
-                affected_rows += res as usize;
+        for stmt in &statements {
+            match tx.execute(stmt, ()).await {
+                Ok(rows) => affected_rows += rows as usize,
+                Err(error) => {
+                    tx.rollback().await.map_err(|rollback| {
+                        Error::Any(anyhow!(
+                            "LibSQL execution failed: {error}. Rollback failed: {rollback}"
+                        ))
+                    })?;
+                    return Err(Error::Any(anyhow!("LibSQL execution failed: {}", error)));
+                }
             }
-            Ok(())
         }
-        .await;
-
-        if result.is_ok() {
-            self.connection()
-                .execute("COMMIT", ())
-                .await
-                .map_err(|e| Error::Any(anyhow!("LibSQL COMMIT failed: {}", e)))?;
-        } else {
-            let _ = self.connection().execute("ROLLBACK", ()).await;
-            result?;
-        }
+        tx.commit()
+            .await
+            .map_err(|e| Error::Any(anyhow!("LibSQL COMMIT failed: {}", e)))?;
 
         Ok(MutationResult {
             success: true,
