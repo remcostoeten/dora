@@ -105,14 +105,7 @@ let demoContainers: DockerContainer[] = [
 
 let nextId = 1000
 
-function delay(ms: number): Promise<void> {
-	return new Promise(function (resolve) {
-		setTimeout(resolve, ms)
-	})
-}
-
 export async function checkDockerAvailability(): Promise<DockerAvailability> {
-	await delay(200)
 	return { available: true, version: '27.1.1 (demo)' }
 }
 
@@ -120,8 +113,6 @@ export async function getContainers(
 	showAll: boolean = true,
 	showExternal: boolean = false
 ): Promise<DockerContainer[]> {
-	await delay(150)
-
 	let containers = [...demoContainers]
 
 	if (!showAll) {
@@ -144,7 +135,6 @@ export async function getContainers(
 }
 
 export async function getContainer(containerId: string): Promise<DockerContainer | null> {
-	await delay(100)
 	return (
 		demoContainers.find(function (c) {
 			return c.id === containerId
@@ -161,8 +151,6 @@ export async function createPostgresContainer(
 export async function createDatabaseContainer(
 	config: DatabaseContainerConfig
 ): Promise<CreateContainerResult> {
-	await delay(800)
-
 	const containerId = `demo_${nextId++}`
 	const provider = config.provider
 	const image =
@@ -291,8 +279,6 @@ export async function performContainerAction(
 	containerId: string,
 	action: 'start' | 'stop' | 'restart'
 ): Promise<ContainerActionResult> {
-	await delay(400)
-
 	demoContainers = demoContainers.map(function (c) {
 		if (c.id !== containerId) return c
 		switch (action) {
@@ -312,7 +298,6 @@ export async function deleteContainer(
 	containerId: string,
 	_options?: RemoveContainerOptions
 ): Promise<ContainerActionResult> {
-	await delay(300)
 	demoContainers = demoContainers.filter(function (c) {
 		return c.id !== containerId
 	})
@@ -324,7 +309,6 @@ export async function waitForHealthy(
 	_timeoutMs: number = 30000,
 	_intervalMs: number = 1000
 ): Promise<boolean> {
-	await delay(500)
 	return true
 }
 
@@ -332,7 +316,6 @@ export async function getContainerLogs(
 	_containerId: string,
 	_options?: { tail?: number; since?: string }
 ): Promise<string> {
-	await delay(100)
 	const now = new Date().toISOString()
 	return [
 		`${now} LOG:  database system is ready to accept connections`,
@@ -420,7 +403,6 @@ export async function openContainerTerminal(
 export async function chooseSeedFile(
 	_containerId: string
 ): Promise<{ name: string; sizeBytes: number } | null> {
-	await delay(300)
 	return { name: 'seed.sql', sizeBytes: 2048 }
 }
 
@@ -433,6 +415,5 @@ export async function seedDatabase(
 		database: string
 	}
 ): Promise<{ success: boolean; error?: string }> {
-	await delay(1500)
 	return { success: true }
 }

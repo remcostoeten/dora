@@ -1,6 +1,5 @@
 import { useState } from 'react'
 import { Check, PlugZap, Sparkles } from 'lucide-react'
-import { Spinner } from '@studio/shared/ui/spinner'
 import { Button } from '@studio/shared/ui/button'
 import { Label } from '@studio/shared/ui/label'
 import { cn } from '@studio/shared/utils/cn'
@@ -31,16 +30,11 @@ const ACCENT_SELECTED: Record<MockProviderConfig['accent'], string> = {
 }
 
 export function MockProviderConnectFlow({ config, onComplete }: Props) {
-	const [isConnecting, setIsConnecting] = useState(false)
 	const [isConnected, setIsConnected] = useState(false)
 	const [selected, setSelected] = useState<MockProviderProject | null>(null)
 
 	function handleConnect() {
-		setIsConnecting(true)
-		window.setTimeout(() => {
-			setIsConnecting(false)
-			setIsConnected(true)
-		}, 650)
+		setIsConnected(true)
 	}
 
 	function handleCreate() {
@@ -64,18 +58,9 @@ export function MockProviderConnectFlow({ config, onComplete }: Props) {
 			</div>
 
 			{!isConnected ? (
-				<Button
-					type='button'
-					onClick={handleConnect}
-					disabled={isConnecting}
-					className='w-full gap-2'
-				>
-					{isConnecting ? (
-						<Spinner className='h-3.5 w-3.5' />
-					) : (
-						<PlugZap className='h-3.5 w-3.5' />
-					)}
-					{isConnecting ? 'Connecting…' : config.connectLabel}
+				<Button type='button' onClick={handleConnect} className='w-full gap-2'>
+					<PlugZap className='h-3.5 w-3.5' />
+					{config.connectLabel}
 				</Button>
 			) : (
 				<div className='space-y-4'>
