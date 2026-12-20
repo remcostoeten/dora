@@ -1,0 +1,155 @@
+name: Linux branch build
+
+on:
+    workflow_dispatch:
+    pull_request:
+        paths:
+            - .github/workflows/linux-branch-build.yml
+
+permissions:
+    contents: read
+
+concurrency:
+    group: linux-branch-build-${{ github.ref }}
+    cancel-in-progress: true
+
+env:
+    FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: 'true'
+
+jobs:
+    installer:
+        name: Linux installers (x86_64)
+        runs-on: ubuntu-latest
+        timeout-minutes: 90
+        defaults:
+            run:
+                working-directory: apps/desktop
+                shell: bash
+        steps:
+            - uses: actions/checkout@0c366fd6a839edf440554fa01a7085ccba70ac98
+              with:
+                  persist-credentials: false
+
+            - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+              with:
+                  bun-version: '1.3.14'
+
+            - uses: dtolnay/rust-toolchain@stable
+
+            - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
+              with:
+                  workspaces: apps/desktop/src-tauri
+                  shared-key: linux-branch-installer-x86_64
+
+            - name: Install system dependencies
+              run: |
+                  sudo apt-get update
+                  sudo apt-get install -y \
+                    libgtk-3-dev \
+                    libwebkit2gtk-4.1-dev \
+                    libayatana-appindicator3-dev \
+                    librsvg2-dev \
+                    libssl-dev \
+                    libsoup-3.0-dev \
+                    libjavascriptcoregtk-4.1-dev \
+                    patchelf \
+                    xdg-utils
+
+            - name: Install frontend dependencies
+              run: bun install --frozen-lockfile
+
+            - name: Build Linux installers
+              env:
+                  VITE_BUILD_SHA: ${{ github.sha }}
+              run: |
+                  bun run tauri build --bundles appimage,deb --config '{"bundle":{"createUpdaterArtifacts":false}}'
+                  grep -Fq -- "$VITE_BUILD_SHA" dist/assets/*.js || { echo "Build SHA missing from frontend" >&2; exit 1; }
+
+            - name: Verify and stage installers
+              run: |
+                  set -euo pipefail
+                  shopt -s nullglob
+                  bundle=src-tauri/target/release/bundle
+                  debs=("$bundle"/deb/*.deb)
+                  images=("$bundle"/appimage/*.AppImage)
+                  if (( ${#debs[@]} != 1 || ${#images[@]} != 1 )); then
+                    echo "Expected one deb and one AppImage, found ${#debs[@]} and ${#images[@]}" >&2
+                    exit 1
+                  fi
+
+                  deb="${debs[0]}"
+                  image="${images[0]}"
+                  arch="$(dpkg-deb -f "$deb" Architecture)"
+                  if [[ "$arch" != amd64 ]]; then
+                    echo "Expected amd64 deb, got $arch" >&2
+                    exit 1
+                  fi
+                  dpkg-deb -x "$deb" extracted
+                  for file in extracted/usr/bin/dora extracted/usr/bin/duckdb_helper "$image"; do
+                    if [[ ! -f "$file" || ! -s "$file" || ! -x "$file" ]]; then
+                      echo "Missing, empty or non-executable file: $file" >&2
+                      exit 1
+                    fi
+                  done
+
+                  version="$(jq -er '.version' src-tauri/tauri.conf.json)"
+                  mkdir installers
+                  base="installers/Dora_${version}_${GITHUB_SHA:0:7}_amd64"
+                  cp "$deb" "$base.deb"
+                  cp "$image" "$base.AppImage"
+
+            - name: Record build sizes
+              env:
+                  BRANCH: ${{ github.head_ref || github.ref_name }}
+                  PR_HEAD: ${{ github.event.pull_request.head.sha }}
+              run: |
+                  python3 - <<'PY' | tee -a "$GITHUB_STEP_SUMMARY"
+                  import json
+                  import os
+                  from html import escape
+                  from html.parser import HTMLParser
+                  from pathlib import Path
+
+                  class EntryParser(HTMLParser):
+                      def __init__(self):
+                          super().__init__()
+                          self.entries = []
+
+                      def handle_starttag(self, tag, attrs):
+                          attributes = dict(attrs)
+                          if tag == 'script' and attributes.get('type') == 'module' and attributes.get('src'):
+                              self.entries.append(attributes['src'])
+
+                  dist = Path('dist')
+                  parser = EntryParser()
+                  parser.feed((dist / 'index.html').read_text())
+                  parser.close()
+                  if len(parser.entries) != 1:
+                      raise SystemExit(f'Expected one module entry, found {parser.entries}')
+                  entry = dist / parser.entries[0].lstrip('/')
+                  sizes = {
+                      'deb': next(Path('installers').glob('*.deb')).stat().st_size,
+                      'AppImage': next(Path('installers').glob('*.AppImage')).stat().st_size,
+                      'Installed dora': Path('extracted/usr/bin/dora').stat().st_size,
+                      'duckdb_helper': Path('extracted/usr/bin/duckdb_helper').stat().st_size,
+                      'Frontend dist': sum(path.stat().st_size for path in dist.rglob('*') if path.is_file()),
+                      entry.name: entry.stat().st_size,
+                  }
+                  version = json.loads(Path('src-tauri/tauri.conf.json').read_text())['version']
+                  print(f"Branch <code>{escape(os.environ['BRANCH'])}</code>  ")
+                  print(f"Version `{version}`  ")
+                  print(f"Built commit `{os.environ['GITHUB_SHA']}`  ")
+                  if os.environ['PR_HEAD']:
+                      print(f"PR head before merge `{os.environ['PR_HEAD']}`")
+                  print('\n| File | Bytes |\n| --- | ---: |')
+                  for name, size in sizes.items():
+                      print(f'| {name} | {size} |')
+                  PY
+
+            - uses: actions/upload-artifact@v4
+              with:
+                  name: Dora-linux-amd64
+                  path: apps/desktop/installers/
+                  retention-days: 14
+                  if-no-files-found: error
+                  compression-level: 0

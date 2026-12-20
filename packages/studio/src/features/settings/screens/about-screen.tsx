@@ -24,13 +24,15 @@ function ExternalLink({ href, children }: { href: string; children: string }) {
 export function AboutScreen() {
 	const [copied, setCopied] = useState(false)
 	const desktop = isTauriRuntime()
+	const buildSha: string | undefined = import.meta.env?.VITE_BUILD_SHA
+	const version = buildSha ? `${CURRENT_VERSION} (${buildSha.slice(0, 7)})` : CURRENT_VERSION
 
 	async function handleCopyVersionInfo() {
 		const runtime = desktop ? 'Desktop (Tauri)' : 'Web'
 		const platform = typeof navigator !== 'undefined' ? navigator.platform : 'unknown'
 		const ua = typeof navigator !== 'undefined' ? navigator.userAgent : 'unknown'
 		const info = [
-			`Dora v${CURRENT_VERSION}`,
+			`Dora v${version}`,
 			`Runtime: ${runtime}`,
 			`Platform: ${platform}`,
 			`User-Agent: ${ua}`
@@ -55,7 +57,7 @@ export function AboutScreen() {
 						help='The installed Dora version.'
 					>
 						<span className='font-mono text-xs tabular-nums text-foreground'>
-							v{CURRENT_VERSION}
+							v{version}
 						</span>
 						<Button
 							variant='outline'
