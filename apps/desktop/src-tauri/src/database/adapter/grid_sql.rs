@@ -5,20 +5,25 @@
 
 use crate::database::ident::quote_ansi;
 
-pub fn update_cell_sql(table: &str, column: &str, pk_column: &str) -> String {
+pub fn update_cell_sql(table: &str, schema: Option<&str>, column: &str, pk_column: &str) -> String {
     format!(
         "UPDATE {} SET {} = ? WHERE {} = ?",
-        quote_ansi(table),
+        crate::database::ident::qualified_ansi(schema, table),
         quote_ansi(column),
         quote_ansi(pk_column)
     )
 }
 
-pub fn delete_rows_sql(table: &str, pk_column: &str, pk_count: usize) -> String {
+pub fn delete_rows_sql(
+    table: &str,
+    schema: Option<&str>,
+    pk_column: &str,
+    pk_count: usize,
+) -> String {
     let placeholders: Vec<&str> = (0..pk_count).map(|_| "?").collect();
     format!(
         "DELETE FROM {} WHERE {} IN ({})",
-        quote_ansi(table),
+        crate::database::ident::qualified_ansi(schema, table),
         quote_ansi(pk_column),
         placeholders.join(", ")
     )
@@ -93,11 +98,11 @@ mod tests {
     #[test]
     fn update_cell_quotes_all_identifiers() {
         assert_eq!(
-            update_cell_sql("users", "name", "id"),
+            update_cell_sql("users", None, "name", "id"),
             "UPDATE \"users\" SET \"name\" = ? WHERE \"id\" = ?"
         );
         assert_eq!(
-            update_cell_sql("we\"ird", "na\"me", "i\"d"),
+            update_cell_sql("we\"ird", None, "na\"me", "i\"d"),
             "UPDATE \"we\"\"ird\" SET \"na\"\"me\" = ? WHERE \"i\"\"d\" = ?"
         );
     }
@@ -105,11 +110,11 @@ mod tests {
     #[test]
     fn delete_rows_builds_one_placeholder_per_pk() {
         assert_eq!(
-            delete_rows_sql("users", "id", 3),
+            delete_rows_sql("users", None, "id", 3),
             "DELETE FROM \"users\" WHERE \"id\" IN (?, ?, ?)"
         );
         assert_eq!(
-            delete_rows_sql("we\"ird", "id", 1),
+            delete_rows_sql("we\"ird", None, "id", 1),
             "DELETE FROM \"we\"\"ird\" WHERE \"id\" IN (?)"
         );
     }

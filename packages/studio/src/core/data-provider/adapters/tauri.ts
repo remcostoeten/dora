@@ -33,6 +33,7 @@ import type {
 	CellWrite,
 	AdapterResult,
 	BootstrapSnapshot,
+	PostgresRelation,
 	DataAdapter,
 	ExecuteQueryOptions,
 	QueryResult
@@ -416,6 +417,14 @@ export function createTauriAdapter(): DataAdapter {
 			return err(formatError(testResult.error))
 		},
 
+		async resolvePostgresRelation(
+			connectionId,
+			identifier
+		): Promise<AdapterResult<PostgresRelation>> {
+			const result = await commands.resolvePostgresRelation(connectionId, identifier)
+			return result.status === 'ok' ? ok(result.data) : err(formatError(result.error))
+		},
+
 		async getSchema(connectionId: string): Promise<AdapterResult<DatabaseSchema>> {
 			const result = await commands.getDatabaseSchema(connectionId)
 			if (result.status === 'ok') {
@@ -618,7 +627,7 @@ export function createTauriAdapter(): DataAdapter {
 
 				finalRows = rows
 				finalColumnDefs = columnDefs
-				finalRowCount = pageInfo.affected_rows ?? rows.length
+				finalRowCount = columnDefs.length ? rows.length : (pageInfo.affected_rows ?? 0)
 			}
 
 			return ok({
@@ -1030,7 +1039,7 @@ async function executeStreamingQuery(
 	)
 	for (const [pageIndex, page] of statement.pages) rowSource.push(pageIndex, page)
 
-	const rowCount = statement.affectedRows || statement.rowsReceived
+	const rowCount = statement.rowsReceived || statement.affectedRows
 	const rows = await rowSource.rows({ start: 0, end: Math.min(rowCount, QUERY_PAGE_SIZE) })
 
 	return ok({

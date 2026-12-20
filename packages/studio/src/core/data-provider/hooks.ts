@@ -1,7 +1,7 @@
 import { useEffect } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { Connection } from '@studio/features/connections/types'
-import type { DatabaseInfo, JsonValue } from '@studio/lib/bindings'
+import type { DatabaseInfo, JsonValue, MutationResult } from '@studio/lib/bindings'
 import { dataFileSourcesQueryKey } from '@studio/features/database-studio/hooks/use-data-file-sources'
 import {
 	dropTableSnapshot,
@@ -14,7 +14,7 @@ import {
 } from '@studio/core/workspace-store'
 import { useAdapter, useIsTauri } from './context'
 import { schemaQueryOptions } from './schema-query'
-import { getAdapterError, type CellWrite } from './types'
+import { getAdapterError, type AdapterResult, type CellWrite } from './types'
 
 const schemaRefreshTimers = new Map<string, ReturnType<typeof setTimeout>>()
 
@@ -280,6 +280,29 @@ export function useExecuteQuery() {
 	})
 }
 
+/**
+ * @name requireMutationOutcome
+ * @description Rejects failed writes and counts that differ from the requested matches.
+ * @example
+ * requireMutationOutcome(result, 'delete', keys.length)
+ */
+export function requireMutationOutcome(
+	result: AdapterResult<MutationResult>,
+	operation: 'update' | 'delete' | 'insert' | 'duplicate',
+	expected: number
+): MutationResult {
+	if (!result.ok) throw new Error(getAdapterError(result))
+	const outcome = result.data
+	if (!outcome.success)
+		throw new Error(outcome.message?.trim() || 'The database rejected the ' + operation + '.')
+	if (outcome.affected_rows !== expected) {
+		throw new Error(
+			`Expected ${expected} row(s) for ${operation}, received ${outcome.affected_rows}.`
+		)
+	}
+	return outcome
+}
+
 export function useDataMutation() {
 	const adapter = useAdapter()
 
@@ -300,14 +323,13 @@ export function useDataMutation() {
 				params.columnName,
 				params.newValue as JsonValue
 			)
-			if (!res.ok) throw new Error(getAdapterError(res))
-			return res.data
+			return requireMutationOutcome(res, 'update', 1)
 		},
 		onMutate: function (newEdit) {
 			// Paint the new value into the stored snapshot so a table the user
 			// navigates back to shows the edit rather than the pre-edit row.
 			const snapshot = readTableSnapshot(newEdit.connectionId, newEdit.tableName)
-			if (!snapshot) return { previousRows: null }
+			if (!snapshot) return
 
 			patchTableSnapshotRows(
 				newEdit.connectionId,
@@ -319,16 +341,9 @@ export function useDataMutation() {
 					return row
 				})
 			)
-			return { previousRows: snapshot.rows }
 		},
-		onError: function (_err, newEdit, context) {
-			if (context?.previousRows) {
-				patchTableSnapshotRows(
-					newEdit.connectionId,
-					newEdit.tableName,
-					context.previousRows
-				)
-			}
+		onError: (_error, variables) => {
+			dropTableSnapshot(variables.connectionId, variables.tableName)
 		}
 	})
 
@@ -345,10 +360,9 @@ export function useDataMutation() {
 				params.primaryKeyColumn,
 				params.primaryKeyValues as JsonValue[]
 			)
-			if (!res.ok) throw new Error(getAdapterError(res))
-			return res.data
+			return requireMutationOutcome(res, 'delete', params.primaryKeyValues.length)
 		},
-		onSuccess: function (_data, variables) {
+		onSettled: (_data, _error, variables) => {
 			// Row counts and positions moved; drop the snapshot so the next open
 			// refetches rather than painting a page that no longer exists.
 			dropTableSnapshot(variables.connectionId, variables.tableName)
@@ -367,8 +381,7 @@ export function useDataMutation() {
 				params.tableName,
 				params.rowData as Record<string, JsonValue>
 			)
-			if (!res.ok) throw new Error(getAdapterError(res))
-			return res.data
+			return requireMutationOutcome(res, 'insert', 1)
 		},
 		onSuccess: function (_data, variables) {
 			dropTableSnapshot(variables.connectionId, variables.tableName)
@@ -390,12 +403,11 @@ export function useDataMutation() {
 				params.primaryKeyColumn,
 				params.cells as CellWrite[]
 			)
-			if (!res.ok) throw new Error(getAdapterError(res))
-			return res.data
+			return requireMutationOutcome(res, 'update', params.cells.length)
 		},
 		onMutate: function (batch) {
 			const snapshot = readTableSnapshot(batch.connectionId, batch.tableName)
-			if (!snapshot) return { previousRows: null }
+			if (!snapshot) return
 
 			patchTableSnapshotRows(
 				batch.connectionId,
@@ -412,12 +424,9 @@ export function useDataMutation() {
 					return patched
 				})
 			)
-			return { previousRows: snapshot.rows }
 		},
-		onError: function (_err, batch, context) {
-			if (context?.previousRows) {
-				patchTableSnapshotRows(batch.connectionId, batch.tableName, context.previousRows)
-			}
+		onError: (_error, variables) => {
+			dropTableSnapshot(variables.connectionId, variables.tableName)
 		}
 	})
 
@@ -433,8 +442,7 @@ export function useDataMutation() {
 				params.tableName,
 				params.rows as Record<string, JsonValue>[]
 			)
-			if (!res.ok) throw new Error(getAdapterError(res))
-			return res.data
+			return requireMutationOutcome(res, 'insert', params.rows.length)
 		},
 		onSettled: function (_data, _error, variables) {
 			// A failed batch can still have inserted rows on engines without a transaction.
@@ -457,8 +465,7 @@ export function useDataMutation() {
 				params.primaryKeyColumn,
 				params.primaryKeyValues as JsonValue[]
 			)
-			if (!res.ok) throw new Error(getAdapterError(res))
-			return res.data
+			return requireMutationOutcome(res, 'duplicate', params.primaryKeyValues.length)
 		},
 		onSettled: function (_data, _error, variables) {
 			dropTableSnapshot(variables.connectionId, variables.tableName)

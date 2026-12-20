@@ -46,7 +46,7 @@ import { clearTableSnapshots, useActiveTab } from '@studio/core/workspace-store'
 import { isConnectionUnavailableError } from '@studio/shared/utils/error-messages'
 import { Skeleton } from '@studio/shared/ui/skeleton'
 import { toast } from '@studio/shared/ui/notifier'
-import { ResultViewMode, SqlSnippet, TableInfo } from './types'
+import type { ResultViewMode, SqlQueryResult, SqlSnippet, TableInfo } from './types'
 import type { ResultChartConfig } from '@studio/features/result-charts/types'
 import { SqlEditor } from './components/sql-editor'
 import { CodeEditor } from '@studio/features/drizzle-runner/components/code-editor'
@@ -212,6 +212,7 @@ function SqlConsoleInner({ activeConnectionId, getConnectionName }: Props) {
 	const executingTabsRef = useRef<Set<string>>(new Set())
 	const inFlightQueryIdsRef = useRef<Map<string, number[]>>(new Map())
 	const [slowTabs, setSlowTabs] = useState<Set<string>>(() => new Set())
+	const nextResultIdRef = useRef(0)
 	const deletedSnippetIdsRef = useRef<Set<string>>(new Set())
 	const isSavingSnippetRef = useRef(false)
 	const [autoExpandFolder, setAutoExpandFolder] = useState<string | null>(null)
@@ -422,6 +423,9 @@ function SqlConsoleInner({ activeConnectionId, getConnectionName }: Props) {
 		[activeTab.id, tabStore]
 	)
 
+	const activeConnection = connections?.find((connection) => connection.id === activeConnectionId)
+	const databaseType = activeConnection?.type
+
 	const handleExecute = useCallback(
 		async (codeOverride?: string, modeOverride?: 'sql' | 'drizzle') => {
 			if (isExecuting || executingTabsRef.current.has(activeTab.id)) return
@@ -429,6 +433,9 @@ function SqlConsoleInner({ activeConnectionId, getConnectionName }: Props) {
 			if (!modeOverride && mode === 'prisma') return
 
 			const executingTabId = activeTab.id
+			const executingConnectionId = activeConnectionId
+			const executingDatabaseType = databaseType
+			const nextResultId = () => `sql-result:${executingTabId}:${++nextResultIdRef.current}`
 			cancelledTabsRef.current.delete(executingTabId)
 			executingTabsRef.current.add(executingTabId)
 			setSlowTabs((previous) => {
@@ -453,6 +460,9 @@ function SqlConsoleInner({ activeConnectionId, getConnectionName }: Props) {
 					if (cancelledTabsRef.current.has(executingTabId)) return
 					tabStore.setTabResult(executingTabId, {
 						...preview,
+						resultId: nextResultId(),
+						connectionId: executingConnectionId,
+						databaseType: executingDatabaseType,
 						executionTime: preview.executionTime ?? 0,
 						queryType: 'SELECT'
 					})
@@ -476,11 +486,11 @@ function SqlConsoleInner({ activeConnectionId, getConnectionName }: Props) {
 			try {
 				if (nextMode === 'sql') {
 					const queryToRun = codeOverride || readLiveSql()
-					if (!activeConnectionId) {
+					if (!executingConnectionId) {
 						throw new Error('No connection selected')
 					}
 					const res = await adapter.executeQuery(
-						activeConnectionId,
+						executingConnectionId,
 						queryToRun,
 						trackQueryIds
 					)
@@ -514,6 +524,9 @@ function SqlConsoleInner({ activeConnectionId, getConnectionName }: Props) {
 						const queryType = getQueryType(queryToRun)
 
 						tabStore.setTabResult(executingTabId, {
+							resultId: nextResultId(),
+							connectionId: executingConnectionId,
+							databaseType: executingDatabaseType,
 							columns,
 							rows,
 							rowSource: res.data.rowSource,
@@ -521,7 +534,10 @@ function SqlConsoleInner({ activeConnectionId, getConnectionName }: Props) {
 							executionTime: res.data.executionTime || 0,
 							queryType,
 							columnDefinitions,
-							sourceTable: extractMutationSourceTable(queryToRun),
+							sourceTable: extractMutationSourceTable(
+								queryToRun,
+								executingDatabaseType
+							),
 							executedQuery: queryToRun
 						})
 						// Auto-title the tab from the query
@@ -540,7 +556,7 @@ function SqlConsoleInner({ activeConnectionId, getConnectionName }: Props) {
 						if (shouldRefreshSchema) {
 							window.dispatchEvent(
 								new CustomEvent('dora-schema-refresh', {
-									detail: { connectionId: activeConnectionId }
+									detail: { connectionId: executingConnectionId }
 								})
 							)
 						}
@@ -548,7 +564,7 @@ function SqlConsoleInner({ activeConnectionId, getConnectionName }: Props) {
 						const historyId = addToHistory({
 							query: queryToRun,
 							mode: 'sql',
-							connectionId: activeConnectionId,
+							connectionId: executingConnectionId,
 							executionTimeMs: res.data.executionTime || 0,
 							success: true,
 							rowCount: res.data.rowCount,
@@ -560,13 +576,13 @@ function SqlConsoleInner({ activeConnectionId, getConnectionName }: Props) {
 					}
 				} else {
 					const queryToRun = codeOverride || readLiveDrizzle()
-					if (!activeConnectionId) {
+					if (!executingConnectionId) {
 						throw new Error('No connection selected')
 					}
 
 					const sqlToRun = drizzleQueryToSql(queryToRun)
 					const res = await adapter.executeQuery(
-						activeConnectionId,
+						executingConnectionId,
 						sqlToRun,
 						trackQueryIds
 					)
@@ -576,6 +592,9 @@ function SqlConsoleInner({ activeConnectionId, getConnectionName }: Props) {
 
 					if (res.ok) {
 						tabStore.setTabResult(executingTabId, {
+							resultId: nextResultId(),
+							connectionId: executingConnectionId,
+							databaseType: executingDatabaseType,
 							columns: res.data.columns,
 							rows: res.data.rows,
 							rowSource: res.data.rowSource,
@@ -584,14 +603,17 @@ function SqlConsoleInner({ activeConnectionId, getConnectionName }: Props) {
 							error: res.data.error,
 							queryType: getQueryType(sqlToRun),
 							columnDefinitions: res.data.columnDefinitions,
-							sourceTable: extractMutationSourceTable(queryToRun),
+							sourceTable: extractMutationSourceTable(
+								sqlToRun,
+								executingDatabaseType
+							),
 							executedQuery: sqlToRun
 						})
 
 						const historyId = addToHistory({
 							query: queryToRun,
 							mode: 'drizzle',
-							connectionId: activeConnectionId,
+							connectionId: executingConnectionId,
 							executionTimeMs: res.data.executionTime || 0,
 							success: !res.data.error,
 							error: res.data.error,
@@ -615,7 +637,7 @@ function SqlConsoleInner({ activeConnectionId, getConnectionName }: Props) {
 						if (changesRowCount) {
 							window.dispatchEvent(
 								new CustomEvent('dora-schema-refresh', {
-									detail: { connectionId: activeConnectionId }
+									detail: { connectionId: executingConnectionId }
 								})
 							)
 						}
@@ -629,6 +651,9 @@ function SqlConsoleInner({ activeConnectionId, getConnectionName }: Props) {
 					(error instanceof Error && error.message === 'Query cancelled')
 				if (wasCancelled) {
 					tabStore.setTabResult(executingTabId, {
+						resultId: nextResultId(),
+						connectionId: executingConnectionId,
+						databaseType: executingDatabaseType,
 						columns: [],
 						rows: [],
 						rowCount: 0,
@@ -639,6 +664,9 @@ function SqlConsoleInner({ activeConnectionId, getConnectionName }: Props) {
 				} else {
 					const errorMsg = error instanceof Error ? error.message : 'An error occurred'
 					tabStore.setTabResult(executingTabId, {
+						resultId: nextResultId(),
+						connectionId: executingConnectionId,
+						databaseType: executingDatabaseType,
 						columns: [],
 						rows: [],
 						rowCount: 0,
@@ -650,7 +678,7 @@ function SqlConsoleInner({ activeConnectionId, getConnectionName }: Props) {
 					const historyId = addToHistory({
 						query: historyQuery,
 						mode: nextMode === 'sql' ? 'sql' : 'drizzle',
-						connectionId: activeConnectionId || null,
+						connectionId: executingConnectionId || null,
 						executionTimeMs: 0,
 						success: false,
 						error: errorMsg
@@ -676,6 +704,7 @@ function SqlConsoleInner({ activeConnectionId, getConnectionName }: Props) {
 			readLiveDrizzle,
 			isExecuting,
 			activeConnectionId,
+			databaseType,
 			adapter,
 			addToHistory,
 			activeTab.id,
@@ -754,10 +783,6 @@ function SqlConsoleInner({ activeConnectionId, getConnectionName }: Props) {
 		},
 		[adapter]
 	)
-
-	const databaseType = connections?.find(
-		(connection) => connection.id === activeConnectionId
-	)?.type
 
 	const handleExplainQuery = useCallback(() => {
 		const query = (mode === 'sql' ? readLiveSql() : readLiveDrizzle()).trim()
@@ -897,13 +922,27 @@ function SqlConsoleInner({ activeConnectionId, getConnectionName }: Props) {
 		}
 	}
 
-	const handleRefreshResults = useStableCallback(() => {
-		handleExecute()
-	})
+	const handlePatchResult = useCallback(
+		(
+			tabId: string,
+			targetResult: SqlQueryResult,
+			updater: (current: SqlQueryResult) => SqlQueryResult
+		) => {
+			tabStore.patchTabResult(tabId, (current) => {
+				if (!current) return current
+				const isSameResult = targetResult.resultId
+					? current.resultId === targetResult.resultId
+					: current === targetResult
+				if (!isSameResult) return current
+				return updater(current)
+			})
+		},
+		[tabStore]
+	)
 	const handleViewModeChange = useStableCallback(setViewMode)
 
 	const handleExport = useCallback(async () => {
-		if (!result || result.rows.length === 0) return
+		if (!result || result.rowCount === 0) return
 
 		const rows = await collectQueryRows(result)
 		const jsonString = JSON.stringify(rows, null, 2)
@@ -917,7 +956,7 @@ function SqlConsoleInner({ activeConnectionId, getConnectionName }: Props) {
 	}, [result])
 
 	const handleExportCsv = useCallback(async () => {
-		if (!result || result.rows.length === 0) return
+		if (!result || result.rowCount === 0) return
 
 		const headers = result.columns.join(',')
 		const allRows = await collectQueryRows(result)
@@ -1489,8 +1528,10 @@ function SqlConsoleInner({ activeConnectionId, getConnectionName }: Props) {
 											chartConfig={chartConfig}
 											onChartConfigChange={handleChartConfigChange}
 											connectionId={activeConnectionId}
+											tabId={activeTab.id}
+											databaseType={databaseType}
 											showFilter={showFilter}
-											onRefresh={handleRefreshResults}
+											onPatchResult={handlePatchResult}
 											query={
 												!result?.error || result.cancelled
 													? undefined
@@ -1499,6 +1540,7 @@ function SqlConsoleInner({ activeConnectionId, getConnectionName }: Props) {
 														: currentDrizzleQuery
 											}
 											schemaTables={tables}
+											currentDatabase={activeConnection?.database}
 										/>
 									}
 								/>

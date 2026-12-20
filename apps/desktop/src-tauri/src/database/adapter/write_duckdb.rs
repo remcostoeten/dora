@@ -162,12 +162,12 @@ impl WriteAdapter for DuckDbAdapter {
         );
         let params: Vec<duckdb::types::Value> =
             row_data.values().map(json_to_duckdb_value).collect();
-        conn.execute(&query, duckdb::params_from_iter(params.iter()))?;
+        let changes = conn.execute(&query, duckdb::params_from_iter(params.iter()))?;
 
         Ok(MutationResult {
-            success: true,
-            affected_rows: 1,
-            message: Some("Inserted 1 row".to_string()),
+            success: changes == 1,
+            affected_rows: changes as usize,
+            message: Some(format!("Inserted {changes} row(s)")),
         })
     }
 

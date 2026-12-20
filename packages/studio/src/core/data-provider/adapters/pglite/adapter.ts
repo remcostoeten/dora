@@ -15,6 +15,7 @@ import { BufferedQueryRowSource, QUERY_PAGE_SIZE } from '../../query-row-source'
 import type {
 	AdapterResult,
 	CellWrite,
+	PostgresRelation,
 	DataAdapter,
 	ExecuteQueryOptions,
 	QueryResult
@@ -364,6 +365,31 @@ export function createPgliteAdapter(): DataAdapter {
 					conjunction,
 					filterGroup
 				)
+			})
+		},
+
+		async resolvePostgresRelation(
+			connectionId,
+			identifier
+		): Promise<AdapterResult<PostgresRelation>> {
+			const databaseId = resolveDemoDatabaseId(connectionId)
+			if (!databaseId) return base.resolvePostgresRelation(connectionId, identifier)
+			return withDatabase<PostgresRelation>(databaseId, async (db) => {
+				const result = await db.query<{
+					schema: string
+					name: string
+					kind: string
+					children: boolean
+				}>(
+					`SELECT n.nspname AS schema, c.relname AS name, c.relkind::text AS kind,
+					 EXISTS (SELECT 1 FROM pg_catalog.pg_inherits i WHERE i.inhparent = c.oid) AS children
+					 FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+					 WHERE c.oid = pg_catalog.to_regclass($1)`,
+					[identifier]
+				)
+				const row = result.rows[0]
+				if (!row) return err('Table not found')
+				return ok<PostgresRelation>([row.schema, row.name, row.kind, row.children])
 			})
 		},
 

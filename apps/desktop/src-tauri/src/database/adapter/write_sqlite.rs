@@ -39,12 +39,13 @@ impl SqliteAdapter {
 fn update_cell(
     conn: &rusqlite::Connection,
     table: &str,
+    schema: Option<&str>,
     pk_column: &str,
     pk_value: Value,
     column: &str,
     new_value: Value,
 ) -> Result<MutationResult, Error> {
-    let query = grid_sql::update_cell_sql(table, column, pk_column);
+    let query = grid_sql::update_cell_sql(table, schema, column, pk_column);
     let new_val = json_to_sqlite_value(&new_value);
     let pk_val = json_to_sqlite_value(&pk_value);
     let result = conn.execute(
@@ -83,12 +84,12 @@ fn insert_row(
     let params: Vec<rusqlite::types::Value> = row_data.values().map(json_to_sqlite_value).collect();
     let params_ref: Vec<&dyn rusqlite::ToSql> =
         params.iter().map(|p| p as &dyn rusqlite::ToSql).collect();
-    conn.execute(&query, params_ref.as_slice())?;
+    let changes = conn.execute(&query, params_ref.as_slice())?;
 
     Ok(MutationResult {
-        success: true,
-        affected_rows: 1,
-        message: Some("Inserted 1 row".to_string()),
+        success: changes == 1,
+        affected_rows: changes,
+        message: Some(format!("Inserted {changes} row(s)")),
     })
 }
 
@@ -115,7 +116,7 @@ impl WriteAdapter for SqliteAdapter {
     async fn update_cells(
         &self,
         table: String,
-        _schema: Option<String>,
+        schema: Option<String>,
         pk_column: String,
         cells: Vec<CellUpdate>,
     ) -> Result<MutationResult, Error> {
@@ -123,6 +124,7 @@ impl WriteAdapter for SqliteAdapter {
             update_cell(
                 conn,
                 &table,
+                schema.as_deref(),
                 &pk_column,
                 cell.primary_key_value,
                 &cell.column_name,
@@ -155,7 +157,7 @@ impl WriteAdapter for SqliteAdapter {
     async fn update_cell(
         &self,
         table: String,
-        _schema: Option<String>,
+        schema: Option<String>,
         pk_column: String,
         pk_value: serde_json::Value,
         column: String,
@@ -165,13 +167,21 @@ impl WriteAdapter for SqliteAdapter {
             .connection()
             .lock()
             .map_err(|_| Error::Internal("Mutex poisoned".into()))?;
-        update_cell(&conn, &table, &pk_column, pk_value, &column, new_value)
+        update_cell(
+            &conn,
+            &table,
+            schema.as_deref(),
+            &pk_column,
+            pk_value,
+            &column,
+            new_value,
+        )
     }
 
     async fn delete_rows(
         &self,
         table: String,
-        _schema: Option<String>,
+        schema: Option<String>,
         pk_column: String,
         pk_values: Vec<serde_json::Value>,
     ) -> Result<MutationResult, Error> {
@@ -187,7 +197,8 @@ impl WriteAdapter for SqliteAdapter {
             .connection()
             .lock()
             .map_err(|_| Error::Internal("Mutex poisoned".into()))?;
-        let query = grid_sql::delete_rows_sql(&table, &pk_column, pk_values.len());
+        let query =
+            grid_sql::delete_rows_sql(&table, schema.as_deref(), &pk_column, pk_values.len());
         let params: Vec<rusqlite::types::Value> =
             pk_values.iter().map(json_to_sqlite_value).collect();
         let params_ref: Vec<&dyn rusqlite::ToSql> =
@@ -548,6 +559,38 @@ mod tests {
             .query_row("SELECT name FROM t WHERE id = 1", [], |r| r.get(0))
             .unwrap();
         assert_eq!(name, None);
+    }
+
+    #[tokio::test]
+    async fn writes_respect_the_selected_schema_when_a_temporary_table_shadows_main() {
+        let (adapter, shared) = setup();
+        shared.lock().unwrap().execute_batch("CREATE TEMP TABLE t (id INTEGER PRIMARY KEY, name TEXT); INSERT INTO temp.t VALUES (1, 'temp');").unwrap();
+        adapter
+            .update_cell(
+                "t".into(),
+                Some("main".into()),
+                "id".into(),
+                json!(1),
+                "name".into(),
+                json!("main"),
+            )
+            .await
+            .unwrap();
+        adapter
+            .delete_rows("t".into(), Some("main".into()), "id".into(), vec![json!(1)])
+            .await
+            .unwrap();
+        let conn = shared.lock().unwrap();
+        let name: String = conn
+            .query_row("SELECT name FROM temp.t", [], |row| row.get(0))
+            .unwrap();
+        assert_eq!(name, "temp");
+        assert_eq!(
+            conn.query_row("SELECT COUNT(*) FROM main.t", [], |row| row
+                .get::<_, i64>(0))
+                .unwrap(),
+            0
+        );
     }
 
     #[tokio::test]

@@ -234,7 +234,10 @@ pub(super) async fn insert_rows_concurrently<A: WriteAdapter + ?Sized>(
 fn batch_result(verb: &str, results: &[MutationResult]) -> MutationResult {
     let affected = results.iter().map(|result| result.affected_rows).sum();
     MutationResult {
-        success: affected > 0,
+        success: !results.is_empty()
+            && results
+                .iter()
+                .all(|result| result.success && result.affected_rows == 1),
         affected_rows: affected,
         message: Some(format!("{} {} row(s)", verb, affected)),
     }
