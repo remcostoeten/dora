@@ -63,7 +63,7 @@ export function StudioApp({ forceMock = false, analyticsConfig, basename }: Prop
 		<BrowserRouter basename={basename}>
 			<QueryClientProvider client={queryClient}>
 				<AppProviders forceMock={forceMock} analyticsConfig={analyticsConfig}>
-					<div className='flex flex-col h-screen'>
+					<div className='absolute inset-0 flex flex-col'>
 						<DemoNoticeBar />
 						<DemoBanner />
 						<CredentialStorageNotice />
