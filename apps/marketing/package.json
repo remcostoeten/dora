@@ -11,6 +11,7 @@
         "build": "bun --bun next build",
         "build:ci": "bun --bun next build",
         "start": "bun --bun next start",
+        "pretypecheck": "bunx fumadocs-mdx",
         "typecheck": "node_modules/typescript-native/bin/tsc --noEmit",
         "format": "bunx oxfmt .",
         "format:check": "bunx oxfmt --check .",

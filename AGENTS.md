@@ -22,7 +22,7 @@ Open work is tracked in GitHub issues, listed by label in `docs/roadmap.md`. Upd
 
 ## Local database containers
 
-`docker-compose.databases.yml` at the repo root stands up real servers for manual testing and the live adapter tests (`apps/desktop/src-tauri/tests/live_db_tests.rs`, gated behind `DORA_LIVE_DB_TESTS=1`; CI runs them via `.github/workflows/live-db-tests.yml`).
+`docker-compose.databases.yml` at the repo root stands up real servers for manual testing and the live adapter tests (`apps/desktop/src-tauri/tests/live_db_tests.rs` and `apps/desktop/src-tauri/tests/write_matrix_tests.rs`, marked `#[ignore]` and run with `-- --ignored`; CI runs them via `.github/workflows/live-db-tests.yml`).
 
 Port map (note the swap: **MySQL is NOT on its default port**):
 

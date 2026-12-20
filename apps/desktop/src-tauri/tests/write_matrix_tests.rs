@@ -1,7 +1,8 @@
 //! Runs every grid write against each engine across a matrix of key types and
 //! column types, and fails on any write that errors or stores a different
-//! value than the one sent. SQLite runs always; the server engines need
-//! `DORA_LIVE_DB_TESTS=1` and the containers from `docker-compose.databases.yml`.
+//! value than the one sent. SQLite (and DuckDB with `--features duckdb-engine`)
+//! run always; the server engines are marked `#[ignore]` and run with
+//! `-- --ignored` against the containers from `docker-compose.databases.yml`.
 
 use app_lib::database::adapter::{MySqlAdapter, PostgresAdapter, SqliteAdapter, WriteAdapter};
 use app_lib::database::dialect::{MySqlDialect, PgDialect};
@@ -69,10 +70,6 @@ fn copy_only(ddl: &'static str, literal: &'static str) -> Val {
         input: None,
         native: None,
     }
-}
-
-fn live_enabled() -> bool {
-    std::env::var("DORA_LIVE_DB_TESTS").ok().as_deref() == Some("1")
 }
 
 fn not_implemented<T>(result: &Result<T, app_lib::Error>) -> bool {
@@ -455,20 +452,16 @@ async fn pg_run(engine: &'static str, url: &str, dialect: PgDialect) {
 }
 
 #[tokio::test]
+#[ignore = "requires live database containers from docker-compose.databases.yml"]
 async fn postgres_writes_round_trip_every_key_and_column_type() {
-    if !live_enabled() {
-        return;
-    }
     let url = std::env::var("DORA_POSTGRES_URL")
         .unwrap_or_else(|_| "postgres://postgres:rootpass@127.0.0.1:5432/dora".into());
     pg_run("postgres", &url, PgDialect::Postgres).await;
 }
 
 #[tokio::test]
+#[ignore = "requires live database containers from docker-compose.databases.yml"]
 async fn cockroach_writes_round_trip_every_key_and_column_type() {
-    if !live_enabled() {
-        return;
-    }
     let url = std::env::var("DORA_COCKROACH_URL")
         .unwrap_or_else(|_| "postgres://root@127.0.0.1:26257/defaultdb?sslmode=disable".into());
     pg_run("cockroach", &url, PgDialect::CockroachDb).await;
@@ -590,20 +583,16 @@ async fn my_run(engine: &'static str, url: &str, dialect: MySqlDialect) {
 }
 
 #[tokio::test]
+#[ignore = "requires live database containers from docker-compose.databases.yml"]
 async fn mysql_writes_round_trip_every_key_and_column_type() {
-    if !live_enabled() {
-        return;
-    }
     let url = std::env::var("DORA_MYSQL_URL")
         .unwrap_or_else(|_| "mysql://root:rootpass@127.0.0.1:3307/dora".into());
     my_run("mysql", &url, MySqlDialect::MySql).await;
 }
 
 #[tokio::test]
+#[ignore = "requires live database containers from docker-compose.databases.yml"]
 async fn mariadb_writes_round_trip_every_key_and_column_type() {
-    if !live_enabled() {
-        return;
-    }
     let url = std::env::var("DORA_MARIADB_URL")
         .unwrap_or_else(|_| "mysql://root:rootpass@127.0.0.1:3306/dora".into());
     my_run("mariadb", &url, MySqlDialect::MariaDb).await;
