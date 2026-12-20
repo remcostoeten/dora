@@ -116,7 +116,7 @@ export function ChangelogPanel({
 											className={cn(
 												'mt-0.5 p-1.5 rounded-md transition-colors',
 												entry.type === 'breaking'
-													? 'bg-destructive/10 text-destructive'
+													? 'bg-destructive/10 text-destructive-text'
 													: 'bg-primary/10 text-primary'
 											)}
 										>

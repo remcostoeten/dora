@@ -171,7 +171,7 @@ function ConditionRow({
 			<Button
 				variant='ghost'
 				size='icon'
-				className='h-5 w-5 text-muted-foreground hover:text-destructive opacity-50 group-hover:opacity-100 transition-opacity'
+				className='h-5 w-5 text-muted-foreground hover:text-destructive-text opacity-50 group-hover:opacity-100 transition-opacity'
 				aria-label='Remove condition'
 				onClick={onRemove}
 			>
@@ -258,7 +258,7 @@ function GroupEditor({
 						<Button
 							variant='ghost'
 							size='icon'
-							className='h-5 w-5 text-muted-foreground hover:text-destructive ml-auto'
+							className='h-5 w-5 text-muted-foreground hover:text-destructive-text ml-auto'
 							onClick={onRemove}
 							title='Remove group'
 						>
@@ -372,7 +372,7 @@ export const FilterBar = memo(function FilterBar({
 					<Button
 						variant='ghost'
 						size='sm'
-						className='h-6 px-2 text-xs text-muted-foreground hover:text-destructive gap-1.5'
+						className='h-6 px-2 text-xs text-muted-foreground hover:text-destructive-text gap-1.5'
 						onClick={() => onGroupChange({ logic: 'AND', conditions: [] })}
 					>
 						<Trash2 className='h-3 w-3' />

@@ -87,7 +87,7 @@ export function DesktopOnlyNotice({
 				<div className='min-w-0 flex-1 space-y-2'>
 					<div>
 						<p className='text-sm font-medium text-foreground'>{title}</p>
-						<p className='mt-1 text-xs leading-relaxed text-muted-foreground/80'>
+						<p className='mt-1 text-xs leading-relaxed text-subtle-foreground'>
 							{description}
 						</p>
 					</div>

@@ -67,7 +67,7 @@ export function DemoBanner({
 					onClick={handleClose}
 					className='
           flex items-center justify-center w-6 h-6 mr-1
-          rounded-full text-muted-foreground/70
+          rounded-full text-subtle-foreground
           transition-colors hover:text-foreground hover:bg-muted
         '
 					aria-label='Close banner'

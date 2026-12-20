@@ -15,10 +15,10 @@ function WorkspaceStartScreen({
 }: StartScreenProps) {
 	return (
 		<div className='flex flex-1 flex-col items-center justify-center px-6 select-none'>
-			<span className='text-sm font-medium lowercase tracking-[0.2em] text-muted-foreground/70'>
+			<span className='text-sm font-medium lowercase tracking-[0.2em] text-subtle-foreground'>
 				dora
 			</span>
-			<p className='mt-3 text-sm text-muted-foreground/60'>
+			<p className='mt-3 text-sm text-subtle-foreground'>
 				{canDropFiles ? 'Drop a database file, or ' : 'Press '}
 				<kbd className='rounded border border-border/70 bg-muted/40 px-1.5 py-0.5 font-mono text-[11px] text-foreground/80'>
 					{newConnectionShortcut}

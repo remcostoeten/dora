@@ -23,7 +23,7 @@ export function TableSearch({
 					placeholder='Search...'
 					value={searchValue}
 					onChange={(e) => onSearchChange(e.target.value)}
-					className='h-8 bg-transparent border-sidebar-border/60 text-sm pl-3 pr-3 text-sidebar-foreground placeholder:text-muted-foreground/70 focus-visible:bg-focus'
+					className='h-8 bg-transparent border-sidebar-border/60 text-sm pl-3 pr-3 text-sidebar-foreground placeholder:text-subtle-foreground focus-visible:bg-focus'
 				/>
 			</div>
 

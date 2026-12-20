@@ -510,7 +510,8 @@ export function OllamaModelsSection() {
 									size='sm'
 									className={cn(
 										'h-6 px-2 text-xs',
-										!isDeleteArmed && 'text-destructive hover:text-destructive'
+										!isDeleteArmed &&
+											'text-destructive-text hover:text-destructive-text'
 									)}
 									onClick={(event) => {
 										if (!isDeleteArmed) {
@@ -578,7 +579,7 @@ export function OllamaModelsSection() {
 						{status.managed ? ' · managed by Dora' : ''}
 					</span>
 				) : null}
-				<span className='font-mono text-xs text-muted-foreground/70'>{endpoint}</span>
+				<span className='font-mono text-xs text-subtle-foreground'>{endpoint}</span>
 				<button
 					type='button'
 					disabled={loading || refreshing || starting}
@@ -760,7 +761,7 @@ export function OllamaModelsSection() {
 			{message ? <div className='text-xs text-muted-foreground'>{message}</div> : null}
 
 			{!isTauri ? (
-				<p className='text-xs text-muted-foreground/70'>
+				<p className='text-xs text-subtle-foreground'>
 					Install and pull progress are simulated in the browser demo.
 				</p>
 			) : null}

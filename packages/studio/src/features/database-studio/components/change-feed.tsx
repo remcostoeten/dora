@@ -156,7 +156,7 @@ export function ChangeFeed({ events, unreadCount, onClear, onMarkRead }: Props) 
 											<p className='text-xs text-muted-foreground leading-relaxed'>
 												{event.summary}
 											</p>
-											<span className='text-[10px] text-muted-foreground/60 mt-1 block'>
+											<span className='text-[10px] text-subtle-foreground mt-1 block'>
 												{formatTimestamp(event.timestamp)} ·{' '}
 												{formatRelativeTime(event.timestamp)}
 											</span>

@@ -179,7 +179,7 @@ const ConnectionMenuRow = memo(function ConnectionMenuRow({
 				)}
 			>
 				{connection.status === 'error' ? (
-					<AlertCircle className='h-3.5 w-3.5 text-destructive' />
+					<AlertCircle className='h-3.5 w-3.5 text-destructive-text' />
 				) : (
 					<DatabaseTypeIcon
 						type={connection.type}
@@ -197,7 +197,7 @@ const ConnectionMenuRow = memo(function ConnectionMenuRow({
 				>
 					{connection.name}
 				</div>
-				<div className='truncate text-[10px] text-muted-foreground/80'>
+				<div className='truncate text-[10px] text-subtle-foreground'>
 					{rowSummary ??
 						`${resolveConnectionLocationLabel(connection)} • ${lastConnected}`}
 				</div>
@@ -251,8 +251,8 @@ const ConnectionMenuRow = memo(function ConnectionMenuRow({
 											'group-hover/row:opacity-100 group-hover/row:translate-x-0 group-hover/row:pointer-events-auto',
 											'group-data-[highlighted]/row:opacity-100 group-data-[highlighted]/row:translate-x-0 group-data-[highlighted]/row:pointer-events-auto',
 											'transition-[opacity,transform,color] duration-150 ease-[var(--ease-out)]',
-											'hover:text-destructive hover:bg-background/60',
-											'focus-visible:opacity-100 focus-visible:translate-x-0 focus-visible:pointer-events-auto focus-visible:text-destructive focus-visible:bg-destructive/20'
+											'hover:text-destructive-text hover:bg-background/60',
+											'focus-visible:opacity-100 focus-visible:translate-x-0 focus-visible:pointer-events-auto focus-visible:text-destructive-text focus-visible:bg-destructive/20'
 										]
 							)}
 							onPointerDown={(event) => {
@@ -604,7 +604,7 @@ export const ConnectionSwitcher = memo(function ConnectionSwitcher({
 							'flex h-9 w-9 items-center justify-center rounded-md shrink-0',
 							'transition-[background-color,color] duration-150 ease-[var(--ease-out)]',
 							status === 'error'
-								? 'bg-destructive/10 text-destructive'
+								? 'bg-destructive/10 text-destructive-text'
 								: 'bg-primary/10 text-primary group-hover/trigger:bg-primary/15'
 						)}
 					>
@@ -620,7 +620,7 @@ export const ConnectionSwitcher = memo(function ConnectionSwitcher({
 						<span
 							className={cn(
 								'truncate font-semibold',
-								status === 'error' ? 'text-destructive' : 'text-foreground'
+								status === 'error' ? 'text-destructive-text' : 'text-foreground'
 							)}
 						>
 							{activeConnection?.name || 'Select Database'}
@@ -678,14 +678,14 @@ export const ConnectionSwitcher = memo(function ConnectionSwitcher({
 						<DropdownMenuLabel className='p-0 text-[10px] uppercase tracking-wider font-medium text-muted-foreground'>
 							Databases
 						</DropdownMenuLabel>
-						<span className='text-[10px] tabular-nums text-muted-foreground/70'>
+						<span className='text-[10px] tabular-nums text-subtle-foreground'>
 							{searchQuery.trim()
 								? `${filteredConnections.length}/${connections.length}`
 								: connections.length}
 						</span>
 					</div>
 					<div className='relative'>
-						<Search className='pointer-events-none absolute left-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground/70' />
+						<Search className='pointer-events-none absolute left-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-subtle-foreground' />
 						<Input
 							value={searchQuery}
 							onChange={function handleSearchChange(e) {

@@ -20,7 +20,7 @@
  */
 @source './**/*.{ts,tsx}';
 
-@custom-variant dark (&:is(.dark *));
+@custom-variant dark (&:is(.dark, .dark *, .midnight, .midnight *, .forest, .forest *, .bloom, .bloom *, .night, .night *, .claude-dark, .claude-dark *));
 
 /*
  * Tailwind writes `group-focus-within:` as `:where(.group):focus-within *`.
@@ -72,9 +72,11 @@
 
 	--color-destructive: hsl(var(--destructive));
 	--color-destructive-foreground: hsl(var(--destructive-foreground));
+	--color-destructive-text: hsl(var(--destructive-text));
 
 	--color-muted: hsl(var(--muted));
 	--color-muted-foreground: hsl(var(--muted-foreground));
+	--color-subtle-foreground: hsl(var(--subtle-foreground));
 
 	--color-accent: hsl(var(--accent));
 	--color-accent-foreground: hsl(var(--accent-foreground));
@@ -87,9 +89,11 @@
 
 	--color-warning: hsl(var(--warning));
 	--color-warning-foreground: hsl(var(--warning-foreground));
+	--color-warning-text: hsl(var(--warning-text));
 
 	--color-success: hsl(var(--success));
 	--color-success-foreground: hsl(var(--success-foreground));
+	--color-success-text: hsl(var(--success-text));
 
 	--color-sidebar: hsl(var(--sidebar-background));
 	--color-sidebar-foreground: hsl(var(--sidebar-foreground));
@@ -271,7 +275,8 @@
  * producing invalid `hsl(oklch(...))` colors. Unlayered + imported last, these
  * win in the Studio subtree. Desktop has no competing tokens, so this is inert.
  */
-:root {
+:root,
+.dark {
 	/* vh ignores CSS zoom on the root, so divide it out. */
 	--app-height: calc(100vh / var(--css-zoom, 1));
 	--font-sans: 'Inter', system-ui, sans-serif;
@@ -307,44 +312,48 @@
 	--primary-foreground: 0 0% 9%;
 
 	--secondary: 0 0% 16%;
-	--secondary-foreground: 0 0% 82%;
+	--secondary-foreground: 0 0% 88%;
 
 	--muted: 0 0% 19%;
-	--muted-foreground: 0 0% 55%;
+	--muted-foreground: 0 0% 64%;
+	--subtle-foreground: 0 0% 56%;
 
 	--accent: 0 0% 16%;
 	--accent-foreground: 0 0% 98%;
 
-	--destructive: 355 34% 40.5%;
-	--destructive-foreground: 355 98% 75%;
+	--destructive: 355 62% 42%;
+	--destructive-foreground: 0 0% 98%;
+	--destructive-text: 355 88% 72%;
 
-	--border: 0 0% 19%;
-	--input: 0 0% 19%;
+	--border: 0 0% 24%;
+	--input: 0 0% 40%;
 	--ring: 0 0% 83%;
 
 	--radius: 0.375rem;
 
 	/* Drizzle-style sidebar colors - Mono override */
 	--sidebar-background: 0 0% 6.7%;
-	--sidebar-foreground: 0 0% 82%;
-	--sidebar-foreground-muted: 0 0% 55%;
+	--sidebar-foreground: 0 0% 88%;
+	--sidebar-foreground-muted: 0 0% 64%;
 	--sidebar-primary: 0 0% 20%;
 	--sidebar-primary-foreground: 0 0% 98%;
 	--sidebar-accent: 0 0% 12%;
 	--sidebar-accent-foreground: 0 0% 95%;
-	--sidebar-border: 0 0% 19%;
+	--sidebar-border: 0 0% 22%;
 	--sidebar-ring: 0 0% 83%;
 
 	--table-header: 0 0% 8%;
 	--table-row-hover: 0 0% 12%;
 	--table-row-selected: 0 0% 16%;
-	--table-border: 0 0% 19%;
+	--table-border: 0 0% 21%;
 
-	--warning: 45 100% 50%;
-	--warning-foreground: 0 0% 6.7%;
+	--warning: 45 96% 52%;
+	--warning-foreground: 0 0% 7%;
+	--warning-text: 45 96% 62%;
 
-	--success: 0 0% 83%;
-	--success-foreground: 0 0% 9%;
+	--success: 142 62% 34%;
+	--success-foreground: 0 0% 98%;
+	--success-text: 142 68% 58%;
 }
 
 .light {
@@ -365,39 +374,43 @@
 	--secondary-foreground: 0 0% 9%;
 
 	--muted: 0 0% 96.1%;
-	--muted-foreground: 0 0% 45.1%;
+	--muted-foreground: 0 0% 41%;
+	--subtle-foreground: 0 0% 45.5%;
 
 	--accent: 0 0% 90%;
 	--accent-foreground: 0 0% 9%;
 
-	--destructive: 355 24% 21%;
-	--destructive-foreground: 355 98% 75%;
+	--destructive: 355 72% 42%;
+	--destructive-foreground: 0 0% 98%;
+	--destructive-text: 355 76% 40%;
 
-	--border: 0 0% 89.8%;
-	--input: 0 0% 89.8%;
+	--border: 0 0% 82%;
+	--input: 0 0% 56%;
 	--ring: 0 0% 9%;
 
 	/* Drizzle-style sidebar colors - light override */
 	--sidebar-background: 0 0% 98%;
 	--sidebar-foreground: 0 0% 9%;
-	--sidebar-foreground-muted: 0 0% 45.1%;
+	--sidebar-foreground-muted: 0 0% 41%;
 	--sidebar-primary: 0 0% 9%;
 	--sidebar-primary-foreground: 0 0% 98%;
 	--sidebar-accent: 0 0% 92%;
 	--sidebar-accent-foreground: 0 0% 9%;
-	--sidebar-border: 0 0% 89.8%;
+	--sidebar-border: 0 0% 84%;
 	--sidebar-ring: 0 0% 9%;
 
 	--table-header: 0 0% 96.1%;
 	--table-row-hover: 0 0% 94%;
 	--table-row-selected: 0 0% 90%;
-	--table-border: 0 0% 89.8%;
+	--table-border: 0 0% 84%;
 
-	--warning: 45 100% 45%;
-	--warning-foreground: 0 0% 9%;
+	--warning: 38 92% 48%;
+	--warning-foreground: 0 0% 7%;
+	--warning-text: 32 95% 30%;
 
-	--success: 0 0% 9%;
+	--success: 142 72% 29%;
 	--success-foreground: 0 0% 98%;
+	--success-text: 142 74% 27%;
 }
 
 .midnight {
@@ -411,39 +424,49 @@
 	--popover: calc(226 + var(--hue-shift)) 25% 12%;
 	--popover-foreground: calc(226 + var(--hue-shift)) 25% 98%;
 
-	--primary: calc(244 + var(--hue-shift)) 75% 65%;
-	--primary-foreground: calc(226 + var(--hue-shift)) 25% 10%;
+	--primary: calc(244 + var(--hue-shift)) 78% 73%;
+	--primary-foreground: calc(226 + var(--hue-shift)) 25% 9%;
 
 	--secondary: calc(226 + var(--hue-shift)) 25% 20%;
 	--secondary-foreground: calc(226 + var(--hue-shift)) 25% 98%;
 
 	--muted: calc(226 + var(--hue-shift)) 25% 20%;
-	--muted-foreground: calc(226 + var(--hue-shift)) 15% 65%;
+	--muted-foreground: calc(226 + var(--hue-shift)) 15% 68%;
+	--subtle-foreground: calc(226 + var(--hue-shift)) 15% 60%;
 
 	--accent: calc(226 + var(--hue-shift)) 25% 20%;
 	--accent-foreground: calc(226 + var(--hue-shift)) 25% 98%;
 
-	--destructive: 0 62% 30%;
-	--destructive-foreground: calc(226 + var(--hue-shift)) 25% 98%;
+	--destructive: 0 68% 44%;
+	--destructive-foreground: 0 0% 98%;
+	--destructive-text: 0 86% 73%;
 
-	--border: calc(226 + var(--hue-shift)) 25% 20%;
-	--input: calc(226 + var(--hue-shift)) 25% 20%;
-	--ring: calc(244 + var(--hue-shift)) 75% 65%;
+	--border: calc(226 + var(--hue-shift)) 22% 26%;
+	--input: calc(226 + var(--hue-shift)) 20% 45%;
+	--ring: calc(244 + var(--hue-shift)) 78% 73%;
 
 	--sidebar-background: calc(226 + var(--hue-shift)) 25% 9%;
 	--sidebar-foreground: calc(226 + var(--hue-shift)) 25% 98%;
-	--sidebar-foreground-muted: calc(226 + var(--hue-shift)) 15% 65%;
-	--sidebar-primary: calc(244 + var(--hue-shift)) 75% 65%;
-	--sidebar-primary-foreground: calc(226 + var(--hue-shift)) 25% 10%;
+	--sidebar-foreground-muted: calc(226 + var(--hue-shift)) 15% 68%;
+	--sidebar-primary: calc(244 + var(--hue-shift)) 78% 73%;
+	--sidebar-primary-foreground: calc(226 + var(--hue-shift)) 25% 9%;
 	--sidebar-accent: calc(226 + var(--hue-shift)) 25% 20%;
 	--sidebar-accent-foreground: calc(226 + var(--hue-shift)) 25% 98%;
-	--sidebar-border: calc(226 + var(--hue-shift)) 25% 20%;
-	--sidebar-ring: calc(244 + var(--hue-shift)) 75% 65%;
+	--sidebar-border: calc(226 + var(--hue-shift)) 22% 24%;
+	--sidebar-ring: calc(244 + var(--hue-shift)) 78% 73%;
 
 	--table-header: calc(226 + var(--hue-shift)) 25% 13%;
 	--table-row-hover: calc(226 + var(--hue-shift)) 25% 16%;
 	--table-row-selected: calc(226 + var(--hue-shift)) 25% 20%;
-	--table-border: calc(226 + var(--hue-shift)) 25% 20%;
+	--table-border: calc(226 + var(--hue-shift)) 22% 24%;
+
+	--warning: 45 96% 52%;
+	--warning-foreground: calc(226 + var(--hue-shift)) 25% 9%;
+	--warning-text: 45 96% 62%;
+
+	--success: 142 62% 34%;
+	--success-foreground: 0 0% 98%;
+	--success-text: 142 68% 60%;
 }
 
 .forest {
@@ -464,32 +487,42 @@
 	--secondary-foreground: calc(150 + var(--hue-shift)) 20% 95%;
 
 	--muted: calc(150 + var(--hue-shift)) 20% 16%;
-	--muted-foreground: calc(150 + var(--hue-shift)) 10% 65%;
+	--muted-foreground: calc(150 + var(--hue-shift)) 12% 66%;
+	--subtle-foreground: calc(150 + var(--hue-shift)) 12% 58%;
 
 	--accent: calc(150 + var(--hue-shift)) 20% 16%;
 	--accent-foreground: calc(150 + var(--hue-shift)) 20% 95%;
 
-	--destructive: 0 62% 30%;
-	--destructive-foreground: calc(150 + var(--hue-shift)) 20% 95%;
+	--destructive: 0 68% 44%;
+	--destructive-foreground: 0 0% 98%;
+	--destructive-text: 0 86% 73%;
 
-	--border: calc(150 + var(--hue-shift)) 20% 16%;
-	--input: calc(150 + var(--hue-shift)) 20% 16%;
+	--border: calc(150 + var(--hue-shift)) 18% 23%;
+	--input: calc(150 + var(--hue-shift)) 16% 43%;
 	--ring: calc(142 + var(--hue-shift)) 70% 50%;
 
 	--sidebar-background: calc(150 + var(--hue-shift)) 25% 7%;
 	--sidebar-foreground: calc(150 + var(--hue-shift)) 20% 95%;
-	--sidebar-foreground-muted: calc(150 + var(--hue-shift)) 10% 65%;
+	--sidebar-foreground-muted: calc(150 + var(--hue-shift)) 12% 66%;
 	--sidebar-primary: calc(142 + var(--hue-shift)) 70% 50%;
 	--sidebar-primary-foreground: calc(150 + var(--hue-shift)) 20% 5%;
 	--sidebar-accent: calc(150 + var(--hue-shift)) 20% 16%;
 	--sidebar-accent-foreground: calc(150 + var(--hue-shift)) 20% 95%;
-	--sidebar-border: calc(150 + var(--hue-shift)) 20% 16%;
+	--sidebar-border: calc(150 + var(--hue-shift)) 18% 21%;
 	--sidebar-ring: calc(142 + var(--hue-shift)) 70% 50%;
 
 	--table-header: calc(150 + var(--hue-shift)) 20% 11%;
 	--table-row-hover: calc(150 + var(--hue-shift)) 20% 14%;
 	--table-row-selected: calc(150 + var(--hue-shift)) 20% 18%;
-	--table-border: calc(150 + var(--hue-shift)) 20% 16%;
+	--table-border: calc(150 + var(--hue-shift)) 18% 21%;
+
+	--warning: 45 96% 52%;
+	--warning-foreground: calc(150 + var(--hue-shift)) 20% 6%;
+	--warning-text: 45 96% 62%;
+
+	--success: 142 62% 34%;
+	--success-foreground: 0 0% 98%;
+	--success-text: 142 68% 60%;
 }
 
 /* Bloom — mirrors the marketing homepage: deep purple-black canvas,
@@ -512,32 +545,42 @@
 	--secondary-foreground: calc(300 + var(--hue-shift)) 15% 96%;
 
 	--muted: calc(286 + var(--hue-shift)) 12% 18%;
-	--muted-foreground: calc(290 + var(--hue-shift)) 8% 62%;
+	--muted-foreground: calc(290 + var(--hue-shift)) 10% 67%;
+	--subtle-foreground: calc(290 + var(--hue-shift)) 10% 59%;
 
 	--accent: calc(286 + var(--hue-shift)) 20% 22%;
 	--accent-foreground: calc(300 + var(--hue-shift)) 30% 92%;
 
-	--destructive: 0 62% 45%;
-	--destructive-foreground: calc(300 + var(--hue-shift)) 15% 96%;
+	--destructive: 0 68% 44%;
+	--destructive-foreground: 0 0% 98%;
+	--destructive-text: 0 86% 73%;
 
-	--border: calc(312 + var(--hue-shift)) 8% 21%;
-	--input: calc(312 + var(--hue-shift)) 8% 21%;
+	--border: calc(312 + var(--hue-shift)) 10% 26%;
+	--input: calc(300 + var(--hue-shift)) 10% 44%;
 	--ring: calc(353 + var(--hue-shift)) 60% 78%;
 
 	--sidebar-background: calc(280 + var(--hue-shift)) 16% 7%;
 	--sidebar-foreground: calc(300 + var(--hue-shift)) 12% 90%;
-	--sidebar-foreground-muted: calc(290 + var(--hue-shift)) 8% 60%;
+	--sidebar-foreground-muted: calc(290 + var(--hue-shift)) 10% 67%;
 	--sidebar-primary: calc(353 + var(--hue-shift)) 60% 78%;
 	--sidebar-primary-foreground: calc(280 + var(--hue-shift)) 20% 10%;
 	--sidebar-accent: calc(286 + var(--hue-shift)) 16% 18%;
 	--sidebar-accent-foreground: calc(300 + var(--hue-shift)) 20% 92%;
-	--sidebar-border: calc(312 + var(--hue-shift)) 8% 20%;
+	--sidebar-border: calc(312 + var(--hue-shift)) 10% 24%;
 	--sidebar-ring: calc(353 + var(--hue-shift)) 60% 78%;
 
 	--table-header: calc(280 + var(--hue-shift)) 12% 12%;
 	--table-row-hover: calc(286 + var(--hue-shift)) 14% 15%;
 	--table-row-selected: calc(286 + var(--hue-shift)) 18% 20%;
-	--table-border: calc(312 + var(--hue-shift)) 8% 20%;
+	--table-border: calc(312 + var(--hue-shift)) 10% 24%;
+
+	--warning: 45 96% 52%;
+	--warning-foreground: calc(280 + var(--hue-shift)) 20% 8%;
+	--warning-text: 45 96% 62%;
+
+	--success: 142 62% 34%;
+	--success-foreground: 0 0% 98%;
+	--success-text: 142 68% 60%;
 }
 
 .claude {
@@ -553,41 +596,50 @@
 	--popover: calc(32 + var(--hue-shift)) 30% 98%;
 	--popover-foreground: calc(25 + var(--hue-shift)) 10% 15%;
 
-	--primary: calc(25 + var(--hue-shift)) 70% 50%;
-	/* 25 is Burnt orange base */
-	/* Burnt Orange/Sienna */
+	--primary: calc(25 + var(--hue-shift)) 78% 37%;
+	/* Deep burnt sienna — >= 5:1 with cream foreground */
 	--primary-foreground: calc(32 + var(--hue-shift)) 30% 98%;
 
 	--secondary: calc(32 + var(--hue-shift)) 20% 90%;
 	--secondary-foreground: calc(25 + var(--hue-shift)) 10% 15%;
 
 	--muted: calc(32 + var(--hue-shift)) 20% 92%;
-	--muted-foreground: calc(25 + var(--hue-shift)) 5% 45%;
+	--muted-foreground: calc(25 + var(--hue-shift)) 10% 38%;
+	--subtle-foreground: calc(25 + var(--hue-shift)) 10% 42.5%;
 
 	--accent: calc(32 + var(--hue-shift)) 20% 90%;
 	--accent-foreground: calc(25 + var(--hue-shift)) 10% 15%;
 
-	--destructive: 0 84% 60%;
+	--destructive: 0 74% 42%;
 	--destructive-foreground: calc(32 + var(--hue-shift)) 30% 98%;
+	--destructive-text: 0 76% 39%;
 
-	--border: calc(32 + var(--hue-shift)) 15% 85%;
-	--input: calc(32 + var(--hue-shift)) 15% 85%;
-	--ring: calc(25 + var(--hue-shift)) 70% 50%;
+	--border: calc(32 + var(--hue-shift)) 15% 78%;
+	--input: calc(32 + var(--hue-shift)) 15% 52%;
+	--ring: calc(25 + var(--hue-shift)) 78% 37%;
 
 	--sidebar-background: calc(32 + var(--hue-shift)) 25% 94%;
 	--sidebar-foreground: calc(25 + var(--hue-shift)) 10% 15%;
-	--sidebar-foreground-muted: calc(25 + var(--hue-shift)) 5% 45%;
-	--sidebar-primary: calc(25 + var(--hue-shift)) 70% 50%;
+	--sidebar-foreground-muted: calc(25 + var(--hue-shift)) 10% 38%;
+	--sidebar-primary: calc(25 + var(--hue-shift)) 78% 37%;
 	--sidebar-primary-foreground: calc(32 + var(--hue-shift)) 30% 98%;
 	--sidebar-accent: calc(32 + var(--hue-shift)) 15% 88%;
 	--sidebar-accent-foreground: calc(25 + var(--hue-shift)) 10% 15%;
-	--sidebar-border: calc(32 + var(--hue-shift)) 15% 85%;
-	--sidebar-ring: calc(25 + var(--hue-shift)) 70% 50%;
+	--sidebar-border: calc(32 + var(--hue-shift)) 15% 80%;
+	--sidebar-ring: calc(25 + var(--hue-shift)) 78% 37%;
 
 	--table-header: calc(32 + var(--hue-shift)) 30% 95%;
 	--table-row-hover: calc(32 + var(--hue-shift)) 30% 92%;
 	--table-row-selected: calc(32 + var(--hue-shift)) 30% 88%;
-	--table-border: calc(32 + var(--hue-shift)) 15% 85%;
+	--table-border: calc(32 + var(--hue-shift)) 15% 80%;
+
+	--warning: 38 92% 48%;
+	--warning-foreground: calc(25 + var(--hue-shift)) 10% 10%;
+	--warning-text: 30 95% 29%;
+
+	--success: 142 72% 28%;
+	--success-foreground: calc(32 + var(--hue-shift)) 30% 98%;
+	--success-text: 142 74% 26%;
 }
 
 .night {
@@ -615,36 +667,44 @@
 
 	--muted: 0 0% 10%;
 	/* #1a1a1a */
-	--muted-foreground: 0 0% 60%;
-	/* #999999 */
+	--muted-foreground: 0 0% 62%;
+	--subtle-foreground: 0 0% 52%;
 
 	--accent: 0 0% 10%;
 	/* #1a1a1a */
 	--accent-foreground: 0 0% 93%;
 
-	--destructive: 0 62% 30%;
-	--destructive-foreground: 0 0% 93%;
+	--destructive: 0 68% 44%;
+	--destructive-foreground: 0 0% 98%;
+	--destructive-text: 0 86% 72%;
 
-	--border: 0 0% 20%;
-	/* #333333 */
-	--input: 0 0% 20%;
+	--border: 0 0% 24%;
+	--input: 0 0% 37%;
 	--ring: 0 0% 83%;
 
 	--sidebar-background: 0 0% 0%;
 	/* #000000 */
 	--sidebar-foreground: 0 0% 93%;
-	--sidebar-foreground-muted: 0 0% 60%;
+	--sidebar-foreground-muted: 0 0% 62%;
 	--sidebar-primary: 0 0% 98%;
 	--sidebar-primary-foreground: 0 0% 0%;
 	--sidebar-accent: 0 0% 10%;
 	--sidebar-accent-foreground: 0 0% 93%;
-	--sidebar-border: 0 0% 20%;
+	--sidebar-border: 0 0% 22%;
 	--sidebar-ring: 0 0% 83%;
 
 	--table-header: 0 0% 0%;
 	--table-row-hover: 0 0% 5%;
 	--table-row-selected: 0 0% 10%;
-	--table-border: 0 0% 20%;
+	--table-border: 0 0% 22%;
+
+	--warning: 45 96% 52%;
+	--warning-foreground: 0 0% 4%;
+	--warning-text: 45 96% 62%;
+
+	--success: 142 62% 34%;
+	--success-foreground: 0 0% 98%;
+	--success-text: 142 68% 58%;
 }
 
 .claude-dark {
@@ -658,39 +718,49 @@
 	--popover: calc(30 + var(--hue-shift)) 15% 13%;
 	--popover-foreground: calc(30 + var(--hue-shift)) 30% 96%;
 
-	--primary: calc(25 + var(--hue-shift)) 70% 50%;
-	--primary-foreground: calc(30 + var(--hue-shift)) 30% 96%;
+	--primary: calc(25 + var(--hue-shift)) 78% 60%;
+	--primary-foreground: calc(30 + var(--hue-shift)) 20% 8%;
 
 	--secondary: calc(30 + var(--hue-shift)) 20% 18%;
 	--secondary-foreground: calc(30 + var(--hue-shift)) 30% 96%;
 
 	--muted: calc(30 + var(--hue-shift)) 20% 18%;
-	--muted-foreground: calc(30 + var(--hue-shift)) 10% 65%;
+	--muted-foreground: calc(30 + var(--hue-shift)) 12% 68%;
+	--subtle-foreground: calc(30 + var(--hue-shift)) 12% 61%;
 
 	--accent: calc(30 + var(--hue-shift)) 20% 18%;
 	--accent-foreground: calc(30 + var(--hue-shift)) 30% 96%;
 
-	--destructive: 0 62% 30%;
-	--destructive-foreground: calc(30 + var(--hue-shift)) 30% 96%;
+	--destructive: 0 68% 44%;
+	--destructive-foreground: calc(30 + var(--hue-shift)) 30% 98%;
+	--destructive-text: 0 86% 73%;
 
-	--border: calc(30 + var(--hue-shift)) 20% 18%;
-	--input: calc(30 + var(--hue-shift)) 20% 18%;
-	--ring: calc(25 + var(--hue-shift)) 70% 50%;
+	--border: calc(30 + var(--hue-shift)) 18% 25%;
+	--input: calc(30 + var(--hue-shift)) 15% 45%;
+	--ring: calc(25 + var(--hue-shift)) 78% 60%;
 
 	--sidebar-background: calc(30 + var(--hue-shift)) 15% 10%;
 	--sidebar-foreground: calc(30 + var(--hue-shift)) 30% 96%;
-	--sidebar-foreground-muted: calc(30 + var(--hue-shift)) 10% 65%;
-	--sidebar-primary: calc(25 + var(--hue-shift)) 70% 50%;
-	--sidebar-primary-foreground: calc(30 + var(--hue-shift)) 30% 96%;
+	--sidebar-foreground-muted: calc(30 + var(--hue-shift)) 12% 68%;
+	--sidebar-primary: calc(25 + var(--hue-shift)) 78% 60%;
+	--sidebar-primary-foreground: calc(30 + var(--hue-shift)) 20% 8%;
 	--sidebar-accent: calc(30 + var(--hue-shift)) 20% 18%;
 	--sidebar-accent-foreground: calc(30 + var(--hue-shift)) 30% 96%;
-	--sidebar-border: calc(30 + var(--hue-shift)) 20% 18%;
-	--sidebar-ring: calc(25 + var(--hue-shift)) 70% 50%;
+	--sidebar-border: calc(30 + var(--hue-shift)) 18% 24%;
+	--sidebar-ring: calc(25 + var(--hue-shift)) 78% 60%;
 
 	--table-header: calc(30 + var(--hue-shift)) 15% 13%;
 	--table-row-hover: calc(30 + var(--hue-shift)) 20% 16%;
 	--table-row-selected: calc(30 + var(--hue-shift)) 20% 20%;
-	--table-border: calc(30 + var(--hue-shift)) 20% 18%;
+	--table-border: calc(30 + var(--hue-shift)) 18% 24%;
+
+	--warning: 45 96% 52%;
+	--warning-foreground: calc(30 + var(--hue-shift)) 20% 8%;
+	--warning-text: 45 96% 64%;
+
+	--success: 142 62% 34%;
+	--success-foreground: calc(30 + var(--hue-shift)) 30% 98%;
+	--success-text: 142 68% 60%;
 }
 
 @layer base {

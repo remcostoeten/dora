@@ -43,7 +43,7 @@ export function ManageTablesDialog({ selectedCount, onAction, onClose }: Props) 
 				<Button
 					variant='ghost'
 					size='sm'
-					className='justify-start gap-2 text-destructive hover:text-destructive'
+					className='justify-start gap-2 text-destructive-text hover:text-destructive-text'
 					onClick={() => onAction('drop')}
 				>
 					<Trash2 className='h-4 w-4' />

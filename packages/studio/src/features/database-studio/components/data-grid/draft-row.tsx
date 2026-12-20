@@ -219,7 +219,7 @@ function DraftActions({ onDraftSave, onDraftCancel }: DraftActionsProps) {
 			<button
 				type='button'
 				onClick={onDraftCancel}
-				className='inline-flex h-6 w-6 items-center justify-center text-muted-foreground hover:text-destructive transition-colors'
+				className='inline-flex h-6 w-6 items-center justify-center text-muted-foreground hover:text-destructive-text transition-colors'
 				title='Cancel (Escape)'
 				aria-label='Cancel draft row'
 			>

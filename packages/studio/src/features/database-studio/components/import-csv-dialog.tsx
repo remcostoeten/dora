@@ -137,7 +137,7 @@ export function ImportCsvDialog({ open, onOpenChange, columns, onImport }: Props
 				{step === 'pick' && (
 					<div className='flex flex-col items-center gap-4 py-8'>
 						{parseError && (
-							<p className='text-sm text-destructive flex gap-2 items-center'>
+							<p className='text-sm text-destructive-text flex gap-2 items-center'>
 								<AlertTriangle className='h-4 w-4' /> {parseError}
 							</p>
 						)}
@@ -296,7 +296,7 @@ export function ImportCsvDialog({ open, onOpenChange, columns, onImport }: Props
 								</summary>
 								<ul className='mt-2 space-y-1 font-mono'>
 									{result.errors.map((e, i) => (
-										<li key={i} className='text-destructive'>
+										<li key={i} className='text-destructive-text'>
 											{e}
 										</li>
 									))}

@@ -141,7 +141,8 @@ export function applyAppearanceToDOM(settings: AppearanceSettings): void {
 	const root = document.documentElement
 	const effectiveTheme = resolveEffectiveTheme(settings)
 
-	// Theme
+	// Theme — add `.dark` alongside every non-light theme so Tailwind `dark:`
+	// variants match Midnight, Forest, Bloom, Night, and Claude Dark too.
 	root.classList.remove(
 		'light',
 		'dark',
@@ -152,6 +153,9 @@ export function applyAppearanceToDOM(settings: AppearanceSettings): void {
 		'claude-dark',
 		'night'
 	)
+	if (!LIGHT_THEMES.has(effectiveTheme)) {
+		root.classList.add('dark')
+	}
 	root.classList.add(effectiveTheme)
 
 	// Font Pair

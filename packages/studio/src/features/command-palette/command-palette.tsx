@@ -654,7 +654,7 @@ function CommandPaletteState({
 						) : (
 							groups.map((group) => (
 								<div key={group.group} className='px-1.5 pb-1'>
-									<div className='px-2.5 pb-1 pt-2 text-[10px] font-medium uppercase tracking-wide text-muted-foreground/70'>
+									<div className='px-2.5 pb-1 pt-2 text-[10px] font-medium uppercase tracking-wide text-subtle-foreground'>
 										{group.group}
 									</div>
 									{group.items.map((item) => {

@@ -135,7 +135,7 @@ export function DatabaseStudioConnectionFailed({
 			actions={actions}
 		>
 			{errorMessage ? (
-				<p className='order-first max-h-28 w-full max-w-sm overflow-y-auto rounded-md border border-border/50 bg-muted/15 px-3 py-2 text-left font-mono text-[11px] leading-relaxed text-muted-foreground/80'>
+				<p className='order-first max-h-28 w-full max-w-sm overflow-y-auto rounded-md border border-border/50 bg-muted/15 px-3 py-2 text-left font-mono text-[11px] leading-relaxed text-subtle-foreground'>
 					{errorMessage}
 				</p>
 			) : null}

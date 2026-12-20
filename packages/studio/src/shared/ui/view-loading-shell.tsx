@@ -369,7 +369,7 @@ function DiffSectionSkeleton({
 				{rowWidths.map((width, index) => (
 					<div key={index} className='flex h-[38px] items-center gap-2 px-2'>
 						<Skeleton className='h-3.5 w-3.5 rounded' />
-						<ChevronRight className='h-3 w-3 shrink-0 text-muted-foreground/40' />
+						<ChevronRight className='h-3 w-3 shrink-0 text-subtle-foreground' />
 						<Skeleton className={cn('h-3.5', width)} />
 						<Skeleton className='h-3 w-24' />
 						<Skeleton className='ml-auto h-3 w-[86px]' />
@@ -439,11 +439,11 @@ export function SchemaDiffLoadingShell() {
 			</div>
 			<div className='flex h-[38px] shrink-0 items-center gap-0.5 border-b border-border/70 px-2'>
 				<div className='flex h-7 items-center gap-1.5 px-2.5'>
-					<GitCompareArrows className='h-3.5 w-3.5 text-muted-foreground/50' />
+					<GitCompareArrows className='h-3.5 w-3.5 text-subtle-foreground' />
 					<Skeleton className='h-3 w-16' />
 				</div>
 				<div className='flex h-7 items-center gap-1.5 px-2.5'>
-					<ArrowLeftRight className='h-3.5 w-3.5 text-muted-foreground/50' />
+					<ArrowLeftRight className='h-3.5 w-3.5 text-subtle-foreground' />
 					<Skeleton className='h-3 w-14' />
 				</div>
 			</div>

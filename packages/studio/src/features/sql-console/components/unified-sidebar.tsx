@@ -173,7 +173,7 @@ export function UnifiedSidebar({
 												isExpanded && 'rotate-90'
 											)}
 										/>
-										<Folder className='h-3.5 w-3.5 text-muted-foreground/70 shrink-0' />
+										<Folder className='h-3.5 w-3.5 text-subtle-foreground shrink-0' />
 									</>
 								) : (
 									<FileCode className='h-3.5 w-3.5 shrink-0 opacity-70' />
@@ -215,7 +215,7 @@ export function UnifiedSidebar({
 													isExpanded && 'rotate-90'
 												)}
 											/>
-											<Folder className='h-3.5 w-3.5 text-muted-foreground/70 shrink-0' />
+											<Folder className='h-3.5 w-3.5 text-subtle-foreground shrink-0' />
 										</>
 									) : (
 										<FileCode className='h-3.5 w-3.5 shrink-0 opacity-70' />
@@ -287,7 +287,7 @@ export function UnifiedSidebar({
 	return (
 		<div className='flex flex-col h-full w-full border-l border-sidebar-border bg-sidebar overflow-hidden'>
 			<div className='flex items-center justify-between gap-1 p-2 border-b border-sidebar-border shrink-0'>
-				<span className='text-[10px] font-bold uppercase tracking-wider text-muted-foreground/50 px-1'>
+				<span className='text-[10px] font-bold uppercase tracking-wider text-subtle-foreground px-1'>
 					Snippets
 				</span>
 				<div className='flex items-center gap-0.5'>
@@ -317,7 +317,7 @@ export function UnifiedSidebar({
 			</div>
 			<div className='p-2 border-b border-sidebar-border shrink-0'>
 				<div className='relative'>
-					<Search className='absolute left-2 top-1/2 h-3 w-3 -translate-y-1/2 text-muted-foreground/50' />
+					<Search className='absolute left-2 top-1/2 h-3 w-3 -translate-y-1/2 text-subtle-foreground' />
 					<Input
 						placeholder='Search snippets...'
 						className='h-7 bg-transparent border-sidebar-border/60 text-xs pl-7'

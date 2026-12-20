@@ -127,7 +127,7 @@ export const DateCell = memo(function DateCell({ value, columnName }: Props) {
 				>
 					{primaryText}
 				</span>
-				<span className='text-muted-foreground/50 text-[10px] group-hover:text-muted-foreground transition-colors'>
+				<span className='text-subtle-foreground text-[10px] group-hover:text-muted-foreground transition-colors'>
 					{secondaryText}
 				</span>
 			</div>

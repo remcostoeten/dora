@@ -889,7 +889,7 @@ export const SqlResults = memo(function SqlResults({
 				) : result.error ? (
 					<div className='flex items-center justify-center h-full p-4'>
 						<div className='flex flex-col gap-2 max-w-lg'>
-							<div className='text-destructive text-sm font-mono bg-destructive/10 px-4 py-3 rounded-md border border-destructive/20'>
+							<div className='text-destructive-text text-sm font-mono bg-destructive/10 px-4 py-3 rounded-md border border-destructive/20'>
 								{result.error}
 							</div>
 							{query?.trim() && !settings.hideAi && (

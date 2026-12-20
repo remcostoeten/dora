@@ -310,7 +310,7 @@ function PlanetscaleConnectFlowInner({ onComplete }: Props) {
 						PlanetScale
 					</Label>
 					{isConnected ? (
-						<p className='mt-1 flex items-center gap-1.5 text-xs text-muted-foreground/75'>
+						<p className='mt-1 flex items-center gap-1.5 text-xs text-subtle-foreground'>
 							<Check className='h-3.5 w-3.5 shrink-0 text-emerald-500' />
 							{accountLabel ? (
 								<span>
@@ -324,7 +324,7 @@ function PlanetscaleConnectFlowInner({ onComplete }: Props) {
 							)}
 						</p>
 					) : (
-						<p className='mt-1 text-xs text-muted-foreground/75'>
+						<p className='mt-1 text-xs text-subtle-foreground'>
 							Add a service token to pick a database. Dora mints the MySQL password
 							for you.
 						</p>
@@ -427,7 +427,7 @@ function PlanetscaleConnectFlowInner({ onComplete }: Props) {
 							Connect
 						</Button>
 					</div>
-					<p className='text-xs text-muted-foreground/70'>
+					<p className='text-xs text-subtle-foreground'>
 						Create a service token with the read_databases, read_branch, and
 						create_password scopes. It is validated, then encrypted and stored on this
 						device only.
