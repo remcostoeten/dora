@@ -11,27 +11,28 @@ What to check in an installed build before a release. Riskiest first. Every item
 
 ## Checks
 
-### SQL result edits, [#350](https://github.com/remcostoeten/dora/pull/350)
+### SQL result edits, [#350](https://github.com/remcostoeten/dora/pull/350), [#372](https://github.com/remcostoeten/dora/pull/372)
 
 | Step | Expected |
 | --- | --- |
-| Run `INSERT INTO t ...; SELECT * FROM t`, then edit a cell in the result | No second insert. The value changes at once and stays after Refresh |
+| Neon or Supabase through the pooled address: run `SELECT * FROM users`, edit a cell, delete a row, run it again | Both are saved |
+| Do the same on Turso and on Cloudflare D1 | Both are saved |
+| Run a query, change a cell in another client, then edit that cell in the old result | An error says the row changed. The old value stays |
+| Edit a cell twice quickly on a slow connection, then delete the row | The row is gone, and no edit comes back |
+| Run `INSERT INTO t ...; SELECT * FROM t`, then edit a cell in the result | No second insert |
 | Run `SELECT manager_id AS id, name FROM employees` | Cells are read-only, with a reason |
-| Edit a cell to a value the column rejects | The old value comes back and the error says why |
+| Postgres table view: type `abcdef` in a `varchar(3)` column | An error, and the value stays |
+| MySQL or D1: run a query with more than 500 rows and scroll down | The row count is right, and no rows are blank |
+| Edit and delete in a result on doradb.app/app | Both work |
 
-### Failed writes and rollback, [#354](https://github.com/remcostoeten/dora/pull/354)
-
-| Step | Expected |
-| --- | --- |
-| Edit a cell, then sort the table before the save finishes, with a value that fails | Only the edited cell goes back, in the right row |
-| Delete a row in another session, then edit that row in Dora | An error says the row no longer exists. Nothing looks saved |
-| Undo an edit after switching to another table | The undo applies to the first table only |
-
-### Storage and keys, [#369](https://github.com/remcostoeten/dora/pull/369)
+### Saved connections and keys, [#369](https://github.com/remcostoeten/dora/pull/369)
 
 | Step | Expected |
 | --- | --- |
 | Start the build over your existing data | Connections, AI keys and snippets are unchanged |
+| Lock the keyring, start Dora, rename a connection and change its color | It stays in the list, with a message when you open it |
+| Edit that connection while the keyring is locked, and switch to "Connection string" | The address is empty, not `localhost`. Saving asks for the details |
+| Unlock the keyring and open the connections again | All of them work, with the new name and color |
 | Settings, switch to another storage database and back | No hang. Your connections come back |
 
 ### Neon, [#356](https://github.com/remcostoeten/dora/pull/356)
@@ -39,22 +40,20 @@ What to check in an installed build before a release. Riskiest first. Every item
 | Step | Expected |
 | --- | --- |
 | Add a personal Neon API key | Your organizations appear and the projects load |
-| Pick a non-default branch, database and role, choose Direct | The connection opens on that branch |
+| Pick a branch, database and read-only role that are not the default, choose Direct | `select current_user` shows that role, and the host has no `-pooler` |
+| Do the same with Pooled | The host has `-pooler` |
+| Click Create, then pick another branch right away | Nothing is saved for the first choice |
+| Submit a key and disconnect while it is checked | Dora stays disconnected |
+| Open a project whose compute is suspended | A plain message, and it works after Retry |
 | Use an expired key | A plain message asks for a new key |
 
-### CSV import and seeding, [#362](https://github.com/remcostoeten/dora/pull/362)
-
-| Step | Expected |
-| --- | --- |
-| Import 5,000 rows where row 3,000 breaks a constraint | The result lists the failed row by number and says how many were saved |
-| Cancel an import halfway | Saved rows are reported, nothing else runs |
-
-### Query states and cancel, [#357](https://github.com/remcostoeten/dora/pull/357)
+### Query states and cancel, [#357](https://github.com/remcostoeten/dora/pull/357), [#370](https://github.com/remcostoeten/dora/pull/370)
 
 | Step | Expected |
 | --- | --- |
 | Run `SELECT pg_sleep(40)` | The old result stays, a notice appears after 30 seconds, Cancel works |
 | Start queries in two tabs, cancel one right away | The other tab's query keeps running |
+| Start a slow query and cancel it at once, several times | It always ends as "Query cancelled" |
 
 ### Desktop build contents, [#351](https://github.com/remcostoeten/dora/pull/351), [#352](https://github.com/remcostoeten/dora/pull/352)
 
@@ -72,7 +71,7 @@ What to check in an installed build before a release. Riskiest first. Every item
 | Tab onto a foreign key cell, press Tab, then Enter | The referenced row opens |
 | Turn on reduced motion in the system settings | Panels and the schema view stop animating |
 
-### Look, [#359](https://github.com/remcostoeten/dora/pull/359), [#360](https://github.com/remcostoeten/dora/pull/360), [#368](https://github.com/remcostoeten/dora/pull/368)
+### Look, [#359](https://github.com/remcostoeten/dora/pull/359), [#360](https://github.com/remcostoeten/dora/pull/360)
 
 | Step | Expected |
 | --- | --- |
@@ -106,3 +105,22 @@ What to check in an installed build before a release. Riskiest first. Every item
 | Connect to Postgres, MySQL and a local SQLite file | Tables appear and the first table opens |
 | Edit a cell, reload the table | The new value is still there |
 | Connect to Neon with an API key and open a table on a branch that is not the default | The rows of that branch appear |
+
+## After a later pull request merges
+
+These are not on master yet.
+
+### Failed writes and rollback, [#354](https://github.com/remcostoeten/dora/pull/354)
+
+| Step | Expected |
+| --- | --- |
+| Edit a cell, then sort the table before the save finishes, with a value that fails | Only the edited cell goes back, in the right row |
+| Delete a row in another session, then edit that row in Dora | An error says the row no longer exists. Nothing looks saved |
+| Undo an edit after switching to another table | The undo applies to the first table only |
+
+### CSV import and seeding, [#362](https://github.com/remcostoeten/dora/pull/362)
+
+| Step | Expected |
+| --- | --- |
+| Import 5,000 rows where row 3,000 breaks a constraint | The result lists the failed row by number and says how many were saved |
+| Cancel an import halfway | Saved rows are reported, nothing else runs |

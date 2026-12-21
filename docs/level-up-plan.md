@@ -9,7 +9,7 @@ Audited on 2026-12-20 at `5d9a8e45`, by reading code, GitHub build logs, release
 ## Rules for this work
 
 - Never build, test, type check or start a dev server locally. GitHub does the checking.
-- One branch and one labelled pull request per topic, from the latest `origin/master`. Do not merge or release.
+- One branch and one labelled pull request per topic, from the latest `origin/master`. Merge after review and green CI. Do not release.
 - Ask Remco before removing features, changing the visual identity, adding large dependencies, or anything that could lose user data or saved connections.
 - Say "not run yet" for anything that was only reasoned through, and add it to the release checklist.
 
@@ -43,44 +43,40 @@ Ranked by user impact against effort. Size: S is under half a day, M is a day or
 
 | # | Topic | Size | Status |
 | ---: | --- | --- | --- |
-| 1 | Linux installer from any branch, without publishing | S | [#346](https://github.com/remcostoeten/dora/pull/346) reviewed, ready |
-| 2 | Editing a SQL result can run the editor again or hit the wrong row | M | [#350](https://github.com/remcostoeten/dora/pull/350) open, fresh review pending |
-| 3 | Failed writes shown as saved, and rollback by row position | M | [#354](https://github.com/remcostoeten/dora/pull/354) open, fresh review pending |
-| 4 | Postgres batch writes share a transaction with unrelated edits | M | [#347](https://github.com/remcostoeten/dora/pull/347) reviewed, ready |
-| 5 | Neon account flow misses the organization, and branch choice is incomplete | M | [#356](https://github.com/remcostoeten/dora/pull/356) open, fresh review pending |
-| 6 | Keep the browser demo out of the desktop app | S | [#351](https://github.com/remcostoeten/dora/pull/351) reviewed, ready |
-| 7 | Desktop ships without its own fonts | S | [#352](https://github.com/remcostoeten/dora/pull/352) reviewed, ready |
-| 8 | Query states: keep the old result, cancel only this query, say what happened | M | [#357](https://github.com/remcostoeten/dora/pull/357) reviewed and fixed, ready |
-| 9 | Connection and table states that mislead | M | [#358](https://github.com/remcostoeten/dora/pull/358) reviewed and fixed, ready |
-| 10 | CI checks that cannot fail | S | [#355](https://github.com/remcostoeten/dora/pull/355) reviewed, rebase after [#347](https://github.com/remcostoeten/dora/pull/347) |
-| 11 | Contrast, focus tints and dark variants in every theme | M | [#359](https://github.com/remcostoeten/dora/pull/359) reviewed, check visually; tints in [#360](https://github.com/remcostoeten/dora/pull/360) |
-| 12 | CSV import and seeding in batches, with cancel and correct results | M | [#362](https://github.com/remcostoeten/dora/pull/362) open, fresh review pending |
-| 13 | License text and identifiers ([#335](https://github.com/remcostoeten/dora/issues/335)) | S | [#349](https://github.com/remcostoeten/dora/pull/349) open, needs a decision |
-| 14 | README, website, docs and package texts | M | [#361](https://github.com/remcostoeten/dora/pull/361) reviewed, merge after [#356](https://github.com/remcostoeten/dora/pull/356) |
-| 15 | Artificial delays in the browser demo | S | [#353](https://github.com/remcostoeten/dora/pull/353) reviewed, ready |
-| 16 | Show that cells are editable and that a save worked | M | [#363](https://github.com/remcostoeten/dora/pull/363) reviewed and fixed, ready |
-| 17 | Keyboard access, control names, dialog focus, reduced motion | M | [#364](https://github.com/remcostoeten/dora/pull/364) reviewed and fixed, check dialogs in a build |
-| 18 | Shared components instead of raw controls | L | [#367](https://github.com/remcostoeten/dora/pull/367) redo on top of [#356](https://github.com/remcostoeten/dora/pull/356) |
-| 19 | One type scale and one set of status colors | L | [#368](https://github.com/remcostoeten/dora/pull/368) open, not reviewed in full |
-| 20 | Smaller startup JavaScript | M | [#365](https://github.com/remcostoeten/dora/pull/365) reviewed, ready |
-| 21 | Less work per write and a shorter wait on connect | M | [#366](https://github.com/remcostoeten/dora/pull/366) open, fresh review pending |
-| 22 | Remove redundant tests, test the untested risks | S | [#369](https://github.com/remcostoeten/dora/pull/369) fixed the build error, fresh review pending |
+| 1 | Linux installer from any branch, without publishing | S | [#346](https://github.com/remcostoeten/dora/pull/346) merged |
+| 2 | Editing a SQL result can run the editor again or hit the wrong row | M | [#350](https://github.com/remcostoeten/dora/pull/350) and [#372](https://github.com/remcostoeten/dora/pull/372) merged |
+| 3 | Failed writes shown as saved, and rollback by row position | M | [#354](https://github.com/remcostoeten/dora/pull/354) being rebuilt on top of [#372](https://github.com/remcostoeten/dora/pull/372) |
+| 4 | Postgres batch writes share a transaction with unrelated edits | M | [#347](https://github.com/remcostoeten/dora/pull/347) merged |
+| 5 | Neon account flow misses the organization, and branch choice is incomplete | M | [#356](https://github.com/remcostoeten/dora/pull/356) merged, not tried with a real Neon account |
+| 6 | Keep the browser demo out of the desktop app | S | [#351](https://github.com/remcostoeten/dora/pull/351) merged |
+| 7 | Desktop ships without its own fonts | S | [#352](https://github.com/remcostoeten/dora/pull/352) merged, website fonts in [#371](https://github.com/remcostoeten/dora/pull/371) |
+| 8 | Query states: keep the old result, cancel only this query, say what happened | M | [#357](https://github.com/remcostoeten/dora/pull/357) and [#370](https://github.com/remcostoeten/dora/pull/370) merged |
+| 9 | Connection and table states that mislead | M | [#358](https://github.com/remcostoeten/dora/pull/358) merged |
+| 10 | CI checks that cannot fail | S | [#355](https://github.com/remcostoeten/dora/pull/355) merged |
+| 11 | Contrast, focus tints and dark variants in every theme | M | [#359](https://github.com/remcostoeten/dora/pull/359) and [#360](https://github.com/remcostoeten/dora/pull/360) merged, check visually |
+| 12 | CSV import and seeding in batches, with cancel and correct results | M | [#362](https://github.com/remcostoeten/dora/pull/362) to be rebuilt on master |
+| 13 | License text and identifiers ([#335](https://github.com/remcostoeten/dora/issues/335)) | S | [#349](https://github.com/remcostoeten/dora/pull/349) merged |
+| 14 | README, website, docs and package texts | M | [#361](https://github.com/remcostoeten/dora/pull/361) merged |
+| 15 | Artificial delays in the browser demo | S | [#353](https://github.com/remcostoeten/dora/pull/353) merged |
+| 16 | Show that cells are editable and that a save worked | M | [#363](https://github.com/remcostoeten/dora/pull/363) merged |
+| 17 | Keyboard access, control names, dialog focus, reduced motion | M | [#364](https://github.com/remcostoeten/dora/pull/364) merged, check dialogs in a build |
+| 18 | Shared components instead of raw controls | L | [#367](https://github.com/remcostoeten/dora/pull/367) to be redone on master |
+| 19 | One type scale and one set of status colors | L | [#368](https://github.com/remcostoeten/dora/pull/368) to be redone on master |
+| 20 | Smaller startup JavaScript | M | [#365](https://github.com/remcostoeten/dora/pull/365) merged |
+| 21 | Less work per write and a shorter wait on connect | M | [#366](https://github.com/remcostoeten/dora/pull/366) to be scoped down to the write path |
+| 22 | Remove redundant tests, test the untested risks | S | [#369](https://github.com/remcostoeten/dora/pull/369) merged |
 | 23 | Cancel for import, export, dump, connect and provider calls | L | Unfinished, uncommitted in `.cache/worktrees/cancellable-ops` |
 | 24 | DuckDB as an optional download ([#343](https://github.com/remcostoeten/dora/issues/343), [#161](https://github.com/remcostoeten/dora/issues/161)) | L | Needs a decision |
 | 25 | Neon application and launch plan | S | Drafted outside the repository |
 
-Pull requests [#350](https://github.com/remcostoeten/dora/pull/350) to [#369](https://github.com/remcostoeten/dora/pull/369) were written in one go on 2026-12-20 by another model, when Codex ran out of credits. "Reviewed" means the main thread read the diff. Data writes, credentials, Neon and Rust also get a review by a fresh child before they count as done.
+Pull requests that write data, touch credentials or change Rust also get a second review before they merge.
 
-### Merge order
+### What is left
 
-They overlap, so merge in this order and rebase what conflicts:
-
-1. Independent: [#346](https://github.com/remcostoeten/dora/pull/346), [#347](https://github.com/remcostoeten/dora/pull/347), [#353](https://github.com/remcostoeten/dora/pull/353), [#351](https://github.com/remcostoeten/dora/pull/351), [#352](https://github.com/remcostoeten/dora/pull/352), [#365](https://github.com/remcostoeten/dora/pull/365), [#349](https://github.com/remcostoeten/dora/pull/349) once the license is decided.
-2. [#355](https://github.com/remcostoeten/dora/pull/355), rebased on [#347](https://github.com/remcostoeten/dora/pull/347), so the live tests run as ignored tests.
-3. Data writes, after their fresh reviews: [#350](https://github.com/remcostoeten/dora/pull/350), [#354](https://github.com/remcostoeten/dora/pull/354), [#362](https://github.com/remcostoeten/dora/pull/362), [#366](https://github.com/remcostoeten/dora/pull/366), [#369](https://github.com/remcostoeten/dora/pull/369).
-4. [#356](https://github.com/remcostoeten/dora/pull/356), then [#361](https://github.com/remcostoeten/dora/pull/361).
-5. States: [#357](https://github.com/remcostoeten/dora/pull/357), [#358](https://github.com/remcostoeten/dora/pull/358), [#363](https://github.com/remcostoeten/dora/pull/363).
-6. Look: [#359](https://github.com/remcostoeten/dora/pull/359), [#360](https://github.com/remcostoeten/dora/pull/360) if you like the tints, [#364](https://github.com/remcostoeten/dora/pull/364), [#368](https://github.com/remcostoeten/dora/pull/368), and [#367](https://github.com/remcostoeten/dora/pull/367) last, redone on top of [#356](https://github.com/remcostoeten/dora/pull/356).
+1. [#354](https://github.com/remcostoeten/dora/pull/354), the table view: check every write, and undo only what failed.
+2. [#366](https://github.com/remcostoeten/dora/pull/366), less work per write. The connection part is dropped, see 21.
+3. [#362](https://github.com/remcostoeten/dora/pull/362), import and seeding.
+4. [#368](https://github.com/remcostoeten/dora/pull/368) and then [#367](https://github.com/remcostoeten/dora/pull/367), the look and the shared components. They conflict with most of the work above, so they come last.
 
 ## Findings
 
@@ -99,6 +95,10 @@ A branch build uses the normal application identity, so it opens the same saved 
 - The edit only shows after the round trip.
 
 Fix: patch the result in place, never run the editor except on Run, and allow edits only when the query is proven to be a plain selection from one table with the key column under its own name.
+
+Done in [#350](https://github.com/remcostoeten/dora/pull/350). [#372](https://github.com/remcostoeten/dora/pull/372) added a guard in the database: a write goes through only when the key matches exactly one row and the cell still holds the value on screen. It also stopped the table view from cutting off values that are too long for their Postgres column.
+
+Left over: an array cell on Postgres is shown as JSON but only saves as `{a,b}`.
 
 ### 3. Failed writes and rollback (confirmed)
 
@@ -128,6 +128,8 @@ Left over: the batch of free SQL statements on Postgres still opens a transactio
 - The docs page says "sign in", while the flow asks for an API key.
 
 Fix: organization, then project, then branch, then database and role, each with its own error and Retry. Add a choice between pooled and direct. Explain a compute that is waking up and a rate limit in plain words. Neon's public docs show no self-service OAuth for desktop clients, so the API key stays.
+
+Done in [#356](https://github.com/remcostoeten/dora/pull/356). It has not been tried with a real Neon account yet.
 
 ### 6. Browser demo in the desktop app (confirmed)
 
@@ -239,6 +241,8 @@ Settings, the onboarding tour, the changelog history, the AI mocks and the Docke
 - `rust/database/services/connection.rs` holds a map guard during network calls.
 - Provider and storage commands do file and encryption work synchronously.
 
+The first version also changed how connections open. Two connects at once could then overwrite each other, or bring back a connection that was closed. That part needs its own design: one owner per connection, and a number per attempt so a late one is ignored.
+
 ### 22. Tests
 
 The audit checked the whole tree for duplicates and read the candidates, not every test. Remove only what is clearly redundant:
@@ -259,6 +263,22 @@ Two bugs found on the way:
 - `Storage::swap_database` locks itself (confirmed). No screen calls it today.
 - The old Gemini key is deleted without comparing when another Gemini key exists (confirmed).
 
+Fixed in [#369](https://github.com/remcostoeten/dora/pull/369), together with a worse one: when the keyring was locked, changing a connection's color could make it unreadable for good.
+
+Left over:
+
+- One unreadable Redis or Valkey connection hides all of them (`rust/storage/kv_connections.rs`).
+- When the keyring fails and the key goes to the local file, the settings still say "OS keychain".
+
+### 23. Cancel
+
+Beside the unfinished work for import, export, dump, connect and provider calls, two gaps in cancelling queries on Postgres:
+
+- A cancel can arrive just before the server starts the statement. The statement then still runs.
+- Cancelling a queued statement cancels whatever runs on that connection at that moment.
+
+The same owner per connection as in 21 solves both.
+
 ### 24. DuckDB
 
 The helper is half of the installed app: 44.6 MB installed and about 16.6 MB in the deb. Making it a download touches offline CSV and Parquet files, signing on macOS, Flatpak and Snap. The helper already runs as a separate process, so `docs/duckdb-helper-process.md` is out of date. See the decisions below.
@@ -267,18 +287,16 @@ The helper is half of the installed app: 44.6 MB installed and about 16.6 MB in 
 
 Requirements, read on 2026-12-20: a public repository with an OSI-approved license, recent commits, releases or issue triage, and a GitHub Sponsors profile. Selection looks at popularity, uniqueness and repository activity. Sponsored projects show a Neon logo with a link, labelled "Sponsored by Neon", for a term of six months. A rejected project can apply again.
 
-We meet the activity requirement. Missing are a license that GitHub recognizes, the Sponsors profile and `.github/FUNDING.yml`. Reach is the weakest point, so the application should follow the launch.
+We meet the activity requirement, and the license is now the full GPL 3.0 text. Missing are the Sponsors profile and `.github/FUNDING.yml`. Reach is the weakest point, so the application should follow the launch.
 
 ## Decisions for Remco
 
-1. License: is `GPL-3.0-or-later` right? (13)
-2. GitHub Sponsors: only you can create the profile. `.github/FUNDING.yml` follows after that.
-3. Stronger focus tints: judge them in the installed build. (11)
-4. DuckDB: keep it in the installer, or make it a download and keep a complete offline installer next to it? (24)
-5. GitHub Discussions: turn it on, or remove the link?
-6. App icon ([#340](https://github.com/remcostoeten/dora/issues/340)): the current one shows a character from an existing franchise. Settle this before a public launch.
-
-7. Usage reporting: the README says release builds report usage. From the code they do not, because `core/env.ts` copies `import.meta` before it reads `env`, and Vite only fills in the direct form. Check whether your analytics shows events for `dora-desktop`. Then either correct the text or turn reporting on deliberately. Do not fix `env.ts` in passing, because that switches reporting on.
+1. GitHub Sponsors: only you can create the profile. `.github/FUNDING.yml` follows after that.
+2. Focus tints and contrast: judge them in the installed build. (11)
+3. DuckDB: keep it in the installer, or make it a download and keep a complete offline installer next to it? (24)
+4. GitHub Discussions: turn it on, or remove the link?
+5. App icon ([#340](https://github.com/remcostoeten/dora/issues/340)): the current one shows a character from an existing franchise. Settle this before a public launch.
+6. Usage reporting: the README says release builds report usage. From the code they do not, because `core/env.ts` copies `import.meta` before it reads `env`, and Vite only fills in the direct form. Check whether your analytics shows events for `dora-desktop`. Then either correct the text or turn reporting on deliberately. Do not fix `env.ts` in passing, because that switches reporting on.
 
 ## Checked and fine
 
