@@ -1,3 +1,52 @@
+# Unreleased
+
+## Highlights
+
+- **Edits land in the right row.** Dora now finds a row by its primary key when you edit, delete, undo or change a SQL result, also after a reload changes the order. The database refuses an edit when the row changed since you loaded it, and a failed edit goes back without touching your other changes.
+- **Neon.** Paste an API key and pick the organization, project, branch, database and role, with a pooled or direct connection. Every step has its own error and Retry.
+- **CSV import and test data.** Rows are sent in batches, with progress and Cancel. Every row ends up as saved, failed, unknown or not attempted. **Seed data** in the toolbar fills a table with made-up rows that fit its columns and foreign keys.
+
+## Features
+
+- Connection setup shows how well each engine is supported and lists the known gaps of beta engines (#322).
+- SQL results stay editable behind Postgres connection poolers, on Turso and on Cloudflare D1 (#350, #372).
+- The old result stays on screen while a query runs, and Cancel stops only the query in that tab (#357).
+- The table view shows how to edit a cell, why a table is read-only and whether a change was saved (#363).
+- Foreign keys, JSON cells, SQL results and menus can be used with the keyboard, and Dora follows the reduced motion setting of the system (#364).
+- Themes have more contrast, focus is easier to see, and text sizes and status colors are the same everywhere (#359, #360, #368).
+- The screens for Supabase, Turso, PlanetScale, Vercel, Xata and Cloudflare share one layout, with a Retry for every list (#367).
+- The updater shows formatted release notes and leaves installs from a package manager to that package manager (#324).
+- The browser demo runs a real Postgres through PGlite (#320), and `?tour=0` keeps its welcome tour closed (#317).
+- The ORM cockpit focuses on Schema Diff. The Drizzle-only Migrations tab is gone, and Dora warns before you run generated SQL, because that skips your project's migration history.
+
+## Fixes
+
+- Local SQLite files open with upstream SQLite, which fixes `iif()` and shows the engine version (#316, #338).
+- Saved connections and keys stay intact when the system keyring is locked or fails. Renaming a connection can no longer overwrite details Dora could not read (#328, #369).
+- Batch changes on Postgres and SQLite are saved completely or not at all, and can no longer mix with another edit (#347).
+- A value that is too long for its Postgres column gives an error instead of being cut off (#372).
+- The row count is right for results of more than one row on MySQL, MariaDB, SQL Server and Turso, and results of more than 500 rows on D1 and PostHog show all their rows (#372).
+- Undo and redo run one at a time and say why they failed (#354).
+- A cancelled query no longer flips back to running (#370).
+- Dora no longer crashes when another program drops an index or constraint while the schema loads (#334, #375).
+- The SQL console no longer runs or overwrites the wrong thing, and several buttons no longer save, delete or report the wrong thing (#344, #348).
+- Dump and backup are only offered on engines that support them, in the right format (#330).
+- Connection errors, empty tables, Turso and Docker explain what to do next (#358).
+- The app fits its window at every zoom level, and controls no longer overlap in small windows.
+
+## Performance
+
+- A write no longer reloads the whole schema. Known row counts are updated in place (#366).
+- Settings, the welcome tour, the changelog and the Docker tools load only when you open them (#365).
+- Inter and JetBrains Mono come with the app, so it looks the same without internet (#352).
+
+## Technical
+
+- Dora is licensed under GPL-3.0-or-later, now with the full license text (#349).
+- File, Docker and shell access go through typed Rust commands (#326).
+- Every change is tested on Linux, macOS and Windows and against real databases (#318, #329, #355).
+- The README, security docs and website describe what the app does today (#361).
+
 # Version 0.30.0
 
 **Date:** 2026-06-20
