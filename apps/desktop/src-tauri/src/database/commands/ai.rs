@@ -375,11 +375,7 @@ pub async fn ai_set_gemini_key(api_key: String, state: State<'_, AppState>) -> R
     if api_key.trim().is_empty() {
         return Err(Error::InvalidInput("API key cannot be empty".into()));
     }
-    state
-        .storage
-        .ai_keys_add("gemini", "default", api_key.trim())?;
-    let _ = state.storage.delete_setting("gemini_api_key");
-    Ok(())
+    state.storage.set_gemini_key(api_key.trim())
 }
 
 #[tauri::command]

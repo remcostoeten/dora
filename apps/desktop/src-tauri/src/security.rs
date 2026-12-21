@@ -53,7 +53,17 @@ impl KeyringStore for OsKeyringStore {
     }
 }
 
+#[cfg(test)]
+thread_local! {
+    pub(crate) static TEST_KEY: std::cell::Cell<[u8; 32]> = const { std::cell::Cell::new([42; 32]) };
+}
+
 fn get_or_create_key() -> Result<[u8; 32]> {
+    #[cfg(test)]
+    if cfg!(test) {
+        return Ok(TEST_KEY.get());
+    }
+
     if let Some(key) = CACHED_KEY.get() {
         return Ok(*key);
     }
@@ -260,6 +270,9 @@ fn decrypt_with(
 /// written by either stay readable because decryption also tries the other
 /// key that already exists. Nothing is created here.
 fn alternate_keys(current: &[u8; 32]) -> Vec<[u8; 32]> {
+    if cfg!(test) {
+        return Vec::new();
+    }
     alternate_keys_with(
         current,
         credential_storage::fallback_key_path().ok(),

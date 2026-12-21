@@ -260,6 +260,28 @@ impl<'a> ConnectionService<'a> {
         color: Option<i32>,
     ) -> Result<ConnectionInfo, Error> {
         let database_info = database_info.resolve_local_libsql();
+        let mut saved = self
+            .storage
+            .get_connection(&conn_id)?
+            .ok_or(Error::ConnectionNotFound(conn_id))?;
+        if !clear_password
+            && (database_info.has_empty_endpoint() || saved.database_type == database_info)
+        {
+            let color = color.map(|value| value.to_string());
+            self.storage
+                .rename_connection(conn_id, &name, color.as_deref())?;
+            if let Some(mut runtime) = self.connections.get_mut(&conn_id) {
+                runtime.name = name.clone();
+                runtime.updated_at = chrono::Utc::now().timestamp_millis();
+                saved.connected = runtime.connected;
+            }
+            saved.name = name;
+            saved.color = color.or(saved.color);
+            return Ok(saved);
+        }
+        self.connections
+            .entry(conn_id)
+            .or_insert_with(|| DatabaseConnection::from_connection_info(saved));
         let original_database_info = database_info.clone();
         let (mut database_info, password) = credentials::extract_sensitive_data(database_info)?;
         let password_changed = password.is_some() || clear_password;
@@ -581,21 +603,7 @@ impl<'a> ConnectionService<'a> {
         connection_id: Uuid,
         color: Option<i32>,
     ) -> Result<(), Error> {
-        let mut connection_info = self
-            .storage
-            .get_connection(&connection_id)?
-            .with_context(|| format!("Connection not found: {}", connection_id))?;
-
-        connection_info.color = color.map(|c| c.to_string());
-
-        self.storage.update_connection(&connection_info)?;
-
-        if let Some(mut connection_entry) = self.connections.get_mut(&connection_id) {
-            let connection = connection_entry.value_mut();
-            connection.name = connection_info.name.clone();
-        }
-
-        Ok(())
+        self.storage.update_connection_color(connection_id, color)
     }
 
     /// Opens the connection and stamps `last_connected_at` before returning.
@@ -1442,7 +1450,7 @@ impl<'a> ConnectionService<'a> {
     }
 
     pub async fn initialize_connections(&self) -> Result<(), Error> {
-        let stored_connections = self.storage.get_connections()?;
+        let stored_connections = self.storage.readable_connections()?;
 
         for stored_connection in stored_connections {
             let connection = DatabaseConnection::from_connection_info(stored_connection);
@@ -1498,8 +1506,8 @@ impl<'a> ConnectionService<'a> {
 
         // Persist update
         connection.updated_at = chrono::Utc::now().timestamp_millis();
-        let info = connection.to_connection_info();
-        self.storage.update_connection(&info)?;
+        self.storage
+            .update_connection_pin(connection_id, connection.pin_hash.as_deref())?;
 
         Ok(())
     }
@@ -1543,6 +1551,11 @@ impl ConnectionService<'_> {
         connection_id: Option<Uuid>,
         certificates: &Certificates,
     ) -> Result<bool, Error> {
+        if connection_id.is_some() && database_info.has_empty_endpoint() {
+            return Err(Error::ConnectionFailed(
+                "Cannot decrypt this connection. Unlock your keyring and try again.".into(),
+            ));
+        }
         match database_info.resolve_local_libsql() {
             DatabaseInfo::CockroachDB {
                 connection_string,

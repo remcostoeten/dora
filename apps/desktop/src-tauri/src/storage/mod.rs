@@ -13,8 +13,8 @@ mod snippet_folders;
 mod types;
 
 pub use agent::{
-    hash_agent_statements, AgentActivityEntry, AgentConnectionKind, AgentPermission,
-    AgentProposal, AgentProposalRisk, AgentProposalStatus, NewAgentHistoryEntry, NewAgentProposal,
+    hash_agent_statements, AgentActivityEntry, AgentConnectionKind, AgentPermission, AgentProposal,
+    AgentProposalRisk, AgentProposalStatus, NewAgentHistoryEntry, NewAgentProposal,
 };
 pub use ai_keys::AiApiKeyRecord;
 pub use ai_usage::{AiUsageInsert, AiUsageRow};
@@ -50,15 +50,11 @@ impl Storage {
         Self::init_pragmas(&mut conn)?;
         Migrator::new().migrate(&mut conn)?;
 
-        let storage = Self {
+        Self::try_migrate_legacy_gemini_key(&mut conn);
+        Ok(Self {
             conn: Mutex::new(conn),
             active_path: Mutex::new(db_path),
-        };
-        if let Err(error) = storage.migrate_legacy_gemini_key() {
-            tracing::warn!("Gemini key migration skipped: {error}");
-        }
-
-        Ok(storage)
+        })
     }
 
     /// @name open_existing
@@ -144,16 +140,13 @@ impl Storage {
         Self::init_pragmas(&mut new_conn)?;
         Migrator::new().migrate(&mut new_conn)?;
 
-        *guard = new_conn;
-        *self
+        Self::try_migrate_legacy_gemini_key(&mut new_conn);
+        let mut active_path = self
             .active_path
             .lock()
-            .map_err(|e| crate::Error::Any(anyhow::anyhow!("lock active_path: {e}")))? = new_path;
-        drop(guard);
-
-        if let Err(error) = self.migrate_legacy_gemini_key() {
-            tracing::warn!("Gemini key migration skipped: {error}");
-        }
+            .map_err(|e| crate::Error::Any(anyhow::anyhow!("lock active_path: {e}")))?;
+        *guard = new_conn;
+        *active_path = new_path;
 
         Ok(())
     }
@@ -287,6 +280,9 @@ mod tests {
             .expect("load migrated connection")
             .expect("connection should survive upgrade");
         assert_eq!(connection.name, "Legacy SQLite");
+        assert!(
+            matches!(connection.database_type, DatabaseInfo::SQLite { db_path } if db_path == "/tmp/legacy-app.sqlite")
+        );
 
         let saved = storage
             .get_saved_queries(Some(&conn_id))
@@ -359,5 +355,30 @@ mod tests {
                 .expect("legacy setting cleared"),
             None
         );
+    }
+
+    #[test]
+    fn failed_key_cleanup_rolls_back_only_the_swap_target_migration() -> Result<()> {
+        let first = TempDbPath::new("source");
+        let second = TempDbPath::new("target");
+        let storage = Storage::new(first.path())?;
+        storage.set_setting("gemini_api_key", "first")?;
+        {
+            let target = Storage::new(second.path())?;
+            target.set_setting("gemini_api_key", "second")?;
+            target.get_sqlite_connection()?.execute_batch(
+                "CREATE TRIGGER reject_cleanup BEFORE DELETE ON app_settings
+                 BEGIN SELECT RAISE(ABORT, 'blocked'); END;",
+            )?;
+        }
+        storage.swap_database(second.path())?;
+        assert_eq!(
+            storage.get_setting("gemini_api_key")?.as_deref(),
+            Some("second")
+        );
+        assert!(storage.ai_keys_list("gemini")?.is_empty());
+        storage.swap_database(first.path())?;
+        assert_eq!(storage.ai_keys_active_decrypted("gemini")?, ["first"]);
+        Ok(())
     }
 }
