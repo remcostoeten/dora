@@ -177,6 +177,7 @@ pub fn generate_bindings() -> Builder<tauri::Wry> {
         db_commands::truncate_database,
         db_commands::dump_database,
         db_commands::execute_batch,
+        db_commands::resolve_postgres_relation,
         db_commands::get_database_schema,
         db_commands::get_database_metadata,
         crate::database::perf_metrics::get_perf_report,

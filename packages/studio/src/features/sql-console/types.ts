@@ -1,4 +1,5 @@
 // Types for the SQL Console feature
+import type { DatabaseType } from '@studio/features/connections/types'
 import type { ColumnDefinition } from '@studio/features/database-studio/types'
 import type { ResultChartConfig } from '@studio/features/result-charts/types'
 import type { QueryRowSource } from '@studio/core/data-provider/query-row-source'
@@ -14,6 +15,12 @@ export type SqlSnippet = {
 }
 
 export type SqlQueryResult = {
+	/** Stable identifier for one query execution, preserved across in-place row patches. */
+	resultId?: string
+	/** Connection that produced this result, preventing edits after switching connections. */
+	connectionId?: string
+	/** Dialect active when `executedQuery` ran. */
+	databaseType?: DatabaseType
 	columns: string[]
 	rows: Record<string, unknown>[]
 	rowSource?: QueryRowSource
@@ -25,7 +32,7 @@ export type SqlQueryResult = {
 	queryType: 'SELECT' | 'INSERT' | 'UPDATE' | 'DELETE' | 'OTHER'
 	columnDefinitions?: ColumnDefinition[]
 	sourceTable?: string
-	/** The exact SQL that produced this result, used to detect EXPLAIN plans. */
+	/** The exact SQL that produced this result, used to detect EXPLAIN plans and editable targets. */
 	executedQuery?: string
 }
 

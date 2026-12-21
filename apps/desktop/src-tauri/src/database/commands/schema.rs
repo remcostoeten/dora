@@ -16,6 +16,43 @@ use crate::{
 
 #[tauri::command]
 #[specta::specta]
+pub async fn resolve_postgres_relation(
+    connection_id: Uuid,
+    identifier: String,
+    state: State<'_, AppState>,
+) -> Result<(String, String, String, bool), Error> {
+    let client = {
+        let connection = state
+            .connections
+            .get(&connection_id)
+            .ok_or_else(|| Error::Internal("Connection not found".into()))?;
+        match &connection.value().database {
+            crate::database::types::Database::Postgres {
+                client: Some(client),
+                ..
+            } => Arc::clone(client),
+            _ => return Err(Error::Internal("Postgres connection is not active".into())),
+        }
+    };
+    let row = client
+        .query_one(
+            "SELECT n.nspname::text, c.relname::text, c.relkind::text,
+                EXISTS (SELECT 1 FROM pg_catalog.pg_inherits i WHERE i.inhparent = c.oid)
+         FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+         WHERE c.oid = pg_catalog.to_regclass($1)",
+            &[&identifier],
+        )
+        .await?;
+    Ok((
+        row.try_get(0)?,
+        row.try_get(1)?,
+        row.try_get(2)?,
+        row.try_get(3)?,
+    ))
+}
+
+#[tauri::command]
+#[specta::specta]
 pub async fn get_database_schema(
     connection_id: Uuid,
     app: tauri::AppHandle,

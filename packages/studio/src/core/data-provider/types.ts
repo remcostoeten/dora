@@ -82,7 +82,13 @@ export type CellWrite = {
 	newValue: JsonValue
 }
 
+export type PostgresRelation = [schema: string, name: string, kind: string, hasChildren: boolean]
+
 export type DataAdapter = {
+	resolvePostgresRelation(
+		connectionId: string,
+		identifier: string
+	): Promise<AdapterResult<PostgresRelation>>
 	bootstrap(): Promise<AdapterResult<BootstrapSnapshot>>
 	getConnections(): Promise<AdapterResult<Connection[]>>
 	addConnection(name: string, databaseType: DatabaseInfo): Promise<AdapterResult<Connection>>

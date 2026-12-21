@@ -110,6 +110,11 @@ type TabAction =
 	  }
 	| { type: 'SET_TAB_MODE'; tabId: string; mode: 'sql' | 'drizzle' | 'prisma' }
 	| { type: 'SET_TAB_RESULT'; tabId: string; result: SqlQueryResult | null }
+	| {
+			type: 'PATCH_TAB_RESULT'
+			tabId: string
+			updater: (current: SqlQueryResult | null) => SqlQueryResult | null
+	  }
 	| { type: 'SET_TAB_EXECUTING'; tabId: string; isExecuting: boolean }
 	| { type: 'SET_TAB_VIEW_MODE'; tabId: string; viewMode: ResultViewMode }
 	| { type: 'SET_TAB_CHART_CONFIG'; tabId: string; chartConfig: ResultChartConfig | null }
@@ -228,6 +233,18 @@ function tabReducer(state: TabState, action: TabAction): TabState {
 					}
 				})
 			}
+
+		case 'PATCH_TAB_RESULT': {
+			let changed = false
+			const nextTabs = state.tabs.map(function (t) {
+				if (t.id !== action.tabId) return t
+				const nextResult = action.updater(t.result)
+				if (nextResult === t.result) return t
+				changed = true
+				return { ...t, result: nextResult }
+			})
+			return changed ? { ...state, tabs: nextTabs } : state
+		}
 
 		case 'SET_TAB_EXECUTING':
 			return {
@@ -355,6 +372,10 @@ type TabContextValue = {
 	updateTabContent: (tabId: string, field: 'sqlContent' | 'drizzleContent', value: string) => void
 	setTabMode: (tabId: string, mode: 'sql' | 'drizzle' | 'prisma') => void
 	setTabResult: (tabId: string, result: SqlQueryResult | null) => void
+	patchTabResult: (
+		tabId: string,
+		updater: (current: SqlQueryResult | null) => SqlQueryResult | null
+	) => void
 	setTabExecuting: (tabId: string, isExecuting: boolean) => void
 	setTabViewMode: (tabId: string, viewMode: ResultViewMode) => void
 	setTabChartConfig: (tabId: string, chartConfig: ResultChartConfig | null) => void
@@ -605,6 +626,13 @@ export function QueryTabProvider({ children, connectionId }: TProps) {
 		dispatch({ type: 'SET_TAB_RESULT', tabId, result })
 	}, [])
 
+	const patchTabResult = useCallback(function (
+		tabId: string,
+		updater: (current: SqlQueryResult | null) => SqlQueryResult | null
+	) {
+		dispatch({ type: 'PATCH_TAB_RESULT', tabId, updater })
+	}, [])
+
 	const setTabExecuting = useCallback(function (tabId: string, isExecuting: boolean) {
 		dispatch({ type: 'SET_TAB_EXECUTING', tabId, isExecuting })
 	}, [])
@@ -691,6 +719,7 @@ export function QueryTabProvider({ children, connectionId }: TProps) {
 			updateTabContent,
 			setTabMode,
 			setTabResult,
+			patchTabResult,
 			setTabExecuting,
 			setTabViewMode,
 			setTabChartConfig,
@@ -716,6 +745,7 @@ export function QueryTabProvider({ children, connectionId }: TProps) {
 			updateTabContent,
 			setTabMode,
 			setTabResult,
+			patchTabResult,
 			setTabExecuting,
 			setTabViewMode,
 			setTabChartConfig,

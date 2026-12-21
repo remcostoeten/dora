@@ -1458,6 +1458,14 @@ async executeBatch(connectionId: string, statements: string[]) : Promise<Result<
     else return { status: "error", error: e  as any };
 }
 },
+async resolvePostgresRelation(connectionId: string, identifier: string) : Promise<Result<[string, string, string, boolean], { kind: string; detail: string }>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("resolve_postgres_relation", { connectionId, identifier }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
 async getDatabaseSchema(connectionId: string) : Promise<Result<DatabaseSchema, { kind: string; detail: string }>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("get_database_schema", { connectionId }) };

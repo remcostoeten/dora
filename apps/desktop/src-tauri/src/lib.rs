@@ -231,6 +231,7 @@ pub fn run() {
             database::commands::get_query_history,
             database::commands::start_live_monitor,
             database::commands::stop_live_monitor,
+            database::commands::resolve_postgres_relation,
             database::commands::get_database_schema,
             database::commands::save_script,
             database::commands::update_script,

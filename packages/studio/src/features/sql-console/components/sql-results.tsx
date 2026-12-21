@@ -24,10 +24,21 @@ import {
 	AlertDialogHeader,
 	AlertDialogTitle
 } from '@studio/shared/ui/alert-dialog'
-import { lazy, memo, Suspense, useState, useRef, useEffect, useMemo, useCallback } from 'react'
+import {
+	lazy,
+	memo,
+	Suspense,
+	useState,
+	useRef,
+	useEffect,
+	useLayoutEffect,
+	useMemo,
+	useCallback
+} from 'react'
 import type React from 'react'
 import { useVirtualizer } from '@tanstack/react-virtual'
-import { useDataMutation } from '@studio/core/data-provider'
+import { collectQueryRows } from '@studio/core/data-provider/query-row-source'
+import { useAdapter, useDataMutation } from '@studio/core/data-provider'
 import { useSettings } from '@studio/core/settings'
 import { useStableCallback } from '@studio/shared/hooks/use-stable-callback'
 import { MASK_TOKEN, maskRowsForJson } from '@studio/core/privacy/mask'
@@ -63,12 +74,21 @@ import {
 	hasLineBreak,
 	keepLineBreaks
 } from '@studio/features/database-studio/components/data-grid/use-cell-editing'
+import type { DatabaseType } from '@studio/features/connections/types'
 import type { ColumnDefinition } from '@studio/features/database-studio/types'
 import { inferColumnDefinitions } from '../lib/infer-column-definitions'
 import { normalizeValueForInsert } from '@studio/features/database-studio/utils/studio-data'
 import { filterResultRows, searchRowSource } from '../lib/filter-result-rows'
+import {
+	beginCellWrite,
+	filteredDeletions,
+	originalIndex,
+	patchQueryResultCell,
+	resultOverlay,
+	setResultRowDeleted
+} from '../lib/patch-query-result'
 import { RESULT_WINDOW_MARGIN, getMissingRowBlock, mergeLoadedRows } from '../lib/result-window'
-import { resolveMutationPrimaryKey } from '../mutation-primary-key'
+import { checkResultRelation, resolveMutationPrimaryKey } from '../mutation-primary-key'
 import { SqlQueryResult, ResultViewMode, TableInfo } from '../types'
 import { EmptyState } from '@studio/shared/ui/empty-state'
 import { RecordIllustration } from '@studio/shared/ui/empty-state-illustrations'
@@ -84,14 +104,31 @@ type Props = {
 	chartConfig: ResultChartConfig | null
 	onChartConfigChange: (config: ResultChartConfig) => void
 	connectionId?: string
+	tabId?: string
+	databaseType?: DatabaseType
+	currentDatabase?: string
 	showFilter?: boolean
-	onRefresh?: () => void
+	onPatchResult?: (
+		tabId: string,
+		targetResult: SqlQueryResult,
+		updater: (current: SqlQueryResult) => SqlQueryResult
+	) => void
 	sourceTable?: string
 	query?: string
 	schemaTables?: TableInfo[]
 }
 
+type RowTarget = { index: number; row: Record<string, unknown> }
+function validKey(value: unknown) {
+	return (
+		typeof value === 'string' ||
+		typeof value === 'boolean' ||
+		(typeof value === 'number' && Number.isSafeInteger(value))
+	)
+}
+
 type EditingCell = {
+	index: number
 	rowData: Record<string, unknown>
 	column: string
 	originalValue: unknown
@@ -117,9 +154,17 @@ function formatCellTitle(value: unknown): string {
 	return String(value)
 }
 
+const relationChecks = new WeakMap<
+	SqlQueryResult,
+	{ tableName: string; check: Promise<string | null> }
+>()
+
+type ResultSessionKey = string | SqlQueryResult
+
 type SourceSearch = {
-	result: SqlQueryResult
+	resultKey: ResultSessionKey
 	text: string
+	offsets: number[]
 	rows: Record<string, unknown>[]
 	status: 'searching' | 'done' | 'failed'
 }
@@ -129,16 +174,23 @@ const SOURCE_SEARCH_DELAY_MS = 200
 type ResultRowProps = {
 	row: Record<string, unknown>
 	rowIndex: number
+	originalOffset: number
+	keyColumn?: string
 	columns: string[]
 	columnDefinitions: ColumnDefinition[]
-	isMutable: boolean
+	editableColumns: ReadonlySet<string> | null
 	masked: boolean
 	editingColumn: string | null
 	editingValue: string
 	isEditingMultiline: boolean
 	inputRef: React.RefObject<HTMLInputElement | HTMLTextAreaElement>
-	onArmContextMenu: (row: Record<string, unknown>) => void
-	onStartEdit: (row: Record<string, unknown>, column: string, value: unknown) => void
+	onArmContextMenu: (target: RowTarget) => void
+	onStartEdit: (
+		index: number,
+		row: Record<string, unknown>,
+		column: string,
+		value: unknown
+	) => void
 	onEditValueChange: (value: string) => void
 	onSaveEdit: () => void
 	onCancelEdit: () => void
@@ -147,9 +199,11 @@ type ResultRowProps = {
 const ResultRow = memo(function ResultRow({
 	row,
 	rowIndex,
+	originalOffset,
+	keyColumn,
 	columns,
 	columnDefinitions,
-	isMutable,
+	editableColumns,
 	masked,
 	editingColumn,
 	editingValue,
@@ -176,38 +230,36 @@ const ResultRow = memo(function ResultRow({
 	return (
 		<tr
 			className='hover:bg-sidebar-accent/50 transition-colors group'
-			onContextMenu={() => onArmContextMenu(row)}
+			onContextMenu={() => onArmContextMenu({ row, index: originalOffset })}
 		>
 			<td className='px-2 py-1.5 text-center text-xs text-muted-foreground border-b border-r border-sidebar-border group-hover:bg-sidebar-accent'>
 				{rowIndex + 1}
 			</td>
 			{columns.map((col, colIndex) => {
-				const isEditing = editingColumn === col
+				const isEditing = !masked && editingColumn === col
 				const isFloatingEditor = isEditing && isEditingMultiline
+				const isCellEditable =
+					!masked && editableColumns !== null && editableColumns.has(col)
 				const cellValue = row[col]
-
-				const canEditCell = isMutable && !masked
 
 				return (
 					<td
 						key={col}
-						tabIndex={canEditCell && !isEditing ? 0 : undefined}
+						tabIndex={isCellEditable && !isEditing ? 0 : undefined}
 						className={cn(
 							'px-3 py-1.5 text-sidebar-foreground border-b border-r border-sidebar-border last:border-r-0 font-mono whitespace-nowrap relative min-h-[30px]',
-							canEditCell
-								? 'cursor-cell focus-visible:bg-focus'
-								: 'cursor-default'
+							isCellEditable ? 'cursor-cell focus-visible:bg-focus' : 'cursor-default'
 						)}
 						onDoubleClick={() => {
-							if (!canEditCell || isEditing) return
-							onStartEdit(row, col, cellValue)
+							if (!isCellEditable || isEditing) return
+							onStartEdit(originalOffset, row, col, cellValue)
 						}}
 						onKeyDown={(e) => {
-							if (!canEditCell || isEditing) return
+							if (!isCellEditable || isEditing) return
 							if (e.target !== e.currentTarget) return
 							if (e.key === 'Enter' || e.key === 'F2') {
 								e.preventDefault()
-								onStartEdit(row, col, cellValue)
+								onStartEdit(originalOffset, row, col, cellValue)
 							}
 						}}
 					>
@@ -234,7 +286,12 @@ const ResultRow = memo(function ResultRow({
 										'truncate max-w-[300px]',
 										isFloatingEditor && 'invisible'
 									)}
-									title={formatCellTitle(cellValue)}
+									title={
+										col === keyColumn
+											? formatCellTitle(cellValue) +
+												' · Primary keys are read-only because they identify the row for edits and deletes.'
+											: formatCellTitle(cellValue)
+									}
 								>
 									{renderCellValue(cellValue, columnDefinitions[colIndex])}
 								</div>
@@ -259,7 +316,7 @@ const ResultRow = memo(function ResultRow({
 })
 
 export const SqlResults = memo(function SqlResults({
-	result,
+	result: propResult,
 	isExecuting = false,
 	isSlowQuery = false,
 	onCancel,
@@ -269,18 +326,36 @@ export const SqlResults = memo(function SqlResults({
 	chartConfig,
 	onChartConfigChange,
 	connectionId,
+	tabId,
+	databaseType,
+	currentDatabase,
 	showFilter,
-	onRefresh,
+	onPatchResult,
 	sourceTable,
 	query,
 	schemaTables
 }: Props) {
+	const [localResultOverride, setLocalResultOverride] = useState<{
+		baseResult: SqlQueryResult
+		patched: SqlQueryResult
+	} | null>(null)
+	const result =
+		!(onPatchResult && tabId) && propResult && localResultOverride?.baseResult === propResult
+			? localResultOverride.patched
+			: propResult
+	const resultKey: ResultSessionKey | null = propResult
+		? (propResult.resultId ?? propResult)
+		: null
+
 	const isCancelled = Boolean(result?.cancelled || result?.error === 'Query cancelled')
 	const asyncRowCount = useAsyncRowCount(
 		connectionId,
 		sourceTable || result?.sourceTable,
 		!!result && !result.error && !isCancelled && result.queryType === 'SELECT'
 	)
+	const overlay = useMemo(() => (result ? resultOverlay(result) : null), [result])
+	const base = overlay?.base
+	const adapter = useAdapter()
 	const { updateCell, deleteRows } = useDataMutation()
 	const { settings } = useSettings()
 	const masked = settings.privacyMaskData
@@ -288,37 +363,48 @@ export const SqlResults = memo(function SqlResults({
 	const [editingCell, setEditingCell] = useState<EditingCell | null>(null)
 	const [filterText, setFilterText] = useState('')
 	const [sourceSearch, setSourceSearch] = useState<SourceSearch | null>(null)
-	const [rowToDelete, setRowToDelete] = useState<Record<string, unknown> | null>(null)
-	const [loadedRows, setLoadedRows] = useState<Map<number, Record<string, unknown>>>(new Map())
-	const [menuRow, setMenuRow] = useState<Record<string, unknown> | null>(null)
-	const armedRowRef = useRef<Record<string, unknown> | null>(null)
+	const [rowToDelete, setRowToDelete] = useState<RowTarget | null>(null)
+	const initialRows = useMemo(() => {
+		const rows = new Map<number, Record<string, unknown>>()
+		if (base?.rowSource) {
+			for (let index = 0; index < base.rows.length; index++) rows.set(index, base.rows[index])
+		}
+		return rows
+	}, [base])
+	const [windowRows, setWindowRows] = useState<{
+		base: SqlQueryResult
+		rows: typeof initialRows
+	} | null>(null)
+	const loadedRows = windowRows && windowRows.base === base ? windowRows.rows : initialRows
+	const [menuRow, setMenuRow] = useState<RowTarget | null>(null)
+	const armedRowRef = useRef<RowTarget | null>(null)
 	const inputRef = useRef<HTMLInputElement | HTMLTextAreaElement>(null)
 	const isSavingEditRef = useRef(false)
-
+	const attempt = useRef(0)
+	const [relationFailure, setRelationFailure] = useState<{
+		base: SqlQueryResult
+		reason: string
+	} | null>(null)
+	const latestResultKeyRef = useRef<ResultSessionKey | null>(resultKey)
+	latestResultKeyRef.current = resultKey
 	useEffect(() => {
 		if (editingCell && inputRef.current) {
 			inputRef.current.focus()
 		}
 	}, [editingCell])
 
-	useEffect(() => {
-		if (!result) {
-			setLoadedRows(new Map())
-			return
-		}
-
-		const rows = new Map<number, Record<string, unknown>>()
-		for (let index = 0; index < result.rows.length; index++) rows.set(index, result.rows[index])
-		setLoadedRows(rows)
-	}, [result])
+	useLayoutEffect(() => {
+		armedRowRef.current = null
+		setLocalResultOverride(null)
+		setWindowRows(null)
+		isSavingEditRef.current = false
+	}, [resultKey, base])
 
 	const successMessage = useMemo(() => {
 		if (!result || result.error || isCancelled) return null
 
 		if (result.queryType === 'SELECT') {
-			return result.rowCount === 0
-				? 'Query returned 0 rows.'
-				: 'Query executed successfully.'
+			return result.rowCount === 0 ? 'Query returned 0 rows.' : 'Query executed successfully.'
 		}
 
 		const affected = result.affectedRows ?? result.rowCount
@@ -329,46 +415,49 @@ export const SqlResults = memo(function SqlResults({
 		return 'Statement executed successfully.'
 	}, [result, isCancelled])
 
-	// In privacy mode the JSON view must not leak raw values either, so mask the
-	// rows before serializing. Only serialized while the JSON view is showing —
-	// stringifying a large result set is too expensive to pay on every query
-	// when the table view is active.
-	const resultJsonText = useMemo(() => {
-		if (!result || viewMode !== 'json') return ''
-		const rows = masked ? maskRowsForJson(result.rows) : result.rows
-		return JSON.stringify(rows, null, 2)
-	}, [result, masked, viewMode])
-
-	async function copyResultJson(): Promise<void> {
-		if (!result) return
-		const rows: Record<string, unknown>[] = []
-		if (result.rowSource) {
-			for await (const page of result.rowSource.pages()) rows.push(...page)
-		} else {
-			rows.push(...result.rows)
+	const [json, setJson] = useState<{
+		result: SqlQueryResult
+		masked: boolean
+		text: string
+	} | null>(null)
+	useEffect(() => {
+		if (!result || viewMode !== 'json') {
+			setJson(null)
+			return
 		}
-		await navigator.clipboard.writeText(
-			JSON.stringify(masked ? maskRowsForJson(rows) : rows, null, 2)
-		)
-	}
-
-	const cellColumns = useMemo(() => {
-		if (!result) return new Map<string, ColumnDefinition>()
-		return inferColumnDefinitions(result.columns, result.rows, result.columnDefinitions)
-	}, [result])
+		let active = true
+		collectQueryRows(result)
+			.then((rows) => {
+				if (active)
+					setJson({
+						result,
+						masked,
+						text: JSON.stringify(masked ? maskRowsForJson(rows) : rows, null, 2)
+					})
+			})
+			.catch((error: unknown) => {
+				if (active)
+					toast({
+						title: 'Failed to load JSON',
+						description:
+							error instanceof Error ? error.message : 'Failed to read query rows.',
+						variant: 'destructive'
+					})
+			})
+		return () => {
+			active = false
+		}
+	}, [result, viewMode, masked, toast])
+	const resultJsonText = json && json.result === result && json.masked === masked ? json.text : ''
 
 	const rowColumnDefinitions = useMemo(() => {
-		if (!result) return []
-		return result.columns.map(
-			(col): ColumnDefinition =>
-				cellColumns.get(col) ?? {
-					name: col,
-					type: 'text',
-					nullable: true,
-					primaryKey: false
-				}
+		if (!base) return []
+		const definitions = inferColumnDefinitions(base.columns, base.rows, base.columnDefinitions)
+		return base.columns.map(
+			(name): ColumnDefinition =>
+				definitions.get(name) ?? { name, type: 'text', nullable: true, primaryKey: false }
 		)
-	}, [result, cellColumns])
+	}, [base])
 
 	function normalizeCellValue(columnName: string, value: string): unknown {
 		const column = result?.columnDefinitions?.find(function (definition) {
@@ -380,103 +469,233 @@ export const SqlResults = memo(function SqlResults({
 	}
 
 	const primaryKeyResolution = useMemo(() => {
-		if (!result) return null
+		if (!base) return null
+		if (!(base.databaseType ?? databaseType))
+			return { kind: 'disabled' as const, reason: 'The query dialect is unknown.' }
 		return resolveMutationPrimaryKey({
-			sourceTable: result.sourceTable,
-			resultColumns: result.columns,
-			columnDefinitions: result.columnDefinitions,
+			executedQuery: base.executedQuery,
+			databaseType: base.databaseType ?? databaseType,
+			currentDatabase,
+			resultColumns: base.columns,
 			schemaTables: schemaTables ?? []
 		})
-	}, [result, schemaTables])
-
-	const mutationContext = useMemo(() => {
-		if (!result?.sourceTable || !connectionId) return null
-		if (primaryKeyResolution?.kind !== 'ok') return null
-
-		return {
-			tableName: result.sourceTable,
-			primaryKeyName: primaryKeyResolution.name
+	}, [base, databaseType, currentDatabase, schemaTables])
+	const mutationDisabledReason = !connectionId
+		? 'Connect to a database to enable row mutations.'
+		: base?.connectionId && connectionId !== base.connectionId
+			? 'Switch back to the connection that ran this query to edit results.'
+			: primaryKeyResolution?.kind === 'disabled'
+				? primaryKeyResolution.reason
+				: relationFailure && relationFailure.base === base
+					? relationFailure.reason
+					: null
+	const mutationContext =
+		!isExecuting &&
+		!isCancelled &&
+		!result?.error &&
+		!mutationDisabledReason &&
+		primaryKeyResolution?.kind === 'ok'
+			? primaryKeyResolution
+			: null
+	const editableColumnSet = useMemo(
+		() => (mutationContext ? new Set(Object.keys(mutationContext.editableColumns)) : null),
+		[mutationContext]
+	)
+	useLayoutEffect(() => {
+		setEditingCell(null)
+		setRowToDelete(null)
+		setMenuRow(null)
+		attempt.current++
+		return () => {
+			attempt.current++
 		}
-	}, [connectionId, result, primaryKeyResolution])
+	}, [
+		base,
+		connectionId,
+		masked,
+		mutationContext?.tableName,
+		mutationContext?.primaryKeyColumn,
+		mutationContext?.name
+	])
+	const activeContext = useRef(mutationContext)
+	activeContext.current = masked ? null : mutationContext
+	const activeConnection = useRef(connectionId)
+	activeConnection.current = connectionId
 
-	const mutationDisabledReason = useMemo(() => {
-		if (!result || !connectionId) {
-			return 'Connect to a database to enable row mutations.'
+	function withVerifiedRelation(action: () => void) {
+		if (!base || !connectionId || !mutationContext || masked) return
+		const ticket = ++attempt.current
+		if (!mutationContext.relationIdentifier) {
+			action()
+			return
 		}
-		if (primaryKeyResolution?.kind === 'disabled') {
-			return primaryKeyResolution.reason
+		let entry = relationChecks.get(base)
+		if (!entry) {
+			entry = {
+				tableName: mutationContext.tableName,
+				check: checkResultRelation(adapter, connectionId, mutationContext)
+			}
+			relationChecks.set(base, entry)
 		}
-		return null
-	}, [connectionId, result, primaryKeyResolution])
+		if (entry.tableName !== mutationContext.tableName) {
+			setRelationFailure({
+				base,
+				reason: 'The loaded table has changed. Run the query again before editing.'
+			})
+			return
+		}
+		entry.check.then((reason) => {
+			if (
+				ticket !== attempt.current ||
+				latestResultKeyRef.current !== resultKey ||
+				activeConnection.current !== connectionId ||
+				activeContext.current !== mutationContext
+			)
+				return
+			if (reason) setRelationFailure({ base, reason })
+			else action()
+		})
+	}
+
+	function applyResultUpdate(
+		capturedTabId: string | undefined,
+		capturedBaseResult: SqlQueryResult,
+		updater: (current: SqlQueryResult) => SqlQueryResult
+	) {
+		if (onPatchResult && capturedTabId) {
+			onPatchResult(capturedTabId, capturedBaseResult, updater)
+			return
+		}
+		if (latestResultKeyRef.current !== (capturedBaseResult.resultId ?? capturedBaseResult))
+			return
+		setLocalResultOverride((current) => {
+			const base =
+				current?.baseResult === capturedBaseResult ? current.patched : capturedBaseResult
+			return {
+				baseResult: capturedBaseResult,
+				patched: updater(base)
+			}
+		})
+	}
 
 	function handleCellDoubleClick(
+		index: number,
 		rowData: Record<string, unknown>,
 		column: string,
 		value: unknown
 	) {
-		if (!mutationContext) return
-
-		isSavingEditRef.current = false
-		setEditingCell({
-			rowData,
-			column,
-			originalValue: value,
-			originalText: toEditText(value),
-			value: toEditText(value)
+		if (!editableColumnSet?.has(column)) return
+		withVerifiedRelation(() => {
+			isSavingEditRef.current = false
+			setEditingCell({
+				index,
+				rowData,
+				column,
+				originalValue: value,
+				originalText: toEditText(value),
+				value: toEditText(value)
+			})
 		})
 	}
 
 	async function handleSaveCell() {
-		if (!editingCell || !result || !connectionId || !mutationContext) return
+		if (
+			!editingCell ||
+			!result ||
+			!propResult ||
+			!resultKey ||
+			!connectionId ||
+			!mutationContext
+		) {
+			return
+		}
 		if (isSavingEditRef.current) return
 		const editedText = keepLineBreaks(editingCell.value, editingCell.originalText)
 		if (editedText === editingCell.originalText) {
 			setEditingCell(null)
 			return
 		}
-		isSavingEditRef.current = true
 
 		const row = editingCell.rowData
 		const column = editingCell.column
-
-		function closeSavedCell() {
-			setEditingCell((current) =>
-				current?.rowData === row && current.column === column ? null : current
-			)
+		const dbColumnName = mutationContext.editableColumns[column]
+		if (masked || !dbColumnName || dbColumnName === mutationContext.primaryKeyColumn) {
+			setEditingCell(null)
+			return
 		}
 
-		const pkValue = row[mutationContext.primaryKeyName]
-		const normalizedNewValue = normalizeCellValue(editingCell.column, editedText)
+		const originalValue = overlay
+			? overlay.read(editingCell.index, row)[column]
+			: editingCell.originalValue
+		const originalText = editingCell.originalText
+		const index = editingCell.index
+		const pkValue = row[mutationContext.name]
+		const normalizedNewValue = normalizeCellValue(column, editedText)
 
-		try {
-			if (pkValue === undefined) {
-				toast({
-					title: 'Failed to update cell',
-					description: 'Primary key value was not found for this row.',
-					variant: 'destructive'
-				})
-				return
-			}
+		function closeSavedCell() {
+			setEditingCell((current) => (current === editingCell ? null : current))
+		}
 
-			if (areValuesEqual(editingCell.originalValue, normalizedNewValue)) {
-				closeSavedCell()
-				return
-			}
-
-			await updateCell.mutateAsync({
-				connectionId,
-				tableName: mutationContext.tableName,
-				primaryKeyColumn: mutationContext.primaryKeyName,
-				primaryKeyValue: pkValue,
-				columnName: editingCell.column,
-				newValue: normalizedNewValue
-			})
-			closeSavedCell()
-			onRefresh?.()
-		} catch (e) {
+		if (!validKey(pkValue)) {
 			toast({
 				title: 'Failed to update cell',
-				description: e instanceof Error ? e.message : 'An error occurred',
+				description: 'The primary key for this row cannot be represented safely.',
+				variant: 'destructive'
+			})
+			return
+		}
+
+		if (areValuesEqual(originalValue, normalizedNewValue)) {
+			closeSavedCell()
+			return
+		}
+
+		isSavingEditRef.current = true
+		const capturedTabId = tabId
+		const capturedBaseResult = propResult
+		const capturedResultKey = resultKey
+		const context = mutationContext
+		const settle = beginCellWrite(result, pkValue, column, originalValue, normalizedNewValue)
+		function paint(value: unknown) {
+			applyResultUpdate(capturedTabId, capturedBaseResult, (current) =>
+				patchQueryResultCell(current, index, row, column, value)
+			)
+		}
+		paint(normalizedNewValue)
+		closeSavedCell()
+		try {
+			await updateCell.mutateAsync({
+				connectionId,
+				tableName: context.tableName,
+				primaryKeyColumn: context.primaryKeyColumn,
+				primaryKeyValue: pkValue,
+				columnName: dbColumnName,
+				newValue: normalizedNewValue
+			})
+			settle(true)
+		} catch (error) {
+			const outcome = settle(false)
+			if (outcome.rollback) paint(outcome.value)
+			if (
+				outcome.retry &&
+				latestResultKeyRef.current === capturedResultKey &&
+				activeContext.current === context
+			) {
+				setEditingCell(
+					(current) =>
+						current ?? {
+							index,
+							rowData: row,
+							column,
+							originalValue,
+							originalText,
+							value: editedText
+						}
+				)
+			}
+			toast({
+				title: 'Failed to update cell',
+				description: error instanceof Error ? error.message : 'An error occurred',
 				variant: 'destructive'
 			})
 		} finally {
@@ -484,68 +703,80 @@ export const SqlResults = memo(function SqlResults({
 		}
 	}
 
-	function handleDeleteRow(rowData: Record<string, unknown>) {
-		if (!mutationContext) return
-
-		if (settings.confirmBeforeDelete) {
-			setRowToDelete(rowData)
-		} else {
-			performDeleteRow(rowData)
-		}
+	function handleDeleteRow(target: RowTarget) {
+		withVerifiedRelation(() => {
+			if (settings.confirmBeforeDelete) setRowToDelete(target)
+			else void performDeleteRow(target)
+		})
 	}
 
-	async function performDeleteRow(rowData: Record<string, unknown>) {
-		if (!result || !connectionId || !mutationContext) return
-		const pkValue = rowData[mutationContext.primaryKeyName]
-
-		if (pkValue === undefined) {
+	async function performDeleteRow({ row, index }: RowTarget) {
+		if (!propResult || !connectionId || !mutationContext || masked) return
+		const pkValue = row[mutationContext.name]
+		if (!validKey(pkValue)) {
 			toast({
 				title: 'Failed to delete row',
-				description: 'Primary key value was not found for this row.',
+				description: 'The primary key for this row cannot be represented safely.',
 				variant: 'destructive'
 			})
 			return
 		}
-
-		deleteRows.mutate(
-			{
+		const capturedResult = propResult
+		function hide(deleted: boolean) {
+			applyResultUpdate(tabId, capturedResult, (current) =>
+				setResultRowDeleted(current, index, deleted)
+			)
+		}
+		setRowToDelete(null)
+		setEditingCell((current) => (current?.index === index ? null : current))
+		hide(true)
+		try {
+			await deleteRows.mutateAsync({
 				connectionId,
 				tableName: mutationContext.tableName,
-				primaryKeyColumn: mutationContext.primaryKeyName,
+				primaryKeyColumn: mutationContext.primaryKeyColumn,
 				primaryKeyValues: [pkValue]
-			},
-			{
-				onError: (e) => {
-					toast({
-						title: 'Failed to delete row',
-						description: e instanceof Error ? e.message : 'An error occurred',
-						variant: 'destructive'
-					})
-				},
-				onSuccess: () => {
-					onRefresh?.()
-					setRowToDelete(null)
-				}
-			}
-		)
+			})
+		} catch (error) {
+			hide(false)
+			toast({
+				title: 'Failed to delete row',
+				description: error instanceof Error ? error.message : 'An error occurred',
+				variant: 'destructive'
+			})
+		}
 	}
 
+	const overlayRef = useRef(overlay)
+	overlayRef.current = overlay
 	useEffect(() => {
-		const source = result?.rowSource
-		if (!result || !source || !filterText) {
+		const source = base?.rowSource
+		const offsets: number[] = []
+		if (!resultKey || !source || !filterText) {
 			setSourceSearch(null)
 			return
 		}
 
 		const controller = new AbortController()
 		function publish(rows: Record<string, unknown>[], status: SourceSearch['status']) {
-			if (controller.signal.aborted || !result) return
-			setSourceSearch({ result, text: filterText, rows, status })
+			if (controller.signal.aborted || !resultKey) return
+			setSourceSearch({
+				resultKey,
+				text: filterText,
+				rows,
+				offsets: offsets.slice(0, rows.length),
+				status
+			})
 		}
 
 		const timer = setTimeout(() => {
-			searchRowSource(source, filterText, controller.signal, (rows) =>
-				publish(rows, 'searching')
+			searchRowSource(
+				source,
+				filterText,
+				controller.signal,
+				(rows) => publish(rows, 'searching'),
+				offsets,
+				(index, row) => overlayRef.current?.read(index, row) ?? row
 			)
 				.then((rows) => publish(rows, 'done'))
 				.catch((error) => {
@@ -558,23 +789,41 @@ export const SqlResults = memo(function SqlResults({
 			clearTimeout(timer)
 			controller.abort()
 		}
-	}, [result, filterText])
+	}, [resultKey, filterText, base])
 
-	const { filteredRows, filterTime } = useMemo(() => {
-		if (!result || (result.rowSource && !filterText)) {
-			return { filteredRows: [] as Record<string, unknown>[], filterTime: 0 }
-		}
-		if (result.rowSource) {
-			const rows = sourceSearch?.result === result ? sourceSearch.rows : []
-			return { filteredRows: rows, filterTime: 0 }
+	const { filteredRows, offsets, filterTime } = useMemo(() => {
+		if (!filterText || !base) return { filteredRows: [], offsets: [], filterTime: 0 }
+		if (base.rowSource) {
+			const current =
+				sourceSearch?.resultKey === resultKey && sourceSearch.text === filterText
+					? sourceSearch
+					: null
+			return {
+				filteredRows: current?.rows ?? [],
+				offsets: current?.offsets ?? [],
+				filterTime: 0
+			}
 		}
 		const start = performance.now()
-		const rows = filterResultRows(Array.from(loadedRows.values()), filterText)
-		const end = performance.now()
-		return { filteredRows: rows, filterTime: (end - start).toFixed(2) }
-	}, [result, loadedRows, filterText, sourceSearch])
+		const offsets: number[] = []
+		const filteredRows = filterResultRows(
+			base.rows,
+			filterText,
+			offsets,
+			(index, row) => overlayRef.current?.read(index, row) ?? row
+		)
+		return { filteredRows, offsets, filterTime: (performance.now() - start).toFixed(2) }
+	}, [base, resultKey, filterText, sourceSearch])
+	const deleted = useMemo(
+		() =>
+			filterText
+				? filteredDeletions(offsets, overlay?.deleted ?? [])
+				: (overlay?.deleted ?? []),
+		[filterText, offsets, overlay?.deleted]
+	)
 
-	const isCurrentSearch = sourceSearch?.result === result && sourceSearch?.text === filterText
+	const isCurrentSearch =
+		sourceSearch?.resultKey === resultKey && sourceSearch?.text === filterText
 	const filterStatus =
 		result?.rowSource && filterText
 			? isCurrentSearch && sourceSearch?.status === 'failed'
@@ -596,7 +845,11 @@ export const SqlResults = memo(function SqlResults({
 	// Virtualize large result sets — rendering thousands of rows (each wrapped
 	// in a context menu) makes big SELECTs unusable.
 	const VIRTUALIZE_THRESHOLD = 100
-	const visibleRowCount = result?.rowSource && !filterText ? result.rowCount : filteredRows.length
+	const visibleRowCount = filterText
+		? filteredRows.length - deleted.length
+		: result?.columns.length
+			? result.rowCount
+			: 0
 	const shouldVirtualize = viewMode === 'table' && visibleRowCount > VIRTUALIZE_THRESHOLD
 	const rowVirtualizer = useVirtualizer({
 		count: shouldVirtualize ? visibleRowCount : 0,
@@ -612,17 +865,19 @@ export const SqlResults = memo(function SqlResults({
 		virtualRows && virtualRows.length > 0
 			? totalVirtualSize - virtualRows[virtualRows.length - 1].end
 			: 0
-	const rowIndexesToRender = virtualRows
-		? virtualRows.map((vr) => vr.index)
-		: Array.from({ length: visibleRowCount }, (_, i) => i)
-	const windowStart = virtualRows?.[0]?.index ?? 0
-	const windowEnd = virtualRows
-		? (virtualRows[virtualRows.length - 1]?.index ?? -1)
-		: visibleRowCount - 1
+	const rowIndexesToRender =
+		viewMode !== 'table'
+			? []
+			: virtualRows
+				? virtualRows.map((vr) => vr.index)
+				: Array.from({ length: visibleRowCount }, (_, i) => i)
+	const windowStart = originalIndex(virtualRows?.[0]?.index ?? 0, deleted)
+	const windowEnd = originalIndex(
+		virtualRows ? (virtualRows[virtualRows.length - 1]?.index ?? -1) : visibleRowCount - 1,
+		deleted
+	)
 
 	const requestedBlockRef = useRef<string | null>(null)
-	const latestResultRef = useRef(result)
-	latestResultRef.current = result
 	const windowStartRef = useRef(windowStart)
 	windowStartRef.current = windowStart
 	const windowEndRef = useRef(windowEnd)
@@ -630,21 +885,33 @@ export const SqlResults = memo(function SqlResults({
 
 	useEffect(() => {
 		requestedBlockRef.current = null
-	}, [result])
+	}, [resultKey])
 
 	useEffect(() => {
-		if (!result?.rowSource || filterText || windowEnd < windowStart) return
-		const block = getMissingRowBlock(loadedRows, windowStart, windowEnd, result.rowCount)
+		if (
+			viewMode !== 'table' ||
+			!base?.rowSource ||
+			!resultKey ||
+			filterText ||
+			windowEnd < windowStart
+		)
+			return
+		const block = getMissingRowBlock(loadedRows, windowStart, windowEnd, base.rowCount)
 		if (!block) return
 
 		const blockKey = `${block.start}:${block.end}`
 		if (requestedBlockRef.current === blockKey) return
 		requestedBlockRef.current = blockKey
 
-		result.rowSource
+		const capturedResultKey = resultKey
+		base.rowSource
 			.rows(block)
 			.then((rows) => {
-				if (latestResultRef.current !== result) return
+				if (
+					latestResultKeyRef.current !== capturedResultKey ||
+					overlayRef.current?.base !== base
+				)
+					return
 				if (rows.length === 0) return
 				const isFullBlock = rows.length === block.end - block.start
 				if (isFullBlock && requestedBlockRef.current === blockKey) {
@@ -662,16 +929,39 @@ export const SqlResults = memo(function SqlResults({
 						return
 					}
 				}
-				setLoadedRows((current) =>
-					mergeLoadedRows(current, block.start, rows, currentWindowStart)
-				)
+				setWindowRows((current) => ({
+					base,
+					rows: mergeLoadedRows(
+						current?.base === base ? current.rows : initialRows,
+						block.start,
+						rows,
+						currentWindowStart
+					)
+				}))
 			})
-			.catch(() => {
+			.catch((error: unknown) => {
+				if (overlayRef.current?.base !== base) return
+				toast({
+					title: 'Failed to load query rows',
+					description:
+						error instanceof Error ? error.message : 'Could not load this page.',
+					variant: 'destructive'
+				})
 				if (requestedBlockRef.current === blockKey) {
 					requestedBlockRef.current = null
 				}
 			})
-	}, [result, filterText, loadedRows, windowStart, windowEnd])
+	}, [
+		base,
+		resultKey,
+		filterText,
+		loadedRows,
+		windowStart,
+		windowEnd,
+		viewMode,
+		initialRows,
+		toast
+	])
 
 	const startCellEdit = useStableCallback(handleCellDoubleClick)
 	const saveCellEdit = useStableCallback(handleSaveCell)
@@ -685,7 +975,7 @@ export const SqlResults = memo(function SqlResults({
 		setEditingCell(null)
 	}, [])
 
-	const armRowMenu = useCallback((row: Record<string, unknown>) => {
+	const armRowMenu = useCallback((row: RowTarget) => {
 		armedRowRef.current = row
 	}, [])
 
@@ -808,7 +1098,9 @@ export const SqlResults = memo(function SqlResults({
 							size='icon'
 							className='h-6 w-6 text-muted-foreground hover:text-sidebar-foreground'
 							onClick={onExport}
-							disabled={!result || result.rows.length === 0 || masked}
+							disabled={
+								!result || result.rowCount === 0 || !result.columns.length || masked
+							}
 							aria-label='Export results'
 						>
 							<Download className='h-3.5 w-3.5' />
@@ -939,7 +1231,7 @@ export const SqlResults = memo(function SqlResults({
 							title='Query chart'
 						/>
 					</Suspense>
-				) : result.rows.length === 0 ? (
+				) : result.rowCount === 0 || !result.columns.length ? (
 					<div className='flex flex-col items-center justify-center h-full text-muted-foreground'>
 						<div className='inline-flex items-center gap-2 rounded-md border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-emerald-600 dark:text-emerald-400'>
 							<CircleCheck className='h-4 w-4' />
@@ -983,10 +1275,11 @@ export const SqlResults = memo(function SqlResults({
 							size='icon'
 							className='absolute top-2 right-2 h-7 w-7 bg-background/80 backdrop-blur-xs border border-border hover:bg-background'
 							onClick={() => {
-								copyResultJson().catch((error) => {
+								navigator.clipboard.writeText(resultJsonText).catch((error) => {
 									console.error('Failed to copy query results:', error)
 								})
 							}}
+							disabled={!resultJsonText}
 							title='Copy JSON'
 						>
 							<Copy className='h-3.5 w-3.5' />
@@ -1034,10 +1327,16 @@ export const SqlResults = memo(function SqlResults({
 												</tr>
 											)}
 											{rowIndexesToRender.map((rowIndex) => {
-												const row =
-													result.rowSource && !filterText
-														? loadedRows.get(rowIndex)
-														: filteredRows[rowIndex]
+												const position = originalIndex(rowIndex, deleted)
+												const index = filterText
+													? offsets[position]
+													: position
+												const raw = filterText
+													? filteredRows[position]
+													: base?.rowSource
+														? loadedRows.get(index)
+														: base?.rows[index]
+												const row = raw && overlay?.read(index, raw)
 												if (!row) {
 													return (
 														<tr key={rowIndex} className='h-[34px]'>
@@ -1047,15 +1346,23 @@ export const SqlResults = memo(function SqlResults({
 														</tr>
 													)
 												}
-												const isEditingRow = editingCell?.rowData === row
+												const isEditingRow =
+													editingCell !== null &&
+													editingCell.index === index
 												return (
 													<ResultRow
 														key={rowIndex}
 														row={row}
 														rowIndex={rowIndex}
+														originalOffset={index}
+														keyColumn={
+															primaryKeyResolution?.kind === 'ok'
+																? primaryKeyResolution.name
+																: undefined
+														}
 														columns={result.columns}
 														columnDefinitions={rowColumnDefinitions}
-														isMutable={mutationContext !== null}
+														editableColumns={editableColumnSet}
 														masked={masked}
 														editingColumn={
 															isEditingRow ? editingCell.column : null
@@ -1092,7 +1399,7 @@ export const SqlResults = memo(function SqlResults({
 												onClick={() => {
 													if (masked) return
 													navigator.clipboard.writeText(
-														JSON.stringify(menuRow, null, 2)
+														JSON.stringify(menuRow.row, null, 2)
 													)
 												}}
 											>
@@ -1123,8 +1430,8 @@ export const SqlResults = memo(function SqlResults({
 						<span>
 							{successMessage}{' '}
 							{(filterText || !result.rowSource) &&
-							filteredRows.length !== result.rowCount
-								? `${filteredRows.length} / `
+							visibleRowCount !== result.rowCount
+								? `${visibleRowCount} / `
 								: ''}
 							{result.rowCount} row{result.rowCount !== 1 ? 's' : ''} •{' '}
 							{result.executionTime}ms backend • {filterStatus}
@@ -1149,7 +1456,7 @@ export const SqlResults = memo(function SqlResults({
 							</span>
 						)}
 					</div>
-					{mutationDisabledReason && result.rows.length > 0 && (
+					{mutationDisabledReason && result.rowCount > 0 && (
 						<span className='shrink-0 text-[11px] text-muted-foreground'>
 							{mutationDisabledReason}
 						</span>

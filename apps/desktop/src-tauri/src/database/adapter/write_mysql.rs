@@ -44,7 +44,22 @@ impl WriteAdapter for MySqlAdapter {
         )
         .await
         .map_err(|e| Error::Any(anyhow!("MySQL update failed: {}", e)))?;
-        let result = conn.affected_rows() as usize;
+        let mut result = conn.affected_rows() as usize;
+        if result == 0 {
+            let lookup = format!(
+                "SELECT 1 FROM {} WHERE {} = ? LIMIT 1",
+                mysql_qualified_table_name(&table, schema.as_deref()),
+                mysql_quote_identifier(&pk_column)
+            );
+            let matched: Option<MySqlRow> = conn
+                .exec_first(
+                    lookup,
+                    Params::Positional(vec![json_to_mysql_value(&pk_value)]),
+                )
+                .await
+                .map_err(|e| Error::Any(anyhow!("MySQL row lookup failed: {}", e)))?;
+            result = usize::from(matched.is_some());
+        }
 
         Ok(MutationResult {
             success: result > 0,

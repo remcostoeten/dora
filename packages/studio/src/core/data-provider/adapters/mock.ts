@@ -23,6 +23,7 @@ import type {
 	CellWrite,
 	AdapterResult,
 	BootstrapSnapshot,
+	PostgresRelation,
 	DataAdapter,
 	ExecuteQueryOptions,
 	QueryResult
@@ -592,6 +593,22 @@ export function buildMockAdapter(): DataAdapter {
 
 		async testConnection(_connectionId: string): Promise<AdapterResult<boolean>> {
 			return ok(true)
+		},
+
+		async resolvePostgresRelation(
+			connectionId,
+			identifier
+		): Promise<AdapterResult<PostgresRelation>> {
+			const schema = MOCK_SCHEMAS[resolveSchemaConnectionId(connectionId)]
+			const table = schema?.tables.find(({ name, schema }) => {
+				const quoted = '"' + name.replace(/"/g, '""') + '"'
+				return (
+					identifier === quoted ||
+					identifier === '"' + schema.replace(/"/g, '""') + '".' + quoted
+				)
+			})
+			if (!table) return err('Table not found')
+			return ok<PostgresRelation>([table.schema, table.name, 'r', false])
 		},
 
 		async getSchema(connectionId: string): Promise<AdapterResult<DatabaseSchema>> {

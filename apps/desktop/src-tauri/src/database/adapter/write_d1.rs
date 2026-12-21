@@ -55,22 +55,22 @@ impl WriteAdapter for D1Adapter {
 
         let (_rows, changes) = run(self, &query, params).await?;
         Ok(MutationResult {
-            success: true,
-            affected_rows: changes.max(1),
-            message: Some("Inserted 1 row".to_string()),
+            success: changes == 1,
+            affected_rows: changes,
+            message: Some(format!("Inserted {changes} row(s)")),
         })
     }
 
     async fn update_cell(
         &self,
         table: String,
-        _schema: Option<String>,
+        schema: Option<String>,
         pk_column: String,
         pk_value: serde_json::Value,
         column: String,
         new_value: serde_json::Value,
     ) -> Result<MutationResult, Error> {
-        let query = grid_sql::update_cell_sql(&table, &column, &pk_column);
+        let query = grid_sql::update_cell_sql(&table, schema.as_deref(), &column, &pk_column);
         let (_rows, changes) = run(self, &query, vec![new_value, pk_value]).await?;
         Ok(MutationResult {
             success: changes > 0,
@@ -86,7 +86,7 @@ impl WriteAdapter for D1Adapter {
     async fn delete_rows(
         &self,
         table: String,
-        _schema: Option<String>,
+        schema: Option<String>,
         pk_column: String,
         pk_values: Vec<serde_json::Value>,
     ) -> Result<MutationResult, Error> {
@@ -98,7 +98,8 @@ impl WriteAdapter for D1Adapter {
             });
         }
 
-        let query = grid_sql::delete_rows_sql(&table, &pk_column, pk_values.len());
+        let query =
+            grid_sql::delete_rows_sql(&table, schema.as_deref(), &pk_column, pk_values.len());
         let (_rows, changes) = run(self, &query, pk_values).await?;
         Ok(MutationResult {
             success: changes > 0,

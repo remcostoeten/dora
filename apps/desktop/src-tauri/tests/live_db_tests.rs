@@ -36,6 +36,8 @@ use std::future::Future;
 use std::sync::Arc;
 use std::time::Duration;
 
+static SQLD_WRITER: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+
 fn install_crypto_provider() {
     // The app installs ring at startup; test binaries skip that path, and rediss:// needs a provider.
     let _ = rustls::crypto::ring::default_provider().install_default();
@@ -82,6 +84,21 @@ async fn mysql_family_lifecycle(url: &str, dialect: MySqlDialect) {
         .await
         .unwrap();
     assert_eq!(updated.affected_rows, 1);
+    for (id, expected) in [(1, 1), (99, 0)] {
+        let unchanged = adapter
+            .update_cell(
+                "live_lifecycle".into(),
+                None,
+                "id".into(),
+                json!(id),
+                "name".into(),
+                json!("beta"),
+            )
+            .await
+            .unwrap();
+        assert_eq!(unchanged.affected_rows, expected);
+        assert_eq!(unchanged.success, expected == 1);
+    }
 
     {
         let mut conn = pool.get_conn().await.unwrap();
@@ -556,6 +573,7 @@ async fn mariadb_introspection_roundtrip_live() {
 #[tokio::test]
 #[ignore = "requires live database containers from docker-compose.databases.yml"]
 async fn libsql_failed_grid_batch_rolls_back_against_sqld() {
+    let _writer = SQLD_WRITER.lock().await;
     let url = std::env::var("DORA_LIBSQL_URL").unwrap_or_else(|_| "http://127.0.0.1:8081".into());
     let db = libsql::Builder::new_remote(url, String::new())
         .build()
@@ -606,6 +624,7 @@ async fn libsql_failed_grid_batch_rolls_back_against_sqld() {
 #[tokio::test]
 #[ignore = "requires live database containers from docker-compose.databases.yml"]
 async fn libsql_collapsed_introspection_against_sqld() {
+    let _writer = SQLD_WRITER.lock().await;
     let url = std::env::var("DORA_LIBSQL_URL").unwrap_or_else(|_| "http://127.0.0.1:8081".into());
 
     let db = libsql::Builder::new_remote(url, String::new())
@@ -684,6 +703,7 @@ async fn libsql_collapsed_introspection_against_sqld() {
 #[tokio::test]
 #[ignore = "requires live database containers from docker-compose.databases.yml"]
 async fn libsql_statement_pipeline_against_sqld() {
+    let _writer = SQLD_WRITER.lock().await;
     let url = std::env::var("DORA_LIBSQL_URL").unwrap_or_else(|_| "http://127.0.0.1:8081".into());
 
     let label = app_lib::database::engine_version::engine_version(

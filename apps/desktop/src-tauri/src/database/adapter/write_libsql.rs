@@ -88,13 +88,13 @@ impl WriteAdapter for LibSqlAdapter {
     async fn update_cell(
         &self,
         table: String,
-        _schema: Option<String>,
+        schema: Option<String>,
         pk_column: String,
         pk_value: serde_json::Value,
         column: String,
         new_value: serde_json::Value,
     ) -> Result<MutationResult, Error> {
-        let query = grid_sql::update_cell_sql(&table, &column, &pk_column);
+        let query = grid_sql::update_cell_sql(&table, schema.as_deref(), &column, &pk_column);
         let new_val = json_to_libsql_value(&new_value);
         let pk_val = json_to_libsql_value(&pk_value);
         let result = self
@@ -118,7 +118,7 @@ impl WriteAdapter for LibSqlAdapter {
     async fn delete_rows(
         &self,
         table: String,
-        _schema: Option<String>,
+        schema: Option<String>,
         pk_column: String,
         pk_values: Vec<serde_json::Value>,
     ) -> Result<MutationResult, Error> {
@@ -130,7 +130,8 @@ impl WriteAdapter for LibSqlAdapter {
             });
         }
 
-        let query = grid_sql::delete_rows_sql(&table, &pk_column, pk_values.len());
+        let query =
+            grid_sql::delete_rows_sql(&table, schema.as_deref(), &pk_column, pk_values.len());
         let params: Vec<libsql::Value> = pk_values.iter().map(json_to_libsql_value).collect();
         let total_deleted = self
             .connection()
@@ -163,15 +164,16 @@ impl WriteAdapter for LibSqlAdapter {
         let query = grid_sql::insert_row_sql(&table, row_data.keys().map(String::as_str));
         let params: Vec<libsql::Value> = row_data.values().map(json_to_libsql_value).collect();
 
-        self.connection()
+        let changes = self
+            .connection()
             .execute(&query, params)
             .await
             .map_err(|e| Error::Any(anyhow!("LibSQL insert failed: {}", e)))?;
 
         Ok(MutationResult {
-            success: true,
-            affected_rows: 1,
-            message: Some("Inserted 1 row".to_string()),
+            success: changes == 1,
+            affected_rows: changes as usize,
+            message: Some(format!("Inserted {changes} row(s)")),
         })
     }
 
