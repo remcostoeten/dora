@@ -4,6 +4,7 @@ import { ColumnDefinition, FilterDescriptor } from '../../types'
 import { BlobAction, CellContextMenuItems } from '../cell-context-menu'
 import { RowAction, RowContextMenuItems } from '../row-context-menu'
 import { CellPosition } from './types'
+import type { FollowRow } from '../../utils/follow-rows'
 
 /**
  * One Radix context menu for the whole grid.
@@ -79,6 +80,16 @@ export function useGridContextMenu({
 		armedRef.current = { kind: 'row', rowIndex }
 	}, [])
 
+	/** An open menu keeps acting on the row it was opened for, or offers nothing when that row is gone. */
+	const followTarget = useCallback(function followTarget(follow: FollowRow) {
+		const current = currentRef.current
+		if (!current) return
+		const rowIndex = follow(current.rowIndex)
+		if (rowIndex === current.rowIndex) return
+		currentRef.current = rowIndex === null ? null : { ...current, rowIndex }
+		setTarget(currentRef.current)
+	}, [])
+
 	const handleTriggerContextMenu = useCallback(function handleTriggerContextMenu(
 		event: React.MouseEvent
 	) {
@@ -143,6 +154,7 @@ export function useGridContextMenu({
 
 	return {
 		target,
+		followTarget,
 		armCell,
 		armRow,
 		openCellMenuFromKeyboard,

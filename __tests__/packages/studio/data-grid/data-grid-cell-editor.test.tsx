@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { GridHarness, createGridSpies, createPeople } from './grid-harness'
+import { GridHarness, PEOPLE_COLUMNS, createGridSpies, createPeople } from './grid-harness'
 
 vi.mock('@studio/core/settings', () => ({
 	useSettings: () => ({ settings: { privacyMaskData: false } })
@@ -26,6 +26,66 @@ function getCell(key: string) {
 }
 
 describe('cell editor', () => {
+	it('stays on its row when a reload puts the rows in another order', async () => {
+		const user = userEvent.setup()
+		const spies = createGridSpies()
+		const [first, second, third] = createPeople(3)
+		const { rerender } = render(<GridHarness spies={spies} rows={[first, second, third]} />)
+
+		await user.dblClick(getCell('1:1'))
+		await user.keyboard('Hlf{ArrowLeft}{ArrowLeft}')
+		rerender(<GridHarness spies={spies} rows={[{ ...first }, { ...third }, { ...second }]} />)
+
+		expect(screen.getByRole('textbox', { name: 'Edit name in row 3' })).toHaveFocus()
+		await user.keyboard('a{Enter}')
+		expect(spies.onCellEdit.mock.calls).toEqual([[2, 'name', 'Half']])
+	})
+
+	it('stays on its row while the key column is hidden', async () => {
+		const user = userEvent.setup()
+		const spies = createGridSpies()
+		const [first, second] = createPeople(2)
+		const columns = PEOPLE_COLUMNS.filter((column) => !column.primaryKey)
+		function renderRows(rows: Record<string, unknown>[]) {
+			return (
+				<GridHarness
+					spies={spies}
+					columns={columns}
+					primaryKeyColumn='id'
+					readOnlyReason={null}
+					rows={rows}
+				/>
+			)
+		}
+		const { rerender } = render(renderRows([first, second]))
+
+		await user.dblClick(getCell('0:0'))
+		await user.keyboard('Ada')
+		rerender(renderRows([{ ...second }, { ...first }]))
+		await user.keyboard('{Enter}')
+
+		expect(spies.onCellEdit.mock.calls).toEqual([[1, 'name', 'Ada']])
+	})
+
+	it('closes without saving when a reload no longer shows its row', async () => {
+		const user = userEvent.setup()
+		const spies = createGridSpies()
+		const [first, second, third] = createPeople(3)
+		const { rerender } = render(<GridHarness spies={spies} rows={[first, second, third]} />)
+
+		await user.dblClick(getCell('1:1'))
+		await user.keyboard('Half')
+		rerender(<GridHarness spies={spies} rows={[first, third]} />)
+
+		expect(screen.queryByRole('textbox', { name: /Edit name/ })).toBeNull()
+		expect(spies.onCellEdit).not.toHaveBeenCalled()
+		expect(spies.onNotify).toHaveBeenCalledWith(
+			expect.objectContaining({ message: expect.stringContaining('nothing was saved') })
+		)
+		expect(spies.onFocusedCellChange).toHaveBeenLastCalledWith(null)
+		expect(screen.getByRole('grid')).toHaveFocus()
+	})
+
 	it('stays open with its text when the user clicks inside it', async () => {
 		const user = userEvent.setup()
 		const spies = createGridSpies()

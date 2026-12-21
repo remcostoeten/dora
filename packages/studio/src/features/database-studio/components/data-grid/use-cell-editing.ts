@@ -4,6 +4,7 @@ import { ColumnDefinition } from '../../types'
 import { planFillSelection } from './grid-edits'
 import { getCellKey } from './selection'
 import { CellPosition, EditingCell } from './types'
+import type { FollowRow } from '../../utils/follow-rows'
 import { areValuesEqual } from '@studio/shared/utils/value-equality'
 
 export function valueToEditString(value: unknown): string {
@@ -43,6 +44,8 @@ export type ActiveCellEdit = EditingCell & {
 	isMultiline: boolean
 }
 
+export type EditInput = HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement
+
 type UseCellEditingArgs = {
 	columns: ColumnDefinition[]
 	gridRef: React.RefObject<HTMLTableElement>
@@ -50,6 +53,8 @@ type UseCellEditingArgs = {
 	onCellEdit?: (rowIndex: number, columnName: string, newValue: unknown) => void
 	readOnlyReason?: string | null
 	onReadOnlyAttempt?: (reason: string) => void
+	/** Called with a message when a reload takes away the row that is being edited. */
+	onEditLost?: (message: string) => void
 	rows: Record<string, unknown>[]
 	selectedCellsSet: Set<string>
 	setAnchorCell: (cell: CellPosition | null) => void
@@ -64,6 +69,7 @@ export function useCellEditing({
 	onCellEdit,
 	readOnlyReason,
 	onReadOnlyAttempt,
+	onEditLost,
 	rows,
 	selectedCellsSet,
 	setAnchorCell,
@@ -72,7 +78,7 @@ export function useCellEditing({
 }: UseCellEditingArgs) {
 	const [editingCell, setEditingCell] = useState<ActiveCellEdit | null>(null)
 	const [editValue, setEditValue] = useState<string>('')
-	const editInputRef = useRef<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>(null)
+	const editInputRef = useRef<EditInput | null>(null)
 	const editValueRef = useRef(editValue)
 	editValueRef.current = editValue
 	const originalEditValueRef = useRef<string>('')
@@ -89,8 +95,11 @@ export function useCellEditing({
 	// How the editor should treat the seeded text once it focuses:
 	// 'all' selects everything (Enter/F2/double-click/Tab — overwrite-on-type),
 	// 'end' leaves the caret at the end (type-to-edit — the first keystroke is
-	// kept and subsequent keystrokes append).
-	const editSelectModeRef = useRef<'all' | 'end'>('all')
+	// kept and subsequent keystrokes append),
+	// a range puts the caret back after the editor moved along with its row.
+	const editSelectModeRef = useRef<'all' | 'end' | { start: number; end: number }>('all')
+	const isAwaitingInputRef = useRef(false)
+	const justOpenedTimerRef = useRef<number>()
 
 	const refocusGrid = useCallback(
 		function () {
@@ -308,35 +317,93 @@ export function useCellEditing({
 		[handleCancelEdit, handleSaveEdit, handleSaveEditAndMove]
 	)
 
+	const focusInput = useCallback(function (input: EditInput) {
+		isAwaitingInputRef.current = false
+		input.focus()
+		// Caret/selection seeding only applies to the free-text editors;
+		// a dropdown editor (HTMLSelectElement) has neither.
+		if (!(input instanceof HTMLSelectElement)) {
+			const mode = editSelectModeRef.current
+			if (mode === 'all') {
+				input.select()
+			} else {
+				const end = input.value.length
+				const range = mode === 'end' ? { start: end, end } : mode
+				input.setSelectionRange(range.start, range.end)
+			}
+		}
+		justOpenedRef.current = true
+		window.clearTimeout(justOpenedTimerRef.current)
+		justOpenedTimerRef.current = window.setTimeout(function () {
+			justOpenedRef.current = false
+		}, 250)
+	}, [])
+
+	/** A row that moved out of view mounts its editor only after the grid has scrolled to it. */
+	const attachEditInput = useCallback(
+		function (input: EditInput | null) {
+			editInputRef.current = input
+			if (input && isAwaitingInputRef.current) focusInput(input)
+		},
+		[focusInput]
+	)
+
 	// Focus synchronously after the editor mounts (useLayoutEffect, not a
 	// setTimeout) so the keystrokes immediately following a type-to-edit are
 	// never dropped into the void.
 	useLayoutEffect(
 		function focusEditInput() {
+			isAwaitingInputRef.current = false
 			if (!editingCell) return
 			skipNextBlurSaveRef.current = false
-			const input = editInputRef.current
-			if (!input) return
-			input.focus()
-			// Caret/selection seeding only applies to the free-text editors;
-			// a dropdown editor (HTMLSelectElement) has neither.
-			if (!(input instanceof HTMLSelectElement)) {
-				if (editSelectModeRef.current === 'end') {
-					const end = input.value.length
-					input.setSelectionRange(end, end)
-				} else {
-					input.select()
-				}
-			}
-			justOpenedRef.current = true
-			const timer = setTimeout(function () {
-				justOpenedRef.current = false
-			}, 250)
+			if (editInputRef.current) focusInput(editInputRef.current)
+			else isAwaitingInputRef.current = true
 			return function () {
-				clearTimeout(timer)
+				window.clearTimeout(justOpenedTimerRef.current)
 			}
 		},
-		[editingCell]
+		[editingCell, focusInput]
+	)
+
+	const closeEditor = useCallback(function () {
+		skipNextBlurSaveRef.current = true
+		editingCellRef.current = null
+		setEditingCell(null)
+		setEditValue('')
+		originalEditValueRef.current = ''
+	}, [])
+
+	const followEditedRow = useCallback(
+		function (follow: FollowRow) {
+			const cell = editingCellRef.current
+			if (!cell) return
+			const rowIndex = follow(cell.rowIndex)
+			if (rowIndex === cell.rowIndex) return
+			if (rowIndex === null) {
+				const isEdited = editValueRef.current !== originalEditValueRef.current
+				closeEditor()
+				// Another row has this place now, so the next key must not act on it.
+				setFocusedCell(null)
+				updateCellSelection(new Set())
+				refocusGrid()
+				if (isEdited) {
+					onEditLost?.(
+						'The row you were editing is no longer shown, so nothing was saved.'
+					)
+				}
+				return
+			}
+			const input = editInputRef.current
+			const hasCaret = input && !(input instanceof HTMLSelectElement)
+			editSelectModeRef.current = hasCaret
+				? { start: input.selectionStart ?? 0, end: input.selectionEnd ?? 0 }
+				: 'end'
+			skipNextBlurSaveRef.current = true
+			const movedCell = { ...cell, rowIndex }
+			editingCellRef.current = movedCell
+			setEditingCell(movedCell)
+		},
+		[closeEditor, onEditLost, refocusGrid, setFocusedCell, updateCellSelection]
 	)
 
 	const commitFillSelection = useCallback(
@@ -352,7 +419,9 @@ export function useCellEditing({
 		commitFillSelection,
 		editValue,
 		setEditValue,
-		editInputRef,
+		attachEditInput,
+		closeEditor,
+		followEditedRow,
 		handleCellDoubleClick,
 		startTypeEdit,
 		handleSaveEdit,

@@ -92,6 +92,7 @@ import { useDatabaseStudioSync } from './hooks/use-database-studio-sync'
 import { useDatabaseStudioActions } from './hooks/use-database-studio-actions'
 import { useDatabaseStudioEdits } from './hooks/use-database-studio-edits'
 import { useDatabaseStudioCommands } from './hooks/use-database-studio-commands'
+import { useSelectionFollowsRows } from './hooks/use-selection-follows-rows'
 import { useTableWrites } from './hooks/use-table-writes'
 import { settleTableWrites } from './utils/table-writes'
 import {
@@ -650,6 +651,32 @@ export function DatabaseStudio({
 		() => getActionRowIndexes(selectedRows, selectedCells, focusedCell),
 		[selectedRows, selectedCells, focusedCell]
 	)
+
+	const primaryKeyColumn = tableColumns && findSinglePrimaryKey(tableColumns)?.name
+
+	/** The dialogs act on the selection, which no longer holds the rows they were opened for. */
+	function closeSelectionDialogs() {
+		const isBulkDelete = showDeleteConfirmDialog && !pendingSingleDeleteRow
+		if (!isBulkDelete && !showBulkEditDialog && !showSetNullDialog) return
+		if (isBulkDelete) setShowDeleteConfirmDialog(false)
+		setShowBulkEditDialog(false)
+		setShowSetNullDialog(false)
+		toast({
+			title: 'Nothing was changed',
+			description: 'Some of the selected rows are no longer shown. Select the rows again.'
+		})
+	}
+
+	useSelectionFollowsRows({
+		workspaceStateKey,
+		rows: tableData?.rows,
+		primaryKeyColumn,
+		rowsForActions,
+		setSelectedRows,
+		setSelectedCells,
+		setFocusedCell,
+		onTargetsGone: closeSelectionDialogs
+	})
 
 	function applyUndoOptimistically(mutation: Mutation, direction: UndoDirection) {
 		const target = { connectionId: activeConnectionId, tableName: tableRefName }
@@ -1570,6 +1597,7 @@ export function DatabaseStudio({
 					<div className='h-full min-h-0'>
 						<DataGrid
 							columns={filteredColumns}
+							primaryKeyColumn={primaryKeyColumn}
 							rows={tableData.rows}
 							selectedRows={selectedRows}
 							onRowSelect={on.rowSelect}
