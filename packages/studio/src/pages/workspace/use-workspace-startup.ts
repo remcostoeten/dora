@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { useIsTauri } from '@studio/core/data-provider'
-import { useConnections, useSchemaRowCountListener } from '@studio/core/data-provider/hooks'
+import { useConnections, useDatabaseChangeListener } from '@studio/core/data-provider/hooks'
 import { ENV_MODE, getEnv } from '@studio/core/env'
 import { useSettings } from '@studio/core/settings'
 import {
@@ -39,7 +39,7 @@ export function useWorkspaceStartup({ onFileDrop }: Args) {
 
 	const isLoading = isSettingsLoading || isConnectionsLoading
 
-	useSchemaRowCountListener()
+	useDatabaseChangeListener()
 
 	useEffect(
 		function listenForServerSideDisconnects() {

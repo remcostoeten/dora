@@ -41,6 +41,10 @@ const MYSQL_POOL_MAX: usize = 4;
 /// and stays under the four minute idle cut-off common to cloud load balancers.
 const MYSQL_POOL_IDLE_TTL: std::time::Duration = std::time::Duration::from_secs(180);
 
+/// The version only refines the dialect, so a server that accepts a connection
+/// but never answers must not keep the connect waiting.
+const VERSION_PROBE_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(5);
+
 tokio::task_local! {
     pub static MYSQL_SESSION_SETUP: Vec<String>;
 }
@@ -160,6 +164,26 @@ fn connect_result(connected: bool) -> DatabaseConnectResult {
         connected,
         file_sources: None,
         error: None,
+    }
+}
+
+/// Returns `None` when the server fails to report its version in time, which
+/// leaves the default dialect in place.
+async fn probe_version<E: std::fmt::Display>(
+    engine: &str,
+    timeout: std::time::Duration,
+    query: impl std::future::Future<Output = Result<Option<String>, E>>,
+) -> Option<String> {
+    match tokio::time::timeout(timeout, query).await {
+        Ok(Ok(version)) => version,
+        Ok(Err(error)) => {
+            log::warn!("Failed to read the {engine} version: {error}");
+            None
+        }
+        Err(_) => {
+            log::warn!("{engine} did not report its version within {timeout:?}");
+            None
+        }
     }
 }
 
@@ -787,18 +811,13 @@ impl<'a> ConnectionService<'a> {
                         // `dialect` field is the source of truth; detection
                         // failures are non-fatal and leave the existing (vanilla)
                         // dialect in place.
-                        let detected_pg = match pg_client.query_one("SELECT version()", &[]).await {
-                            Ok(row) => row.try_get::<usize, String>(0).ok().map(|version| {
-                                crate::database::dialect::detect_pg_dialect(&version)
-                            }),
-                            Err(e) => {
-                                log::warn!(
-                                    "Failed to detect Postgres dialect via version(): {}",
-                                    e
-                                );
-                                None
-                            }
-                        };
+                        let version = probe_version("Postgres", VERSION_PROBE_TIMEOUT, async {
+                            let row = pg_client.query_one("SELECT version()", &[]).await?;
+                            row.try_get::<usize, String>(0).map(Some)
+                        })
+                        .await;
+                        let detected_pg =
+                            version.map(|v| crate::database::dialect::detect_pg_dialect(&v));
                         if let Some(detected_pg) = detected_pg {
                             *dialect = detected_pg;
                         }
@@ -884,19 +903,14 @@ impl<'a> ConnectionService<'a> {
                         // per-engine `dialect` field is the source of truth.
                         // Non-fatal: on failure we keep the existing (vanilla)
                         // dialect.
-                        let detected_mysql = match conn
-                            .query_first::<String, _>("SELECT VERSION()")
-                            .await
-                        {
-                            Ok(Some(version)) => {
-                                Some(crate::database::dialect::detect_mysql_dialect(&version))
-                            }
-                            Ok(None) => None,
-                            Err(e) => {
-                                log::warn!("Failed to detect MySQL dialect via VERSION(): {}", e);
-                                None
-                            }
-                        };
+                        let version = probe_version(
+                            "MySQL",
+                            VERSION_PROBE_TIMEOUT,
+                            conn.query_first::<String, _>("SELECT VERSION()"),
+                        )
+                        .await;
+                        let detected_mysql =
+                            version.map(|v| crate::database::dialect::detect_mysql_dialect(&v));
                         if let Some(detected_mysql) = detected_mysql {
                             *dialect = detected_mysql;
                         }
@@ -1867,9 +1881,25 @@ mod tests {
     };
 
     use super::{
-        mysql_opts_with_pool_constraints, normalize_mysql_ssl_params, MYSQL_POOL_IDLE_TTL,
-        MYSQL_POOL_MAX,
+        mysql_opts_with_pool_constraints, normalize_mysql_ssl_params, probe_version,
+        MYSQL_POOL_IDLE_TTL, MYSQL_POOL_MAX,
     };
+
+    #[tokio::test]
+    async fn a_version_probe_without_an_answer_gives_up() {
+        let timeout = std::time::Duration::from_millis(10);
+        let silent = std::future::pending::<Result<Option<String>, String>>();
+        assert_eq!(probe_version("Postgres", timeout, silent).await, None);
+
+        let refused = async { Err::<Option<String>, _>("permission denied") };
+        assert_eq!(probe_version("Postgres", timeout, refused).await, None);
+
+        let answered = async { Ok::<_, String>(Some("CockroachDB v25".to_string())) };
+        assert_eq!(
+            probe_version("Postgres", timeout, answered).await,
+            Some("CockroachDB v25".to_string())
+        );
+    }
 
     /// A zero idle TTL makes mysql_async close a connection as soon as it is
     /// returned to a pool whose minimum is zero, which turned every table open

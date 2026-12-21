@@ -43,7 +43,8 @@ import {
 import { buildExplainSql } from './lib/explain-sql'
 import { useQueryHistory } from './stores/query-history-store'
 import { QueryTabProvider, dropSnippets, useQueryTabs } from './stores/tab-store'
-import { clearTableSnapshots, useActiveTab } from '@studio/core/workspace-store'
+import { notifySchemaChanged } from '@studio/core/schema-refresh'
+import { useActiveTab } from '@studio/core/workspace-store'
 import { isConnectionUnavailableError } from '@studio/shared/utils/error-messages'
 import { Skeleton } from '@studio/shared/ui/skeleton'
 import { toast } from '@studio/shared/ui/notifier'
@@ -544,23 +545,8 @@ function SqlConsoleInner({ activeConnectionId, getConnectionName }: Props) {
 						// Auto-title the tab from the query
 						tabStore.autoTitleTab(executingTabId, queryToRun)
 
-						// Clear table viewer cache so it refetches when user switches to it.
-						if (queryType !== 'SELECT') {
-							clearTableSnapshots()
-						}
-
-						// Schema + row-count metadata must refresh after DDL and row-changing SQL.
-						const shouldRefreshSchema =
-							/\b(create|alter|drop|truncate|rename|attach|detach|insert|delete|merge|replace)\b/i.test(
-								queryToRun
-							)
-						if (shouldRefreshSchema) {
-							window.dispatchEvent(
-								new CustomEvent('dora-schema-refresh', {
-									detail: { connectionId: executingConnectionId }
-								})
-							)
-						}
+						// The desktop backend reports what each statement changed.
+						if (!isTauri) notifySchemaChanged(executingConnectionId, queryToRun)
 
 						const historyId = addToHistory({
 							query: queryToRun,
@@ -623,25 +609,7 @@ function SqlConsoleInner({ activeConnectionId, getConnectionName }: Props) {
 						})
 						tabStore.setTabHistoryEntry(executingTabId, historyId)
 
-						// Drizzle queries may also mutate data (insert, update, delete).
-						const lowerQuery = queryToRun.toLowerCase()
-						const mutatesData =
-							lowerQuery.includes('.insert') ||
-							lowerQuery.includes('.update') ||
-							lowerQuery.includes('.delete')
-						if (mutatesData) {
-							clearTableSnapshots()
-						}
-
-						const changesRowCount =
-							lowerQuery.includes('.insert') || lowerQuery.includes('.delete')
-						if (changesRowCount) {
-							window.dispatchEvent(
-								new CustomEvent('dora-schema-refresh', {
-									detail: { connectionId: executingConnectionId }
-								})
-							)
-						}
+						if (!isTauri) notifySchemaChanged(executingConnectionId, sqlToRun)
 					} else {
 						throw new Error(getAdapterError(res))
 					}
@@ -707,6 +675,7 @@ function SqlConsoleInner({ activeConnectionId, getConnectionName }: Props) {
 			activeConnectionId,
 			databaseType,
 			adapter,
+			isTauri,
 			addToHistory,
 			activeTab.id,
 			chartConfig,

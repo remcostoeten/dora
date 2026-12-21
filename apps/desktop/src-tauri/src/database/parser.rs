@@ -2,11 +2,15 @@ use sqlparser::{
     ast::Statement, dialect::Dialect, keywords::Keyword, parser::Parser, tokenizer::Token,
 };
 
+use super::statement_effect::StatementEffect;
+
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub struct ParsedStatement {
     pub statement: String,
     pub returns_values: bool,
     pub is_read_only: bool,
+    #[serde(skip)]
+    pub effect: StatementEffect,
 }
 
 pub trait SqlDialectExt {
@@ -15,7 +19,7 @@ pub trait SqlDialectExt {
         use Statement::*;
 
         match stmt {
-            Query(_) => true,
+            Query(_) => StatementEffect::of(stmt) == StatementEffect::Unchanged,
             Explain {
                 analyze, statement, ..
             } => {
@@ -70,6 +74,7 @@ where
             statement: statement.to_string(),
             returns_values: T::returns_values(&statement),
             is_read_only: T::is_read_only(&statement),
+            effect: StatementEffect::of(&statement),
         });
     }
 

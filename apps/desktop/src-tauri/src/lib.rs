@@ -175,6 +175,19 @@ pub fn run() {
             handle.manage(monitor);
             handle.manage(live_monitor);
             handle.manage(row_count_refresher);
+
+            let settled_app = handle.clone();
+            handle
+                .state::<AppState>()
+                .stmt_manager
+                .on_statement_settled(Arc::new(move |connection_id, effect, outcome| {
+                    database::schema_updates::apply_settled_statement(
+                        &settled_app,
+                        connection_id,
+                        effect,
+                        outcome,
+                    );
+                }));
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![

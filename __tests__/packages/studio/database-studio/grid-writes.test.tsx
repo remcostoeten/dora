@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, renderHook } from '@testing-library/react'
 import { useState, type ReactNode } from 'react'
-import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useDataMutation } from '@studio/core/data-provider'
 import { usePendingEdits } from '@studio/core/pending-edits'
 import { putTableSnapshot, readTableSnapshot } from '@studio/core/workspace-store'
@@ -177,9 +177,6 @@ beforeEach(() => {
 		deleteRows: recordCalls('deleteRows')
 	}
 })
-
-// A delete schedules a schema refresh 150 ms later, which needs the window of this test file.
-afterAll(() => new Promise((resolve) => setTimeout(resolve, 200)))
 
 describe('grid writes', () => {
 	it('rolls back the first of two overlapping edits and keeps the undo of the second', async () => {

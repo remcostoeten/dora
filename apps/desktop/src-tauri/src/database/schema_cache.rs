@@ -13,7 +13,7 @@ use uuid::Uuid;
 
 use crate::database::types::DatabaseSchema;
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum RowCountDelta {
     Add(i64),
     Zero,
@@ -30,15 +30,15 @@ pub fn patch_row_count(
     schema_name: Option<&str>,
     delta: RowCountDelta,
 ) {
-    schemas.alter(&connection_id, |_, old| {
-        let mut patched = (*old).clone();
-        let table = patched.tables.iter_mut().find(|table| {
+    schemas.alter(&connection_id, |_, mut schema| {
+        let index = schema.tables.iter().position(|table| {
             table.name == table_name
                 && schema_name
                     .map(|schema| table.schema == schema)
                     .unwrap_or(true)
         });
-        if let Some(table) = table {
+        if let Some(index) = index {
+            let table = &mut Arc::make_mut(&mut schema).tables[index];
             table.row_count_estimate = match (delta, table.row_count_estimate) {
                 (RowCountDelta::Zero, _) => Some(0),
                 (RowCountDelta::Add(delta), Some(current)) => {
@@ -47,7 +47,7 @@ pub fn patch_row_count(
                 (RowCountDelta::Add(_), None) => None,
             };
         }
-        Arc::new(patched)
+        schema
     });
 }
 

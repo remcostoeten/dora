@@ -7,7 +7,6 @@ mod tests {
     use crate::database::{
         adapter::{BoxedAdapter, BoxedWriteAdapter},
         connection_repository::ConnectionRepository,
-        parser::ParsedStatement,
         services::{
             connection::{record_last_connected, ConnectionService},
             query::QueryService,
@@ -30,14 +29,6 @@ mod tests {
         }
 
         fn get_write_adapter(&self, connection_id: Uuid) -> Result<BoxedWriteAdapter, Error> {
-            Err(Error::ConnectionNotFound(connection_id))
-        }
-
-        fn parse_statements(
-            &self,
-            connection_id: Uuid,
-            _query: &str,
-        ) -> Result<Vec<ParsedStatement>, Error> {
             Err(Error::ConnectionNotFound(connection_id))
         }
     }
@@ -66,14 +57,6 @@ mod tests {
             Ok(DatabaseClient::SQLite {
                 connection: self.connection.clone(),
             })
-        }
-
-        fn parse_statements(
-            &self,
-            _connection_id: Uuid,
-            query: &str,
-        ) -> Result<Vec<ParsedStatement>, Error> {
-            crate::database::sqlite::parser::parse_statements(query).map_err(Into::into)
         }
     }
 

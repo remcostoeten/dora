@@ -28,9 +28,11 @@ pub mod row_count_refresher;
 mod safe_int;
 pub mod schema_cache;
 pub mod schema_persistence;
+pub mod schema_updates;
 pub mod services;
 pub mod sqlite_introspection;
 pub mod ssh_tunnel;
+pub mod statement_effect;
 pub mod stmt_manager;
 pub mod types;
 

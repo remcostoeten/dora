@@ -1,10 +1,12 @@
-use tauri::State;
+use tauri::{AppHandle, State};
 use uuid::Uuid;
 
 use crate::{
     database::{
         adapter::result_write::ResultWrite,
+        connection_repository::ConnectionRepository,
         maintenance::{DumpResult, SoftDeleteResult, TruncateResult},
+        schema_updates::recount_table,
         services::mutation::{CellUpdate, ExportFormat, MutationResult, MutationService},
     },
     error::Error,
@@ -15,6 +17,22 @@ fn mutation_service<'a>(state: &'a AppState) -> MutationService<'a> {
     MutationService {
         connection_repo: state,
         schemas: &state.schemas,
+    }
+}
+
+/// Engines without a transaction around a batch can have saved part of it.
+fn recount_after_failed_batch(
+    app: &AppHandle,
+    state: &AppState,
+    connection_id: Uuid,
+    table_name: String,
+    schema_name: Option<String>,
+) {
+    let may_be_partly_saved = state
+        .get_write_adapter(connection_id)
+        .is_ok_and(|adapter| !adapter.batches_are_atomic());
+    if may_be_partly_saved {
+        recount_table(app, connection_id, table_name, schema_name);
     }
 }
 
@@ -96,11 +114,17 @@ pub async fn insert_rows(
     table_name: String,
     schema_name: Option<String>,
     rows: Vec<serde_json::Map<String, serde_json::Value>>,
+    app: AppHandle,
     state: State<'_, AppState>,
 ) -> Result<MutationResult, Error> {
     let svc = mutation_service(state.inner());
-    svc.insert_rows(connection_id, table_name, schema_name, rows)
-        .await
+    let result = svc
+        .insert_rows(connection_id, table_name.clone(), schema_name.clone(), rows)
+        .await;
+    if result.is_err() {
+        recount_after_failed_batch(&app, state.inner(), connection_id, table_name, schema_name);
+    }
+    result
 }
 
 #[tauri::command]
@@ -111,17 +135,23 @@ pub async fn duplicate_rows(
     schema_name: Option<String>,
     primary_key_column: String,
     primary_key_values: Vec<serde_json::Value>,
+    app: AppHandle,
     state: State<'_, AppState>,
 ) -> Result<MutationResult, Error> {
     let svc = mutation_service(state.inner());
-    svc.duplicate_rows(
-        connection_id,
-        table_name,
-        schema_name,
-        primary_key_column,
-        primary_key_values,
-    )
-    .await
+    let result = svc
+        .duplicate_rows(
+            connection_id,
+            table_name.clone(),
+            schema_name.clone(),
+            primary_key_column,
+            primary_key_values,
+        )
+        .await;
+    if result.is_err() {
+        recount_after_failed_batch(&app, state.inner(), connection_id, table_name, schema_name);
+    }
+    result
 }
 
 #[tauri::command]

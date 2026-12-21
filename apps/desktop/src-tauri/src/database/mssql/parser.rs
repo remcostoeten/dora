@@ -3,6 +3,7 @@ use sqlparser::{ast::Statement, dialect::MsSqlDialect};
 use crate::database::{
     self,
     parser::{ParsedStatement, SqlDialectExt},
+    statement_effect::StatementEffect,
 };
 
 const MAX_GO_REPEAT: usize = 1000;
@@ -216,6 +217,11 @@ fn whole_batch(batch: &str) -> ParsedStatement {
         statement: batch.trim_end_matches(';').trim().to_string(),
         returns_values: has(&ROW_RETURNING_WORDS),
         is_read_only: starts_read_only && !has(&MUTATING_WORDS),
+        effect: if has(&MUTATING_WORDS) || has(&["ROLLBACK"]) {
+            StatementEffect::Schema
+        } else {
+            StatementEffect::Unchanged
+        },
     }
 }
 
