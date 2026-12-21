@@ -13,11 +13,12 @@ mod snippet_folders;
 mod types;
 
 pub use agent::{
-    hash_agent_statements, AgentActivityEntry, AgentConnectionKind, AgentPermission,
-    AgentProposal, AgentProposalRisk, AgentProposalStatus, NewAgentHistoryEntry, NewAgentProposal,
+    hash_agent_statements, AgentActivityEntry, AgentConnectionKind, AgentPermission, AgentProposal,
+    AgentProposalRisk, AgentProposalStatus, NewAgentHistoryEntry, NewAgentProposal,
 };
 pub use ai_keys::AiApiKeyRecord;
 pub use ai_usage::{AiUsageInsert, AiUsageRow};
+pub(crate) use connections::UNREADABLE_CONNECTION;
 pub use kv_connections::{KvCommandHistoryEntry, KvConnectionInfo};
 pub use types::{ConnectionHistoryEntry, QueryHistoryEntry, SavedQuery, SnippetFolder};
 
@@ -50,15 +51,11 @@ impl Storage {
         Self::init_pragmas(&mut conn)?;
         Migrator::new().migrate(&mut conn)?;
 
-        let storage = Self {
+        Self::try_migrate_legacy_gemini_key(&mut conn);
+        Ok(Self {
             conn: Mutex::new(conn),
             active_path: Mutex::new(db_path),
-        };
-        if let Err(error) = storage.migrate_legacy_gemini_key() {
-            tracing::warn!("Gemini key migration skipped: {error}");
-        }
-
-        Ok(storage)
+        })
     }
 
     /// @name open_existing
@@ -144,16 +141,13 @@ impl Storage {
         Self::init_pragmas(&mut new_conn)?;
         Migrator::new().migrate(&mut new_conn)?;
 
-        *guard = new_conn;
-
-        if let Err(error) = self.migrate_legacy_gemini_key() {
-            tracing::warn!("Gemini key migration skipped: {error}");
-        }
-
-        *self
+        Self::try_migrate_legacy_gemini_key(&mut new_conn);
+        let mut active_path = self
             .active_path
             .lock()
-            .map_err(|e| crate::Error::Any(anyhow::anyhow!("lock active_path: {e}")))? = new_path;
+            .map_err(|e| crate::Error::Any(anyhow::anyhow!("lock active_path: {e}")))?;
+        *guard = new_conn;
+        *active_path = new_path;
 
         Ok(())
     }
@@ -201,5 +195,191 @@ impl Storage {
             (Err(error), _) => Err(error),
             (Ok(()), Err(error)) => Err(error.into()),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::serialize::serialize_connection_data;
+    use super::*;
+    use crate::database::types::DatabaseInfo;
+    use uuid::Uuid;
+
+    struct TempDbPath(PathBuf);
+
+    impl TempDbPath {
+        fn new(prefix: &str) -> Self {
+            Self(std::env::temp_dir().join(format!("dora-{prefix}-{}.sqlite", Uuid::new_v4())))
+        }
+
+        fn path(&self) -> PathBuf {
+            self.0.clone()
+        }
+    }
+
+    impl Drop for TempDbPath {
+        fn drop(&mut self) {
+            for suffix in ["", "-wal", "-shm"] {
+                let _ = std::fs::remove_file(format!("{}{suffix}", self.0.display()));
+            }
+        }
+    }
+
+    #[test]
+    fn upgrades_v1_storage_file_and_preserves_existing_data() {
+        let temp = TempDbPath::new("upgrade-v1");
+        let conn_id = Uuid::new_v4();
+        let (db_type_id, serialized) = serialize_connection_data(&DatabaseInfo::SQLite {
+            db_path: "/tmp/legacy-app.sqlite".to_string(),
+        })
+        .expect("serialize connection data");
+        let encrypted = crate::security::encrypt(&serialized).expect("encrypt connection data");
+
+        {
+            let conn = Connection::open(temp.path()).expect("open v1 db");
+            conn.execute_batch(include_str!("../../migrations/001.sql"))
+                .expect("apply v1 schema");
+            conn.pragma_update(None, "user_version", 1)
+                .expect("set user_version=1");
+            conn.execute(
+                "INSERT INTO connections (id, name, connection_data, database_type_id, created_at, updated_at)
+                 VALUES (?1, ?2, ?3, ?4, 1700000000, 1700000000)",
+                (&conn_id.to_string(), "Legacy SQLite", &encrypted, db_type_id),
+            )
+            .expect("insert v1 connection");
+            conn.execute(
+                "INSERT INTO saved_queries (name, query_text, connection_id, created_at, updated_at)
+                 VALUES ('Users count', 'SELECT count(*) FROM users', ?1, 1700000000, 1700000000)",
+                [&conn_id.to_string()],
+            )
+            .expect("insert v1 saved query");
+            conn.execute(
+                "INSERT INTO app_settings (key, value, updated_at)
+                 VALUES ('gemini_api_key', 'legacy-gemini-v1-key', 1700000000)",
+                [],
+            )
+            .expect("insert legacy gemini setting");
+        }
+
+        // open_existing refuses an un-upgraded file rather than mutating it.
+        let before_upgrade = Storage::open_existing(temp.path());
+        assert!(
+            before_upgrade.is_err(),
+            "open_existing should reject a v1 storage file before migration"
+        );
+
+        let storage = Storage::new(temp.path()).expect("upgrade v1 storage to latest");
+        let version: i32 = storage
+            .get_sqlite_connection()
+            .expect("lock upgraded db")
+            .pragma_query_value(None, "user_version", |row| row.get(0))
+            .expect("read user_version");
+        assert_eq!(version, Migrator::new().target_version());
+
+        let connection = storage
+            .get_connection(&conn_id)
+            .expect("load migrated connection")
+            .expect("connection should survive upgrade");
+        assert_eq!(connection.name, "Legacy SQLite");
+        assert!(
+            matches!(connection.database_type, DatabaseInfo::SQLite { db_path } if db_path == "/tmp/legacy-app.sqlite")
+        );
+
+        let saved = storage
+            .get_saved_queries(Some(&conn_id))
+            .expect("load migrated saved queries");
+        assert_eq!(saved.len(), 1);
+        assert_eq!(saved[0].name, "Users count");
+
+        let decrypted_keys = storage
+            .ai_keys_active_decrypted("gemini")
+            .expect("load migrated gemini keys");
+        assert_eq!(decrypted_keys, vec!["legacy-gemini-v1-key".to_string()]);
+        assert_eq!(
+            storage
+                .get_setting("gemini_api_key")
+                .expect("check legacy setting"),
+            None
+        );
+
+        // Now that the schema is at the target version, open_existing succeeds.
+        drop(storage);
+        Storage::open_existing(temp.path()).expect("open_existing should succeed after upgrade");
+    }
+
+    #[test]
+    fn swap_database_switches_without_deadlocking_and_migrates_target() {
+        let first = TempDbPath::new("swap-first");
+        let second = TempDbPath::new("swap-second");
+
+        {
+            let conn = Connection::open(second.path()).expect("open second db");
+            conn.execute_batch(include_str!("../../migrations/001.sql"))
+                .expect("apply v1 schema to second db");
+            conn.pragma_update(None, "user_version", 1)
+                .expect("set user_version=1");
+            conn.execute(
+                "INSERT INTO app_settings (key, value, updated_at)
+                 VALUES ('gemini_api_key', 'swapped-db-gemini-key', 1700000000)",
+                [],
+            )
+            .expect("seed legacy gemini key in second db");
+        }
+
+        let storage = Storage::new(first.path()).expect("init first storage");
+        storage
+            .set_setting("marker", "first")
+            .expect("write marker to first db");
+
+        storage
+            .swap_database(second.path())
+            .expect("swap_database should not deadlock");
+
+        assert_eq!(
+            storage.active_path_string().expect("active path"),
+            second.path().to_string_lossy()
+        );
+        assert_eq!(
+            storage.get_setting("marker").expect("read marker"),
+            None,
+            "active storage should now read from the swapped database"
+        );
+        assert_eq!(
+            storage
+                .ai_keys_active_decrypted("gemini")
+                .expect("read migrated gemini key"),
+            vec!["swapped-db-gemini-key".to_string()]
+        );
+        assert_eq!(
+            storage
+                .get_setting("gemini_api_key")
+                .expect("legacy setting cleared"),
+            None
+        );
+    }
+
+    #[test]
+    fn failed_key_cleanup_rolls_back_only_the_swap_target_migration() -> Result<()> {
+        let first = TempDbPath::new("source");
+        let second = TempDbPath::new("target");
+        let storage = Storage::new(first.path())?;
+        storage.set_setting("gemini_api_key", "first")?;
+        {
+            let target = Storage::new(second.path())?;
+            target.set_setting("gemini_api_key", "second")?;
+            target.get_sqlite_connection()?.execute_batch(
+                "CREATE TRIGGER reject_cleanup BEFORE DELETE ON app_settings
+                 BEGIN SELECT RAISE(ABORT, 'blocked'); END;",
+            )?;
+        }
+        storage.swap_database(second.path())?;
+        assert_eq!(
+            storage.get_setting("gemini_api_key")?.as_deref(),
+            Some("second")
+        );
+        assert!(storage.ai_keys_list("gemini")?.is_empty());
+        storage.swap_database(first.path())?;
+        assert_eq!(storage.ai_keys_active_decrypted("gemini")?, ["first"]);
+        Ok(())
     }
 }

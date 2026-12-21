@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { isConnectionUnavailableError } from './error-messages'
+import { isConnectionUnavailableError, mapConnectionError } from './error-messages'
+
+describe('mapConnectionError', () => {
+	it('keeps the advice for a connection that cannot be decrypted', () => {
+		const advice = 'Cannot decrypt this connection. Unlock your keyring and try again.'
+		expect(mapConnectionError(`Connection failed: ${advice}`)).toBe(advice)
+	})
+})
 
 describe('isConnectionUnavailableError', () => {
 	it('recognises a dead backend connection', () => {

@@ -77,7 +77,7 @@ export function backendToFrontendConnection(conn: BackendConnection): FrontendCo
 			user = urlObj.username
 			database = urlObj.pathname.slice(1)
 		} catch {
-			host = 'localhost'
+			host = connString ? 'localhost' : ''
 			port = 5432
 		}
 		url = connString
@@ -93,7 +93,7 @@ export function backendToFrontendConnection(conn: BackendConnection): FrontendCo
 			user = urlObj.username
 			database = urlObj.pathname.slice(1)
 		} catch {
-			host = 'localhost'
+			host = connString ? 'localhost' : ''
 			port = 26257
 		}
 		url = connString
@@ -109,7 +109,7 @@ export function backendToFrontendConnection(conn: BackendConnection): FrontendCo
 			user = urlObj.username
 			database = urlObj.pathname.slice(1)
 		} catch {
-			host = 'localhost'
+			host = connString ? 'localhost' : ''
 			port = 3306
 		}
 		url = connString
@@ -124,7 +124,7 @@ export function backendToFrontendConnection(conn: BackendConnection): FrontendCo
 			user = urlObj.username
 			database = urlObj.pathname.slice(1)
 		} catch {
-			host = 'localhost'
+			host = connString ? 'localhost' : ''
 			port = 3306
 		}
 		url = connString
@@ -157,7 +157,7 @@ export function backendToFrontendConnection(conn: BackendConnection): FrontendCo
 			user = decodeURIComponent(urlObj.username)
 			database = decodeURIComponent(urlObj.pathname.slice(1))
 		} catch {
-			host = 'localhost'
+			host = connString ? 'localhost' : ''
 			port = 1433
 		}
 		url = connString

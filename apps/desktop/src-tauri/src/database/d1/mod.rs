@@ -44,6 +44,7 @@ pub const USER_TABLES_SQL: &str = "SELECT name, sql FROM sqlite_master WHERE typ
 #[derive(Clone, Debug)]
 pub struct D1Http {
     client: reqwest::Client,
+    base_url: String,
     account_id: String,
     database_id: String,
     token: String,
@@ -53,6 +54,27 @@ impl D1Http {
     pub fn new(account_id: String, database_id: String, token: String) -> Self {
         Self {
             client: crate::http::query_client().clone(),
+            base_url: API_BASE_URL.to_string(),
+            account_id,
+            database_id,
+            token,
+        }
+    }
+
+    #[cfg(test)]
+    pub fn with_base_url(
+        base_url: String,
+        account_id: String,
+        database_id: String,
+        token: String,
+    ) -> Self {
+        let client = reqwest::Client::builder()
+            .no_proxy()
+            .build()
+            .expect("test D1 HTTP client");
+        Self {
+            client,
+            base_url,
             account_id,
             database_id,
             token,
@@ -68,8 +90,10 @@ impl D1Http {
 
     fn query_endpoint(&self) -> String {
         format!(
-            "{API_BASE_URL}/accounts/{}/d1/database/{}/query",
-            self.account_id, self.database_id
+            "{}/accounts/{}/d1/database/{}/query",
+            self.base_url.trim_end_matches('/'),
+            self.account_id,
+            self.database_id
         )
     }
 

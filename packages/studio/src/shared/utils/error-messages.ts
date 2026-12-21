@@ -23,6 +23,9 @@ export function mapConnectionError(error: Error | string): string {
 	const raw = typeof error === 'string' ? error : error.message
 	const msg = raw.toLowerCase()
 
+	const unreadable = raw.indexOf('Cannot decrypt this connection')
+	if (unreadable >= 0) return raw.slice(unreadable)
+
 	if (msg.includes('connection refused') || msg.includes('econnrefused')) {
 		const target = extractHostTarget(raw)
 		const where = target ? ` to ${target}` : ''

@@ -1,6 +1,5 @@
 #[cfg(test)]
 mod tests {
-    use dashmap::DashMap;
     use std::sync::{Arc, Mutex};
     use std::time::Duration;
     use uuid::Uuid;
@@ -10,13 +9,11 @@ mod tests {
         connection_repository::ConnectionRepository,
         parser::ParsedStatement,
         services::{
-            connection::record_last_connected, metadata::MetadataService, query::QueryService,
+            connection::{record_last_connected, ConnectionService},
+            query::QueryService,
         },
         stmt_manager::StatementManager,
-        types::{
-            ConnectionInfo, DatabaseClient, DatabaseConnection, DatabaseInfo, DatabaseSchema,
-            QueryStatus,
-        },
+        types::{ConnectionInfo, DatabaseClient, DatabaseInfo, QueryStatus},
     };
     use crate::storage::Storage;
     use crate::Error;
@@ -80,9 +77,19 @@ mod tests {
         }
     }
 
+    struct TempDbPath(std::path::PathBuf);
+
+    impl Drop for TempDbPath {
+        fn drop(&mut self) {
+            for suffix in ["", "-wal", "-shm"] {
+                let _ = std::fs::remove_file(format!("{}{suffix}", self.0.display()));
+            }
+        }
+    }
+
     struct TempStorage {
-        path: std::path::PathBuf,
         storage: Storage,
+        _cleanup: TempDbPath,
     }
 
     impl TempStorage {
@@ -90,14 +97,9 @@ mod tests {
             let path =
                 std::env::temp_dir().join(format!("dora-service-test-{}.sqlite", Uuid::new_v4()));
             let storage = Storage::new(path.clone()).expect("storage should initialize");
-            Self { path, storage }
-        }
-    }
-
-    impl Drop for TempStorage {
-        fn drop(&mut self) {
-            for suffix in ["", "-wal", "-shm"] {
-                let _ = std::fs::remove_file(format!("{}{suffix}", self.path.display()));
+            Self {
+                storage,
+                _cleanup: TempDbPath(path),
             }
         }
     }
@@ -257,38 +259,59 @@ mod tests {
         assert!(after.last_connected_at.is_some());
     }
 
-    /// Test that MetadataService can be constructed without any Tauri types
-    #[test]
-    fn test_metadata_service_isolation() {
-        // Create minimal dependencies - no Tauri, no AppState
-        let connections: DashMap<Uuid, DatabaseConnection> = DashMap::new();
-        let schemas: DashMap<Uuid, Arc<DatabaseSchema>> = DashMap::new();
-        let schema_locks: DashMap<Uuid, Arc<tokio::sync::Mutex<()>>> = DashMap::new();
-
-        // Construct the service with explicit dependencies
-        let _svc = MetadataService {
+    #[tokio::test]
+    async fn an_unreadable_connection_changes_only_when_new_details_are_entered() {
+        let storage = Storage::new(":memory:".into()).unwrap();
+        let connections = dashmap::DashMap::new();
+        let service = ConnectionService {
             connections: &connections,
-            schemas: &schemas,
-            schema_locks: &schema_locks,
+            storage: &storage,
         };
-
-        // Service constructed successfully without Tauri runtime
-        assert!(true);
-    }
-
-    /// Test that MutationService can be constructed without Tauri
-    #[test]
-    fn test_mutation_service_isolation() {
-        use crate::database::services::mutation::MutationService;
-
-        let connection_repo = EmptyConnectionRepository;
-        let schemas: DashMap<Uuid, Arc<DatabaseSchema>> = DashMap::new();
-
-        let _svc = MutationService {
-            connection_repo: &connection_repo,
-            schemas: &schemas,
+        let sqlite = |path: &str| DatabaseInfo::SQLite {
+            db_path: path.into(),
         };
+        let id = service
+            .add_connection("Saved".into(), sqlite("/data/old.db"), None)
+            .await
+            .unwrap()
+            .id;
+        let stored = || -> String {
+            storage
+                .get_sqlite_connection()
+                .unwrap()
+                .query_row("SELECT connection_data FROM connections", [], |row| {
+                    row.get(0)
+                })
+                .unwrap()
+        };
+        let original = stored();
+        crate::security::TEST_KEY.set([7; 32]);
 
-        assert!(true);
+        let renamed = service
+            .update_connection(id, "Renamed".into(), sqlite(""), false, None)
+            .await
+            .unwrap();
+        assert_eq!(renamed.name, "Renamed");
+        assert!(service
+            .update_connection(id, "Renamed".into(), sqlite(""), true, None)
+            .await
+            .is_err());
+        assert_eq!(stored(), original);
+
+        service
+            .update_connection(id, "Renamed".into(), sqlite("/data/new.db"), false, None)
+            .await
+            .unwrap();
+        let repaired = storage.get_connection(&id).unwrap().unwrap();
+        assert!(matches!(
+            repaired.database_type,
+            DatabaseInfo::SQLite { db_path } if db_path == "/data/new.db"
+        ));
+
+        connections.clear();
+        service
+            .set_connection_pin(id, Some("1234".into()))
+            .await
+            .expect("a connection skipped at startup should load for its PIN");
     }
 }

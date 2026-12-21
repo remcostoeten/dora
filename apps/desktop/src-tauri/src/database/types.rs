@@ -178,7 +178,7 @@ pub struct SshConfig {
     pub host_key_fingerprint: Option<String>,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, Type)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
 pub enum DatabaseInfo {
     Postgres {
         connection_string: String,
@@ -237,6 +237,28 @@ pub enum DatabaseInfo {
 }
 
 impl DatabaseInfo {
+    pub(crate) fn has_empty_endpoint(&self) -> bool {
+        match self {
+            Self::Postgres {
+                connection_string, ..
+            }
+            | Self::CockroachDB {
+                connection_string, ..
+            }
+            | Self::MySQL {
+                connection_string, ..
+            }
+            | Self::MariaDB {
+                connection_string, ..
+            }
+            | Self::Mssql {
+                connection_string, ..
+            } => connection_string.is_empty(),
+            Self::SQLite { db_path } | Self::DuckDB { db_path, .. } => db_path.is_empty(),
+            Self::LibSQL { url, .. } | Self::D1 { url } | Self::Posthog { url } => url.is_empty(),
+        }
+    }
+
     /// @name resolve_local_libsql
     /// @description Turns a libSQL connection that points at a local file into a SQLite one, since only remote libSQL databases use the libSQL client.
     /// @example

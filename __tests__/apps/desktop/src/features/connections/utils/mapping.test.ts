@@ -6,6 +6,23 @@ import {
 	frontendToBackendSshConfig
 } from '@/features/connections/utils/mapping'
 
+describe('an unreadable connection', function () {
+	it.each(['Postgres', 'CockroachDB', 'MySQL', 'MariaDB', 'Mssql'] as const)(
+		'maps an empty %s endpoint to a blank host',
+		function (engine) {
+			const details = { connection_string: '', ssh_config: null }
+			const connection = backendToFrontendConnection({
+				id: 'conn-1',
+				name: 'Locked',
+				database_type: { [engine]: details },
+				connected: false
+			} as unknown as Parameters<typeof backendToFrontendConnection>[0])
+			expect(connection.host).toBe('')
+			expect(connection.url).toBe('')
+		}
+	)
+})
+
 describe('SSH tunnel round-trip', function () {
 	it('round-trips Postgres SSH tunnel config from frontend to backend and back', function () {
 		const frontendConnection = {

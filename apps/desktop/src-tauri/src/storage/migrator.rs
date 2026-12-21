@@ -90,4 +90,82 @@ impl Migrator {
 
         Ok(())
     }
+
+    #[cfg(test)]
+    fn with_migrations(migrations: &'static [&'static str]) -> Self {
+        Self { migrations }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn failed_migration_rolls_back_changes_and_user_version() {
+        let mut conn = Connection::open_in_memory().expect("open sqlite");
+
+        // Seed an initial v1 schema cleanly.
+        let initial = Migrator::with_migrations(&["CREATE TABLE items (id INTEGER PRIMARY KEY);"]);
+        initial.migrate(&mut conn).expect("initial migration");
+        conn.execute("INSERT INTO items (id) VALUES (1)", [])
+            .expect("seed row");
+
+        // Attempt an upgrade where migration 2 succeeds inside the transaction
+        // and migration 3 fails with invalid SQL.
+        let failing = Migrator::with_migrations(&[
+            "CREATE TABLE items (id INTEGER PRIMARY KEY);",
+            "CREATE TABLE step_two (id INTEGER PRIMARY KEY); INSERT INTO step_two (id) VALUES (42);",
+            "THIS IS NOT VALID SQL;",
+        ]);
+
+        let err = failing
+            .migrate(&mut conn)
+            .expect_err("failing migration should return an error");
+        assert!(
+            err.to_string().contains("Failed to execute migration 3"),
+            "unexpected error: {err}"
+        );
+
+        let version: i32 = conn
+            .pragma_query_value(None, "user_version", |row| row.get(0))
+            .expect("read user_version");
+        assert_eq!(
+            version, 1,
+            "user_version must stay at 1 after failed upgrade"
+        );
+
+        let step_two_exists: i64 = conn
+            .query_row(
+                "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'step_two'",
+                [],
+                |row| row.get(0),
+            )
+            .expect("check rolled-back table");
+        assert_eq!(
+            step_two_exists, 0,
+            "earlier migration in the failed transaction must roll back"
+        );
+
+        let item_count: i64 = conn
+            .query_row("SELECT COUNT(*) FROM items", [], |row| row.get(0))
+            .expect("check original table");
+        assert_eq!(item_count, 1, "pre-existing rows must remain intact");
+    }
+
+    #[test]
+    fn newer_database_version_is_rejected() {
+        let mut conn = Connection::open_in_memory().expect("open sqlite");
+        conn.pragma_update(None, "user_version", 99)
+            .expect("set newer user_version");
+
+        let migrator = Migrator::with_migrations(&["CREATE TABLE t (id INTEGER PRIMARY KEY);"]);
+        let err = migrator
+            .migrate(&mut conn)
+            .expect_err("newer user_version should be rejected");
+        assert!(
+            err.to_string().contains("newer than application version"),
+            "unexpected error: {err}"
+        );
+    }
 }
