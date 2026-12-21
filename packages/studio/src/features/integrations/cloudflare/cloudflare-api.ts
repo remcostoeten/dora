@@ -39,15 +39,6 @@ export async function listCloudflareDatabases(accountId: string): Promise<Cloudf
 	return result.data
 }
 
-export async function getCloudflareAccount(): Promise<CloudflareAccount[]> {
-	assertTauriRuntime()
-	const result = await commands.cloudflareAccount()
-	if (result.status === 'error') {
-		throw result.error
-	}
-	return result.data
-}
-
 export async function disconnectCloudflare(): Promise<void> {
 	assertTauriRuntime()
 	const result = await commands.cloudflareDisconnect()

@@ -236,7 +236,7 @@ export function ProviderTokenForm({
 					id={id}
 					type='password'
 					value={value}
-					disabled={isSubmitting}
+					readOnly={isSubmitting}
 					onChange={(event) => onChange(event.target.value)}
 					onKeyDown={(event) => {
 						if (event.key !== 'Enter') return
