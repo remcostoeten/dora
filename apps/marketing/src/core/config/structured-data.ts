@@ -40,7 +40,7 @@ export function softwareSchema(version?: string) {
             'SQL console with autocomplete, query history, and Vim keybindings',
             'Connect PostgreSQL, MySQL, MariaDB, CockroachDB, SQL Server, SQLite, libSQL/Turso, Cloudflare D1, DuckDB, Redis, and Valkey',
             'Query CSV, JSON, Parquet, and NDJSON files as tables',
-            'Sign in to Supabase, Neon, Turso, PlanetScale, Vercel, Xata, or Cloudflare to connect',
+            'Sign in to Supabase or connect Neon, Turso, PlanetScale, Vercel, Xata, and Cloudflare with an API token',
             'Write Drizzle and Prisma queries with schema-aware autocomplete',
             'Diff a Drizzle or Prisma schema against the live database',
             'Schema-grounded AI SQL through OpenAI, Anthropic, Gemini, Groq, or Ollama',

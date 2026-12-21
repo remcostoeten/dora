@@ -63,6 +63,7 @@ export type PackageInfo = {
         | 'nix'
         | 'winget'
         | 'scoop'
+        | 'chocolatey'
     command?: string
     version?: string
     downloads?: number
@@ -246,6 +247,13 @@ export async function getGitHubStats(): Promise<GitHubStatsData | null> {
                 command:
                     'scoop bucket add dora https://github.com/remcostoeten/dora-packages; scoop install dora/dora',
                 url: 'https://github.com/remcostoeten/dora-packages'
+            },
+            // Chocolatey (Windows)
+            {
+                name: 'Chocolatey',
+                platform: 'chocolatey',
+                command: 'choco install dora',
+                url: 'https://community.chocolatey.org/packages/dora'
             },
             // GitHub Releases (all platforms)
             {

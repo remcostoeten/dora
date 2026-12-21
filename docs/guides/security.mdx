@@ -29,17 +29,21 @@ stored in your operating system keychain:
 - **Linux**: Secret Service (gnome-keyring / libsecret),
 - **Windows**: Credential Manager.
 
-It is never written to disk in plaintext. If no OS keychain is available, Dora
-falls back to a local key file so the app still works, but the keychain is
-preferred. You can also supply keys via environment variables instead of saving
-them.
+When the OS keyring is available and working, the master key stays in the
+keychain. If no OS keychain is available or keyring access fails, Dora falls
+back to storing the master key as plain hex in a local key file with owner-only
+permissions (`0600` on Unix) so the app still works, though the keychain is
+preferred. You can also supply AI keys via environment variables instead of
+saving them.
 
 ## Private-network databases
 
 To reach a database that is not exposed to the internet, use an
 [SSH tunnel](/docs/connect#ssh-tunnels). Dora authenticates with a
 private key file, a password, or your SSH agent (macOS and Linux), opens the tunnel before
-connecting, and closes it on disconnect, so your database stays unexposed.
+connecting, and closes it on disconnect, so your database stays unexposed. For
+key-file authentication, Dora stores only the path to the key file on disk, not
+the private key itself.
 
 ## Cloud provider tokens
 
