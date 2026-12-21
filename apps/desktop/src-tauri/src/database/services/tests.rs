@@ -8,7 +8,10 @@ mod tests {
         adapter::{BoxedAdapter, BoxedWriteAdapter},
         connection_repository::ConnectionRepository,
         parser::ParsedStatement,
-        services::{connection::record_last_connected, query::QueryService},
+        services::{
+            connection::{record_last_connected, ConnectionService},
+            query::QueryService,
+        },
         stmt_manager::StatementManager,
         types::{ConnectionInfo, DatabaseClient, DatabaseInfo, QueryStatus},
     };
@@ -254,5 +257,55 @@ mod tests {
             .expect("connection should load")
             .expect("connection should exist");
         assert!(after.last_connected_at.is_some());
+    }
+
+    #[tokio::test]
+    async fn an_unreadable_connection_changes_only_when_new_details_are_entered() {
+        let storage = Storage::new(":memory:".into()).unwrap();
+        let connections = dashmap::DashMap::new();
+        let service = ConnectionService {
+            connections: &connections,
+            storage: &storage,
+        };
+        let sqlite = |path: &str| DatabaseInfo::SQLite {
+            db_path: path.into(),
+        };
+        let id = service
+            .add_connection("Saved".into(), sqlite("/data/old.db"), None)
+            .await
+            .unwrap()
+            .id;
+        let stored = || -> String {
+            storage
+                .get_sqlite_connection()
+                .unwrap()
+                .query_row("SELECT connection_data FROM connections", [], |row| {
+                    row.get(0)
+                })
+                .unwrap()
+        };
+        let original = stored();
+        crate::security::TEST_KEY.set([7; 32]);
+
+        let renamed = service
+            .update_connection(id, "Renamed".into(), sqlite(""), false, None)
+            .await
+            .unwrap();
+        assert_eq!(renamed.name, "Renamed");
+        assert!(service
+            .update_connection(id, "Renamed".into(), sqlite(""), true, None)
+            .await
+            .is_err());
+        assert_eq!(stored(), original);
+
+        service
+            .update_connection(id, "Renamed".into(), sqlite("/data/new.db"), false, None)
+            .await
+            .unwrap();
+        let repaired = storage.get_connection(&id).unwrap().unwrap();
+        assert!(matches!(
+            repaired.database_type,
+            DatabaseInfo::SQLite { db_path } if db_path == "/data/new.db"
+        ));
     }
 }

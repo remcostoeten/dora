@@ -8,6 +8,9 @@ use super::{
 };
 use crate::{database::types::ConnectionInfo, Result};
 
+pub(crate) const UNREADABLE_CONNECTION: &str =
+    "Cannot decrypt this connection. Unlock your keyring and try again, or edit the connection and enter its details again.";
+
 enum Unreadable {
     Fail,
     ListMetadata,
@@ -32,9 +35,7 @@ fn read_connection(row: &Row<'_>, unreadable: &Unreadable) -> Result<Option<Conn
             Ok(data) => data,
             Err(_) => match unreadable {
                 Unreadable::Fail => {
-                    return Err(crate::Error::ConnectionFailed(
-                        "Cannot decrypt this connection. Unlock your keyring and try again.".into(),
-                    ))
+                    return Err(crate::Error::ConnectionFailed(UNREADABLE_CONNECTION.into()))
                 }
                 Unreadable::Skip => return Ok(None),
                 Unreadable::ListMetadata => String::new(),
@@ -186,6 +187,23 @@ impl Storage {
     }
 
     pub fn get_connection(&self, connection_id: &Uuid) -> Result<Option<ConnectionInfo>> {
+        self.find_connection(connection_id, Unreadable::Fail)
+    }
+
+    /// Like `get_connection`, but a connection that can't be decrypted comes back
+    /// with an empty endpoint, so it can still be renamed or given a new one.
+    pub(crate) fn get_connection_for_edit(
+        &self,
+        connection_id: &Uuid,
+    ) -> Result<Option<ConnectionInfo>> {
+        self.find_connection(connection_id, Unreadable::ListMetadata)
+    }
+
+    fn find_connection(
+        &self,
+        connection_id: &Uuid,
+        unreadable: Unreadable,
+    ) -> Result<Option<ConnectionInfo>> {
         let conn = self
             .conn
             .lock()
@@ -204,7 +222,7 @@ impl Storage {
 
         let mut rows = stmt.query([connection_id.to_string()])?;
         match rows.next()? {
-            Some(row) => read_connection(row, &Unreadable::Fail),
+            Some(row) => read_connection(row, &unreadable),
             None => Ok(None),
         }
     }

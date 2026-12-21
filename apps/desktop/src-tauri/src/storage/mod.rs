@@ -18,6 +18,7 @@ pub use agent::{
 };
 pub use ai_keys::AiApiKeyRecord;
 pub use ai_usage::{AiUsageInsert, AiUsageRow};
+pub(crate) use connections::UNREADABLE_CONNECTION;
 pub use kv_connections::{KvCommandHistoryEntry, KvConnectionInfo};
 pub use types::{ConnectionHistoryEntry, QueryHistoryEntry, SavedQuery, SnippetFolder};
 

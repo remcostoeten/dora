@@ -262,8 +262,13 @@ impl<'a> ConnectionService<'a> {
         let database_info = database_info.resolve_local_libsql();
         let mut saved = self
             .storage
-            .get_connection(&conn_id)?
+            .get_connection_for_edit(&conn_id)?
             .ok_or(Error::ConnectionNotFound(conn_id))?;
+        if clear_password && database_info.has_empty_endpoint() {
+            return Err(Error::InvalidInput(
+                "Enter the connection details before removing the saved password.".into(),
+            ));
+        }
         if !clear_password
             && (database_info.has_empty_endpoint() || saved.database_type == database_info)
         {
@@ -1553,7 +1558,7 @@ impl ConnectionService<'_> {
     ) -> Result<bool, Error> {
         if connection_id.is_some() && database_info.has_empty_endpoint() {
             return Err(Error::ConnectionFailed(
-                "Cannot decrypt this connection. Unlock your keyring and try again.".into(),
+                crate::storage::UNREADABLE_CONNECTION.into(),
             ));
         }
         match database_info.resolve_local_libsql() {
