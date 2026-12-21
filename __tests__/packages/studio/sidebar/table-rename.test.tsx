@@ -17,12 +17,21 @@ async function startRename() {
 async function openRename(user: ReturnType<typeof userEvent.setup>) {
 	await user.hover(screen.getByRole('treeitem'))
 	await user.click(screen.getByRole('button', { name: 'Open actions for orders' }))
-	await user.click(
-		await screen.findByRole('menuitem', { name: /Edit name/ }, { timeout: 5000 })
-	)
+	await user.click(await screen.findByRole('menuitem', { name: /Edit name/ }))
 	const input = await screen.findByRole<HTMLInputElement>('textbox')
 	await waitFor(() => expect(document.activeElement).toBe(input))
 	return input
+}
+
+// The row swaps the menu trigger for a plain button when the exit animation ends, which drops a click in progress.
+async function waitForMenuToClose() {
+	await waitFor(() =>
+		expect(
+			screen
+				.getByRole('button', { name: 'Open actions for orders' })
+				.hasAttribute('aria-haspopup')
+		).toBe(false)
+	)
 }
 
 describe('renaming a table from the actions menu', () => {
@@ -33,6 +42,7 @@ describe('renaming a table from the actions menu', () => {
 		await user.click(screen.getByRole('button', { name: 'Cancel renaming orders' }))
 		expect(screen.queryByRole('textbox')).toBeNull()
 		expect(onRename).not.toHaveBeenCalled()
+		await waitForMenuToClose()
 		expect((await openRename(user)).value).toBe('orders')
 	})
 
