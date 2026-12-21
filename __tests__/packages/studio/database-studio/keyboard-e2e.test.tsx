@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createMockAdapter, resetMockStore } from '@studio/core/data-provider/adapters/mock'
 import { createAnalyticsConfig } from '@studio/features/analytics/config'
 import { DatabaseStudio } from '@studio/features/database-studio/database-studio'
@@ -117,6 +117,11 @@ afterEach(function () {
 	vi.unstubAllGlobals()
 	localStorage.clear()
 	resetMockStore()
+})
+
+// A delete schedules a schema refresh 150 ms later, which needs the window of this test file.
+afterAll(function () {
+	return new Promise((resolve) => setTimeout(resolve, 200))
 })
 
 describe('keyboard-only data grid, end to end', function () {
