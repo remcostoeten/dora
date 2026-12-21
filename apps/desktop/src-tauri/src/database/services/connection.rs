@@ -269,9 +269,11 @@ impl<'a> ConnectionService<'a> {
                 "Enter the connection details before removing the saved password.".into(),
             ));
         }
-        if !clear_password
-            && (database_info.has_empty_endpoint() || saved.database_type == database_info)
-        {
+        let runtime_differs = self.connections.get(&conn_id).is_some_and(|runtime| {
+            runtime.to_connection_info().database_type != saved.database_type
+        });
+        let unchanged = saved.database_type == database_info && !runtime_differs;
+        if !clear_password && (database_info.has_empty_endpoint() || unchanged) {
             let color = color.map(|value| value.to_string());
             self.storage
                 .rename_connection(conn_id, &name, color.as_deref())?;
@@ -284,11 +286,11 @@ impl<'a> ConnectionService<'a> {
             saved.color = color.or(saved.color);
             return Ok(saved);
         }
+        let original_database_info = database_info.clone();
+        let (mut database_info, password) = credentials::extract_sensitive_data(database_info)?;
         self.connections
             .entry(conn_id)
             .or_insert_with(|| DatabaseConnection::from_connection_info(saved));
-        let original_database_info = database_info.clone();
-        let (mut database_info, password) = credentials::extract_sensitive_data(database_info)?;
         let password_changed = password.is_some() || clear_password;
         if let Some(password) = password {
             if let Err(error) = credentials::store_sensitive_data(&conn_id, &password) {
@@ -611,6 +613,19 @@ impl<'a> ConnectionService<'a> {
         self.storage.update_connection_color(connection_id, color)
     }
 
+    /// Adds one saved connection to the runtime when startup skipped it because
+    /// the keyring was locked. Decrypts only this row.
+    fn load_saved(&self, connection_id: Uuid) -> Result<(), Error> {
+        if !self.connections.contains_key(&connection_id) {
+            if let Some(saved) = self.storage.get_connection(&connection_id)? {
+                self.connections
+                    .entry(connection_id)
+                    .or_insert_with(|| DatabaseConnection::from_connection_info(saved));
+            }
+        }
+        Ok(())
+    }
+
     /// Opens the connection and stamps `last_connected_at` before returning.
     pub async fn connect_to_database(
         &self,
@@ -637,14 +652,7 @@ impl<'a> ConnectionService<'a> {
         certificates: &Certificates,
         connection_id: Uuid,
     ) -> Result<ConnectOutcome, Error> {
-        // One row, one decrypt: loading every saved connection here decrypted
-        // all of them just to find this id.
-        if !self.connections.contains_key(&connection_id) {
-            if let Some(stored_connection) = self.storage.get_connection(&connection_id)? {
-                let connection = DatabaseConnection::from_connection_info(stored_connection);
-                self.connections.insert(connection_id, connection);
-            }
-        }
+        self.load_saved(connection_id)?;
 
         // Check if already connected to avoid reconnection loops
         if let Some(connection_entry) = self.connections.get(&connection_id) {
@@ -1494,6 +1502,7 @@ impl<'a> ConnectionService<'a> {
         connection_id: Uuid,
         pin: Option<String>,
     ) -> Result<(), Error> {
+        self.load_saved(connection_id)?;
         let mut connection_entry = self
             .connections
             .get_mut(&connection_id)
@@ -1522,6 +1531,7 @@ impl<'a> ConnectionService<'a> {
         connection_id: Uuid,
         pin: String,
     ) -> Result<Option<String>, Error> {
+        self.load_saved(connection_id)?;
         let connection_entry = self
             .connections
             .get(&connection_id)

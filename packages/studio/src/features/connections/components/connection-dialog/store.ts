@@ -543,7 +543,7 @@ export function createDialogStore({ original, deps }: Params): DialogStore {
 						useString,
 						connStr: form.host.trim()
 							? connectionStringFromFields(state.source, form)
-							: form.connStr
+							: ''
 					}
 				} else {
 					const found = detect(form.connStr)

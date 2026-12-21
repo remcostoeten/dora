@@ -307,5 +307,11 @@ mod tests {
             repaired.database_type,
             DatabaseInfo::SQLite { db_path } if db_path == "/data/new.db"
         ));
+
+        connections.clear();
+        service
+            .set_connection_pin(id, Some("1234".into()))
+            .await
+            .expect("a connection skipped at startup should load for its PIN");
     }
 }

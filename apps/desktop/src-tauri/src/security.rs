@@ -208,7 +208,9 @@ fn encrypt_with_key(key: &[u8; 32], plaintext: &str) -> Result<String> {
 /// Whether a stored value has the shape `encrypt` writes: hex of a 12 byte nonce
 /// and a 16 byte tag, plus the data. Anything else is a legacy plaintext value.
 pub(crate) fn looks_encrypted(value: &str) -> bool {
-    value.len() >= 2 * (12 + 16) && value.bytes().all(|byte| byte.is_ascii_hexdigit())
+    value.len() >= 2 * (12 + 16)
+        && value.len() % 2 == 0
+        && value.bytes().all(|byte| byte.is_ascii_hexdigit())
 }
 
 fn decode_ciphertext(hex_data: &str) -> Result<([u8; 12], Vec<u8>)> {

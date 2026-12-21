@@ -284,7 +284,11 @@ function createConnectionActions(readLatest: () => Latest) {
 	async function handleEditConnection(connectionId: string) {
 		// Without a URL the keyring was locked when the list loaded; it may be open by now.
 		const connection = findConnection(connectionId)
-		if (connection && !connection.url) await readLatest().mutations.refreshConnections()
+		if (connection && !connection.url) {
+			const { session } = readWorkspace().uiChrome.connectionDialog
+			await readLatest().mutations.refreshConnections()
+			if (readWorkspace().uiChrome.connectionDialog.session !== session) return
+		}
 		openConnectionDialog(connectionId)
 	}
 
