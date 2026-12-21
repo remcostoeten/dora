@@ -709,7 +709,7 @@ async posthogIsConnected() : Promise<boolean> {
 /**
  * Validates and stores a Neon API key (encrypted on-device).
  */
-async neonSaveToken(token: string) : Promise<Result<null, { kind: string; detail: string }>> {
+async neonSaveToken(token: string) : Promise<Result<boolean, { kind: string; detail: string }>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("neon_save_token", { token }) };
 } catch (e) {
@@ -717,9 +717,17 @@ async neonSaveToken(token: string) : Promise<Result<null, { kind: string; detail
     else return { status: "error", error: e  as any };
 }
 },
-async neonListDatabases() : Promise<Result<NeonDatabase[], { kind: string; detail: string }>> {
+async neonListOrganizations() : Promise<Result<NeonOrganizationList, { kind: string; detail: string }>> {
     try {
-    return { status: "ok", data: await TAURI_INVOKE("neon_list_databases") };
+    return { status: "ok", data: await TAURI_INVOKE("neon_list_organizations") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async neonListProjects(orgId: string | null) : Promise<Result<NeonProjectList, { kind: string; detail: string }>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("neon_list_projects", { orgId }) };
 } catch (e) {
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
@@ -732,6 +740,22 @@ async neonListDatabases() : Promise<Result<NeonDatabase[], { kind: string; detai
 async neonListBranches(projectId: string) : Promise<Result<NeonBranch[], { kind: string; detail: string }>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("neon_list_branches", { projectId }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async neonListBranchDatabases(projectId: string, branchId: string) : Promise<Result<NeonBranchDatabase[], { kind: string; detail: string }>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("neon_list_branch_databases", { projectId, branchId }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async neonListBranchRoles(projectId: string, branchId: string) : Promise<Result<NeonRole[], { kind: string; detail: string }>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("neon_list_branch_roles", { projectId, branchId }) };
 } catch (e) {
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
@@ -750,12 +774,12 @@ async neonAccount() : Promise<Result<NeonAccount, { kind: string; detail: string
 }
 },
 /**
- * Mints a pooled connection URI for a Neon database so the connection needs no
- * hand-copied password.
+ * Mints a pooled or direct connection URI for a Neon database so the connection
+ * needs no hand-copied password.
  */
-async neonCreateConnectionUri(projectId: string, branchId: string, databaseName: string, roleName: string) : Promise<Result<string, { kind: string; detail: string }>> {
+async neonCreateConnectionUri(projectId: string, branchId: string, databaseName: string, roleName: string, pooled: boolean) : Promise<Result<string, { kind: string; detail: string }>> {
     try {
-    return { status: "ok", data: await TAURI_INVOKE("neon_create_connection_uri", { projectId, branchId, databaseName, roleName }) };
+    return { status: "ok", data: await TAURI_INVOKE("neon_create_connection_uri", { projectId, branchId, databaseName, roleName, pooled }) };
 } catch (e) {
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
@@ -2290,12 +2314,12 @@ export type NeonAccount = { email?: string; name?: string }
  * the default one. `is_default` lets the UI preselect the primary branch.
  */
 export type NeonBranch = { id: string; name: string; isDefault: boolean }
-/**
- * A selectable Neon database, flattened across projects and their default
- * branch. The ids/names are carried so we can mint a pooled connection URI for
- * it later without re-discovering anything.
- */
-export type NeonDatabase = { projectId: string; projectName: string; branchId: string; databaseName: string; roleName: string }
+export type NeonBranchDatabase = { name: string; ownerName: string }
+export type NeonOrganization = { id: string; name: string }
+export type NeonOrganizationList = { organizations: NeonOrganization[]; requiresOrgId: boolean }
+export type NeonProject = { id: string; name: string; regionId: string }
+export type NeonProjectList = { projects: NeonProject[]; unavailableProjectIds: string[] }
+export type NeonRole = { name: string; protected: boolean }
 export type OllamaCatalogEntry = { name: string; label: string; description: string; installed: boolean; size_bytes: number | null }
 export type OllamaInstallEvent = { type: "status"; message: string } | { type: "progress"; completed: number; total: number | null; percent: number } | { type: "done"; version: string | null; install_path: string } | { type: "error"; message: string }
 export type OllamaPullEvent = { type: "status"; message: string } | { type: "progress"; completed: number; total: number; percent: number; eta_seconds: number | null } | { type: "done"; model: string } | { type: "error"; message: string }

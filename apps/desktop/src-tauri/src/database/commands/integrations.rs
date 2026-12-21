@@ -3,7 +3,10 @@ use tauri_plugin_opener::OpenerExt;
 
 use crate::{
     integrations::cloudflare::{self, CloudflareAccount, CloudflareD1Database},
-    integrations::neon::{self, NeonAccount, NeonBranch, NeonDatabase},
+    integrations::neon::{
+        self, NeonAccount, NeonBranch, NeonBranchDatabase, NeonOrganizationList, NeonProjectList,
+        NeonRole,
+    },
     integrations::planetscale::{
         self, PlanetscaleBranch, PlanetscaleDatabase, PlanetscaleOrganization, PlanetscalePassword,
     },
@@ -196,14 +199,27 @@ pub async fn turso_account(state: State<'_, AppState>) -> Result<Vec<TursoOrgani
 /// Validates and stores a Neon API key (encrypted on-device).
 #[tauri::command]
 #[specta::specta]
-pub async fn neon_save_token(token: String, state: State<'_, AppState>) -> Result<(), Error> {
+pub async fn neon_save_token(token: String, state: State<'_, AppState>) -> Result<bool, Error> {
     neon::save_token(&state.storage, token).await
 }
 
+// Lists Neon organizations accessible to the stored API key.
 #[tauri::command]
 #[specta::specta]
-pub async fn neon_list_databases(state: State<'_, AppState>) -> Result<Vec<NeonDatabase>, Error> {
-    neon::list_databases(&state.storage).await
+pub async fn neon_list_organizations(
+    state: State<'_, AppState>,
+) -> Result<NeonOrganizationList, Error> {
+    neon::list_organizations(&state.storage).await
+}
+
+// Lists Neon projects, scoped to an organization when `org_id` is supplied.
+#[tauri::command]
+#[specta::specta]
+pub async fn neon_list_projects(
+    org_id: Option<String>,
+    state: State<'_, AppState>,
+) -> Result<NeonProjectList, Error> {
+    neon::list_projects(&state.storage, org_id.as_deref()).await
 }
 
 /// Lists every branch of a Neon project so the user can connect to a non-primary
@@ -217,6 +233,28 @@ pub async fn neon_list_branches(
     neon::list_branches(&state.storage, &project_id).await
 }
 
+// Lists Postgres databases on a specific Neon branch.
+#[tauri::command]
+#[specta::specta]
+pub async fn neon_list_branch_databases(
+    project_id: String,
+    branch_id: String,
+    state: State<'_, AppState>,
+) -> Result<Vec<NeonBranchDatabase>, Error> {
+    neon::list_branch_databases(&state.storage, &project_id, &branch_id).await
+}
+
+// Lists login-capable Postgres roles on a specific Neon branch.
+#[tauri::command]
+#[specta::specta]
+pub async fn neon_list_branch_roles(
+    project_id: String,
+    branch_id: String,
+    state: State<'_, AppState>,
+) -> Result<Vec<NeonRole>, Error> {
+    neon::list_branch_roles(&state.storage, &project_id, &branch_id).await
+}
+
 /// The Neon account the stored key belongs to, so the UI can show which account
 /// is currently connected.
 #[tauri::command]
@@ -225,8 +263,8 @@ pub async fn neon_account(state: State<'_, AppState>) -> Result<NeonAccount, Err
     neon::current_account(&state.storage).await
 }
 
-/// Mints a pooled connection URI for a Neon database so the connection needs no
-/// hand-copied password.
+/// Mints a pooled or direct connection URI for a Neon database so the connection
+/// needs no hand-copied password.
 #[tauri::command]
 #[specta::specta]
 pub async fn neon_create_connection_uri(
@@ -234,6 +272,7 @@ pub async fn neon_create_connection_uri(
     branch_id: String,
     database_name: String,
     role_name: String,
+    pooled: bool,
     state: State<'_, AppState>,
 ) -> Result<String, Error> {
     neon::create_connection_uri(
@@ -242,6 +281,7 @@ pub async fn neon_create_connection_uri(
         &branch_id,
         &database_name,
         &role_name,
+        pooled,
     )
     .await
 }
