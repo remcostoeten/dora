@@ -4,6 +4,50 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Features
+
+- Edits, deletes and undo find a row by its primary key, so they land in the right row after a reload (#350, #354, #372, #376)
+- Neon: pick the organization, project, branch, database and role, pooled or direct (#356)
+- Import CSV files and seed test data in batches, with progress, Cancel and a count of what was saved (#362)
+- Connection setup shows how well each engine is supported and lists the known gaps of beta engines (#322)
+- SQL results stay editable behind Postgres connection poolers, on Turso and on Cloudflare D1 (#350, #372)
+- The old result stays on screen while a query runs, and Cancel stops only the query in that tab (#357)
+- The table view shows how to edit a cell, why a table is read-only and whether a change was saved (#363)
+- Foreign keys, JSON cells, SQL results and menus can be used with the keyboard, and Dora follows the reduced motion setting of the system (#364)
+- Themes have more contrast, focus is easier to see, and text sizes and status colors are the same everywhere (#359, #360, #368)
+- The screens for Supabase, Turso, PlanetScale, Vercel, Xata and Cloudflare share one layout, with a Retry for every list (#367)
+- The updater shows formatted release notes and leaves installs from a package manager to that package manager (#324)
+- The browser demo runs a real Postgres through PGlite (#320), and `?tour=0` keeps its welcome tour closed (#317)
+- The ORM cockpit focuses on Schema Diff. The Drizzle-only Migrations tab is gone, and Dora warns before you run generated SQL, because that skips your project's migration history
+
+### Bug Fixes
+
+- Local SQLite files open with upstream SQLite, which fixes `iif()` and shows the engine version (#316, #338)
+- Saved connections and keys stay intact when the system keyring is locked or fails. Renaming a connection can no longer overwrite details Dora could not read (#328, #369)
+- Batch changes on Postgres and SQLite are saved completely or not at all, and can no longer mix with another edit (#347)
+- A value that is too long for its Postgres column gives an error instead of being cut off (#372)
+- The row count is right for results of more than one row on MySQL, MariaDB, SQL Server and Turso, and results of more than 500 rows on D1 and PostHog show all their rows (#372)
+- Undo and redo run one at a time and say why they failed (#354)
+- A cancelled query no longer flips back to running (#370)
+- Dora no longer crashes when another program drops an index or constraint while the schema loads (#334, #375)
+- The SQL console no longer runs or overwrites the wrong thing, and several buttons no longer save, delete or report the wrong thing (#344, #348)
+- Dump and backup are only offered on engines that support them, in the right format (#330)
+- Connection errors, empty tables, Turso and Docker explain what to do next (#358)
+- The app fits its window at every zoom level, and controls no longer overlap in small windows
+
+### Performance
+
+- A write no longer reloads the whole schema. Known row counts are updated in place (#366)
+- Settings, the welcome tour, the changelog and the Docker tools load only when you open them (#365)
+- Inter and JetBrains Mono come with the app, so it looks the same without internet (#352)
+
+### Other
+
+- Dora is licensed under GPL-3.0-or-later, now with the full license text (#349)
+- File, Docker and shell access go through typed Rust commands (#326)
+- Every change is tested on Linux, macOS and Windows and against real databases (#318, #329, #355)
+- The README, security docs and website describe what the app does today (#361)
+
 ## [v0.48.0] - 2026-12-11
 
 ### Bug Fixes
