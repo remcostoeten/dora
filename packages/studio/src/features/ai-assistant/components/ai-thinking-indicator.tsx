@@ -30,9 +30,7 @@ export function AiThinkingIndicator({ label = 'Thinking…', className, compact 
 					)
 				})}
 			</div>
-			<p className={cn('text-[11px] text-muted-foreground', compact && 'text-[10px]')}>
-				{label}
-			</p>
+			<p className='text-2xs text-muted-foreground'>{label}</p>
 		</div>
 	)
 }

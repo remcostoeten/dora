@@ -140,14 +140,14 @@ export function ImportCsvDialog({ open, onOpenChange, tableName, columns, onImpo
 				{hasFile && !progress && !summary && (
 					<div className='flex flex-col gap-4'>
 						{rowCount > 5000 && (
-							<p className='text-xs text-amber-500 flex gap-1 items-center'>
+							<p className='text-xs text-warning-text flex gap-1 items-center'>
 								<AlertTriangle className='h-3 w-3' />
 								Large file ({rowCount} rows). Import may take a moment.
 							</p>
 						)}
 
 						{unevenLines.length > 0 && (
-							<p className='text-xs text-amber-500 flex gap-1 items-center'>
+							<p className='text-xs text-warning-text flex gap-1 items-center'>
 								<AlertTriangle className='h-3 w-3 shrink-0' />
 								{unevenLines.length === 1
 									? `Line ${unevenLines[0]} has`
@@ -218,7 +218,7 @@ export function ImportCsvDialog({ open, onOpenChange, tableName, columns, onImpo
 											))}
 										</select>
 										{warning && (
-											<span className='text-xs text-amber-500 flex gap-1 items-center'>
+											<span className='text-xs text-warning-text flex gap-1 items-center'>
 												<AlertTriangle className='h-3 w-3' />
 												{warning}
 											</span>

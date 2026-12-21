@@ -76,7 +76,7 @@ export function GridCheatSheetDialog({ open, onOpenChange, onReturnFocus, shortc
 											{entry.combos.map((combo) => (
 												<kbd
 													key={combo}
-													className='rounded border border-sidebar-border bg-sidebar px-1.5 py-0.5 font-mono text-[11px]'
+													className='rounded border border-sidebar-border bg-sidebar px-1.5 py-0.5 font-mono text-2xs'
 												>
 													{combo}
 												</kbd>

@@ -20,7 +20,6 @@ import type { ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useToast } from '@studio/shared/ui/use-toast'
 import { Spinner } from '@studio/shared/ui/spinner'
-import { useColorScheme } from '@studio/shared/hooks/use-color-scheme'
 import { useReducedMotionPreference } from '@studio/shared/hooks/use-reduced-motion'
 import {
 	DOCKER_PALETTE_EVENT,
@@ -209,7 +208,6 @@ export function DockerView({ onOpenInDataViewer, windowControls }: Props) {
 	const searchInputRef = useRef<HTMLInputElement>(null)
 	const isSubmittedPanelOpenRef = useRef(false)
 	const isViewActive = useActiveNavId() === 'docker'
-	const colorScheme = useColorScheme()
 	const reduceMotion = useReducedMotionPreference()
 	const { toast } = useToast()
 	const queryClient = useQueryClient()
@@ -630,7 +628,7 @@ export function DockerView({ onOpenInDataViewer, windowControls }: Props) {
 
 	return (
 		<MotionConfig reducedMotion={reduceMotion ? 'always' : 'user'}>
-			<div ref={dockerRootRef} className='dk' data-scheme={colorScheme}>
+			<div ref={dockerRootRef} className='dk'>
 				<header className='dk-hd' data-tauri-drag-region='true'>
 					<Container
 						className='h-4 w-4 shrink-0 text-muted-foreground'

@@ -108,8 +108,8 @@ export function CredentialStorageNotice({ className }: { className?: string }) {
 			)}
 			role='status'
 		>
-			<div className='pointer-events-none absolute inset-y-0 left-0 w-px bg-warning/70' />
-			<div className='flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-warning/20 bg-warning/10 text-warning-text shadow-[0_0_18px_hsl(var(--warning)/0.12)]'>
+			<div className='pointer-events-none absolute inset-y-0 left-0 w-px bg-warning-border' />
+			<div className='flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-warning-border bg-warning-soft text-warning-text shadow-[0_0_18px_hsl(var(--warning)/0.12)]'>
 				<KeyRound className='h-3.5 w-3.5' />
 			</div>
 			<div className='min-w-0 flex-1'>
@@ -118,7 +118,7 @@ export function CredentialStorageNotice({ className }: { className?: string }) {
 					<p className='min-w-0 truncate text-sidebar-foreground/68'>{status.message}</p>
 				</div>
 				{status.install_hint ? (
-					<p className='mt-0.5 truncate text-[11px] leading-4 text-sidebar-foreground/48'>
+					<p className='mt-0.5 truncate text-2xs leading-4 text-sidebar-foreground/48'>
 						{status.install_hint}
 					</p>
 				) : null}
@@ -127,7 +127,7 @@ export function CredentialStorageNotice({ className }: { className?: string }) {
 				<Button
 					variant='outline'
 					size='sm'
-					className='h-7 shrink-0 gap-1.5 rounded-md border-warning/30 bg-warning/10 px-2.5 text-[11px] font-medium text-warning-text hover:bg-warning/20 hover:text-warning-text'
+					className='h-7 shrink-0 gap-1.5 rounded-md border-warning-border bg-warning-soft px-2.5 text-2xs font-medium text-warning-text hover:bg-warning-text/18 hover:text-warning-text'
 					onClick={handleInstall}
 					disabled={installing}
 					title={plan.command}

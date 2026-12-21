@@ -34,7 +34,7 @@ export function SourceBadges({
 				variant='outline'
 				className={cn(
 					'font-normal',
-					compact && 'rounded-sm px-1.5 py-0 text-[10px] leading-4 h-4 border-border/70'
+					compact && 'rounded-sm px-1.5 py-0 text-2xs leading-4 h-4 border-border/70'
 				)}
 			>
 				{providerLabel}
@@ -44,7 +44,7 @@ export function SourceBadges({
 					variant='secondary'
 					className={cn(
 						'font-normal',
-						compact && 'rounded-sm px-1.5 py-0 text-[10px] leading-4 h-4'
+						compact && 'rounded-sm px-1.5 py-0 text-2xs leading-4 h-4'
 					)}
 				>
 					{sourceBadge}
@@ -56,8 +56,7 @@ export function SourceBadges({
 					variant='outline'
 					className={cn(
 						'font-normal text-muted-foreground',
-						compact &&
-							'rounded-sm px-1.5 py-0 text-[10px] leading-4 h-4 border-border/70'
+						compact && 'rounded-sm px-1.5 py-0 text-2xs leading-4 h-4 border-border/70'
 					)}
 				>
 					Readonly

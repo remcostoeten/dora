@@ -270,15 +270,15 @@ export function AiCmdK({ open, onClose, onApplySql, activeConnectionId, isTauri 
 						<DialogTitle className='text-xs font-semibold text-sidebar-foreground'>
 							AI SQL
 						</DialogTitle>
-						<span className='text-[10px] text-muted-foreground'>
+						<span className='text-2xs text-muted-foreground'>
 							schema-grounded · via {activeProvider}
 						</span>
 						<span
 							className={cn(
-								'text-[10px] rounded px-1.5 py-0.5',
+								'text-2xs rounded px-1.5 py-0.5',
 								providerReady
-									? 'bg-emerald-500/10 text-emerald-500'
-									: 'bg-amber-500/10 text-amber-500'
+									? 'bg-success-soft text-success-text'
+									: 'bg-warning-soft text-warning-text'
 							)}
 							title={`Active provider: ${activeProvider}`}
 						>
@@ -313,14 +313,14 @@ export function AiCmdK({ open, onClose, onApplySql, activeConnectionId, isTauri 
 							className='w-full resize-none rounded-md border border-sidebar-border bg-background px-3 py-2 text-sm transition-colors duration-150 focus-visible:bg-focus read-only:opacity-50'
 							rows={2}
 						/>
-						<div className='mt-1 flex items-center justify-between text-[10px] text-muted-foreground'>
+						<div className='mt-1 flex items-center justify-between text-2xs text-muted-foreground'>
 							<span>
 								{lastResult
 									? `Enter to insert · ${formatShortcut('mod+enter')} to insert + run · ${formatShortcut('mod+r')} to regenerate · Esc to close`
 									: `Enter to generate · ${formatShortcut('mod+r')} to regenerate · Esc to close`}
 							</span>
 							{!activeConnectionId && (
-								<span className='text-amber-500'>
+								<span className='text-warning-text'>
 									No active connection, schema context disabled
 								</span>
 							)}
@@ -328,7 +328,7 @@ export function AiCmdK({ open, onClose, onApplySql, activeConnectionId, isTauri 
 					</div>
 
 					{error && (
-						<div className='mx-3 mb-3 rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive-text font-mono'>
+						<div className='mx-3 mb-3 rounded-md border border-destructive-border bg-destructive-soft px-3 py-2 text-xs text-destructive-text font-mono'>
 							{error}
 						</div>
 					)}
@@ -336,7 +336,7 @@ export function AiCmdK({ open, onClose, onApplySql, activeConnectionId, isTauri 
 					{streamedContent && (
 						<div className='mx-3 mb-3 rounded-md border border-sidebar-border bg-background'>
 							<div className='flex items-center justify-between border-b border-sidebar-border px-3 py-1.5'>
-								<span className='text-[10px] font-semibold uppercase tracking-wider text-muted-foreground'>
+								<span className='text-2xs font-semibold uppercase tracking-wider text-muted-foreground'>
 									{lastResult ? 'Generated SQL' : 'Streaming...'}
 								</span>
 								{lastResult && (
@@ -344,7 +344,7 @@ export function AiCmdK({ open, onClose, onApplySql, activeConnectionId, isTauri 
 										<Button
 											variant='ghost'
 											size='sm'
-											className='h-6 px-2 text-[10px]'
+											className='h-6 px-2 text-2xs'
 											onClick={generate}
 										>
 											Regenerate
@@ -352,7 +352,7 @@ export function AiCmdK({ open, onClose, onApplySql, activeConnectionId, isTauri 
 										<Button
 											variant='ghost'
 											size='sm'
-											className='h-6 px-2 text-[10px]'
+											className='h-6 px-2 text-2xs'
 											onClick={() => accept(false)}
 										>
 											Insert
@@ -360,7 +360,7 @@ export function AiCmdK({ open, onClose, onApplySql, activeConnectionId, isTauri 
 										<Button
 											variant='default'
 											size='sm'
-											className='h-6 px-2 text-[10px]'
+											className='h-6 px-2 text-2xs'
 											onClick={() => accept(true)}
 										>
 											Insert + Run
@@ -377,12 +377,12 @@ export function AiCmdK({ open, onClose, onApplySql, activeConnectionId, isTauri 
 								{lastResult ? lastResult.sql : streamedContent}
 							</pre>
 							{lastResult && lastResult.explanation && (
-								<div className='border-t border-sidebar-border px-3 py-2 text-[11px] text-muted-foreground'>
+								<div className='border-t border-sidebar-border px-3 py-2 text-2xs text-muted-foreground'>
 									{lastResult.explanation}
 								</div>
 							)}
 							{lastResult && lastResult.warnings.length > 0 && (
-								<div className='border-t border-amber-500/30 bg-amber-500/5 px-3 py-2 text-[11px] text-amber-600 dark:text-amber-400'>
+								<div className='border-t border-warning-border bg-warning-soft px-3 py-2 text-2xs text-warning-text'>
 									{lastResult.warnings.map((w, i) => (
 										<div key={i}>⚠ {w}</div>
 									))}

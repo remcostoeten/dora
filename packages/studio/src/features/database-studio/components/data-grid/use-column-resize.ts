@@ -16,7 +16,7 @@ function measureHeaderWidth(columnName: string, columnType?: string): number | n
 
 	let typeWidth = 0
 	if (columnType && columnType !== 'unknown') {
-		ctx.font = "10px 'JetBrains Mono', monospace"
+		ctx.font = "11px 'JetBrains Mono', monospace"
 		typeWidth = ctx.measureText(columnType).width
 	}
 

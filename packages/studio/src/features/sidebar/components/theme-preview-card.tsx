@@ -114,7 +114,7 @@ export function ThemePreviewCard({ name, isSelected, onClick, variant, accentCol
 				)}
 			</div>
 
-			<span className='text-[11px] font-medium text-sidebar-foreground mt-1.5 px-0.5'>
+			<span className='text-2xs font-medium text-sidebar-foreground mt-1.5 px-0.5'>
 				{name}
 			</span>
 		</button>

@@ -107,7 +107,7 @@ function createToolbarKeyHandler(onEscapeToGrid?: () => void) {
 function ShortcutBadge({ children }: { children: React.ReactNode }) {
 	return (
 		<span
-			className='ml-1 hidden lg:inline-flex h-4.5 min-w-[20px] items-center justify-center rounded-md border border-border/60 bg-muted/40 px-1 font-sans text-[9px] font-medium text-subtle-foreground tracking-tight'
+			className='ml-1 hidden lg:inline-flex h-4.5 min-w-[20px] items-center justify-center rounded-md border border-border/60 bg-muted/40 px-1 font-sans text-2xs font-medium text-subtle-foreground tracking-tight'
 			aria-hidden='true'
 		>
 			{children}
@@ -406,7 +406,7 @@ export const SelectionActionBar = forwardRef<HTMLDivElement, Props>(function Sel
 				{isFloating ? (
 					<>
 						<span
-							className='flex h-5 min-w-5 items-center justify-center rounded-full bg-primary/15 text-primary text-[11px] font-semibold tabular-nums px-1.5'
+							className='flex h-5 min-w-5 items-center justify-center rounded-full bg-primary/15 text-primary text-2xs font-semibold tabular-nums px-1.5'
 							aria-hidden='true'
 						>
 							{selectedCount}
@@ -419,7 +419,7 @@ export const SelectionActionBar = forwardRef<HTMLDivElement, Props>(function Sel
 				) : (
 					<div className='flex items-center gap-2 text-sm text-foreground/70 whitespace-nowrap'>
 						<span
-							className='flex h-5 min-w-5 items-center justify-center rounded-full bg-primary/15 text-primary text-[11px] font-semibold tabular-nums px-1.5'
+							className='flex h-5 min-w-5 items-center justify-center rounded-full bg-primary/15 text-primary text-2xs font-semibold tabular-nums px-1.5'
 							aria-hidden='true'
 						>
 							{selectedCount}
@@ -432,7 +432,7 @@ export const SelectionActionBar = forwardRef<HTMLDivElement, Props>(function Sel
 				)}
 				{focusShortcut && (
 					<span
-						className='hidden lg:inline-flex items-center gap-1 text-[10px] text-subtle-foreground whitespace-nowrap'
+						className='hidden lg:inline-flex items-center gap-1 text-2xs text-subtle-foreground whitespace-nowrap'
 						title={`Press ${focusShortcut} to reach these actions from the grid, Escape to go back`}
 						aria-hidden='true'
 					>
@@ -611,8 +611,8 @@ export const SelectionActionBar = forwardRef<HTMLDivElement, Props>(function Sel
 						className={cn(
 							'text-xs gap-1.5 shrink-0',
 							isFloating
-								? 'h-8 rounded-lg px-2.5 text-emerald-600 bg-emerald-500/10 hover:bg-emerald-500/20 dark:text-emerald-400'
-								: 'h-7 rounded-lg px-2.5 text-emerald-600 bg-emerald-500/10 hover:bg-emerald-500/20 dark:text-emerald-400'
+								? 'h-8 rounded-lg px-2.5 text-success-text bg-success-soft hover:bg-success-text/18'
+								: 'h-7 rounded-lg px-2.5 text-success-text bg-success-soft hover:bg-success-text/18'
 						)}
 						onClick={onSave}
 						title={`Save ${pendingEditCount} pending edit${pendingEditCount !== 1 ? 's' : ''}`}
@@ -621,7 +621,7 @@ export const SelectionActionBar = forwardRef<HTMLDivElement, Props>(function Sel
 						<Save className='h-3.5 w-3.5' aria-hidden='true' />
 						Save
 						{pendingEditCount > 0 && (
-							<span className='ml-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-emerald-500 text-[9px] font-bold text-white px-1'>
+							<span className='ml-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-success text-2xs font-bold text-success-foreground px-1'>
 								{pendingEditCount}
 							</span>
 						)}
@@ -635,8 +635,8 @@ export const SelectionActionBar = forwardRef<HTMLDivElement, Props>(function Sel
 						className={cn(
 							'text-xs gap-1.5 shrink-0',
 							isFloating
-								? 'h-8 rounded-lg px-2.5 text-destructive-text bg-destructive/[0.08] hover:bg-destructive/[0.15] dark:text-red-400'
-								: 'h-7 rounded-lg px-2.5 text-destructive-text bg-destructive/[0.08] hover:bg-destructive/[0.15] dark:text-red-400'
+								? 'h-8 rounded-lg px-2.5 text-destructive-text bg-destructive-soft hover:bg-destructive-text/18'
+								: 'h-7 rounded-lg px-2.5 text-destructive-text bg-destructive-soft hover:bg-destructive-text/18'
 						)}
 						onClick={onDelete}
 						title={`Delete ${rowLabel} (Del)`}

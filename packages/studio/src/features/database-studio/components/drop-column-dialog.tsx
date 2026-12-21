@@ -48,7 +48,7 @@ export function DropColumnDialog({
 			onOpenChange={onOpenChange}
 			title={
 				<div className='flex items-center gap-3'>
-					<div className='flex h-10 w-10 items-center justify-center rounded-full bg-destructive/10'>
+					<div className='flex h-10 w-10 items-center justify-center rounded-full bg-destructive-soft'>
 						<AlertTriangle className='h-5 w-5 text-destructive-text' />
 					</div>
 					<div>
@@ -84,7 +84,7 @@ export function DropColumnDialog({
 			}
 		>
 			<form id='drop-column-form' onSubmit={handleSubmit} className='space-y-4'>
-				<div className='rounded-lg border border-destructive/50 bg-destructive/5 p-4'>
+				<div className='rounded-lg border border-destructive-border bg-destructive-soft p-4'>
 					<p className='text-sm text-foreground'>
 						You are about to permanently delete the column{' '}
 						<span className='font-mono font-semibold text-destructive-text'>

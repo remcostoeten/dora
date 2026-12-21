@@ -42,14 +42,14 @@ export const LiveMonitorStatus = memo(function LiveMonitorStatus() {
 						'h-1.5 w-1.5 rounded-full',
 						config.enabled
 							? unreadCount > 0
-								? 'bg-amber-400'
-								: 'bg-emerald-400'
+								? 'bg-warning-text'
+								: 'bg-success-text'
 							: 'bg-muted-foreground/40'
 					)}
 				/>
 				{config.enabled ? (
 					monitorError ? (
-						<span className='text-red-400' title={monitorError}>
+						<span className='text-destructive-text' title={monitorError}>
 							Live error
 						</span>
 					) : (

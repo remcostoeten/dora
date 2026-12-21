@@ -13,7 +13,6 @@ import { Spinner } from '@studio/shared/ui/spinner'
 import { EmptyState } from '@studio/shared/ui/empty-state'
 import { IconStack } from '@studio/shared/ui/empty-state-illustrations'
 import { SchemaDiffBodySkeleton } from '@studio/shared/ui/view-loading-shell'
-import { useColorScheme } from '@studio/shared/hooks/use-color-scheme'
 import { cn } from '@studio/shared/utils/cn'
 import { useConnections } from '@studio/core/data-provider'
 import type { TableDiff } from '@studio/features/orm-cockpit/diff/types'
@@ -76,7 +75,6 @@ function toggleInMap(
 export function OrmCockpitPanel({ activeConnectionId, onOpenInSqlConsole, windowControls }: Props) {
 	const cockpit = useOrmCockpit(activeConnectionId)
 	const { data: connections } = useConnections()
-	const colorScheme = useColorScheme()
 	const compareConnectionId = cockpit.compareConnectionId
 	const connectionName =
 		connections?.find((c) => c.id === compareConnectionId)?.name ?? 'this database'
@@ -141,7 +139,7 @@ export function OrmCockpitPanel({ activeConnectionId, onOpenInSqlConsole, window
 		: null
 
 	return (
-		<div className='orm-cockpit flex h-full w-full flex-col text-sm' data-scheme={colorScheme}>
+		<div className='orm-cockpit flex h-full w-full flex-col text-sm'>
 			<header className='sd-tb'>
 				<div className='sd-tb-l'>
 					<div className='sd-title'>

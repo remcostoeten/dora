@@ -69,7 +69,7 @@ function Stat({ label, value }: { label: string; value: string }) {
 	return (
 		<div className='min-w-[52px]'>
 			<div className='settings-eyebrow mb-1'>{label}</div>
-			<div className='font-mono text-[12px] tabular-nums text-foreground'>{value}</div>
+			<div className='font-mono text-xs tabular-nums text-foreground'>{value}</div>
 		</div>
 	)
 }
@@ -177,7 +177,7 @@ export function PerformanceReport({ embedded = false }: { embedded?: boolean }) 
 		<>
 			{!embedded ? (
 				<>
-					<h2 className='text-[15px] font-semibold tracking-tight text-foreground'>
+					<h2 className='text-base font-semibold leading-snug tracking-tight text-foreground'>
 						Performance
 					</h2>
 					<p className='mt-0.5 text-xs text-muted-foreground'>
@@ -192,7 +192,7 @@ export function PerformanceReport({ embedded = false }: { embedded?: boolean }) 
 						label='Process tree memory'
 						help='Dora together with its webview and helper processes'
 					>
-						<span className='font-mono text-[12px] tabular-nums text-foreground'>
+						<span className='font-mono text-xs tabular-nums text-foreground'>
 							{report ? formatMemory(report.process_rss_bytes) : '...'}
 						</span>
 					</SettingRow>
@@ -245,7 +245,7 @@ export function PerformanceReport({ embedded = false }: { embedded?: boolean }) 
 									{summary ? (
 										<SummaryStats summary={summary} />
 									) : (
-										<span className='text-[11.5px] text-muted-foreground'>
+										<span className='text-xs text-muted-foreground'>
 											No samples
 										</span>
 									)}
@@ -272,7 +272,7 @@ export function PerformanceReport({ embedded = false }: { embedded?: boolean }) 
 								label={labelOf(sample.metric)}
 								help={describeSample(sample)}
 							>
-								<span className='font-mono text-[12px] tabular-nums text-foreground'>
+								<span className='font-mono text-xs tabular-nums text-foreground'>
 									{formatMs(sample.duration_ms)} ms
 								</span>
 							</SettingRow>
@@ -281,7 +281,7 @@ export function PerformanceReport({ embedded = false }: { embedded?: boolean }) 
 				</SettingGroup>
 			) : null}
 
-			<p role='status' className='mt-3 min-h-4 px-0.5 text-[11.5px] text-muted-foreground'>
+			<p role='status' className='mt-3 min-h-4 px-0.5 text-xs text-muted-foreground'>
 				{message}
 			</p>
 		</>

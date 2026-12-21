@@ -205,12 +205,12 @@ export function QueryTabBar({ onCloseTab }: Props) {
 
 									{/* Executing spinner */}
 									{tab.isExecuting && (
-										<Spinner className='h-3 w-3 shrink-0 text-emerald-400' />
+										<Spinner className='h-3 w-3 shrink-0 text-success-text' />
 									)}
 
 									{/* Dirty dot */}
 									{tab.isDirty && !tab.isExecuting && (
-										<span className='h-1.5 w-1.5 rounded-full bg-amber-400 shrink-0' />
+										<span className='h-1.5 w-1.5 rounded-full bg-warning-text shrink-0' />
 									)}
 
 									{/* Tab title / edit input */}

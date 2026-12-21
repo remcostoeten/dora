@@ -41,21 +41,21 @@ export function DraftRow({
 		<tr
 			className={
 				isTop
-					? 'bg-emerald-500/10 border-l-2 border-l-emerald-500'
-					: 'bg-emerald-500/10 border-b border-sidebar-border group relative'
+					? 'bg-success-soft border-l-2 border-l-success-text'
+					: 'bg-success-soft border-b border-sidebar-border group relative'
 			}
 		>
 			<td
 				className={
 					isTop
 						? 'px-1 py-1.5 text-center border-b border-r border-sidebar-border'
-						: 'w-[30px] border-r border-sidebar-border bg-emerald-500/20 text-center align-middle'
+						: 'w-[30px] border-r border-sidebar-border bg-success-soft text-center align-middle'
 				}
 			>
 				{isTop ? (
 					<DraftActions onDraftSave={onDraftSave} onDraftCancel={onDraftCancel} />
 				) : (
-					<div className='h-full w-full flex items-center justify-center text-emerald-500 font-bold text-xs'>
+					<div className='h-full w-full flex items-center justify-center text-success-text font-bold text-xs'>
 						+
 					</div>
 				)}
@@ -211,7 +211,7 @@ function DraftActions({ onDraftSave, onDraftCancel }: DraftActionsProps) {
 			<button
 				type='button'
 				onClick={onDraftSave}
-				className='inline-flex h-6 w-6 items-center justify-center text-emerald-500 hover:text-emerald-400 transition-colors'
+				className='inline-flex h-6 w-6 items-center justify-center text-success-text hover:text-foreground transition-colors'
 				title='Save (Enter)'
 				aria-label='Save draft row'
 			>

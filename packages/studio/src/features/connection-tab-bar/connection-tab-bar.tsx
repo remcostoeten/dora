@@ -57,13 +57,13 @@ type MenuItemsProps = Omit<
 function statusColor(status: Connection['status']): string {
 	switch (status) {
 		case 'connected':
-			return 'bg-green-500'
+			return 'bg-success-text'
 		case 'error':
-			return 'bg-red-500'
+			return 'bg-destructive-text'
 		case 'idle':
 		default:
 			// No definitive state yet — treat as connecting/idle.
-			return 'bg-amber-500'
+			return 'bg-warning-text'
 	}
 }
 

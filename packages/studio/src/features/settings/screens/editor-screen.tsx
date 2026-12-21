@@ -40,7 +40,7 @@ export function EditorScreen() {
 						labelId='editor-font-size-label'
 						help='Size of text in the SQL editor.'
 					>
-						<span className='text-[11px] text-muted-foreground'>A</span>
+						<span className='text-2xs text-muted-foreground'>A</span>
 						<Slider
 							aria-labelledby='editor-font-size-label'
 							className='w-40'
@@ -54,7 +54,7 @@ export function EditorScreen() {
 								updateSetting('editorFontSize', value)
 							}}
 						/>
-						<span className='text-[15px] leading-none text-muted-foreground'>A</span>
+						<span className='text-base leading-none text-muted-foreground'>A</span>
 						<output className='min-w-11 text-right font-mono text-xs tabular-nums text-foreground'>
 							{fontSize}px
 						</output>

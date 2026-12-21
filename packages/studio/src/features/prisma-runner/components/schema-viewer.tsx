@@ -59,7 +59,7 @@ export function SchemaViewer({ schema, onInsert }: Props) {
 								)}
 								<Box className='h-4 w-4 shrink-0 opacity-70' />
 								<span className='font-medium truncate'>{modelName}</span>
-								<span className='ml-auto shrink-0 rounded bg-sidebar-accent/40 px-1.5 py-0.5 text-[10px] tabular-nums text-subtle-foreground'>
+								<span className='ml-auto shrink-0 rounded bg-sidebar-accent/40 px-1.5 py-0.5 text-2xs tabular-nums text-subtle-foreground'>
 									{table.columns.length}
 								</span>
 							</button>
@@ -85,7 +85,7 @@ export function SchemaViewer({ schema, onInsert }: Props) {
 												<span className='font-mono flex-1 truncate'>
 													{col.name}
 												</span>
-												<span className='shrink-0 rounded bg-sidebar-accent/40 px-1.5 py-0.5 font-mono text-[10px] text-subtle-foreground'>
+												<span className='shrink-0 rounded bg-sidebar-accent/40 px-1.5 py-0.5 font-mono text-2xs text-subtle-foreground'>
 													{tsType(col)}
 													{col.is_nullable ? '?' : ''}
 												</span>
@@ -116,7 +116,7 @@ export function SchemaViewer({ schema, onInsert }: Props) {
 														<span className='font-mono truncate'>
 															{relatedKey}
 														</span>
-														<span className='font-mono text-[10px] text-subtle-foreground'>
+														<span className='font-mono text-2xs text-subtle-foreground'>
 															{relatedName}
 														</span>
 													</button>

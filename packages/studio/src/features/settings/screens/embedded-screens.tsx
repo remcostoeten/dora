@@ -82,7 +82,7 @@ function ConfirmClearButton({ label, disabled, onClear }: ConfirmClearProps) {
 			onKeyDown={(event) => {
 				if (event.key === 'Escape') setArmed(false)
 			}}
-			className='h-6 gap-1 px-2 text-[11px]'
+			className='h-6 gap-1 px-2 text-2xs'
 		>
 			<Trash2 className='h-3 w-3' />
 			{armed ? 'Confirm clear' : 'Clear'}
@@ -281,12 +281,12 @@ export function MaintenanceScreen() {
 									<div className='text-xs font-medium text-foreground'>
 										Table snapshots
 									</div>
-									<div className='text-[11px] text-muted-foreground'>
+									<div className='text-2xs text-muted-foreground'>
 										Cached last viewed pages for fast startup
 									</div>
 								</div>
 								<div className='flex shrink-0 items-center gap-2'>
-									<span className='font-mono text-[11px] tabular-nums text-muted-foreground'>
+									<span className='font-mono text-2xs tabular-nums text-muted-foreground'>
 										{formatStorageBytes(cacheMetrics.snapshots)}
 									</span>
 									<Button
@@ -294,7 +294,7 @@ export function MaintenanceScreen() {
 										size='sm'
 										disabled={cacheMetrics.snapshots === 0}
 										onClick={handleClearSnapshots}
-										className='h-6 gap-1 px-2 text-[11px]'
+										className='h-6 gap-1 px-2 text-2xs'
 									>
 										<Trash2 className='h-3 w-3' />
 										Clear
@@ -307,12 +307,12 @@ export function MaintenanceScreen() {
 									<div className='text-xs font-medium text-foreground'>
 										SQL query history
 									</div>
-									<div className='text-[11px] text-muted-foreground'>
+									<div className='text-2xs text-muted-foreground'>
 										Previously executed queries stored per connection
 									</div>
 								</div>
 								<div className='flex shrink-0 items-center gap-2'>
-									<span className='font-mono text-[11px] tabular-nums text-muted-foreground'>
+									<span className='font-mono text-2xs tabular-nums text-muted-foreground'>
 										{formatStorageBytes(cacheMetrics.queryHistory)}
 									</span>
 									<ConfirmClearButton
@@ -328,12 +328,12 @@ export function MaintenanceScreen() {
 									<div className='text-xs font-medium text-foreground'>
 										AI chat threads
 									</div>
-									<div className='text-[11px] text-muted-foreground'>
+									<div className='text-2xs text-muted-foreground'>
 										Local assistant conversation history
 									</div>
 								</div>
 								<div className='flex shrink-0 items-center gap-2'>
-									<span className='font-mono text-[11px] tabular-nums text-muted-foreground'>
+									<span className='font-mono text-2xs tabular-nums text-muted-foreground'>
 										{formatStorageBytes(cacheMetrics.aiChats)}
 									</span>
 									<ConfirmClearButton

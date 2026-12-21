@@ -112,7 +112,7 @@ function SetupSnippet({ label, value }: { label: string; value: string }) {
 	return (
 		<SettingRow focusId='agent-access-setup' label={label} stacked>
 			<div className='flex w-full items-start gap-2'>
-				<pre className='min-w-0 flex-1 overflow-x-auto rounded-md bg-muted/40 p-2 font-mono text-[11px] text-foreground'>
+				<pre className='min-w-0 flex-1 overflow-x-auto rounded-md bg-muted/40 p-2 font-mono text-2xs text-foreground'>
 					{value}
 				</pre>
 				<Button variant='ghost' size='sm' onClick={copy}>

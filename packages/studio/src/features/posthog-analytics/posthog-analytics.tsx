@@ -191,7 +191,7 @@ export function PosthogAnalytics({ connectionId, connectionName, windowControls 
 							type='button'
 							onClick={() => setDays(range)}
 							className={cn(
-								'rounded px-2 py-0.5 text-[11px] font-medium tabular-nums transition-colors',
+								'rounded px-2 py-0.5 text-2xs font-medium tabular-nums transition-colors',
 								days === range
 									? 'bg-primary text-primary-foreground'
 									: 'text-muted-foreground hover:text-sidebar-foreground'
@@ -229,7 +229,7 @@ export function PosthogAnalytics({ connectionId, connectionName, windowControls 
 				<div className='mx-auto flex max-w-6xl flex-col gap-4'>
 					{activeDrills.length > 0 && (
 						<div className='flex flex-wrap items-center gap-2'>
-							<span className='text-[11px] uppercase tracking-wide text-muted-foreground'>
+							<span className='text-2xs uppercase tracking-wide text-muted-foreground'>
 								Filtered by
 							</span>
 							{activeDrills.map(([key, value]) => (
@@ -617,7 +617,7 @@ function SitesCard({
 				Monitored sites
 				<span className='text-muted-foreground'>· last {days} days</span>
 				{!isLoading && !error && (
-					<span className='ml-auto rounded-full bg-sidebar-accent/40 px-2 py-0.5 text-[11px] tabular-nums text-muted-foreground'>
+					<span className='ml-auto rounded-full bg-sidebar-accent/40 px-2 py-0.5 text-2xs tabular-nums text-muted-foreground'>
 						{sites.length}
 					</span>
 				)}
@@ -639,7 +639,7 @@ function SitesCard({
 				) : (
 					<div className='overflow-hidden rounded-md border border-sidebar-border'>
 						<table className='w-full text-left text-xs'>
-							<thead className='bg-sidebar-accent/20 text-[11px] uppercase tracking-wide text-muted-foreground'>
+							<thead className='bg-sidebar-accent/20 text-2xs uppercase tracking-wide text-muted-foreground'>
 								<tr>
 									<th className='px-3 py-2 font-medium'>Site</th>
 									<th className='px-3 py-2 text-right font-medium'>Events</th>
@@ -731,8 +731,8 @@ function StatTile({
 			{!isLoading && !error && change !== null && (
 				<div
 					className={cn(
-						'mt-1 flex items-center gap-1 text-[11px] tabular-nums',
-						change >= 0 ? 'text-emerald-500' : 'text-rose-500'
+						'mt-1 flex items-center gap-1 text-2xs tabular-nums',
+						change >= 0 ? 'text-success-text' : 'text-destructive-text'
 					)}
 				>
 					{change >= 0 ? (
@@ -770,7 +770,7 @@ function ChartCard({
 			<div className='flex items-center gap-2 border-b border-sidebar-border px-4 py-2.5 text-xs font-medium text-sidebar-foreground'>
 				{title}
 				{hint && !isLoading && !error && !isEmpty && (
-					<span className='ml-auto text-[11px] font-normal text-muted-foreground'>
+					<span className='ml-auto text-2xs font-normal text-muted-foreground'>
 						{hint}
 					</span>
 				)}
@@ -801,7 +801,7 @@ function CardMessage({ kind, text }: { kind: 'error' | 'empty'; text: string }) 
 			loop={kind === 'empty'}
 			illustration={
 				kind === 'error' ? (
-					<IconStack icon={<TriangleAlert className='text-amber-500' />} />
+					<IconStack icon={<TriangleAlert className='text-warning-text' />} />
 				) : (
 					<ChartIllustration />
 				)

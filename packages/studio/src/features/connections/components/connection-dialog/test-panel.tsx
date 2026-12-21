@@ -82,17 +82,17 @@ function usePhase() {
 const TONE = {
 	idle: 'border-border/70 bg-foreground/[0.02]',
 	testing: 'border-border/70 bg-foreground/[0.02]',
-	success: 'border-emerald-500/30 bg-emerald-500/[0.06]',
-	error: 'border-red-500/30 bg-red-500/[0.06]',
-	info: 'border-blue-500/30 bg-blue-500/[0.06]'
+	success: 'border-success-border bg-success-soft',
+	error: 'border-destructive-border bg-destructive-soft',
+	info: 'border-info-border bg-info-soft'
 } as const
 
 const GLYPH_TONE = {
 	idle: 'text-muted-foreground',
 	testing: 'text-muted-foreground',
-	success: 'border-emerald-500/40 text-emerald-600 dark:text-emerald-400',
-	error: 'border-red-500/40 text-red-600 dark:text-red-400',
-	info: 'border-blue-500/40 text-blue-600 dark:text-blue-400'
+	success: 'border-success-border text-success-text',
+	error: 'border-destructive-border text-destructive-text',
+	info: 'border-info-border text-info-text'
 } as const
 
 export const TestPanel = memo(function TestPanel() {
@@ -132,9 +132,9 @@ export const TestPanel = memo(function TestPanel() {
 				<div className='min-w-0 flex-1'>
 					<div
 						className={cn(
-							'text-[13px] font-medium',
-							view.tone === 'success' && 'text-emerald-600 dark:text-emerald-400',
-							view.tone === 'error' && 'text-red-600 dark:text-red-400'
+							'text-sm font-medium',
+							view.tone === 'success' && 'text-success-text',
+							view.tone === 'error' && 'text-destructive-text'
 						)}
 					>
 						{view.title}
@@ -156,7 +156,7 @@ export const TestPanel = memo(function TestPanel() {
 						{testing ? <Spinner className='h-3 w-3' /> : <Play className='h-3 w-3' />}
 						{view.label}
 						{testing ? null : (
-							<kbd className='ml-1 border border-border/70 px-1 font-mono text-[11px] text-muted-foreground'>
+							<kbd className='ml-1 border border-border/70 px-1 font-mono text-2xs text-muted-foreground'>
 								{MOD_KEY}↵
 							</kbd>
 						)}
@@ -166,11 +166,11 @@ export const TestPanel = memo(function TestPanel() {
 			{phase.name === 'error' ? (
 				<div
 					className={cn(
-						'mx-3.5 mb-3.5 border border-red-500/25 bg-red-500/[0.08] px-3 py-2.5',
+						'mx-3.5 mb-3.5 border border-destructive-border px-3 py-2.5',
 						stale && 'opacity-55'
 					)}
 				>
-					<code className='block break-words font-mono text-[12.5px] leading-relaxed text-red-600 dark:text-red-400'>
+					<code className='block break-words font-mono text-xs leading-relaxed text-destructive-text'>
 						{phase.message}
 					</code>
 				</div>

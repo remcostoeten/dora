@@ -23,15 +23,15 @@ const CHANGE_ICONS: Record<ChangeType, typeof ArrowDownRight> = {
 }
 
 const CHANGE_COLORS: Record<ChangeType, string> = {
-	insert: 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30',
-	update: 'bg-amber-500/15 text-amber-400 border-amber-500/30',
-	delete: 'bg-red-500/15 text-red-400 border-red-500/30'
+	insert: 'bg-success-soft text-success-text border-success-border',
+	update: 'bg-warning-soft text-warning-text border-warning-border',
+	delete: 'bg-destructive-soft text-destructive-text border-destructive-border'
 }
 
 const CHANGE_DOT_COLORS: Record<ChangeType, string> = {
-	insert: 'bg-emerald-400',
-	update: 'bg-amber-400',
-	delete: 'bg-red-400'
+	insert: 'bg-success-text',
+	update: 'bg-warning-text',
+	delete: 'bg-destructive-text'
 }
 
 function formatTimestamp(ts: number): string {
@@ -80,7 +80,7 @@ export function ChangeFeed({ events, unreadCount, onClear, onMarkRead }: Props) 
 						>
 							<Bell className='h-4 w-4' />
 							{unreadCount > 0 && (
-								<span className='absolute -top-0.5 -right-0.5 flex items-center justify-center h-4 min-w-4 px-1 rounded-full bg-emerald-500 text-[10px] font-medium text-white'>
+								<span className='absolute -top-0.5 -right-0.5 flex items-center justify-center h-4 min-w-4 px-1 rounded-full bg-success text-2xs font-medium text-success-foreground'>
 									{unreadCount > 9 ? '9+' : unreadCount}
 								</span>
 							)}
@@ -97,7 +97,7 @@ export function ChangeFeed({ events, unreadCount, onClear, onMarkRead }: Props) 
 						<Bell className='h-4 w-4 text-muted-foreground' />
 						<span className='text-sm font-medium'>Changes</span>
 						{events.length > 0 && (
-							<Badge variant='secondary' className='text-[10px] h-5 px-1.5'>
+							<Badge variant='secondary' className='text-2xs h-5 px-1.5'>
 								{events.length}
 							</Badge>
 						)}
@@ -156,7 +156,7 @@ export function ChangeFeed({ events, unreadCount, onClear, onMarkRead }: Props) 
 											<p className='text-xs text-muted-foreground leading-relaxed'>
 												{event.summary}
 											</p>
-											<span className='text-[10px] text-subtle-foreground mt-1 block'>
+											<span className='text-2xs text-subtle-foreground mt-1 block'>
 												{formatTimestamp(event.timestamp)} ·{' '}
 												{formatRelativeTime(event.timestamp)}
 											</span>

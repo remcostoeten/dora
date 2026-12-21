@@ -35,7 +35,7 @@ export function TokenCell({ value }: Props) {
 				onClick={handleCopy}
 				className={cn(
 					'opacity-0 group-hover:opacity-100 transition-opacity p-1 hover:bg-muted rounded shrink-0',
-					hasCopied && 'opacity-100 text-emerald-500'
+					hasCopied && 'opacity-100 text-success-text'
 				)}
 				title='Copy full token'
 			>

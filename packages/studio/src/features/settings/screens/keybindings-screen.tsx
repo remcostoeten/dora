@@ -118,7 +118,7 @@ export function KeybindingsScreen() {
 						) : null}
 					</label>
 
-					<span className='font-mono text-[11px] tabular-nums text-muted-foreground'>
+					<span className='font-mono text-2xs tabular-nums text-muted-foreground'>
 						{totalShown} {totalShown === 1 ? 'binding' : 'bindings'}
 					</span>
 
@@ -187,7 +187,7 @@ export function KeybindingsScreen() {
 			{categories.length === 0 ? (
 				<SettingCard className='px-4 py-8 text-center'>
 					<p className='text-xs font-medium text-foreground'>No matching shortcuts</p>
-					<p className='mt-1 text-[11.5px] text-muted-foreground'>
+					<p className='mt-1 text-xs text-muted-foreground'>
 						{selectedCategory === CUSTOMIZED_TAB
 							? 'You have not customized any shortcuts yet.'
 							: 'Try clearing the filter or switching back to All categories.'}

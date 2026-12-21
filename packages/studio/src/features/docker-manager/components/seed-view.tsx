@@ -133,7 +133,7 @@ export function SeedView({ container }: Props) {
 				<div
 					role='status'
 					aria-live='polite'
-					className='mt-4 p-3 rounded bg-destructive/10 text-destructive-text text-xs flex items-center gap-2'
+					className='mt-4 p-3 rounded bg-destructive-soft text-destructive-text text-xs flex items-center gap-2'
 				>
 					<AlertCircle className='h-4 w-4' />
 					<span>{seedMutation.error.message}</span>
@@ -144,7 +144,7 @@ export function SeedView({ container }: Props) {
 				<div
 					role='status'
 					aria-live='polite'
-					className='mt-4 p-3 rounded bg-emerald-500/10 text-emerald-500 text-xs flex items-center gap-2'
+					className='mt-4 p-3 rounded bg-success-soft text-success-text text-xs flex items-center gap-2'
 				>
 					<CheckCircle2 className='h-4 w-4' />
 					<span>Seeding completed successfully!</span>

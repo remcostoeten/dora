@@ -51,7 +51,7 @@ export function MessageContent({
 					)
 				})}
 				{parsed.warnings.length > 0 && (
-					<ul className='my-1.5 list-disc space-y-1 pl-5 text-sm text-amber-400'>
+					<ul className='my-1.5 list-disc space-y-1 pl-5 text-sm text-warning-text'>
 						{parsed.warnings.map(function (warning) {
 							return <li key={warning}>{warning}</li>
 						})}
@@ -73,7 +73,7 @@ export function MessageContent({
 					const isBlock = typeof className === 'string' && className.includes('language-')
 					if (!isBlock) {
 						return (
-							<code className='rounded bg-muted px-1 py-0.5 font-mono text-[12px] text-foreground'>
+							<code className='rounded bg-muted px-1 py-0.5 font-mono text-xs text-foreground'>
 								{children}
 							</code>
 						)

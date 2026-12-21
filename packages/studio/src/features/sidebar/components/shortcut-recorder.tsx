@@ -277,7 +277,7 @@ export function ShortcutRecorder({
 			</div>
 
 			{conflictMessage ? (
-				<div className='max-w-[260px] text-right text-[10.5px] leading-tight text-destructive-text'>
+				<div className='max-w-[260px] text-right text-2xs leading-tight text-destructive-text'>
 					{conflictMessage}
 				</div>
 			) : null}

@@ -113,7 +113,7 @@ export function SetNullDialog({
 				</div>
 
 				{selectedColumn && (
-					<div className='flex items-start gap-2 p-3 bg-destructive/10 border border-destructive/20 rounded-md'>
+					<div className='flex items-start gap-2 p-3 bg-destructive-soft border border-destructive-border rounded-md'>
 						<AlertTriangle className='h-4 w-4 text-destructive-text shrink-0 mt-0.5' />
 						<p className='text-xs text-destructive-text'>
 							This will set the "{selectedColumn}" column to NULL for all{' '}

@@ -66,7 +66,7 @@ export function SettingsNav({
 		<aside className='settings-nav'>
 			<div className='px-3.5 pb-2.5 pt-3.5'>
 				<h1 className='text-sm font-semibold tracking-tight text-foreground'>Settings</h1>
-				<div className='mt-0.5 font-mono text-[11px] text-muted-foreground'>
+				<div className='mt-0.5 font-mono text-2xs text-muted-foreground'>
 					{sections.length} pages
 				</div>
 			</div>
@@ -86,7 +86,7 @@ export function SettingsNav({
 				/>
 				{searching ? (
 					<>
-						<span className='font-mono text-[11px] tabular-nums text-muted-foreground'>
+						<span className='font-mono text-2xs tabular-nums text-muted-foreground'>
 							{total}
 						</span>
 						<button
@@ -144,7 +144,7 @@ export function SettingsNav({
 										/>
 									) : null}
 									{count ? (
-										<span className='font-mono text-[10.5px] tabular-nums text-muted-foreground'>
+										<span className='font-mono text-2xs tabular-nums text-muted-foreground'>
 											{count}
 										</span>
 									) : null}
@@ -155,7 +155,7 @@ export function SettingsNav({
 				))}
 			</nav>
 
-			<div className='flex items-center gap-3 border-t border-border/70 px-3.5 py-2.5 text-[11px] text-muted-foreground'>
+			<div className='flex items-center gap-3 border-t border-border/70 px-3.5 py-2.5 text-2xs text-muted-foreground'>
 				<span className='inline-flex items-center gap-1.5'>
 					<Kbd>esc</Kbd>Clear
 				</span>

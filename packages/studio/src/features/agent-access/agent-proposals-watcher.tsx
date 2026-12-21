@@ -86,7 +86,7 @@ function ProposalReview({ proposal, connection, position, onDone }: Props) {
 		>
 			<div className='grid gap-3'>
 				<div>
-					<p className='text-[11px] font-medium text-muted-foreground'>
+					<p className='text-2xs font-medium text-muted-foreground'>
 						Summary written by the agent
 					</p>
 					<p className='mt-1 whitespace-pre-wrap text-xs text-foreground'>
@@ -94,10 +94,10 @@ function ProposalReview({ proposal, connection, position, onDone }: Props) {
 					</p>
 				</div>
 				<div>
-					<p className='text-[11px] font-medium text-muted-foreground'>
+					<p className='text-2xs font-medium text-muted-foreground'>
 						Exact SQL ({proposal.statements.length})
 					</p>
-					<pre className='mt-1 max-h-[320px] overflow-auto rounded-md bg-muted/40 p-3 font-mono text-[11.5px] text-foreground'>
+					<pre className='mt-1 max-h-[320px] overflow-auto rounded-md bg-muted/40 p-3 font-mono text-xs text-foreground'>
 						{proposal.statements.join('\n\n')}
 					</pre>
 				</div>
@@ -105,7 +105,7 @@ function ProposalReview({ proposal, connection, position, onDone }: Props) {
 					<div className='grid gap-1.5'>
 						<label
 							htmlFor='agent-proposal-confirmation'
-							className='text-xs text-destructive-foreground'
+							className='text-xs text-destructive-text'
 						>
 							This is destructive. Type {connectionName} to approve.
 						</label>

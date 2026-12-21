@@ -240,7 +240,7 @@ function XataConnectFlowInner({ onComplete }: Props) {
 					</Label>
 					{isConnected ? (
 						<p className='mt-1 flex items-center gap-1.5 text-xs text-subtle-foreground'>
-							<Check className='h-3.5 w-3.5 shrink-0 text-emerald-500' />
+							<Check className='h-3.5 w-3.5 shrink-0 text-success-text' />
 							{accountLabel ? (
 								<span>
 									Connected as{' '}
@@ -276,7 +276,7 @@ function XataConnectFlowInner({ onComplete }: Props) {
 			{authError ? (
 				<p
 					role='alert'
-					className='border border-red-500/25 bg-red-500/10 px-3 py-2 text-xs text-red-700 dark:text-red-300'
+					className='border border-destructive-border bg-destructive-soft px-3 py-2 text-xs text-destructive-text'
 				>
 					{authError}
 				</p>
@@ -308,7 +308,7 @@ function XataConnectFlowInner({ onComplete }: Props) {
 								className='inline-flex items-center gap-1 text-xs text-muted-foreground transition-[color,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] hover:text-foreground active:scale-[0.97]'
 							>
 								{tokenUrlCopied ? (
-									<Check className='h-3 w-3 text-emerald-500' />
+									<Check className='h-3 w-3 text-success-text' />
 								) : (
 									<Copy className='h-3 w-3' />
 								)}
@@ -397,7 +397,7 @@ function XataConnectFlowInner({ onComplete }: Props) {
 						{error ? (
 							<p
 								role='alert'
-								className='border border-red-500/25 bg-red-500/10 px-3 py-2 text-xs text-red-700 dark:text-red-300'
+								className='border border-destructive-border bg-destructive-soft px-3 py-2 text-xs text-destructive-text'
 							>
 								{error}
 							</p>
@@ -468,7 +468,7 @@ function XataConnectFlowInner({ onComplete }: Props) {
 							className='sticky bottom-0 z-10 -mx-4 -mb-4 space-y-3 border-t border-border/60 bg-card/95 px-4 py-3 shadow-[0_-18px_32px_-28px_hsl(var(--foreground)/0.45)]'
 						>
 							{selectedUnreachable ? (
-								<p className='text-[11px] text-subtle-foreground'>
+								<p className='text-2xs text-subtle-foreground'>
 									Xata reports this database as not reachable over Postgres.
 									Enable its Postgres endpoint in the dashboard, then Refresh.
 								</p>

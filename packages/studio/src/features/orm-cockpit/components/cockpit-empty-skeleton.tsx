@@ -3,9 +3,9 @@ import { cn } from '@studio/shared/utils/cn'
 type DiffTint = 'add' | 'change' | 'remove'
 
 const TINT_DOT: Record<DiffTint, string> = {
-	add: 'bg-emerald-500/45',
-	change: 'bg-amber-500/45',
-	remove: 'bg-red-500/45'
+	add: 'bg-success-text/45',
+	change: 'bg-warning-text/45',
+	remove: 'bg-destructive-text/45'
 }
 
 function Bar({ className }: { className?: string }) {

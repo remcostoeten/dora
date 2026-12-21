@@ -17,7 +17,7 @@ export function SupportBadge({ engine, className }: Props) {
 				<span
 					data-support-level='beta'
 					className={cn(
-						'inline-flex h-4 items-center rounded-sm border border-border/70 px-1.5 text-[10px] font-normal leading-4 text-muted-foreground',
+						'inline-flex h-4 items-center rounded-sm border border-border/70 px-1.5 text-2xs font-normal leading-4 text-muted-foreground',
 						className
 					)}
 				>

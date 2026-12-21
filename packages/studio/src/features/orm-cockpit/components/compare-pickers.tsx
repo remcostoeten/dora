@@ -55,7 +55,7 @@ export function ConnectionPicker({
 							<span className='truncate text-xs font-medium text-foreground'>
 								{connection.name}
 							</span>
-							<span className='truncate font-mono text-[11px] text-muted-foreground'>
+							<span className='truncate font-mono text-2xs text-muted-foreground'>
 								{connectionDetail(connection)}
 							</span>
 						</span>
@@ -101,7 +101,7 @@ export function FolderPicker({
 						<span className='truncate text-xs font-medium text-foreground'>
 							{shortFolder(folder)}
 						</span>
-						<span className='truncate font-mono text-[11px] text-muted-foreground'>
+						<span className='truncate font-mono text-2xs text-muted-foreground'>
 							{schemaFile ? `${schemaFile} · ` : ''}
 							{ormLabel(orm)}
 						</span>

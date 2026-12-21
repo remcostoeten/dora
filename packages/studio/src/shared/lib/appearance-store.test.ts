@@ -19,6 +19,16 @@ const ALL_THEMES: Theme[] = [
 	'claude-dark'
 ]
 
+const STATUSES = ['success', 'warning', 'destructive', 'info'] as const
+
+const STATUS_SURFACES = [
+	'--background',
+	'--editor',
+	'--card',
+	'--popover',
+	'--sidebar-background'
+] as const
+
 function parseHslToken(raw: string): [number, number, number] {
 	const cleaned = raw.replace(/calc\((\d+)\s*\+\s*var\(--hue-shift\)\)/g, '$1').trim()
 	const match = cleaned.match(/^([\d.]+)\s+([\d.]+)%\s+([\d.]+)%$/)
@@ -28,7 +38,9 @@ function parseHslToken(raw: string): [number, number, number] {
 	return [Number(match[1]), Number(match[2]), Number(match[3])]
 }
 
-function hslToRelativeLuminance(h: number, sPct: number, lPct: number): number {
+type Rgb = [number, number, number]
+
+function hslToRgb([h, sPct, lPct]: [number, number, number]): Rgb {
 	const s = sPct / 100
 	const l = lPct / 100
 	const c = (1 - Math.abs(2 * l - 1)) * s
@@ -57,17 +69,39 @@ function hslToRelativeLuminance(h: number, sPct: number, lPct: number): number {
 		b1 = x
 	}
 	const m = l - c / 2
-	const lin = (channel: number) =>
-		channel <= 0.03928 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4
-	return 0.2126 * lin(r1 + m) + 0.7152 * lin(g1 + m) + 0.0722 * lin(b1 + m)
+	return [r1 + m, g1 + m, b1 + m]
 }
 
-function contrastRatio(a: [number, number, number], b: [number, number, number]): number {
-	const la = hslToRelativeLuminance(...a)
-	const lb = hslToRelativeLuminance(...b)
+function relativeLuminance([r, g, b]: Rgb): number {
+	const lin = (channel: number) =>
+		channel <= 0.03928 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4
+	return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b)
+}
+
+function rgbContrast(a: Rgb, b: Rgb): number {
+	const la = relativeLuminance(a)
+	const lb = relativeLuminance(b)
 	const hi = Math.max(la, lb)
 	const lo = Math.min(la, lb)
 	return (hi + 0.05) / (lo + 0.05)
+}
+
+function contrastRatio(a: [number, number, number], b: [number, number, number]): number {
+	return rgbContrast(hslToRgb(a), hslToRgb(b))
+}
+
+function paintAlphaToken(vars: Record<string, string>, token: string, surface: Rgb): Rgb {
+	const match = vars[token].match(/^var\((--[a-z-]+)\) \/ ([\d.]+)$/)
+	if (!match) {
+		throw new Error(`Could not parse alpha token ${token}: "${vars[token]}"`)
+	}
+	const alpha = Number(match[2])
+	const [r, g, b] = hslToRgb(parseHslToken(vars[match[1]]))
+	return [
+		r * alpha + surface[0] * (1 - alpha),
+		g * alpha + surface[1] * (1 - alpha),
+		b * alpha + surface[2] * (1 - alpha)
+	]
 }
 
 function extractThemeBlocks(css: string): Record<string, Record<string, string>> {
@@ -159,6 +193,32 @@ describe('styles.css WCAG contrast invariants', function () {
 				contrastRatio(parseHslToken(vars['--input']), background)
 			).toBeGreaterThanOrEqual(3)
 			expect(contrastRatio(parseHslToken(vars['--input']), card)).toBeGreaterThanOrEqual(3)
+		}
+	})
+
+	it('keeps status text >= 4.5:1 and status borders >= 3.0:1 on every surface and on the soft fill', function () {
+		for (const theme of ALL_THEMES) {
+			const vars = { ...blocks.dark, ...blocks[theme] }
+			for (const surfaceToken of STATUS_SURFACES) {
+				const surface = hslToRgb(parseHslToken(vars[surfaceToken]))
+				for (const status of STATUSES) {
+					const label = `${theme} ${status} on ${surfaceToken}`
+					const text = hslToRgb(parseHslToken(vars[`--${status}-text`]))
+					const soft = paintAlphaToken(vars, `--${status}-soft`, surface)
+					const border = paintAlphaToken(vars, `--${status}-border`, surface)
+
+					expect(rgbContrast(text, surface), label).toBeGreaterThanOrEqual(4.5)
+					expect(rgbContrast(text, soft), label).toBeGreaterThanOrEqual(4.5)
+					expect(rgbContrast(border, surface), label).toBeGreaterThanOrEqual(3)
+					expect(rgbContrast(border, soft), label).toBeGreaterThanOrEqual(3)
+				}
+			}
+			expect(
+				contrastRatio(
+					parseHslToken(vars['--success']),
+					parseHslToken(vars['--success-foreground'])
+				)
+			).toBeGreaterThanOrEqual(4.5)
 		}
 	})
 })

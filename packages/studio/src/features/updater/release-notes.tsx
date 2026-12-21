@@ -25,7 +25,7 @@ function renderInline(text: string): ReactNode[] {
 				return (
 					<code
 						key={index}
-						className='rounded bg-muted px-1 py-px font-mono text-[11.5px] text-foreground'
+						className='rounded bg-muted px-1 py-px font-mono text-2xs text-foreground'
 					>
 						{part.slice(1, -1)}
 					</code>
@@ -57,7 +57,7 @@ export function ReleaseNotes({ notes }: Props) {
 			{items.map((item) => (
 				<li
 					key={item}
-					className="relative pl-3.5 text-[12.5px] leading-snug text-secondary-foreground before:absolute before:left-0.5 before:top-[7px] before:h-1 before:w-1 before:rounded-full before:bg-muted-foreground before:content-['']"
+					className="relative pl-3.5 text-xs leading-snug text-secondary-foreground before:absolute before:left-0.5 before:top-[6px] before:h-1 before:w-1 before:rounded-full before:bg-muted-foreground before:content-['']"
 				>
 					{renderInline(item)}
 				</li>

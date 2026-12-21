@@ -116,7 +116,7 @@ export function ChangelogPanel({
 											className={cn(
 												'mt-0.5 p-1.5 rounded-md transition-colors',
 												entry.type === 'breaking'
-													? 'bg-destructive/10 text-destructive-text'
+													? 'bg-destructive-soft text-destructive-text'
 													: 'bg-primary/10 text-primary'
 											)}
 										>
@@ -132,7 +132,7 @@ export function ChangelogPanel({
 													{isLatest && (
 														<Badge
 															variant='default'
-															className='text-[10px] px-1.5 py-0'
+															className='text-2xs px-1.5 py-0'
 														>
 															Latest
 														</Badge>
@@ -153,10 +153,10 @@ export function ChangelogPanel({
 												{entry.description}
 											</p>
 
-											<div className='flex items-center gap-2 text-[10px] text-muted-foreground'>
+											<div className='flex items-center gap-2 text-2xs text-muted-foreground'>
 												<Badge
 													variant={getTypeBadgeVariant(entry.type) as any}
-													className='text-[10px] px-1.5 py-0'
+													className='text-2xs px-1.5 py-0'
 												>
 													v{entry.version}
 												</Badge>

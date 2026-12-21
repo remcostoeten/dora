@@ -19,7 +19,7 @@ function toNotifyOptions(options?: ToastOptions): NotifyOptions | undefined {
 	const labelWithKbd: ReactNode = (
 		<span className='inline-flex items-center gap-1.5'>
 			{label}
-			<kbd className='rounded border border-border bg-muted px-1 py-0.5 font-mono text-[10px] leading-none text-muted-foreground'>
+			<kbd className='rounded border border-border bg-muted px-1 py-0.5 font-mono text-2xs leading-none text-muted-foreground'>
 				{kbd}
 			</kbd>
 		</span>

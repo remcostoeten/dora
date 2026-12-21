@@ -112,7 +112,7 @@ export const DateCell = memo(function DateCell({ value, columnName }: Props) {
 				<div
 					className={cn(
 						'w-1.5 h-1.5 rounded-full shrink-0',
-						isPastDate ? 'bg-muted-foreground/30' : 'bg-emerald-500'
+						isPastDate ? 'bg-muted-foreground/30' : 'bg-success-text'
 					)}
 				/>
 			)}
@@ -127,7 +127,7 @@ export const DateCell = memo(function DateCell({ value, columnName }: Props) {
 				>
 					{primaryText}
 				</span>
-				<span className='text-subtle-foreground text-[10px] group-hover:text-muted-foreground transition-colors'>
+				<span className='text-subtle-foreground text-2xs group-hover:text-muted-foreground transition-colors'>
 					{secondaryText}
 				</span>
 			</div>

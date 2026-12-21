@@ -76,7 +76,7 @@ function IconButton({
 					{children}
 				</button>
 			</TooltipTrigger>
-			<TooltipContent side='bottom' sideOffset={6} className='text-[11px]'>
+			<TooltipContent side='bottom' sideOffset={6} className='text-2xs'>
 				{label}
 			</TooltipContent>
 		</Tooltip>

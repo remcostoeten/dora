@@ -26,7 +26,7 @@ function ColumnHeaderLabel({ name, type }: ColumnHeaderLabelProps) {
 		>
 			<span className='text-foreground text-xs truncate min-w-0'>{name}</span>
 			{type && type !== 'unknown' && (
-				<span className='text-muted-foreground text-[10px] font-normal font-mono lowercase truncate min-w-0 shrink-0'>
+				<span className='text-muted-foreground text-2xs font-normal font-mono lowercase truncate min-w-0 shrink-0'>
 					{type}
 				</span>
 			)}

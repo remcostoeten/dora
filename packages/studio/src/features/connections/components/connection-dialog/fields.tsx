@@ -10,7 +10,7 @@ type StringKey = { [Key in FormKey]: FormState[Key] extends string ? Key : never
 type BooleanKey = { [Key in FormKey]: FormState[Key] extends boolean ? Key : never }[FormKey]
 
 export const FIELD_CLASS =
-	'h-9 w-full min-w-0 border border-border/70 bg-foreground/[0.03] px-2.5 text-sm outline-none transition-colors duration-150 placeholder:text-subtle-foreground hover:bg-foreground/[0.055] focus:bg-focus aria-[invalid=true]:border-red-500/55 aria-[invalid=true]:bg-red-500/[0.07]'
+	'h-9 w-full min-w-0 border border-border/70 bg-foreground/[0.03] px-2.5 text-sm outline-none transition-colors duration-150 placeholder:text-subtle-foreground hover:bg-foreground/[0.055] focus:bg-focus aria-[invalid=true]:border-destructive-border aria-[invalid=true]:bg-destructive-soft'
 
 export const MICRO_CLASS = 'text-xs uppercase tracking-[0.18em] text-muted-foreground'
 
@@ -64,7 +64,7 @@ export const TextField = memo(function TextField({
 		spellCheck: false,
 		'aria-invalid': error ? true : undefined,
 		'aria-describedby': `${id}-msg`,
-		className: cn(FIELD_CLASS, mono && 'font-mono text-[13px]'),
+		className: cn(FIELD_CLASS, mono && 'font-mono'),
 		onChange: (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
 			store.getState().setField(name, event.target.value)
 	}
@@ -129,10 +129,7 @@ type MessageProps = {
 function FieldMessage({ id, error, help }: MessageProps) {
 	if (error) {
 		return (
-			<p
-				id={id}
-				className='mt-1.5 flex items-center gap-1.5 text-xs text-red-500 dark:text-red-400'
-			>
+			<p id={id} className='mt-1.5 flex items-center gap-1.5 text-xs text-destructive-text'>
 				<AlertCircle className='h-3 w-3 flex-none' />
 				{error}
 			</p>
@@ -205,7 +202,7 @@ export const CheckRow = memo(function CheckRow({ name, title, hint }: CheckProps
 			<span className='mt-0.5 grid h-4 w-4 flex-none place-items-center border border-foreground/35 text-transparent transition-colors duration-150 peer-checked:border-foreground peer-checked:bg-foreground peer-checked:text-background'>
 				<Check className='h-3 w-3' />
 			</span>
-			<span className='text-[13px]'>
+			<span className='text-sm'>
 				{title}
 				{hint ? (
 					<small className='block text-xs text-muted-foreground'>{hint}</small>
@@ -234,9 +231,9 @@ export const SwitchRow = memo(function SwitchRow({ name, title, why }: SwitchPro
 				className='peer sr-only'
 			/>
 			<span className='relative h-4 w-7 flex-none bg-foreground/[0.18] transition-colors duration-150 after:absolute after:left-0.5 after:top-0.5 after:h-3 after:w-3 after:bg-card after:transition-transform after:duration-150 peer-checked:bg-emerald-500 peer-checked:after:translate-x-3' />
-			<span className='flex-1 text-[13px]'>{title}</span>
+			<span className='flex-1 text-sm'>{title}</span>
 			{why ? (
-				<span className='min-w-0 truncate text-[11px] text-muted-foreground'>{why}</span>
+				<span className='min-w-0 truncate text-2xs text-muted-foreground'>{why}</span>
 			) : null}
 		</label>
 	)
@@ -283,9 +280,9 @@ type NoteProps = {
 }
 
 const NOTE_TONE = {
-	info: 'border-blue-500/30 bg-blue-500/[0.07] [&>svg]:text-blue-500 dark:[&>svg]:text-blue-400',
-	error: 'border-red-500/30 bg-red-500/[0.07] [&>svg]:text-red-500 dark:[&>svg]:text-red-400',
-	ok: 'border-emerald-500/30 bg-emerald-500/[0.07] [&>svg]:text-emerald-600 dark:[&>svg]:text-emerald-400'
+	info: 'border-info-border bg-info-soft [&>svg]:text-info-text',
+	error: 'border-destructive-border bg-destructive-soft [&>svg]:text-destructive-text',
+	ok: 'border-success-border bg-success-soft [&>svg]:text-success-text'
 } as const
 
 export function Note({ tone, children, className }: NoteProps) {
@@ -294,7 +291,7 @@ export function Note({ tone, children, className }: NoteProps) {
 		<div
 			role={tone === 'error' ? 'alert' : undefined}
 			className={cn(
-				'flex items-start gap-2.5 border px-3 py-2.5 text-[12.5px] leading-relaxed',
+				'flex items-start gap-2.5 border px-3 py-2.5 text-xs leading-relaxed',
 				NOTE_TONE[tone],
 				className
 			)}

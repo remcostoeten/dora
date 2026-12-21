@@ -27,7 +27,7 @@ export function BlobCell({ info }: Props) {
 			className={cn(
 				'inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md',
 				'bg-violet-500/10 text-violet-500 dark:text-violet-400 border border-violet-500/20',
-				'font-mono text-[11px] font-medium tracking-wide max-w-full'
+				'font-mono text-2xs font-medium tracking-wide max-w-full'
 			)}
 			title={info.label}
 		>

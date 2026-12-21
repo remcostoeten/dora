@@ -96,7 +96,7 @@ export function SidebarBottomPanel({ table }: Props) {
 							>
 								{col.name}
 							</span>
-							<span className='text-subtle-foreground font-mono text-[10px] shrink-0'>
+							<span className='text-subtle-foreground font-mono text-2xs shrink-0'>
 								{col.data_type}
 							</span>
 						</div>
@@ -138,7 +138,7 @@ export function SidebarBottomPanel({ table }: Props) {
 												{idx.is_primary && (
 													<Badge
 														variant='outline'
-														className='h-4 px-1 text-[9px] border-amber-500/50 text-amber-500'
+														className='h-4 px-1 text-2xs border-amber-500/50 text-amber-500'
 													>
 														PK
 													</Badge>
@@ -146,14 +146,14 @@ export function SidebarBottomPanel({ table }: Props) {
 												{idx.is_unique && !idx.is_primary && (
 													<Badge
 														variant='outline'
-														className='h-4 px-1 text-[9px] border-blue-500/50 text-blue-500'
+														className='h-4 px-1 text-2xs border-blue-500/50 text-blue-500'
 													>
 														UQ
 													</Badge>
 												)}
 											</div>
 										</div>
-										<div className='flex items-center gap-1.5 text-[10px] text-muted-foreground'>
+										<div className='flex items-center gap-1.5 text-2xs text-muted-foreground'>
 											<Layers className='h-3 w-3 opacity-70' />
 											<div className='flex flex-wrap gap-1'>
 												{idx.column_names.map((col, i) => (

@@ -27,7 +27,7 @@ export function DemoNoticeBar() {
 	if (isTauri || dismissed) return null
 
 	return (
-		<div className='flex shrink-0 items-center gap-2 border-b border-amber-500/30 bg-amber-500/10 px-4 py-1.5 text-xs text-amber-700 dark:text-amber-300'>
+		<div className='flex shrink-0 items-center gap-2 border-b border-warning-border bg-warning-soft px-4 py-1.5 text-xs text-warning-text'>
 			<FlaskConical className='h-3.5 w-3.5 shrink-0' />
 			<span className='min-w-0 flex-1'>
 				<span className='font-semibold'>Demo view</span>: the PostgreSQL demos run real
@@ -37,7 +37,7 @@ export function DemoNoticeBar() {
 			<button
 				type='button'
 				onClick={handleClose}
-				className='flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-amber-700/70 transition-colors hover:bg-amber-500/20 hover:text-amber-700 dark:text-amber-300/70 dark:hover:text-amber-300'
+				className='flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-warning-text transition-colors hover:bg-warning-text/18'
 				aria-label='Dismiss demo notice'
 			>
 				<X className='h-3 w-3' />

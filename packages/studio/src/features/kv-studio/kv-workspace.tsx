@@ -220,7 +220,7 @@ export function KvWorkspace({ isActive = true, windowControls }: Props) {
 			</div>
 
 			{error && (
-				<div className='border-b border-destructive/20 bg-destructive/5 px-4 py-2 text-xs text-destructive-text'>
+				<div className='border-b border-destructive-border bg-destructive-soft px-4 py-2 text-xs text-destructive-text'>
 					{error}
 				</div>
 			)}
@@ -294,7 +294,7 @@ export function KvWorkspace({ isActive = true, windowControls }: Props) {
 							</DialogDescription>
 						</DialogHeader>
 						{error && (
-							<p className='mt-4 rounded-md border border-destructive/20 bg-destructive/5 px-3 py-2 text-xs text-destructive-text'>
+							<p className='mt-4 rounded-md border border-destructive-border bg-destructive-soft px-3 py-2 text-xs text-destructive-text'>
 								{error}
 							</p>
 						)}
