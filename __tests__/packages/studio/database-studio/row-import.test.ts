@@ -66,15 +66,20 @@ describe('importRows', () => {
 		expect(table.saved).toHaveLength(149)
 	})
 
-	it('never sends a chunk again when the answer of the database was lost', async () => {
-		const insert = vi
-			.fn()
-			.mockRejectedValueOnce(new WriteFailedError('connection closed', false))
-			.mockResolvedValue(undefined)
+	it.each([
+		{ savedNothing: false, counts: [0, 0, 100, 150] },
+		{ savedNothing: true, counts: [0, 100, 0, 150] }
+	])('stops without a retry when the connection is lost', async ({ savedNothing, counts }) => {
+		const insert = vi.fn().mockRejectedValue(new WriteFailedError('connection closed', savedNothing))
 		const summary = await importRows(createRequest(250), { chunkSize: 100, insert })
 
-		expect(getCounts(summary)).toEqual([150, 0, 100, 0])
-		expect(insert).toHaveBeenCalledTimes(3)
+		expect(getCounts(summary)).toEqual(counts)
+		expect(insert).toHaveBeenCalledOnce()
+	})
+
+	it('says which rows may have been saved when an answer was lost', async () => {
+		const insert = vi.fn().mockRejectedValue(new WriteFailedError('connection closed', false))
+		const summary = await importRows(createRequest(250), { chunkSize: 100, insert })
 		expect(summary.errors[0]).toContain('Rows 1 to 100: connection closed. These rows may')
 	})
 

@@ -30,6 +30,7 @@ export function ImportCsvDialog({ open, onOpenChange, tableName, columns, onImpo
 	const [lineNumbers, setLineNumbers] = useState<number[]>([])
 	const [mapping, setMapping] = useState<ColumnMapping>({})
 	const [parseError, setParseError] = useState<string | null>(null)
+	const [unevenLines, setUnevenLines] = useState<number[]>([])
 	const [hasFile, setHasFile] = useState(false)
 	const { progress, isCancelling, summary, start, cancel, clearSummary } = useRowImport(onImport)
 	const [skipFirstRow, setSkipFirstRow] = useState(false)
@@ -60,6 +61,7 @@ export function ImportCsvDialog({ open, onOpenChange, tableName, columns, onImpo
 			setCsvHeaders(parsed.headers)
 			setCsvRows(parsed.rows)
 			setLineNumbers(parsed.lineNumbers)
+			setUnevenLines(parsed.unevenLines)
 			setMapping(autoMapColumns(parsed.headers, nonPKColumns))
 			setParseError(null)
 			setHasFile(true)
@@ -87,7 +89,7 @@ export function ImportCsvDialog({ open, onOpenChange, tableName, columns, onImpo
 	}
 
 	function handleClose() {
-		if (progress) {
+		if (progress && !isCancelling) {
 			cancel()
 			return
 		}
@@ -95,6 +97,7 @@ export function ImportCsvDialog({ open, onOpenChange, tableName, columns, onImpo
 		setCsvHeaders([])
 		setCsvRows([])
 		setLineNumbers([])
+		setUnevenLines([])
 		setMapping({})
 		setParseError(null)
 		clearSummary()
@@ -140,6 +143,17 @@ export function ImportCsvDialog({ open, onOpenChange, tableName, columns, onImpo
 							<p className='text-xs text-amber-500 flex gap-1 items-center'>
 								<AlertTriangle className='h-3 w-3' />
 								Large file ({rowCount} rows). Import may take a moment.
+							</p>
+						)}
+
+						{unevenLines.length > 0 && (
+							<p className='text-xs text-amber-500 flex gap-1 items-center'>
+								<AlertTriangle className='h-3 w-3 shrink-0' />
+								{unevenLines.length === 1
+									? `Line ${unevenLines[0]} has`
+									: `${unevenLines.length} lines, the first at line ${unevenLines[0]}, have`}{' '}
+								a different number of fields than the header. Their values can end up
+								in the wrong column.
 							</p>
 						)}
 
@@ -222,7 +236,7 @@ export function ImportCsvDialog({ open, onOpenChange, tableName, columns, onImpo
 										onChange={(e) => setSkipFirstRow(e.target.checked)}
 										className='h-4 w-4'
 									/>
-									Skip first row (row 1 is data, not a header)
+									Skip the first row below the header
 								</label>
 								<label className='flex items-center gap-2 cursor-pointer'>
 									<input
@@ -255,6 +269,7 @@ export function ImportCsvDialog({ open, onOpenChange, tableName, columns, onImpo
 						progress={progress}
 						isCancelling={isCancelling}
 						onCancel={cancel}
+						onClose={handleClose}
 					/>
 				)}
 

@@ -1,6 +1,7 @@
 import { RowChangedError, WriteFailedError } from '@studio/core/data-provider'
 import type { SourceCaps } from '@studio/features/connections/source-caps'
 import { formatBackendError } from '@studio/shared/utils/backend-error'
+import { isConnectionUnavailableError } from '@studio/shared/utils/error-messages'
 
 const IMPORT_CHUNK_SIZE = 100
 const MAX_LISTED_ERRORS = 100
@@ -47,6 +48,8 @@ type Writer = {
 type Attempt = Omit<ImportCounts, 'notAttempted'> & {
 	problem?: string
 	canRetryRows?: boolean
+	/** The next write would fail too, or leave a gap nobody can find. */
+	mustStop?: boolean
 }
 
 /**
@@ -77,12 +80,14 @@ async function attemptInsert(rows: ImportRow[], insert: Writer['insert']): Promi
 	} catch (error) {
 		const message = formatBackendError(error).trim().replace(/\.$/, '')
 		if (error instanceof WriteFailedError && error.savedNothing) {
+			const mustStop = isConnectionUnavailableError(message)
 			return {
 				saved: 0,
 				failed: total,
 				unknown: 0,
 				problem: `${message}.`,
-				canRetryRows: total > 1
+				canRetryRows: total > 1 && !mustStop,
+				mustStop
 			}
 		}
 		if (error instanceof RowChangedError) {
@@ -96,7 +101,8 @@ async function attemptInsert(rows: ImportRow[], insert: Writer['insert']): Promi
 			saved: 0,
 			failed: 0,
 			unknown: total,
-			problem: `${message}. ${subject} may have been saved, so Dora did not try again.`
+			problem: `${message}. ${subject} may have been saved, so Dora did not try again.`,
+			mustStop: true
 		}
 	}
 }
@@ -109,7 +115,7 @@ function describePosition(unit: ImportRequest['unit'], rows: ImportRow[]): strin
 
 /**
  * @name importRows
- * @description Writes rows in order, one chunk after the other, and accounts for each of them. A failed chunk is tried again row by row only when the database proved that it saved nothing.
+ * @description Writes rows in order, one chunk after the other, and accounts for each of them. A failed chunk is tried again row by row only when the database proved that it saved nothing. Stops when the connection or an answer is lost.
  * @example
  * const summary = await importRows(request, { chunkSize: 100, insert: (rows) => insertRows(table, rows) })
  */
@@ -153,7 +159,7 @@ export async function importRows(
 			errorCount += 1
 			if (errors.length < MAX_LISTED_ERRORS)
 				errors.push(`${describePosition(unit, rows)}: ${attempt.problem}`)
-			hasStopped = stopOnError
+			hasStopped = stopOnError || attempt.mustStop === true
 		}
 		await letInterfaceRespond()
 	}

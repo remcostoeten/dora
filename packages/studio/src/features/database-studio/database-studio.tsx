@@ -2,6 +2,7 @@ import { useToast } from '@studio/shared/ui/use-toast'
 import { noop } from '@studio/shared/utils/noop'
 import { useAdapter, useDataMutation, useConnections, useSchema } from '@studio/core/data-provider'
 import { useConnectionPhase } from '@studio/core/data-provider/connection-phase'
+import { getAdapterError } from '@studio/core/data-provider/types'
 import { usePendingEdits } from '@studio/core/pending-edits'
 import { openTab, setActiveNav } from '@studio/core/workspace-store'
 import { useViewActivity, useWhileViewActive } from '@studio/core/workspace-views'
@@ -128,7 +129,7 @@ const ResultChartPanel = lazy(function () {
 })
 import type { ResultChartConfig } from '@studio/features/result-charts/types'
 import { commands } from '@studio/lib/bindings'
-import type { ColumnDefinition } from './types'
+import type { ColumnDefinition, ForeignKeyRef } from './types'
 import type { BlobAction } from './components/cell-context-menu'
 import { bytesToBase64, bytesToHex } from './components/cells/blob-utils'
 import { useWorkspaceState } from '@studio/core/workspace-state'
@@ -1199,6 +1200,18 @@ export function DatabaseStudio({
 		return true
 	}
 
+	async function loadReferencedValues(connectionId: string, foreignKey: ForeignKeyRef) {
+		const { referencedSchema, referencedTable, referencedColumn } = foreignKey
+		const tableRef = referencedSchema
+			? `${referencedSchema}.${referencedTable}`
+			: referencedTable
+		const result = await adapter.fetchTableData(connectionId, tableRef, 0, 100)
+		if (!result.ok) throw new Error(getAdapterError(result))
+		return result.data.rows
+			.map((row) => row[referencedColumn])
+			.filter((value) => value !== null && value !== undefined)
+	}
+
 	function openImportDialog() {
 		if (targetShownTable()) setShowImportDialog(true)
 	}
@@ -1851,7 +1864,7 @@ export function DatabaseStudio({
 				/>
 			)}
 
-			{importTarget && (
+			{importTarget && showImportDialog && (
 				<QuietImportCsvDialog
 					open={showImportDialog}
 					onOpenChange={setShowImportDialog}
@@ -1867,12 +1880,10 @@ export function DatabaseStudio({
 						open={showDataSeederDialog}
 						onOpenChange={setShowDataSeederDialog}
 						tableName={importTarget.label}
-						columns={importTarget.columns.map((c) => ({
-							name: c.name,
-							type: c.type,
-							isNullable: c.nullable,
-							isPrimaryKey: c.primaryKey
-						}))}
+						columns={importTarget.columns}
+						loadReferencedValues={(foreignKey) =>
+							loadReferencedValues(importTarget.connectionId, foreignKey)
+						}
 						onImport={(request) => importInto(importTarget, request)}
 					/>
 				</Suspense>

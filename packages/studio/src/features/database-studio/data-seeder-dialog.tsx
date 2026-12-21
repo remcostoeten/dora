@@ -2,8 +2,9 @@ import { useState } from 'react'
 import {
 	generateData,
 	type GeneratedRow,
-	type TableColumn
+	type ReferencedValuesLoader
 } from '@studio/core/data-generation/generator'
+import type { ColumnDefinition } from './types'
 import { RowImportProgress, RowImportSummary } from './components/row-import-status'
 import { useRowImport, type RowImporter } from './hooks/use-row-import'
 import { isCleanImport } from './utils/row-import'
@@ -37,28 +38,51 @@ type Props = {
 	open: boolean
 	onOpenChange: (open: boolean) => void
 	tableName: string
-	columns: TableColumn[]
+	columns: ColumnDefinition[]
+	loadReferencedValues: ReferencedValuesLoader
 	onImport: RowImporter
 }
 
-export function DataSeederDialog({ open, onOpenChange, tableName, columns, onImport }: Props) {
+export function DataSeederDialog({
+	open,
+	onOpenChange,
+	tableName,
+	columns,
+	loadReferencedValues,
+	onImport
+}: Props) {
 	const [rowCountText, setRowCountText] = useState('50')
 	const [stopOnError, setStopOnError] = useState(false)
 	const [previewData, setPreviewData] = useState<GeneratedRow[]>([])
 	const { progress, isCancelling, summary, start, cancel, clearSummary } = useRowImport(onImport)
+	const [generateError, setGenerateError] = useState<string | null>(null)
+	const [isGenerating, setIsGenerating] = useState(false)
 	const { toast } = useToast()
 
 	const rowCount = Number(rowCountText)
 	const isRowCountValid =
 		Number.isInteger(rowCount) && rowCount >= MIN_ROWS && rowCount <= MAX_ROWS
 
-	function handlePreview() {
-		const data = generateData(columns, 5)
-		setPreviewData(data)
+	async function generate(count: number): Promise<GeneratedRow[] | null> {
+		setGenerateError(null)
+		setIsGenerating(true)
+		try {
+			return await generateData(columns, count, loadReferencedValues)
+		} catch (error) {
+			setGenerateError(error instanceof Error ? error.message : String(error))
+			return null
+		} finally {
+			setIsGenerating(false)
+		}
+	}
+
+	async function handlePreview() {
+		const data = await generate(5)
+		if (data) setPreviewData(data)
 	}
 
 	function handleOpenChange(isOpen: boolean) {
-		if (progress) {
+		if (progress && !isCancelling) {
 			cancel()
 			return
 		}
@@ -67,7 +91,8 @@ export function DataSeederDialog({ open, onOpenChange, tableName, columns, onImp
 
 	async function handleGenerate() {
 		if (!isRowCountValid) return
-		const rows = generateData(columns, rowCount)
+		const rows = await generate(rowCount)
+		if (!rows) return
 		const result = await start({
 			total: rows.length,
 			readRows: (from, to) =>
@@ -89,9 +114,9 @@ export function DataSeederDialog({ open, onOpenChange, tableName, columns, onImp
 		<Dialog open={open} onOpenChange={handleOpenChange}>
 			<DialogContent className='max-w-3xl'>
 				<DialogHeader>
-					<DialogTitle>Smart Data Seeder</DialogTitle>
+					<DialogTitle>Seed data</DialogTitle>
 					<DialogDescription>
-						Generate realistic mock data for{' '}
+						Add made-up rows to{' '}
 						<span className='font-mono font-bold'>{tableName}</span> based on its column
 						names and types.
 					</DialogDescription>
@@ -138,11 +163,22 @@ export function DataSeederDialog({ open, onOpenChange, tableName, columns, onImp
 									/>
 									Stop on first error
 								</label>
-								<Button variant='outline' size='sm' onClick={handlePreview}>
+								<Button
+									variant='outline'
+									size='sm'
+									onClick={handlePreview}
+									disabled={isGenerating}
+								>
 									<Sparkles className='mr-2 h-4 w-4' />
 									Preview Data
 								</Button>
 							</div>
+
+							{generateError && (
+								<p role='alert' className='text-sm text-destructive-text'>
+									{generateError}
+								</p>
+							)}
 
 							{previewData.length > 0 && (
 								<div className='border rounded-md max-h-[300px] overflow-auto'>
@@ -167,7 +203,9 @@ export function DataSeederDialog({ open, onOpenChange, tableName, columns, onImp
 															key={col.name}
 															className='font-mono text-xs truncate max-w-[150px]'
 														>
-															{String(row[col.name])}
+															{col.name in row
+																? String(row[col.name])
+																: 'set by the database'}
 														</TableCell>
 													))}
 												</TableRow>
@@ -182,7 +220,10 @@ export function DataSeederDialog({ open, onOpenChange, tableName, columns, onImp
 							<Button variant='outline' onClick={() => onOpenChange(false)}>
 								Cancel
 							</Button>
-							<Button onClick={handleGenerate} disabled={!isRowCountValid}>
+							<Button
+								onClick={handleGenerate}
+								disabled={!isRowCountValid || isGenerating}
+							>
 								Generate {isRowCountValid && rowCount} Rows
 							</Button>
 						</DialogFooter>
@@ -194,6 +235,7 @@ export function DataSeederDialog({ open, onOpenChange, tableName, columns, onImp
 						progress={progress}
 						isCancelling={isCancelling}
 						onCancel={cancel}
+						onClose={() => onOpenChange(false)}
 					/>
 				)}
 

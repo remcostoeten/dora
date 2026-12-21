@@ -85,4 +85,9 @@ describe('parseCSV', () => {
 		expect(result.rows.map(([name]) => name)).toEqual(['Ada', 'Bob', 'Cyd'])
 		expect(result.lineNumbers).toEqual([3, 7, 8])
 	})
+
+	it('reports lines with another number of fields and a quote that never closes', () => {
+		expect(parseCSV('a,b\n1,2\n1,2,3\n1').unevenLines).toEqual([3, 4])
+		expect(parseCSV('a,b\n1,"2\n3,4').error).toContain('line 2')
+	})
 })

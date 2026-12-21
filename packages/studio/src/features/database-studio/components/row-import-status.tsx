@@ -8,9 +8,16 @@ type ProgressProps = {
 	progress: ImportCounts
 	isCancelling: boolean
 	onCancel: () => void
+	/** Hides the dialog while the last write is still on its way. A toast reports the result. */
+	onClose: () => void
 }
 
-export function RowImportProgress({ progress, isCancelling, onCancel }: ProgressProps) {
+export function RowImportProgress({
+	progress,
+	isCancelling,
+	onCancel,
+	onClose
+}: ProgressProps) {
 	const { saved, failed, unknown, notAttempted } = progress
 	const processed = saved + failed + unknown
 	const total = processed + notAttempted
@@ -45,8 +52,8 @@ export function RowImportProgress({ progress, isCancelling, onCancel }: Progress
 				{percent}% ({details.join(', ')})
 			</p>
 			<DialogFooter>
-				<Button variant='outline' onClick={onCancel} disabled={isCancelling}>
-					Cancel
+				<Button variant='outline' onClick={isCancelling ? onClose : onCancel}>
+					{isCancelling ? 'Close' : 'Cancel'}
 				</Button>
 			</DialogFooter>
 		</div>
@@ -55,7 +62,7 @@ export function RowImportProgress({ progress, isCancelling, onCancel }: Progress
 
 function getHeading(action: string, summary: ImportSummary): string {
 	if (summary.wasCancelled) return `${action} cancelled`
-	if (summary.notAttempted > 0) return `${action} stopped at the first error`
+	if (summary.notAttempted > 0) return `${action} stopped after an error`
 	return isCleanImport(summary) ? `${action} finished` : `${action} finished with errors`
 }
 
