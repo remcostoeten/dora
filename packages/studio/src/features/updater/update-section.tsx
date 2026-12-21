@@ -78,7 +78,7 @@ export function UpdateSection() {
 				<div
 					className={cn(
 						'relative grid h-[34px] w-[34px] shrink-0 place-items-center rounded-md bg-secondary text-foreground',
-						isError && 'text-destructive-foreground'
+						isError && 'text-destructive-text'
 					)}
 				>
 					{isBusy && status !== 'downloading' ? (
@@ -117,10 +117,10 @@ export function UpdateSection() {
 				<div className='space-y-3 border-t border-border pt-3.5'>
 					{available ? (
 						<div className='flex items-baseline gap-2.5'>
-							<span className='font-mono text-[13px] font-semibold'>
+							<span className='font-mono text-sm font-semibold'>
 								{available.version}
 							</span>
-							<span className='text-[11.5px] text-muted-foreground'>
+							<span className='text-xs text-muted-foreground'>
 								{available.date
 									? `Released ${new Date(available.date).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}`
 									: null}
@@ -139,12 +139,12 @@ export function UpdateSection() {
 								<div
 									className={cn(
 										'h-full origin-left rounded-full transition-transform duration-200 ease-out',
-										isError ? 'bg-destructive-foreground' : 'bg-warning'
+										isError ? 'bg-destructive-text' : 'bg-warning-text'
 									)}
 									style={{ transform: `scaleX(${fraction})` }}
 								/>
 							</div>
-							<div className='mt-1.5 flex justify-between font-mono text-[11px] text-muted-foreground'>
+							<div className='mt-1.5 flex justify-between font-mono text-2xs text-muted-foreground'>
 								<span>
 									{progress?.contentLength
 										? `${formatBytes(progress.downloaded)} of ${formatBytes(progress.contentLength)}`
@@ -160,14 +160,14 @@ export function UpdateSection() {
 					) : null}
 
 					{isError && error ? (
-						<div className='break-words rounded-md bg-muted/45 px-2 py-1.5 font-mono text-[11px] text-secondary-foreground'>
+						<div className='break-words rounded-md bg-muted/45 px-2 py-1.5 font-mono text-2xs text-secondary-foreground'>
 							{error}
 						</div>
 					) : null}
 
 					<div className='flex flex-wrap items-center gap-1.5'>
 						{hasUpdate && isPackaged ? (
-							<span className='w-full text-[11.5px] leading-snug text-muted-foreground'>
+							<span className='w-full text-xs leading-snug text-muted-foreground'>
 								Dora was installed through a package manager. Update it there to get{' '}
 								<span className='font-mono'>{available.version}</span>.
 							</span>
@@ -187,7 +187,7 @@ export function UpdateSection() {
 								<Button size='sm' variant='outline' onClick={store.clearSnooze}>
 									Stop snoozing
 								</Button>
-								<span className='text-[11.5px] text-muted-foreground'>
+								<span className='text-xs text-muted-foreground'>
 									The indicator stays, without the dot.
 								</span>
 							</>
@@ -197,14 +197,14 @@ export function UpdateSection() {
 			) : null}
 
 			{isError && errorSource === 'check' && error ? (
-				<div className='break-words rounded-md bg-muted/45 px-2 py-1.5 font-mono text-[11px] text-secondary-foreground'>
+				<div className='break-words rounded-md bg-muted/45 px-2 py-1.5 font-mono text-2xs text-secondary-foreground'>
 					{error}
 				</div>
 			) : null}
 
 			<div className='flex items-center gap-4 border-t border-border pt-3.5'>
 				<div className='min-w-0 flex-1'>
-					<div className='text-[13px] text-foreground'>Check automatically</div>
+					<div className='text-sm text-foreground'>Check automatically</div>
 					<div className='mt-px text-xs leading-snug text-muted-foreground'>
 						{store.autoCheck
 							? 'At launch and every 6 hours while Dora is open.'

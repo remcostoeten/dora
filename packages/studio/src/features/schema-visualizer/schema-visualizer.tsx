@@ -876,7 +876,7 @@ function SchemaVisualizerInner({
 				>
 					{error ? (
 						<div className='flex h-full items-center justify-center p-4'>
-							<div className='inline-flex items-center gap-2 text-destructive-text text-sm font-mono bg-destructive/10 px-4 py-3 rounded-md border border-destructive/20 max-w-lg'>
+							<div className='inline-flex items-center gap-2 text-destructive-text text-sm font-mono bg-destructive-soft px-4 py-3 rounded-md border border-destructive-border max-w-lg'>
 								<AlertCircle className='h-4 w-4 shrink-0' />
 								<span>{error}</span>
 							</div>

@@ -35,7 +35,7 @@ function Kbd({ children, className }: { children: React.ReactNode; className?: s
 	return (
 		<kbd
 			className={cn(
-				'pointer-events-none inline-flex h-4 min-w-4 select-none items-center justify-center gap-1 rounded border border-sidebar-border bg-sidebar-accent/70 px-1 font-mono text-[10px] font-medium leading-none text-muted-foreground',
+				'pointer-events-none inline-flex h-4 min-w-4 select-none items-center justify-center gap-1 rounded border border-sidebar-border bg-sidebar-accent/70 px-1 font-mono text-2xs font-medium leading-none text-muted-foreground',
 				className
 			)}
 		>

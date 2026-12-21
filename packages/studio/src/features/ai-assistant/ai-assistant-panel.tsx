@@ -267,13 +267,13 @@ export function AiAssistantPanel({
 							<span
 								className={cn(
 									'h-1.5 w-1.5 rounded-full',
-									keysAvailable ? 'bg-emerald-500' : 'bg-amber-500'
+									keysAvailable ? 'bg-success-text' : 'bg-warning-text'
 								)}
 								aria-hidden='true'
 							/>
 						</div>
 						<p
-							className='truncate text-[11px] text-muted-foreground'
+							className='truncate text-2xs text-muted-foreground'
 							title={`Active provider: ${activeProvider}. ${keyLabel}`}
 						>
 							{selectedTableName
@@ -348,19 +348,19 @@ export function AiAssistantPanel({
 				</div>
 
 				{error && messages.length === 0 && (
-					<div className='border-t border-red-500/40 bg-red-500/10 px-3 py-2 text-[11px] text-red-400'>
+					<div className='border-t border-destructive-border bg-destructive-soft px-3 py-2 text-2xs text-destructive-text'>
 						{error}
 					</div>
 				)}
 
 				<div className='border-t border-sidebar-border bg-sidebar/95 p-3'>
 					{!activeConnectionId && (
-						<div className='mb-2 rounded border border-amber-500/40 bg-amber-500/10 px-2 py-1 text-[10px] text-amber-500'>
+						<div className='mb-2 rounded border border-warning-border bg-warning-soft px-2 py-1 text-2xs text-warning-text'>
 							No active connection, schema context disabled.
 						</div>
 					)}
 					{isTauri && !keysAvailable && (
-						<div className='mb-2 rounded border border-amber-500/40 bg-amber-500/10 px-2 py-1 text-[10px] text-amber-500'>
+						<div className='mb-2 rounded border border-warning-border bg-warning-soft px-2 py-1 text-2xs text-warning-text'>
 							Configure the active AI provider in Settings → AI Provider
 							{activeProvider ? ` (${activeProvider})` : ''}.
 						</div>
@@ -407,7 +407,7 @@ export function AiAssistantPanel({
 							)}
 						</div>
 					</div>
-					<div className='mt-1.5 flex items-center justify-between px-0.5 text-[10px] text-muted-foreground'>
+					<div className='mt-1.5 flex items-center justify-between px-0.5 text-2xs text-muted-foreground'>
 						<span>Enter sends · Shift+Enter adds a line</span>
 						{isStreaming && (
 							<span
@@ -450,7 +450,7 @@ function AssistantEmptyState({ suggestions, onPick, hasConnection }: AssistantEm
 				}
 			/>
 			<div className='mb-6'>
-				<div className='mb-2 text-[10px] font-medium uppercase tracking-wider text-muted-foreground'>
+				<div className='mb-2 text-2xs font-medium uppercase tracking-wider text-muted-foreground'>
 					Quick actions
 				</div>
 				<div className='grid grid-cols-2 gap-2'>
@@ -471,7 +471,7 @@ function AssistantEmptyState({ suggestions, onPick, hasConnection }: AssistantEm
 				</div>
 			</div>
 			<div>
-				<div className='mb-2 text-[10px] font-medium uppercase tracking-wider text-muted-foreground'>
+				<div className='mb-2 text-2xs font-medium uppercase tracking-wider text-muted-foreground'>
 					{hasConnection ? 'Suggestions from your schema' : 'Suggestions'}
 				</div>
 				<div className='space-y-1.5'>

@@ -88,7 +88,7 @@ const GridRow = memo(function GridRow({
 	const rowBackgroundClasses = isRowSelected
 		? 'bg-primary/10'
 		: isRowRecentlyAdded
-			? 'bg-emerald-500/10 hover:bg-emerald-500/20'
+			? 'bg-success-soft hover:bg-success-text/18'
 			: rowIndex % 2 === 1
 				? 'bg-muted/35 hover:bg-sidebar-accent/30'
 				: 'hover:bg-sidebar-accent/30'
@@ -105,7 +105,7 @@ const GridRow = memo(function GridRow({
 	// The row tint can't reach the opaque sticky cell, so a new row is marked
 	// there with a solid gutter bar that stays visible during horizontal scroll.
 	const stickyCellAccentClasses = isRowRecentlyAdded
-		? 'shadow-[inset_3px_0_0_0_var(--color-emerald-500)]'
+		? 'shadow-[inset_3px_0_0_0_var(--color-success-text)]'
 		: undefined
 
 	return (

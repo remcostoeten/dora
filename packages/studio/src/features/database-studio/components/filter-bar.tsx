@@ -122,7 +122,7 @@ function LogicToggle({ logic, onToggle }: { logic: FilterConjunction; onToggle: 
 			type='button'
 			onClick={onToggle}
 			title={`Joining conditions with ${logic}. Click to switch to ${logic === 'AND' ? 'OR' : 'AND'}.`}
-			className='text-[10px] uppercase text-primary font-bold w-10 text-center tracking-wider rounded border border-primary/20 bg-primary/5 hover:bg-primary/15 transition-colors'
+			className='text-2xs uppercase text-primary font-bold w-10 text-center tracking-wider rounded border border-primary/20 bg-primary/5 hover:bg-primary/15 transition-colors'
 		>
 			{logic}
 		</button>
@@ -249,7 +249,7 @@ function GroupEditor({
 		>
 			{!isRoot && (
 				<div className='flex items-center gap-2 px-1'>
-					<span className='text-[10px] uppercase text-muted-foreground font-bold tracking-wider'>
+					<span className='text-2xs uppercase text-muted-foreground font-bold tracking-wider'>
 						Group
 					</span>
 					<LogicToggle
@@ -275,7 +275,7 @@ function GroupEditor({
 				const prefix =
 					index === 0 ? (
 						isRoot ? (
-							<span className='text-[10px] uppercase text-muted-foreground font-bold tracking-wider select-none'>
+							<span className='text-2xs uppercase text-muted-foreground font-bold tracking-wider select-none'>
 								WHERE
 							</span>
 						) : null
@@ -363,7 +363,7 @@ export const FilterBar = memo(function FilterBar({
 			<div className='flex items-center gap-2 px-2'>
 				<div className='flex-1 min-w-0'>
 					{hasConditions && (
-						<div className='text-[10px] font-mono text-muted-foreground truncate'>
+						<div className='text-2xs font-mono text-muted-foreground truncate'>
 							<span className='uppercase tracking-wider text-primary/70 mr-1'>
 								WHERE
 							</span>

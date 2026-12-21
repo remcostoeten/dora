@@ -1066,9 +1066,9 @@ export const SqlResults = memo(function SqlResults({
 					{isExecuting ? (
 						<span
 							className={cn(
-								'ml-1.5 inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px]',
+								'ml-1.5 inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-2xs',
 								isSlowQuery
-									? 'border-amber-500/30 bg-amber-500/10 text-amber-600 dark:text-amber-400'
+									? 'border-warning-border bg-warning-soft text-warning-text'
 									: 'border-border bg-muted/60 text-muted-foreground'
 							)}
 						>
@@ -1076,12 +1076,12 @@ export const SqlResults = memo(function SqlResults({
 							{isSlowQuery ? 'Still running (30s+)...' : 'Running...'}
 						</span>
 					) : isCancelled ? (
-						<span className='ml-1.5 inline-flex items-center gap-1 rounded-full border border-border bg-muted/60 px-2 py-0.5 text-[11px] text-muted-foreground'>
+						<span className='ml-1.5 inline-flex items-center gap-1 rounded-full border border-border bg-muted/60 px-2 py-0.5 text-2xs text-muted-foreground'>
 							<Ban className='h-3 w-3' />
 							Cancelled
 						</span>
 					) : result && !result.error ? (
-						<span className='ml-1.5 inline-flex items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[11px] text-emerald-600 dark:text-emerald-400'>
+						<span className='ml-1.5 inline-flex items-center gap-1 rounded-full border border-success-border bg-success-soft px-2 py-0.5 text-2xs text-success-text'>
 							<CircleCheck className='h-3 w-3' />
 							Success
 						</span>
@@ -1092,7 +1092,7 @@ export const SqlResults = memo(function SqlResults({
 							variant='ghost'
 							size='sm'
 							onClick={onCancel}
-							className='ml-1 h-5 px-1.5 text-[11px] text-amber-700 hover:bg-amber-500/15 dark:text-amber-300'
+							className='ml-1 h-5 px-1.5 text-2xs text-warning-text hover:bg-warning-text/18'
 						>
 							Cancel
 						</Button>
@@ -1124,7 +1124,7 @@ export const SqlResults = memo(function SqlResults({
 					className={cn(
 						'flex items-center justify-between gap-2 border-b px-3 py-1.5 text-xs shrink-0',
 						isSlowQuery
-							? 'border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300'
+							? 'border-warning-border bg-warning-soft text-warning-text'
 							: 'border-sidebar-border bg-muted/40 text-muted-foreground'
 					)}
 				>
@@ -1204,7 +1204,7 @@ export const SqlResults = memo(function SqlResults({
 				) : result.error ? (
 					<div className='flex items-center justify-center h-full p-4'>
 						<div className='flex flex-col gap-2 max-w-lg'>
-							<div className='text-destructive-text text-sm font-mono bg-destructive/10 px-4 py-3 rounded-md border border-destructive/20'>
+							<div className='text-destructive-text text-sm font-mono bg-destructive-soft px-4 py-3 rounded-md border border-destructive-border'>
 								{result.error}
 							</div>
 							{query?.trim() && !settings.hideAi && (
@@ -1241,7 +1241,7 @@ export const SqlResults = memo(function SqlResults({
 					</Suspense>
 				) : result.rowCount === 0 || !result.columns.length ? (
 					<div className='flex flex-col items-center justify-center h-full text-muted-foreground'>
-						<div className='inline-flex items-center gap-2 rounded-md border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-emerald-600 dark:text-emerald-400'>
+						<div className='inline-flex items-center gap-2 rounded-md border border-success-border bg-success-soft px-3 py-2 text-success-text'>
 							<CircleCheck className='h-4 w-4' />
 							<span className='text-sm'>
 								{successMessage || 'Statement executed successfully.'}
@@ -1461,25 +1461,25 @@ export const SqlResults = memo(function SqlResults({
 						{(sourceTable || result.sourceTable) && (
 							<span className='inline-flex items-center gap-1.5 rounded-md border border-sidebar-border bg-sidebar-accent/40 px-2 py-0.5 text-muted-foreground transition-all duration-300'>
 								<Database className='h-3 w-3 shrink-0' />
-								<span className='font-mono text-[11px]'>
+								<span className='font-mono text-2xs'>
 									{sourceTable || result.sourceTable}
 								</span>
-								<span className='font-mono text-[11px]'>:</span>
+								<span className='font-mono text-2xs'>:</span>
 								{asyncRowCount.isLoading ? (
 									<span className='async-count-shimmer inline-block h-3 w-10 rounded-sm' />
 								) : asyncRowCount.count !== null ? (
-									<span className='async-count-reveal font-mono text-[11px] font-medium text-foreground'>
+									<span className='async-count-reveal font-mono text-2xs font-medium text-foreground'>
 										{asyncRowCount.count.toLocaleString()}
 									</span>
 								) : (
-									<span className='font-mono text-[11px] opacity-50'>~</span>
+									<span className='font-mono text-2xs opacity-50'>~</span>
 								)}
-								<span className='text-[10px] opacity-60'>rows</span>
+								<span className='text-2xs opacity-60'>rows</span>
 							</span>
 						)}
 					</div>
 					{mutationDisabledReason && result.rowCount > 0 && (
-						<span className='shrink-0 text-[11px] text-muted-foreground'>
+						<span className='shrink-0 text-2xs text-muted-foreground'>
 							{mutationDisabledReason}
 						</span>
 					)}

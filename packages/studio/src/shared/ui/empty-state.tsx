@@ -40,7 +40,7 @@ const sizes = {
 		main: 'gap-3',
 		illustration: '[zoom:0.55] @max-[160px]:hidden',
 		title: 'text-xs/[1.4]',
-		description: 'max-w-60 text-balance text-[11px]/relaxed'
+		description: 'max-w-60 text-balance text-2xs/relaxed'
 	},
 	sm: {
 		root: 'min-h-[max(100%,200px)] gap-6 px-4 py-8',

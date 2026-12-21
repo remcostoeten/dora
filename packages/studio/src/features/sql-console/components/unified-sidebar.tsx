@@ -287,7 +287,7 @@ export function UnifiedSidebar({
 	return (
 		<div className='flex flex-col h-full w-full border-l border-sidebar-border bg-sidebar overflow-hidden'>
 			<div className='flex items-center justify-between gap-1 p-2 border-b border-sidebar-border shrink-0'>
-				<span className='text-[10px] font-bold uppercase tracking-wider text-subtle-foreground px-1'>
+				<span className='text-2xs font-bold uppercase tracking-wider text-subtle-foreground px-1'>
 					Snippets
 				</span>
 				<div className='flex items-center gap-0.5'>

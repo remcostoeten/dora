@@ -63,7 +63,7 @@ export function GoToCellPrompt({ context, onGo, onClose, onAnnounce }: Props) {
 				id={hintId}
 				className={cn(
 					'mt-1.5 px-1 text-xs text-muted-foreground',
-					result.status === 'error' && 'text-red-500'
+					result.status === 'error' && 'text-destructive-text'
 				)}
 			>
 				{hint}

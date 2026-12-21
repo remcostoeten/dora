@@ -12,24 +12,16 @@
 	--sd-card: hsl(var(--card));
 	--sd-surface: hsl(var(--editor));
 	--sd-bg: hsl(var(--background));
-	--sd-emerald: #34d399;
-	--sd-orange: #fb923c;
-	--sd-red: #f87171;
-	--sd-red-wash: rgb(248 113 113 / 0.07);
-	--sd-red-wash-hl: rgb(248 113 113 / 0.15);
+	--sd-emerald: hsl(var(--success-text));
+	--sd-orange: hsl(var(--warning-text));
+	--sd-red: hsl(var(--destructive-text));
+	--sd-red-wash: hsl(var(--destructive-soft));
+	--sd-red-wash-hl: hsl(var(--destructive-text) / 0.18);
 
 	background: var(--sd-bg);
 	color: var(--sd-sec-fg);
-	font-size: 12.5px;
+	font-size: var(--text-xs);
 	line-height: 1.45;
-}
-
-.orm-cockpit[data-scheme='light'] {
-	--sd-emerald: #059669;
-	--sd-orange: #ea580c;
-	--sd-red: #dc2626;
-	--sd-red-wash: rgb(220 38 38 / 0.06);
-	--sd-red-wash-hl: rgb(220 38 38 / 0.12);
 }
 
 .orm-cockpit svg {
@@ -38,7 +30,7 @@
 
 .sd-eyebrow {
 	white-space: nowrap;
-	font-size: 10.5px;
+	font-size: var(--text-2xs);
 	font-weight: 600;
 	line-height: 1;
 	letter-spacing: 0.07em;
@@ -94,7 +86,7 @@
 	display: flex;
 	align-items: center;
 	gap: 8px;
-	font-size: 13.5px;
+	font-size: var(--text-sm);
 	font-weight: 600;
 	color: var(--sd-fg);
 	white-space: nowrap;
@@ -149,7 +141,7 @@
 	color: var(--sd-muted-fg);
 }
 .orm-cockpit .sd-chip-k {
-	font-size: 9.5px;
+	font-size: var(--text-2xs);
 	font-weight: 600;
 	line-height: 1;
 	letter-spacing: 0.07em;
@@ -159,13 +151,13 @@
 .orm-cockpit .sd-chip-v {
 	overflow: hidden;
 	font-family: var(--font-mono, ui-monospace, monospace);
-	font-size: 12px;
+	font-size: var(--text-xs);
 	font-weight: 500;
 	text-overflow: ellipsis;
 	color: var(--sd-fg);
 }
 .orm-cockpit .sd-chip-s {
-	font-size: 11.5px;
+	font-size: var(--text-xs);
 	color: var(--sd-muted-fg);
 }
 .orm-cockpit .sd-chip-chev {
@@ -181,7 +173,7 @@
 	height: 28px;
 	padding: 0 10px;
 	border-radius: 6px;
-	font-size: 12px;
+	font-size: var(--text-xs);
 	font-weight: 500;
 	white-space: nowrap;
 	color: var(--sd-sec-fg);
@@ -280,7 +272,7 @@
 }
 .orm-cockpit .sd-tab-cnt {
 	font-family: var(--font-mono, ui-monospace, monospace);
-	font-size: 10.5px;
+	font-size: var(--text-2xs);
 	font-weight: 500;
 	color: var(--sd-muted-fg);
 }
@@ -290,7 +282,7 @@
 	gap: 6px;
 	margin-left: auto;
 	overflow: hidden;
-	font-size: 11.5px;
+	font-size: var(--text-xs);
 	white-space: nowrap;
 	color: var(--sd-muted-fg);
 }
@@ -302,7 +294,7 @@
 	padding: 8px 16px;
 	border-bottom: 1px solid var(--sd-border-soft);
 	background: var(--sd-card);
-	font-size: 12px;
+	font-size: var(--text-xs);
 	color: var(--sd-muted-fg);
 }
 .orm-cockpit .sd-banner b {
@@ -312,7 +304,7 @@
 .orm-cockpit .sd-banner code,
 .orm-cockpit .sd-history code {
 	font-family: var(--font-mono, ui-monospace, monospace);
-	font-size: 11px;
+	font-size: var(--text-2xs);
 	color: var(--sd-sec-fg);
 }
 .orm-cockpit .sd-notes {
@@ -325,7 +317,7 @@
 	gap: 8px;
 	width: 100%;
 	padding: 6px 16px;
-	font-size: 11.5px;
+	font-size: var(--text-xs);
 	color: var(--sd-muted-fg);
 	text-align: left;
 }
@@ -346,7 +338,7 @@
 	max-height: 160px;
 	overflow: auto;
 	padding: 0 16px 8px 37px;
-	font-size: 11.5px;
+	font-size: var(--text-xs);
 	color: var(--sd-muted-fg);
 }
 .orm-cockpit .sd-notes-list li {
@@ -358,7 +350,7 @@
 	flex: none;
 	width: 56px;
 	font-family: var(--font-mono, ui-monospace, monospace);
-	font-size: 10.5px;
+	font-size: var(--text-2xs);
 	color: var(--sd-faint);
 }
 
@@ -407,14 +399,14 @@
 .orm-cockpit .sd-plan-from {
 	margin-left: auto;
 	overflow: hidden;
-	font-size: 11px;
+	font-size: var(--text-2xs);
 	text-overflow: ellipsis;
 	white-space: nowrap;
 	color: var(--sd-muted-fg);
 }
 .orm-cockpit .sd-plan-say {
 	max-width: 64ch;
-	font-size: 14px;
+	font-size: var(--text-sm);
 	font-weight: 500;
 	line-height: 1.45;
 	letter-spacing: -0.005em;
@@ -441,13 +433,13 @@
 }
 .orm-cockpit .sd-stat-v {
 	font-family: var(--font-mono, ui-monospace, monospace);
-	font-size: 15px;
+	font-size: var(--text-base);
 	font-weight: 500;
 	line-height: 1.1;
 	color: var(--sd-fg);
 }
 .orm-cockpit .sd-stat-v small {
-	font-size: 11.5px;
+	font-size: var(--text-xs);
 	font-weight: 400;
 	color: var(--sd-muted-fg);
 }
@@ -463,7 +455,7 @@
 	align-items: center;
 	gap: 6px 14px;
 	margin-top: 10px;
-	font-size: 11.5px;
+	font-size: var(--text-xs);
 	color: var(--sd-muted-fg);
 }
 .orm-cockpit .sd-loss-item {
@@ -471,7 +463,7 @@
 	align-items: center;
 	gap: 6px;
 	font-family: var(--font-mono, ui-monospace, monospace);
-	font-size: 11px;
+	font-size: var(--text-2xs);
 	color: var(--sd-sec-fg);
 }
 .orm-cockpit .sd-loss-item i {
@@ -509,7 +501,7 @@
 	height: 24px;
 	padding: 0 9px;
 	border-radius: 5px;
-	font-size: 12px;
+	font-size: var(--text-xs);
 	font-weight: 500;
 	white-space: nowrap;
 	color: var(--sd-muted-fg);
@@ -533,7 +525,7 @@
 }
 .orm-cockpit .sd-seg-n {
 	font-family: var(--font-mono, ui-monospace, monospace);
-	font-size: 10.5px;
+	font-size: var(--text-2xs);
 	color: var(--sd-faint);
 }
 
@@ -619,13 +611,13 @@
 	padding: 18px 16px 8px;
 }
 .orm-cockpit .sd-sec-t {
-	font-size: 12.5px;
+	font-size: var(--text-xs);
 	font-weight: 600;
 	color: var(--sd-fg);
 }
 .orm-cockpit .sd-sec-s {
 	overflow: hidden;
-	font-size: 11.5px;
+	font-size: var(--text-xs);
 	text-overflow: ellipsis;
 	white-space: nowrap;
 	color: var(--sd-muted-fg);
@@ -633,14 +625,14 @@
 .orm-cockpit .sd-sec-n {
 	margin-left: auto;
 	font-family: var(--font-mono, ui-monospace, monospace);
-	font-size: 10.5px;
+	font-size: var(--text-2xs);
 	font-weight: 500;
 	white-space: nowrap;
 	color: var(--sd-faint);
 }
 .orm-cockpit .sd-sec-empty {
 	padding: 4px 16px 0;
-	font-size: 11.5px;
+	font-size: var(--text-xs);
 	color: var(--sd-faint);
 }
 .orm-cockpit .sd-tlist {
@@ -694,7 +686,7 @@
 .orm-cockpit .sd-tname {
 	overflow: hidden;
 	font-family: var(--font-mono, ui-monospace, monospace);
-	font-size: 12.5px;
+	font-size: var(--text-xs);
 	font-weight: 500;
 	text-overflow: ellipsis;
 	white-space: nowrap;
@@ -707,7 +699,7 @@
 	display: flex;
 	gap: 8px;
 	font-family: var(--font-mono, ui-monospace, monospace);
-	font-size: 11.5px;
+	font-size: var(--text-2xs);
 	white-space: nowrap;
 	color: var(--sd-muted-fg);
 }
@@ -715,7 +707,7 @@
 	font-family: var(--font-sans, inherit);
 }
 .orm-cockpit .sd-offtag {
-	font-size: 11px;
+	font-size: var(--text-2xs);
 	white-space: nowrap;
 	color: var(--sd-faint);
 }
@@ -726,7 +718,7 @@
 	gap: 6px;
 	width: 86px;
 	margin-left: auto;
-	font-size: 11.5px;
+	font-size: var(--text-xs);
 	color: var(--sd-muted-fg);
 }
 .orm-cockpit .sd-trow.is-off .sd-risk .sd-dot {
@@ -746,7 +738,7 @@
 	gap: 8px;
 	max-width: 70ch;
 	padding: 2px 0 8px;
-	font-size: 11.5px;
+	font-size: var(--text-xs);
 	line-height: 1.5;
 	color: var(--sd-muted-fg);
 }
@@ -776,7 +768,7 @@
 	padding: 4px 8px 4px 6px;
 	border-radius: 5px;
 	font-family: var(--font-mono, ui-monospace, monospace);
-	font-size: 11.5px;
+	font-size: var(--text-xs);
 	text-align: left;
 }
 .orm-cockpit .sd-dline:hover,
@@ -797,11 +789,9 @@
 }
 .orm-cockpit .sd-dline.is-add .sd-sign {
 	color: var(--sd-emerald);
-	opacity: 0.85;
 }
 .orm-cockpit .sd-dline.is-del .sd-sign {
 	color: var(--sd-red);
-	opacity: 0.9;
 }
 .orm-cockpit .sd-cn {
 	overflow: hidden;
@@ -831,7 +821,7 @@
 .orm-cockpit .sd-meta {
 	padding-left: 8px;
 	font-family: var(--font-sans, inherit);
-	font-size: 11px;
+	font-size: var(--text-2xs);
 	color: var(--sd-faint);
 }
 .orm-cockpit .sd-foot {
@@ -839,7 +829,7 @@
 	flex-wrap: wrap;
 	gap: 14px;
 	padding: 18px 16px 24px;
-	font-size: 11px;
+	font-size: var(--text-2xs);
 	color: var(--sd-faint);
 }
 .orm-cockpit .sd-foot kbd {
@@ -847,7 +837,7 @@
 	border-radius: 4px;
 	background: hsl(var(--secondary));
 	font-family: var(--font-mono, ui-monospace, monospace);
-	font-size: 10px;
+	font-size: var(--text-2xs);
 	color: var(--sd-muted-fg);
 }
 
@@ -874,7 +864,7 @@
 	gap: 6px;
 	min-width: 0;
 	font-family: var(--font-mono, ui-monospace, monospace);
-	font-size: 11.5px;
+	font-size: var(--text-xs);
 	color: var(--sd-muted-fg);
 }
 .orm-cockpit .sd-fn svg {
@@ -892,7 +882,7 @@
 	overflow: auto;
 	padding: 10px 0 24px;
 	font-family: var(--font-mono, ui-monospace, monospace);
-	font-size: 12px;
+	font-size: var(--text-xs);
 	line-height: 1.7;
 }
 .orm-cockpit .sd-stmt {
@@ -930,7 +920,6 @@
 }
 .orm-cockpit .sd-stmt.is-destructive .sd-no {
 	color: var(--sd-red);
-	opacity: 0.65;
 }
 .orm-cockpit .sd-stmt.is-hl .sd-no,
 .orm-cockpit .sd-stmt.is-pin .sd-no {
@@ -950,7 +939,7 @@
 	border-radius: 4px;
 	background: var(--sd-red-wash);
 	font-family: var(--font-sans, inherit);
-	font-size: 9.5px;
+	font-size: var(--text-2xs);
 	font-weight: 600;
 	line-height: 16px;
 	letter-spacing: 0.07em;
@@ -986,13 +975,13 @@
 }
 .orm-cockpit .sd-sql-empty-t {
 	margin-bottom: 4px;
-	font-size: 13px;
+	font-size: var(--text-sm);
 	font-weight: 500;
 	color: var(--sd-fg);
 }
 .orm-cockpit .sd-sql-empty-s {
 	max-width: 34ch;
-	font-size: 12px;
+	font-size: var(--text-xs);
 	color: var(--sd-muted-fg);
 }
 .orm-cockpit .sd-gate {
@@ -1001,7 +990,7 @@
 	gap: 6px 18px;
 	padding: 8px 16px;
 	border-top: 1px solid var(--sd-border-soft);
-	font-size: 11.5px;
+	font-size: var(--text-xs);
 	color: var(--sd-sec-fg);
 }
 .orm-cockpit .sd-gate-opt {
@@ -1017,7 +1006,7 @@
 	gap: 8px;
 	padding: 8px 16px;
 	border-top: 1px solid var(--sd-border-soft);
-	font-size: 11.5px;
+	font-size: var(--text-xs);
 	line-height: 1.5;
 	color: var(--sd-muted-fg);
 }
@@ -1043,7 +1032,7 @@
 	flex: 1;
 	min-width: 0;
 	overflow: hidden;
-	font-size: 11.5px;
+	font-size: var(--text-xs);
 	text-overflow: ellipsis;
 	white-space: nowrap;
 	color: var(--sd-muted-fg);

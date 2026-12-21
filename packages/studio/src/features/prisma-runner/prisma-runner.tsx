@@ -299,7 +299,7 @@ export function PrismaRunner({ connectionId }: PrismaRunnerProps) {
 							<Button
 								variant='ghost'
 								size='sm'
-								className='h-6 gap-1.5 rounded-md px-2 text-[11px] font-medium text-muted-foreground transition-[background-color,color,transform] duration-150 ease-out hover:bg-sidebar-accent hover:text-sidebar-foreground active:scale-[0.97] disabled:opacity-40'
+								className='h-6 gap-1.5 rounded-md px-2 text-2xs font-medium text-muted-foreground transition-[background-color,color,transform] duration-150 ease-out hover:bg-sidebar-accent hover:text-sidebar-foreground active:scale-[0.97] disabled:opacity-40'
 								onClick={function () {
 									setShowSchema(true)
 								}}
@@ -340,19 +340,19 @@ export function PrismaRunner({ connectionId }: PrismaRunnerProps) {
 						<Panel defaultSize={40} minSize={10}>
 							<div className='flex flex-col h-full'>
 								{translationError && (
-									<div className='flex items-start gap-2 border-b border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-200'>
+									<div className='flex items-start gap-2 border-b border-warning-border bg-warning-soft px-3 py-2 text-xs text-warning-text'>
 										<div className='flex-1 min-w-0'>
-											<div className='font-medium text-amber-100'>
+											<div className='font-medium'>
 												{translationError.error}
 											</div>
 											{translationError.hint && (
-												<div className='mt-0.5 text-amber-200/80'>
+												<div className='mt-0.5'>
 													{translationError.hint}
 												</div>
 											)}
 										</div>
 										<button
-											className='shrink-0 text-amber-200/70 hover:text-amber-100'
+											className='shrink-0 text-warning-text hover:text-foreground'
 											onClick={function () {
 												setTranslationError(null)
 											}}

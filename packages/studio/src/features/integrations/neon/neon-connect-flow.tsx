@@ -59,7 +59,7 @@ function StepErrorAlert({
 	return (
 		<div
 			role='alert'
-			className='flex items-start justify-between gap-3 border border-red-500/25 bg-red-500/10 px-3 py-2 text-xs text-red-700 dark:text-red-300'
+			className='flex items-start justify-between gap-3 border border-destructive-border bg-destructive-soft px-3 py-2 text-xs text-destructive-text'
 		>
 			<p className='min-w-0 flex-1 break-words'>{message}</p>
 			<Button
@@ -67,7 +67,7 @@ function StepErrorAlert({
 				variant='outline'
 				size='sm'
 				onClick={onRetry}
-				className='h-6 shrink-0 border-red-500/35 px-2 text-xs text-red-700 hover:bg-red-500/15 dark:text-red-200'
+				className='h-6 shrink-0 border-destructive-border px-2 text-xs text-destructive-text hover:bg-destructive-text/18'
 			>
 				{retryLabel}
 			</Button>
@@ -578,7 +578,7 @@ function NeonConnectFlowInner({ onComplete }: Props) {
 					</Label>
 					{isConnected ? (
 						<p className='mt-1 flex items-center gap-1.5 text-xs text-subtle-foreground'>
-							<Check className='h-3.5 w-3.5 shrink-0 text-emerald-500' />
+							<Check className='h-3.5 w-3.5 shrink-0 text-success-text' />
 							{accountLabel ? (
 								<span>
 									Connected as{' '}
@@ -614,7 +614,7 @@ function NeonConnectFlowInner({ onComplete }: Props) {
 			{authError ? (
 				<p
 					role='alert'
-					className='border border-red-500/25 bg-red-500/10 px-3 py-2 text-xs text-red-700 dark:text-red-300'
+					className='border border-destructive-border bg-destructive-soft px-3 py-2 text-xs text-destructive-text'
 				>
 					{authError}
 				</p>
@@ -646,7 +646,7 @@ function NeonConnectFlowInner({ onComplete }: Props) {
 								className='inline-flex items-center gap-1 text-xs text-muted-foreground transition-[color,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] hover:text-foreground active:scale-[0.97]'
 							>
 								{tokenUrlCopied ? (
-									<Check className='h-3 w-3 text-emerald-500' />
+									<Check className='h-3 w-3 text-success-text' />
 								) : (
 									<Copy className='h-3 w-3' />
 								)}
@@ -922,7 +922,7 @@ function NeonConnectFlowInner({ onComplete }: Props) {
 													{branch.name}
 												</span>
 												{branch.isDefault ? (
-													<span className='text-[0.65rem] uppercase tracking-wide text-subtle-foreground'>
+													<span className='text-2xs uppercase tracking-wide text-subtle-foreground'>
 														primary
 													</span>
 												) : null}
@@ -1035,7 +1035,7 @@ function NeonConnectFlowInner({ onComplete }: Props) {
 														{role.name}
 													</span>
 													{isOwner ? (
-														<span className='text-[0.65rem] uppercase tracking-wide text-subtle-foreground'>
+														<span className='text-2xs uppercase tracking-wide text-subtle-foreground'>
 															owner
 														</span>
 													) : null}
@@ -1065,7 +1065,7 @@ function NeonConnectFlowInner({ onComplete }: Props) {
 										)}
 									>
 										<span className='block text-xs font-medium'>Pooled</span>
-										<span className='block text-[0.7rem] text-muted-foreground'>
+										<span className='block text-2xs text-muted-foreground'>
 											PgBouncer (-pooler), best for serverless
 										</span>
 									</button>
@@ -1084,7 +1084,7 @@ function NeonConnectFlowInner({ onComplete }: Props) {
 										)}
 									>
 										<span className='block text-xs font-medium'>Direct</span>
-										<span className='block text-[0.7rem] text-muted-foreground'>
+										<span className='block text-2xs text-muted-foreground'>
 											Non-pooled host for sessions & migrations
 										</span>
 									</button>

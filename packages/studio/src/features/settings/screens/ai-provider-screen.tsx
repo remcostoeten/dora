@@ -214,12 +214,12 @@ function isDirty(config: AiServiceConfig, saved: AiServiceConfig) {
 
 function KeyBadge({ kind, hasKey }: { kind: ProviderKind; hasKey: boolean }) {
 	if (kind !== 'cloud') {
-		return <span className='text-[11px] text-muted-foreground'>No key needed</span>
+		return <span className='text-2xs text-muted-foreground'>No key needed</span>
 	}
 	return (
 		<span
 			className={cn(
-				'inline-flex items-center gap-1.5 text-[11px]',
+				'inline-flex items-center gap-1.5 text-2xs',
 				hasKey ? 'text-foreground' : 'text-muted-foreground'
 			)}
 		>
@@ -476,17 +476,17 @@ export function AiProviderScreen({ onShowKeys, keysVersion }: Props) {
 											<Icon className='h-[15px] w-[15px]' />
 										</span>
 										<span className='min-w-0'>
-											<span className='block truncate text-[13px] font-medium text-foreground'>
+											<span className='block truncate text-xs font-medium leading-5 text-foreground'>
 												{option.label}
 											</span>
-											<span className='block truncate font-mono text-[11px] text-muted-foreground'>
+											<span className='block truncate font-mono text-2xs text-muted-foreground'>
 												{checked
 													? config.model || 'custom model'
 													: option.defaultModel || 'your endpoint'}
 											</span>
 										</span>
 										<span className='flex flex-col items-end gap-0.5'>
-											<span className='rounded bg-foreground/[0.07] px-1.5 py-px text-[10.5px] font-medium text-muted-foreground'>
+											<span className='rounded bg-foreground/[0.07] px-1.5 py-px text-2xs font-medium text-muted-foreground'>
 												{KIND_META[option.kind].badge}
 											</span>
 											<KeyBadge
@@ -501,7 +501,7 @@ export function AiProviderScreen({ onShowKeys, keysVersion }: Props) {
 					</SettingRow>
 					<UnfilteredOnly>
 						<div className='settings-row'>
-							<div className='flex items-start gap-2.5 text-[11.5px] leading-snug text-muted-foreground'>
+							<div className='flex items-start gap-2.5 text-xs leading-snug text-muted-foreground'>
 								<Info className='mt-px h-3.5 w-3.5 shrink-0' />
 								<span
 									className={cn(
@@ -567,7 +567,7 @@ export function AiProviderScreen({ onShowKeys, keysVersion }: Props) {
 								<SelectContent>
 									{groupedModels.map((group) => (
 										<SelectGroup key={group.tier}>
-											<SelectLabel className='text-[10px] uppercase tracking-wide'>
+											<SelectLabel className='text-2xs uppercase tracking-wide'>
 												{group.label}
 											</SelectLabel>
 											{group.models.map((option) => (
@@ -707,7 +707,7 @@ export function AiProviderScreen({ onShowKeys, keysVersion }: Props) {
 							<>
 								<span
 									className={cn(
-										'inline-flex items-center gap-1.5 text-[12.5px]',
+										'inline-flex items-center gap-1.5 text-xs',
 										hasKey ? 'text-foreground' : 'text-muted-foreground'
 									)}
 								>
@@ -729,7 +729,7 @@ export function AiProviderScreen({ onShowKeys, keysVersion }: Props) {
 								</Button>
 							</>
 						) : (
-							<span className='inline-flex items-center gap-1.5 text-[12.5px] text-muted-foreground'>
+							<span className='inline-flex items-center gap-1.5 text-xs text-muted-foreground'>
 								<Check className='h-3.5 w-3.5' />
 								Not needed
 							</span>
@@ -784,14 +784,14 @@ export function AiProviderScreen({ onShowKeys, keysVersion }: Props) {
 					<div
 						role='status'
 						className={cn(
-							'flex min-w-0 flex-1 items-center gap-2 text-[12.5px]',
+							'flex min-w-0 flex-1 items-center gap-2 text-xs',
 							dirty || message === 'Saved'
 								? 'text-foreground'
 								: 'text-muted-foreground'
 						)}
 					>
 						{dirty ? (
-							<span className='h-1.5 w-1.5 shrink-0 rounded-full bg-warning' />
+							<span className='h-1.5 w-1.5 shrink-0 rounded-full bg-warning-text' />
 						) : null}
 						{!dirty && message === 'Saved' ? (
 							<Check className='h-3.5 w-3.5 shrink-0' />

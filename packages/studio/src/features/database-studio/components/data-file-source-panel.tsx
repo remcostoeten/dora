@@ -40,9 +40,9 @@ type Props = {
 function statusBadgeClass(status: DataFileSourceEntry['status']): string {
 	switch (status) {
 		case 'missing':
-			return 'border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300'
+			return 'border-warning-border bg-warning-soft text-warning-text'
 		case 'failed':
-			return 'border-destructive/30 bg-destructive/10 text-destructive-text'
+			return 'border-destructive-border bg-destructive-soft text-destructive-text'
 		default:
 			return ''
 	}
@@ -162,7 +162,7 @@ export function DataFileSourcePanel({
 			<CollapsibleContent>
 				<div className='px-4 pb-3'>
 					{hasIssues && (
-						<div className='mb-2 flex items-start gap-2 rounded-md border border-amber-500/30 bg-amber-500/5 px-3 py-2 text-xs text-amber-800 dark:text-amber-200'>
+						<div className='mb-2 flex items-start gap-2 rounded-md border border-warning-border bg-warning-soft px-3 py-2 text-xs text-warning-text'>
 							<FileWarning className='mt-0.5 h-3.5 w-3.5 shrink-0' aria-hidden />
 							<p>
 								Some files could not be registered. Active views remain queryable;
@@ -192,7 +192,7 @@ export function DataFileSourcePanel({
 										<span className='shrink-0 font-medium text-foreground'>
 											{entry.fileType}
 										</span>
-										<code className='shrink-0 rounded bg-background px-1.5 py-0.5 text-[11px] text-foreground'>
+										<code className='shrink-0 rounded bg-background px-1.5 py-0.5 text-2xs text-foreground'>
 											{entry.viewName}
 										</code>
 										{entry.status !== 'active' && (
@@ -212,14 +212,14 @@ export function DataFileSourcePanel({
 											</Badge>
 										)}
 										<span
-											className='min-w-0 flex-1 truncate text-right font-mono text-[11px] text-muted-foreground'
+											className='min-w-0 flex-1 truncate text-right font-mono text-2xs text-muted-foreground'
 											title={entry.path}
 										>
 											{entry.path}
 										</span>
 									</div>
 									{entry.error && entry.status !== 'active' && (
-										<p className='mt-1 text-[11px] text-destructive/90'>
+										<p className='mt-1 text-2xs text-destructive-text'>
 											{entry.error}
 										</p>
 									)}

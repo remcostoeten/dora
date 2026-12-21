@@ -102,7 +102,7 @@ export function StreamingMessageContent({ content }: Props) {
 						key={segment.key}
 						className='my-2 overflow-hidden rounded-md border border-sidebar-border bg-zinc-900/60'
 					>
-						<div className='border-b border-sidebar-border px-2 py-1 text-[10px] uppercase tracking-wider text-muted-foreground'>
+						<div className='border-b border-sidebar-border px-2 py-1 text-2xs uppercase tracking-wider text-muted-foreground'>
 							<span className='font-semibold text-zinc-300'>
 								{segment.language || 'code'}
 							</span>

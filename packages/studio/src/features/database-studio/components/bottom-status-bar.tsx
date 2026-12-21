@@ -126,11 +126,11 @@ export const BottomStatusBar = memo(function BottomStatusBar({
 							title={editStatus.state === 'failed' ? editStatus.message : undefined}
 							className={
 								editStatus.state === 'failed'
-									? 'flex shrink-0 items-center gap-1.5 text-destructive font-medium'
+									? 'flex shrink-0 items-center gap-1.5 text-destructive-text font-medium'
 									: editStatus.state === 'staged'
-										? 'flex shrink-0 items-center gap-1.5 text-amber-600 dark:text-amber-400 font-medium'
+										? 'flex shrink-0 items-center gap-1.5 text-warning-text font-medium'
 										: editStatus.state === 'saved'
-											? 'flex shrink-0 items-center gap-1.5 text-emerald-600 dark:text-emerald-400'
+											? 'flex shrink-0 items-center gap-1.5 text-success-text'
 											: 'flex shrink-0 items-center gap-1.5 text-foreground'
 							}
 						>
@@ -167,7 +167,7 @@ export const BottomStatusBar = memo(function BottomStatusBar({
 							{editStatus.state === 'staged' && (
 								<>
 									<span
-										className='h-2 w-2 rounded-full bg-amber-500 shrink-0'
+										className='h-2 w-2 rounded-full bg-warning-text shrink-0'
 										aria-hidden='true'
 									/>
 									<span>

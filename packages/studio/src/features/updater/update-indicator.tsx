@@ -25,7 +25,7 @@ function ProgressRing({ fraction }: { fraction: number }) {
 				cx='12'
 				cy='12'
 				r={RING_RADIUS}
-				className='stroke-warning'
+				className='stroke-warning-text'
 				strokeLinecap='round'
 				strokeDasharray={RING_LENGTH}
 				strokeDashoffset={RING_LENGTH * (1 - fraction)}

@@ -149,9 +149,9 @@ export function QueryHistoryPanel({
 			>
 				<div className='flex items-start gap-2'>
 					{item.success ? (
-						<CheckCircle className='h-3 w-3 text-green-500 mt-0.5 shrink-0' />
+						<CheckCircle className='h-3 w-3 text-success-text mt-0.5 shrink-0' />
 					) : (
-						<XCircle className='h-3 w-3 text-red-500 mt-0.5 shrink-0' />
+						<XCircle className='h-3 w-3 text-destructive-text mt-0.5 shrink-0' />
 					)}
 					<span className='text-xs font-mono text-sidebar-foreground flex-1 break-all'>
 						{truncateQuery(item.query)}
@@ -191,17 +191,17 @@ export function QueryHistoryPanel({
 					</div>
 				</div>
 				<div className='flex items-center gap-2 mt-1 ml-5'>
-					<span className='text-[10px] text-muted-foreground'>
+					<span className='text-2xs text-muted-foreground'>
 						{formatTimestamp(item.timestamp)}
 					</span>
-					<span className='text-[10px] text-muted-foreground'>•</span>
-					<span className='text-[10px] text-muted-foreground'>
+					<span className='text-2xs text-muted-foreground'>•</span>
+					<span className='text-2xs text-muted-foreground'>
 						{formatDuration(item.executionTimeMs)}
 					</span>
 					{item.rowCount !== undefined && (
 						<>
-							<span className='text-[10px] text-muted-foreground'>•</span>
-							<span className='text-[10px] text-muted-foreground'>
+							<span className='text-2xs text-muted-foreground'>•</span>
+							<span className='text-2xs text-muted-foreground'>
 								{formatCount(item.rowCount, 'row')}
 							</span>
 						</>
@@ -219,7 +219,7 @@ export function QueryHistoryPanel({
 					<Clock className='h-4 w-4 text-muted-foreground' />
 					<span className='text-xs font-medium'>History</span>
 					{search && (
-						<span className='text-[10px] text-muted-foreground'>
+						<span className='text-2xs text-muted-foreground'>
 							{visibleItems.length} / {history.length}
 						</span>
 					)}
@@ -309,7 +309,7 @@ export function QueryHistoryPanel({
 						{/* Pinned section */}
 						{pinnedItems.length > 0 && (
 							<>
-								<div className='px-3 py-1 text-[10px] font-medium uppercase tracking-wider text-muted-foreground bg-sidebar-accent/30 border-b border-sidebar-border'>
+								<div className='px-3 py-1 text-2xs font-medium uppercase tracking-wider text-muted-foreground bg-sidebar-accent/30 border-b border-sidebar-border'>
 									Pinned
 								</div>
 								{pinnedItems.map(renderItem)}
@@ -328,7 +328,7 @@ export function QueryHistoryPanel({
 									return (
 										<div key={key}>
 											<button
-												className='w-full flex items-center justify-between px-3 py-1 text-[10px] font-medium uppercase tracking-wider text-muted-foreground bg-sidebar-accent/20 border-b border-sidebar-border hover:bg-sidebar-accent/40 transition-colors'
+												className='w-full flex items-center justify-between px-3 py-1 text-2xs font-medium uppercase tracking-wider text-muted-foreground bg-sidebar-accent/20 border-b border-sidebar-border hover:bg-sidebar-accent/40 transition-colors'
 												onClick={function () {
 													toggleGroup(key)
 												}}

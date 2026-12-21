@@ -55,7 +55,7 @@ function DetailsFooter({ onCancel }: Props) {
 						type='button'
 						variant='ghost'
 						title='Alt+←'
-						className='gap-1.5 rounded-none px-3 text-[13px] text-foreground/80'
+						className='gap-1.5 rounded-none px-3 text-foreground/80'
 						onClick={() => store.getState().back()}
 					>
 						<ArrowLeft className='h-3.5 w-3.5' />
@@ -95,15 +95,15 @@ const StatusCaption = memo(function StatusCaption() {
 	if (stale) {
 		text = 'Changed since last test'
 	} else if (test.name === 'success') {
-		dot = 'bg-emerald-500'
+		dot = 'bg-success-text'
 		text = `Tested · ${test.ms} ms`
-		tone = 'text-emerald-600 dark:text-emerald-400'
+		tone = 'text-success-text'
 	} else if (test.name === 'error') {
-		dot = 'bg-red-500'
+		dot = 'bg-destructive-text'
 		text = 'Last test failed'
-		tone = 'text-red-600 dark:text-red-400'
+		tone = 'text-destructive-text'
 	} else if (test.name === 'desktop-only' || !isTauri) {
-		dot = 'bg-blue-500'
+		dot = 'bg-info-text'
 		text = 'Testing needs the desktop app'
 	}
 
@@ -186,7 +186,7 @@ const SaveActions = memo(function SaveActions({ onCancel }: Props) {
 				) : (
 					<>
 						{isEdit ? 'Save changes' : 'Save connection'}
-						<kbd className='border border-primary-foreground/25 px-1 font-mono text-[11px] text-primary-foreground/65'>
+						<kbd className='border border-primary-foreground/25 px-1 font-mono text-2xs text-primary-foreground/65'>
 							{MOD_KEY}S
 						</kbd>
 					</>

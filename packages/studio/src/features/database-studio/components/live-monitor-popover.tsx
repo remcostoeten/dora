@@ -20,9 +20,9 @@ const CHANGE_TYPE_LABELS: Record<ChangeType, string> = {
 }
 
 const CHANGE_TYPE_COLORS: Record<ChangeType, string> = {
-	insert: 'text-emerald-400',
-	update: 'text-amber-400',
-	delete: 'text-red-400'
+	insert: 'text-success-text',
+	update: 'text-warning-text',
+	delete: 'text-destructive-text'
 }
 
 function formatInterval(ms: number): string {
@@ -60,12 +60,15 @@ export function LiveMonitorPopover({ config, onConfigChange }: Props) {
 						<Button
 							variant='ghost'
 							size='icon'
-							className={cn('h-7 w-7 relative', config.enabled && 'text-emerald-400')}
+							className={cn(
+								'h-7 w-7 relative',
+								config.enabled && 'text-success-text'
+							)}
 							aria-label={config.enabled ? 'Live monitor active' : 'Live monitor off'}
 						>
 							<Activity className='h-4 w-4' />
 							{config.enabled && (
-								<span className='absolute top-0.5 right-0.5 h-1.5 w-1.5 rounded-full bg-emerald-400' />
+								<span className='absolute top-0.5 right-0.5 h-1.5 w-1.5 rounded-full bg-success-text' />
 							)}
 						</Button>
 					</PopoverTrigger>
@@ -107,8 +110,8 @@ export function LiveMonitorPopover({ config, onConfigChange }: Props) {
 							className='w-full'
 						/>
 						<div className='flex justify-between mt-1'>
-							<span className='text-[10px] text-muted-foreground'>2s</span>
-							<span className='text-[10px] text-muted-foreground'>30s</span>
+							<span className='text-2xs text-muted-foreground'>2s</span>
+							<span className='text-2xs text-muted-foreground'>30s</span>
 						</div>
 					</div>
 

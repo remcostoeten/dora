@@ -12,10 +12,10 @@ export function SandboxIndicator({ className = '' }: Props) {
 				<button
 					type='button'
 					aria-label='Sandbox mode is active'
-					className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/20 ${className}`}
+					className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-success-soft border border-success-border ${className}`}
 				>
-					<Lock className='h-3.5 w-3.5 text-emerald-500' />
-					<span className='text-xs font-medium text-emerald-500'>
+					<Lock className='h-3.5 w-3.5 text-success-text' />
+					<span className='text-xs font-medium text-success-text'>
 						Sandbox Mode Active
 					</span>
 				</button>

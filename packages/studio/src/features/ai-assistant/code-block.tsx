@@ -248,7 +248,7 @@ export function CodeBlock({
 
 	return (
 		<div className='my-2 overflow-hidden rounded-md border border-sidebar-border bg-muted/40'>
-			<div className='flex items-center justify-between gap-2 border-b border-sidebar-border px-2 py-1 text-[10px] uppercase tracking-wider text-muted-foreground'>
+			<div className='flex items-center justify-between gap-2 border-b border-sidebar-border px-2 py-1 text-2xs uppercase tracking-wider text-muted-foreground'>
 				<div className='flex min-w-0 items-center gap-2'>
 					<span className='font-semibold text-foreground/80'>{language ?? 'code'}</span>
 					{isSql && (
@@ -263,7 +263,7 @@ export function CodeBlock({
 						<Button
 							variant='ghost'
 							size='sm'
-							className='h-6 px-2 text-[10px]'
+							className='h-6 px-2 text-2xs'
 							onClick={handleRun}
 							disabled={!activeConnectionId || runState.kind === 'running'}
 							title='Run SQL'
@@ -280,7 +280,7 @@ export function CodeBlock({
 						<DesktopOnlyButton
 							variant='ghost'
 							size='sm'
-							className='h-6 px-2 text-[10px]'
+							className='h-6 px-2 text-2xs'
 							onClick={handleDryRun}
 							disabled={!activeConnectionId || runState.kind === 'running'}
 							title='Dry run with EXPLAIN'
@@ -297,7 +297,7 @@ export function CodeBlock({
 						<Button
 							variant='ghost'
 							size='sm'
-							className='h-6 px-2 text-[10px]'
+							className='h-6 px-2 text-2xs'
 							onClick={function () {
 								onEditorInsert(code)
 							}}
@@ -311,7 +311,7 @@ export function CodeBlock({
 						<Button
 							variant='ghost'
 							size='sm'
-							className='h-6 px-2 text-[10px]'
+							className='h-6 px-2 text-2xs'
 							onClick={function () {
 								setExpanded(function (value) {
 									return !value
@@ -330,7 +330,7 @@ export function CodeBlock({
 					<Button
 						variant='ghost'
 						size='sm'
-						className='h-6 px-2 text-[10px]'
+						className='h-6 px-2 text-2xs'
 						onClick={handleCopy}
 						title='Copy code'
 					>
@@ -349,11 +349,11 @@ export function CodeBlock({
 			{runState.kind !== 'idle' && (
 				<div
 					className={cn(
-						'border-t border-sidebar-border px-3 py-1.5 text-[11px]',
+						'border-t border-sidebar-border px-3 py-1.5 text-2xs',
 						runState.kind === 'error'
-							? 'bg-red-500/10 text-red-400'
+							? 'bg-destructive-soft text-destructive-text'
 							: runState.kind === 'success'
-								? 'bg-emerald-500/10 text-emerald-400'
+								? 'bg-success-soft text-success-text'
 								: 'text-muted-foreground'
 					)}
 				>

@@ -112,7 +112,7 @@ function SectionReset({ section }: { section: SettingsSectionId }) {
 	return (
 		<div className='flex shrink-0 items-center gap-2.5' data-tauri-drag-region='false'>
 			{changed > 0 ? (
-				<span className='inline-flex items-center gap-1.5 text-[11.5px] text-muted-foreground'>
+				<span className='inline-flex items-center gap-1.5 text-xs text-muted-foreground'>
 					<span className='h-1.5 w-1.5 rounded-full bg-foreground/70' />
 					{changed} changed
 				</span>
@@ -305,7 +305,7 @@ export function SettingsView({
 						className={
 							searching
 								? 'text-sm font-semibold tracking-tight text-foreground'
-								: 'text-[17px] font-semibold tracking-tight text-foreground'
+								: 'text-lg font-semibold leading-snug tracking-tight text-foreground'
 						}
 					>
 						<Highlight text={section.title} query={query} />
@@ -372,7 +372,7 @@ export function SettingsView({
 								<span className='grid h-9 w-9 place-items-center rounded-lg bg-secondary text-muted-foreground'>
 									<SearchX className='h-4 w-4' />
 								</span>
-								<h4 className='mt-3 text-[13px] font-semibold text-foreground'>
+								<h4 className='mt-3 text-sm font-semibold text-foreground'>
 									No settings match “{query.trim()}”
 								</h4>
 								<p className='mt-1 text-xs text-muted-foreground'>

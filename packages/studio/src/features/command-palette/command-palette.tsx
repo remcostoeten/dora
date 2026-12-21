@@ -627,10 +627,10 @@ function CommandPaletteState({
 							aria-activedescendant={
 								activeItem ? `${listboxId}-item-${boundedActiveIndex}` : undefined
 							}
-							className='min-w-0 flex-1 bg-transparent text-[14px] text-foreground outline-none focus:outline-none focus-visible:shadow-none focus-visible:outline-none placeholder:text-muted-foreground'
+							className='min-w-0 flex-1 bg-transparent text-sm text-foreground outline-none focus:outline-none focus-visible:shadow-none focus-visible:outline-none placeholder:text-muted-foreground'
 						/>
 						{isMobile ? null : (
-							<kbd className='rounded border border-border bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground'>
+							<kbd className='rounded border border-border bg-muted px-1.5 py-0.5 text-2xs text-muted-foreground'>
 								Esc
 							</kbd>
 						)}
@@ -648,13 +648,13 @@ function CommandPaletteState({
 						)}
 					>
 						{flatItems.length === 0 ? (
-							<div className='px-4 py-10 text-center text-[13px] text-muted-foreground'>
+							<div className='px-4 py-10 text-center text-sm text-muted-foreground'>
 								No results for &ldquo;{query}&rdquo;
 							</div>
 						) : (
 							groups.map((group) => (
 								<div key={group.group} className='px-1.5 pb-1'>
-									<div className='px-2.5 pb-1 pt-2 text-[10px] font-medium uppercase tracking-wide text-subtle-foreground'>
+									<div className='px-2.5 pb-1 pt-2 text-2xs font-medium uppercase tracking-wide text-subtle-foreground'>
 										{group.group}
 									</div>
 									{group.items.map((item) => {
@@ -677,7 +677,7 @@ function CommandPaletteState({
 												}
 												onClick={() => runItem(item)}
 												className={cn(
-													'flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-left text-[13px] transition-colors',
+													'flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-left text-sm transition-colors',
 													item.disabled &&
 														'cursor-not-allowed opacity-60',
 													isActive
@@ -695,7 +695,7 @@ function CommandPaletteState({
 												>
 													{item.emoji ? (
 														<span
-															className='flex h-5 w-5 items-center justify-center text-[15px] leading-none'
+															className='flex h-5 w-5 items-center justify-center text-base leading-none'
 															aria-hidden
 														>
 															{item.emoji}
@@ -713,18 +713,18 @@ function CommandPaletteState({
 												</span>
 												<span className='truncate'>{item.title}</span>
 												{item.subtitle ? (
-													<span className='min-w-0 truncate text-[11px] text-muted-foreground'>
+													<span className='min-w-0 truncate text-2xs text-muted-foreground'>
 														{item.subtitle}
 													</span>
 												) : null}
 												<span className='ml-auto flex shrink-0 items-center gap-1.5'>
 													{item.hint && !item.shortcut ? (
-														<span className='text-[11px] text-muted-foreground'>
+														<span className='text-2xs text-muted-foreground'>
 															{item.hint}
 														</span>
 													) : null}
 													{!isMobile && item.shortcut ? (
-														<kbd className='rounded border border-border bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground'>
+														<kbd className='rounded border border-border bg-muted px-1.5 py-0.5 text-2xs text-muted-foreground'>
 															{formatShortcut(item.shortcut, isApple)}
 														</kbd>
 													) : null}
@@ -741,7 +741,7 @@ function CommandPaletteState({
 					</div>
 
 					{isMobile ? null : (
-						<div className='flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-border px-3.5 py-2 text-[11px] text-muted-foreground'>
+						<div className='flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-border px-3.5 py-2 text-2xs text-muted-foreground'>
 							<span className='flex items-center gap-1'>
 								<CornerDownLeft className='h-3 w-3 rotate-90' />
 								<CornerDownLeft className='h-3 w-3 -rotate-90' />
@@ -754,7 +754,7 @@ function CommandPaletteState({
 							<span className='flex flex-wrap items-center gap-x-2 gap-y-1.5'>
 								{Object.entries(COMMAND_BANGS).map(([key, bang]) => (
 									<span key={key} className='flex items-center gap-1'>
-										<kbd className='rounded border border-border bg-muted px-1 text-[10px]'>
+										<kbd className='rounded border border-border bg-muted px-1 text-2xs'>
 											!{key}
 										</kbd>
 										<span className='hidden sm:inline'>

@@ -246,7 +246,7 @@ export function EditorPreview({
 			style={{ backgroundColor: palette.background, color: palette.foreground }}
 		>
 			<div
-				className='flex h-8 items-center gap-2.5 border-b px-3 text-[11.5px]'
+				className='flex h-8 items-center gap-2.5 border-b px-3 text-xs'
 				style={{ borderColor: `${palette.foreground}22`, color: palette.gutter }}
 			>
 				<span style={{ color: palette.foreground }}>orders_by_region.sql</span>
@@ -316,7 +316,7 @@ export function EditorPreview({
 				))}
 			</div>
 			<div
-				className='flex h-[26px] items-center gap-3.5 border-t px-3 font-mono text-[11px]'
+				className='flex h-[26px] items-center gap-3.5 border-t px-3 font-mono text-2xs'
 				style={{ borderColor: `${palette.foreground}22`, color: palette.gutter }}
 			>
 				{vim ? (

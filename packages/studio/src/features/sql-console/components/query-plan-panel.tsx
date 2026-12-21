@@ -217,7 +217,7 @@ function PlanTreeNode({
 			>
 				<div className='font-mono text-xs text-sidebar-foreground'>{node.label}</div>
 				{hasMetrics && (
-					<div className='mt-0.5 flex flex-wrap gap-x-3 gap-y-0.5 font-mono text-[11px] text-muted-foreground'>
+					<div className='mt-0.5 flex flex-wrap gap-x-3 gap-y-0.5 font-mono text-2xs text-muted-foreground'>
 						{node.cost !== undefined && <span>cost={node.cost.toLocaleString()}</span>}
 						{node.rows !== undefined && <span>rows={node.rows.toLocaleString()}</span>}
 						{node.width !== undefined && <span>width={node.width}</span>}
@@ -261,9 +261,9 @@ export function QueryPlanPanel({ result }: Props) {
 				<div className='flex items-center gap-1.5 text-xs text-muted-foreground'>
 					<Network className='h-3.5 w-3.5' />
 					<span className='font-medium text-sidebar-foreground'>Query plan</span>
-					<span className='text-[11px]'>{result.executionTime}ms</span>
+					<span className='text-2xs'>{result.executionTime}ms</span>
 					{!isAnalyzedPlan(result.executedQuery) && (
-						<span className='text-[11px]'>Estimated, the statement did not run</span>
+						<span className='text-2xs'>Estimated, the statement did not run</span>
 					)}
 				</div>
 				<Button

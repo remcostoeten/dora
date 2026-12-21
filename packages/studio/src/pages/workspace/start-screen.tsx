@@ -20,7 +20,7 @@ function WorkspaceStartScreen({
 			</span>
 			<p className='mt-3 text-sm text-subtle-foreground'>
 				{canDropFiles ? 'Drop a database file, or ' : 'Press '}
-				<kbd className='rounded border border-border/70 bg-muted/40 px-1.5 py-0.5 font-mono text-[11px] text-foreground/80'>
+				<kbd className='rounded border border-border/70 bg-muted/40 px-1.5 py-0.5 font-mono text-2xs text-foreground/80'>
 					{newConnectionShortcut}
 				</kbd>
 				{' to connect'}

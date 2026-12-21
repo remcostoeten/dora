@@ -69,11 +69,10 @@ const Steps = memo(function Steps() {
 					<>
 						<span
 							className={cn(
-								'grid h-4 w-4 place-items-center border border-border/70 font-mono text-[11px] font-medium',
+								'grid h-4 w-4 place-items-center border border-border/70 font-mono text-2xs font-medium',
 								index === current &&
 									'border-foreground bg-foreground text-background',
-								done &&
-									'border-emerald-500/45 text-emerald-600 dark:text-emerald-400'
+								done && 'border-success-border text-success-text'
 							)}
 						>
 							{done ? <Check className='h-[11px] w-[11px]' /> : index + 1}

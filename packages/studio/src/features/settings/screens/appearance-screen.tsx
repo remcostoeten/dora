@@ -366,7 +366,7 @@ export function AppearanceScreen() {
 												shift={settings.hueShift}
 												checked={checked}
 											/>
-											<span className='truncate px-px text-[11.5px]'>
+											<span className='truncate px-px text-2xs'>
 												{option.name}
 											</span>
 										</button>
@@ -399,7 +399,7 @@ export function AppearanceScreen() {
 							size='sm'
 							disabled={settings.hueShift === 0}
 							onClick={() => update({ hueShift: 0 })}
-							className='h-6 px-2 text-[11.5px] text-muted-foreground hover:text-foreground'
+							className='h-6 px-2 text-xs text-muted-foreground hover:text-foreground'
 						>
 							Reset
 						</Button>
@@ -446,7 +446,7 @@ export function AppearanceScreen() {
 												{option.name}
 											</span>
 											<span
-												className='block truncate text-[11px] text-muted-foreground'
+												className='block truncate text-2xs text-muted-foreground'
 												style={{ fontFamily: option.mono }}
 											>
 												{option.pairing}
@@ -508,7 +508,7 @@ export function AppearanceScreen() {
 								variant='ghost'
 								size='sm'
 								onClick={() => setZoom(1)}
-								className='h-6 gap-1 px-1.5 text-[11px] text-muted-foreground hover:text-foreground'
+								className='h-6 gap-1 px-1.5 text-2xs text-muted-foreground hover:text-foreground'
 							>
 								<RotateCcw className='h-3 w-3' />
 								Reset

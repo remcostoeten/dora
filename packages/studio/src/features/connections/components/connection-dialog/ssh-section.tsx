@@ -37,13 +37,13 @@ export const SshSection = memo(function SshSection() {
 			>
 				<Route className='h-4 w-4 flex-none text-muted-foreground' />
 				<span className='min-w-0 flex-1'>
-					<b className='block text-[13px] font-medium'>SSH tunnel</b>
+					<b className='block text-sm font-medium'>SSH tunnel</b>
 					<small className='text-xs text-muted-foreground'>{summary}</small>
 				</span>
 				<span
 					className={cn(
-						'border border-border/70 px-1.5 py-0.5 text-[11px] text-muted-foreground',
-						on && 'border-emerald-500/40 text-emerald-600 dark:text-emerald-400'
+						'border border-border/70 px-1.5 py-0.5 text-2xs text-muted-foreground',
+						on && 'border-success-border text-success-text'
 					)}
 				>
 					{on ? 'On' : 'Off'}
@@ -163,7 +163,7 @@ export function BrowseButton({ label, onClick }: Props) {
 			title={label}
 			desktopHint='Desktop only'
 			onClick={onClick}
-			className='h-9 shrink-0 gap-1.5 rounded-none border-l-0 border-border/70 bg-foreground/[0.03] px-3 text-[13px] font-normal'
+			className='h-9 shrink-0 gap-1.5 rounded-none border-l-0 border-border/70 bg-foreground/[0.03] px-3 font-normal'
 		>
 			<FolderOpen className='h-3.5 w-3.5' />
 			Browse

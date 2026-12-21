@@ -38,9 +38,9 @@ const START_POLL_INTERVAL_MS = 600
 
 const RUNTIME_BADGES: Record<Runtime, { label: string; className: string }> = {
 	checking: { label: 'Checking…', className: 'bg-muted text-muted-foreground' },
-	running: { label: 'Running', className: 'bg-emerald-500/10 text-emerald-500' },
-	starting: { label: 'Starting…', className: 'bg-sky-500/10 text-sky-500' },
-	stopped: { label: 'Not running', className: 'bg-amber-500/10 text-amber-500' },
+	running: { label: 'Running', className: 'bg-success-soft text-success-text' },
+	starting: { label: 'Starting…', className: 'bg-info-soft text-info-text' },
+	stopped: { label: 'Not running', className: 'bg-warning-soft text-warning-text' },
 	missing: { label: 'Not installed', className: 'bg-muted text-muted-foreground' }
 }
 

@@ -127,7 +127,7 @@ const FilterToggle = memo(function FilterToggle({
 			<Filter className='h-3.5 w-3.5' />
 			<span className='hidden sm:inline'>Filters</span>
 			{filterCount > 0 && (
-				<span className='bg-primary text-primary-foreground text-[10px] px-1 rounded-full min-w-[14px] h-3.5 flex items-center justify-center'>
+				<span className='bg-primary text-primary-foreground text-2xs px-1 rounded-full min-w-[14px] h-3.5 flex items-center justify-center'>
 					{filterCount}
 				</span>
 			)}
@@ -265,7 +265,8 @@ const ToolbarActions = memo(function ToolbarActions({
 					size='icon'
 					className={cn(
 						'h-7 w-7',
-						isDryEditMode && 'bg-amber-500/20 text-amber-500 hover:bg-amber-500/30'
+						isDryEditMode &&
+							'bg-warning-soft text-warning-text hover:bg-warning-text/18'
 					)}
 					onClick={function () {
 						onDryEditModeChange(!isDryEditMode)

@@ -21,7 +21,7 @@ function formatDate(iso: string | undefined): string | null {
 
 function CardHeader({ children, onClose }: { children: React.ReactNode; onClose: () => void }) {
 	return (
-		<div className='flex items-center gap-2 text-[11.5px] text-muted-foreground'>
+		<div className='flex items-center gap-2 text-xs text-muted-foreground'>
 			{children}
 			<button
 				type='button'
@@ -57,16 +57,16 @@ export function UpdateCard({ snoozed, onClose }: Props) {
 				<CardHeader onClose={onClose}>
 					<span>Downloading update</span>
 				</CardHeader>
-				<div className='mt-2 text-[15px] font-semibold'>
+				<div className='mt-2 text-base font-semibold leading-snug'>
 					Dora <span className='font-mono text-sm'>{available.version}</span>
 				</div>
 				<div className='mt-3.5 h-[5px] overflow-hidden rounded-full bg-muted'>
 					<div
-						className='h-full origin-left rounded-full bg-warning transition-transform duration-200 ease-out'
+						className='h-full origin-left rounded-full bg-warning-text transition-transform duration-200 ease-out'
 						style={{ transform: `scaleX(${fraction})` }}
 					/>
 				</div>
-				<div className='mt-1.5 flex justify-between font-mono text-[11px] text-muted-foreground'>
+				<div className='mt-1.5 flex justify-between font-mono text-2xs text-muted-foreground'>
 					<span>
 						{progress?.contentLength
 							? `${formatBytes(progress.downloaded)} of ${formatBytes(progress.contentLength)}`
@@ -76,7 +76,7 @@ export function UpdateCard({ snoozed, onClose }: Props) {
 						{progress?.contentLength ? `${percent}%` : ''}
 					</span>
 				</div>
-				<p className='mt-2.5 border-t border-border pt-2.5 text-[11.5px] leading-snug text-muted-foreground'>
+				<p className='mt-2.5 border-t border-border pt-2.5 text-xs leading-snug text-muted-foreground'>
 					You can keep working. Dora restarts when the download finishes.
 				</p>
 			</div>
@@ -90,14 +90,14 @@ export function UpdateCard({ snoozed, onClose }: Props) {
 					<UpdateDot variant='error' />
 					<span>Update not installed</span>
 				</CardHeader>
-				<div className='mt-2 text-[15px] font-semibold'>Download failed</div>
-				<p className='mt-2 text-[12.5px] leading-snug text-secondary-foreground'>
+				<div className='mt-2 text-base font-semibold leading-snug'>Download failed</div>
+				<p className='mt-2 text-xs leading-snug text-secondary-foreground'>
 					Nothing was installed and{' '}
-					<span className='font-mono text-[11.5px]'>{available.currentVersion}</span>{' '}
-					keeps running.
+					<span className='font-mono text-2xs'>{available.currentVersion}</span> keeps
+					running.
 				</p>
 				{error ? (
-					<div className='mt-2.5 break-words rounded-md bg-muted/45 px-2 py-1.5 font-mono text-[11px] text-secondary-foreground'>
+					<div className='mt-2.5 break-words rounded-md bg-muted/45 px-2 py-1.5 font-mono text-2xs text-secondary-foreground'>
 						{error}
 					</div>
 				) : null}
@@ -130,12 +130,12 @@ export function UpdateCard({ snoozed, onClose }: Props) {
 				<UpdateDot variant={snoozed ? 'snoozed' : 'new'} />
 				<span>{snoozed ? 'Update available, reminder paused' : 'Update available'}</span>
 			</CardHeader>
-			<div className='mt-2 text-[15px] font-semibold'>
+			<div className='mt-2 text-base font-semibold leading-snug'>
 				Dora <span className='font-mono text-sm'>{available.version}</span>
 			</div>
-			<div className='mt-0.5 text-[11.5px] text-muted-foreground'>
+			<div className='mt-0.5 text-xs text-muted-foreground'>
 				You have{' '}
-				<span className='font-mono text-[11px] text-secondary-foreground'>
+				<span className='font-mono text-2xs text-secondary-foreground'>
 					{available.currentVersion}
 				</span>
 				{released ? ` · Released ${released}` : null}
@@ -169,7 +169,7 @@ export function UpdateCard({ snoozed, onClose }: Props) {
 					Update settings
 				</Button>
 			</div>
-			<p className='mt-2.5 shrink-0 border-t border-border pt-2.5 text-[11.5px] leading-snug text-muted-foreground'>
+			<p className='mt-2.5 shrink-0 border-t border-border pt-2.5 text-xs leading-snug text-muted-foreground'>
 				{isPackaged
 					? 'Dora was installed through a package manager. Update it there.'
 					: snoozed

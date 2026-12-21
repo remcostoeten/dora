@@ -212,7 +212,7 @@ function Omnibox({ query, total, isUrl, activeId, onKeyDown }: OmniProps) {
 					aria-activedescendant={activeId ? `cd-opt-${activeId}` : undefined}
 					className={cn(
 						'h-full min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground',
-						isUrl && 'font-mono text-[13px]'
+						isUrl && 'font-mono'
 					)}
 				/>
 				<span className='flex gap-1 pr-1'>
@@ -251,7 +251,7 @@ function Omnibox({ query, total, isUrl, activeId, onKeyDown }: OmniProps) {
 
 function Kbd({ children }: { children: React.ReactNode }) {
 	return (
-		<kbd className='inline-flex h-[18px] items-center border border-border/70 px-1.5 font-mono text-[11px] font-medium text-muted-foreground'>
+		<kbd className='inline-flex h-[18px] items-center border border-border/70 px-1.5 font-mono text-2xs font-medium text-muted-foreground'>
 			{children}
 		</kbd>
 	)
@@ -270,7 +270,7 @@ function SourceList({ visible, activeId, current, query, onChoose }: ListProps) 
 
 	if (visible.length === 0) {
 		return (
-			<div id='cd-results' className='py-7 text-center text-[13px] text-muted-foreground'>
+			<div id='cd-results' className='py-7 text-center text-sm text-muted-foreground'>
 				No source matches &ldquo;{query}&rdquo;.
 				<br />
 				Paste a connection URL instead, or{' '}
@@ -355,9 +355,7 @@ const SourceRow = memo(function SourceRow({
 					<Highlight text={source.name} query={query} />
 					<SupportBadge engine={source.support} />
 					{isCurrent ? (
-						<span className='text-[11px] font-normal text-muted-foreground'>
-							current
-						</span>
+						<span className='text-2xs font-normal text-muted-foreground'>current</span>
 					) : null}
 				</span>
 				<span className='block truncate text-xs text-muted-foreground'>{source.blurb}</span>
@@ -431,10 +429,10 @@ function DetectionCard({ detection, canOpenDataFiles, onProceed }: CardProps) {
 			<div className='flex items-center gap-3 px-4 py-3.5'>
 				<SourceMark id={markIdOf(detection)} size='lg' />
 				<div>
-					<div className='text-[15px] font-semibold'>{summary.title}</div>
+					<div className='text-base font-semibold leading-snug'>{summary.title}</div>
 					<div className='text-xs text-muted-foreground'>{summary.sub}</div>
 				</div>
-				<span className='ml-auto inline-flex items-center gap-1.5 text-xs text-emerald-600 dark:text-emerald-400'>
+				<span className='ml-auto inline-flex items-center gap-1.5 text-xs text-success-text'>
 					<Check className='h-3.5 w-3.5' />
 					Recognised
 				</span>
@@ -445,14 +443,12 @@ function DetectionCard({ detection, canOpenDataFiles, onProceed }: CardProps) {
 						key={key}
 						className='min-w-0 border-b border-r border-border/70 px-4 py-2.5'
 					>
-						<dt className='mb-0.5 text-[11px] text-muted-foreground'>{key}</dt>
+						<dt className='mb-0.5 text-2xs text-muted-foreground'>{key}</dt>
 						<dd
 							title={value}
 							className={cn(
 								'm-0 truncate',
-								soft
-									? 'text-[12.5px] text-muted-foreground'
-									: 'font-mono text-[13px]'
+								soft ? 'text-xs text-muted-foreground' : 'font-mono text-xs'
 							)}
 						>
 							{value}
@@ -474,7 +470,7 @@ function DetectionCard({ detection, canOpenDataFiles, onProceed }: CardProps) {
 					type='button'
 					disabled={blocked}
 					onClick={() => onProceed(detection)}
-					className='h-[34px] gap-2 rounded-none px-3.5 text-[13px]'
+					className='h-[34px] gap-2 rounded-none px-3.5'
 				>
 					Continue with these details <Kbd>↵</Kbd>
 				</Button>
@@ -482,7 +478,7 @@ function DetectionCard({ detection, canOpenDataFiles, onProceed }: CardProps) {
 					<Button
 						type='button'
 						variant='outline'
-						className='h-[34px] rounded-none px-3.5 text-[13px]'
+						className='h-[34px] rounded-none px-3.5'
 						onClick={() => store.getState().chooseSource(account)}
 					>
 						Connect {getSource(account).name} account instead

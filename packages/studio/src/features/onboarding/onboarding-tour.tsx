@@ -119,11 +119,9 @@ function DictionaryHeading({ title, entry }: { title: string; entry: DictionaryE
 				<span className='font-mono text-xs text-muted-foreground'>
 					{entry.pronunciation}
 				</span>
-				<span className='text-[13px] italic text-muted-foreground'>
-					{entry.partOfSpeech}
-				</span>
+				<span className='text-xs italic text-muted-foreground'>{entry.partOfSpeech}</span>
 			</div>
-			<p className='mt-2.5 text-[15px] leading-snug text-popover-foreground'>
+			<p className='mt-2.5 text-base leading-snug text-popover-foreground'>
 				{entry.definition}
 			</p>
 		</div>
@@ -287,7 +285,7 @@ export function OnboardingTour({ initialOpen }: OnboardingTourProps = {}) {
 						</div>
 						<div className='p-4'>
 							<div key={stepIndex} className='animate-in fade-in duration-200'>
-								<div className='mb-1.5 text-[11px] font-medium uppercase tracking-wider text-muted-foreground'>
+								<div className='mb-1.5 text-2xs font-medium uppercase tracking-wider text-muted-foreground'>
 									Step {stepIndex + 1} of {TOUR_STEPS.length}
 								</div>
 								{step.entry ? (
@@ -297,7 +295,7 @@ export function OnboardingTour({ initialOpen }: OnboardingTourProps = {}) {
 										{step.title}
 									</DialogPrimitive.Title>
 								)}
-								<DialogPrimitive.Description className='text-[13px] leading-relaxed text-muted-foreground'>
+								<DialogPrimitive.Description className='text-sm leading-relaxed text-muted-foreground'>
 									{step.description}
 								</DialogPrimitive.Description>
 							</div>

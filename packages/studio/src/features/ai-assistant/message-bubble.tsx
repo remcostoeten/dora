@@ -54,7 +54,7 @@ export const MessageBubble = memo(function MessageBubble({
 					</div>
 				)}
 				{message.error && (
-					<div className='mt-1 rounded border border-red-500/40 bg-red-500/10 px-2 py-1 text-[11px] text-red-400'>
+					<div className='mt-1 rounded border border-destructive-border bg-destructive-soft px-2 py-1 text-2xs text-destructive-text'>
 						{message.error}
 					</div>
 				)}

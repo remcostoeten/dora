@@ -172,7 +172,7 @@ const ConnectionMenuRow = memo(function ConnectionMenuRow({
 					'flex h-7 w-7 items-center justify-center rounded-md border shrink-0',
 					'transition-[border-color,background-color] duration-150 ease-[var(--ease-out)]',
 					connection.status === 'error'
-						? 'border-destructive/40 bg-destructive/5'
+						? 'border-destructive-border bg-destructive-soft'
 						: isActive
 							? 'border-primary/30 bg-primary/5'
 							: 'border-border bg-background'
@@ -197,7 +197,7 @@ const ConnectionMenuRow = memo(function ConnectionMenuRow({
 				>
 					{connection.name}
 				</div>
-				<div className='truncate text-[10px] text-subtle-foreground'>
+				<div className='truncate text-2xs text-subtle-foreground'>
 					{rowSummary ??
 						`${resolveConnectionLocationLabel(connection)} • ${lastConnected}`}
 				</div>
@@ -244,7 +244,7 @@ const ConnectionMenuRow = memo(function ConnectionMenuRow({
 							className={cn(
 								'flex h-6 items-center justify-center rounded-sm',
 								isDeleteArmed
-									? 'pointer-events-auto gap-1 whitespace-nowrap bg-destructive px-2 text-[10px] font-medium text-destructive-foreground hover:bg-destructive/90'
+									? 'pointer-events-auto gap-1 whitespace-nowrap bg-destructive px-2 text-2xs font-medium text-destructive-foreground hover:bg-destructive/90'
 									: [
 											'w-6 text-muted-foreground',
 											'opacity-0 -translate-x-1 pointer-events-none',
@@ -252,7 +252,7 @@ const ConnectionMenuRow = memo(function ConnectionMenuRow({
 											'group-data-[highlighted]/row:opacity-100 group-data-[highlighted]/row:translate-x-0 group-data-[highlighted]/row:pointer-events-auto',
 											'transition-[opacity,transform,color] duration-150 ease-[var(--ease-out)]',
 											'hover:text-destructive-text hover:bg-background/60',
-											'focus-visible:opacity-100 focus-visible:translate-x-0 focus-visible:pointer-events-auto focus-visible:text-destructive-text focus-visible:bg-destructive/20'
+											'focus-visible:opacity-100 focus-visible:translate-x-0 focus-visible:pointer-events-auto focus-visible:text-destructive-text focus-visible:bg-destructive-text/18'
 										]
 							)}
 							onPointerDown={(event) => {
@@ -604,7 +604,7 @@ export const ConnectionSwitcher = memo(function ConnectionSwitcher({
 							'flex h-9 w-9 items-center justify-center rounded-md shrink-0',
 							'transition-[background-color,color] duration-150 ease-[var(--ease-out)]',
 							status === 'error'
-								? 'bg-destructive/10 text-destructive-text'
+								? 'bg-destructive-soft text-destructive-text'
 								: 'bg-primary/10 text-primary group-hover/trigger:bg-primary/15'
 						)}
 					>
@@ -675,10 +675,10 @@ export const ConnectionSwitcher = memo(function ConnectionSwitcher({
 			>
 				<div className='px-2 pt-1.5 pb-2 space-y-2'>
 					<div className='flex items-center justify-between'>
-						<DropdownMenuLabel className='p-0 text-[10px] uppercase tracking-wider font-medium text-muted-foreground'>
+						<DropdownMenuLabel className='p-0 text-2xs uppercase tracking-wider font-medium text-muted-foreground'>
 							Databases
 						</DropdownMenuLabel>
-						<span className='text-[10px] tabular-nums text-subtle-foreground'>
+						<span className='text-2xs tabular-nums text-subtle-foreground'>
 							{searchQuery.trim()
 								? `${filteredConnections.length}/${connections.length}`
 								: connections.length}

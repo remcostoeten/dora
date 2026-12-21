@@ -250,9 +250,7 @@ function getNodeWidth(table: TableInfo) {
 		...table.columns.map((column) => column.data_type.length + (column.is_nullable ? 1 : 0))
 	)
 	const header = table.name.length * 7.3 + 64
-	return Math.round(
-		Math.min(340, Math.max(232, 58 + longestName * 7 + longestType * 6.4, header))
-	)
+	return Math.round(Math.min(340, Math.max(232, 58 + (longestName + longestType) * 6.7, header)))
 }
 
 function getReferencedIds(table: TableInfo, tableLookup: Map<string, TableInfo>) {

@@ -187,7 +187,7 @@ function PosthogConnectFlowInner({ onComplete }: Props) {
 			<div className='flex items-center justify-between'>
 				<div className='flex flex-col'>
 					<h3 className='flex items-center gap-1.5 text-sm font-medium'>
-						<Check className='size-3.5 shrink-0 text-emerald-500' />
+						<Check className='size-3.5 shrink-0 text-success-text' />
 						PostHog · project {projectId}
 					</h3>
 					<p className='text-xs text-muted-foreground'>

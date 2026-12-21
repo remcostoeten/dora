@@ -38,7 +38,7 @@ export function SettingGroup({ label, help, action, children }: GroupProps) {
 			{label || action ? (
 				<div className='mb-1.5 flex items-baseline gap-2.5 px-0.5'>
 					{label ? <h4 className='settings-eyebrow'>{label}</h4> : null}
-					{help ? <p className='text-[11.5px] text-muted-foreground'>{help}</p> : null}
+					{help ? <p className='text-xs text-muted-foreground'>{help}</p> : null}
 					{action ? <div className='ml-auto'>{action}</div> : null}
 				</div>
 			) : null}
@@ -87,15 +87,15 @@ export function FoldedSettingsSection({
 			>
 				<div className='min-w-0 flex-1'>
 					<div className='flex items-center gap-2'>
-						<span className='text-[12.5px] font-medium text-foreground'>{title}</span>
+						<span className='text-xs font-medium text-foreground'>{title}</span>
 						{badge ? (
-							<span className='rounded bg-secondary px-1.5 py-px font-mono text-[10px] font-medium text-muted-foreground'>
+							<span className='rounded bg-secondary px-1.5 py-px font-mono text-2xs font-medium text-muted-foreground'>
 								{badge}
 							</span>
 						) : null}
 					</div>
 					{description ? (
-						<p className='mt-0.5 text-[11.5px] text-muted-foreground'>{description}</p>
+						<p className='mt-0.5 text-xs text-muted-foreground'>{description}</p>
 					) : null}
 				</div>
 				<ChevronDown
@@ -124,7 +124,7 @@ type RowProps = {
 
 const HELP_TONES: Record<NonNullable<RowProps['helpTone']>, string> = {
 	default: 'text-muted-foreground',
-	error: 'text-destructive-foreground',
+	error: 'text-destructive-text',
 	ok: 'text-foreground'
 }
 
@@ -160,14 +160,14 @@ export function SettingRow({
 			)}
 		>
 			<div className='min-w-0'>
-				<div className='flex items-center gap-2 text-[12.5px] font-medium leading-snug text-foreground'>
+				<div className='flex items-center gap-2 text-xs font-medium leading-snug text-foreground'>
 					{htmlFor ? (
 						<label htmlFor={htmlFor}>{text}</label>
 					) : (
 						<span id={labelId}>{text}</span>
 					)}
 					{badge ? (
-						<span className='rounded bg-secondary px-1.5 py-px font-mono text-[10px] font-medium text-muted-foreground'>
+						<span className='rounded bg-secondary px-1.5 py-px font-mono text-2xs font-medium text-muted-foreground'>
 							{badge}
 						</span>
 					) : null}
@@ -175,7 +175,7 @@ export function SettingRow({
 				{help ? (
 					<div
 						className={cn(
-							'mt-px max-w-[64ch] text-[11.5px] leading-snug',
+							'mt-px max-w-[64ch] text-xs leading-snug',
 							HELP_TONES[helpTone]
 						)}
 					>
@@ -194,7 +194,7 @@ export function SettingRow({
 
 export function Kbd({ children }: { children: ReactNode }) {
 	return (
-		<kbd className='inline-flex h-[18px] min-w-[18px] items-center justify-center rounded bg-secondary px-1.5 font-mono text-[10.5px] font-medium leading-none text-muted-foreground'>
+		<kbd className='inline-flex h-[18px] min-w-[18px] items-center justify-center rounded bg-secondary px-1.5 font-mono text-2xs font-medium leading-none text-muted-foreground'>
 			{children}
 		</kbd>
 	)

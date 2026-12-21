@@ -155,7 +155,7 @@ export function AppearanceControls({ className }: { className?: string }) {
 								<span className='text-sm font-medium text-foreground'>
 									{option.name}
 								</span>
-								<span className='text-[10px] text-muted-foreground mt-0.5'>
+								<span className='text-2xs text-muted-foreground mt-0.5'>
 									{option.description}
 								</span>
 							</button>

@@ -232,7 +232,7 @@ export function ContainerDetailsPanel({
 							<DropdownMenuItem
 								disabled={isBusy}
 								onSelect={() => onRemove(activeContainer)}
-								className='text-destructive-foreground focus:text-destructive-foreground'
+								className='text-destructive-text focus:text-destructive-text'
 							>
 								<Trash2 className='mr-2 h-3.5 w-3.5' aria-hidden='true' />
 								<span className='flex flex-col'>

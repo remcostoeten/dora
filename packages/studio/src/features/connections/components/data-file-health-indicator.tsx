@@ -14,9 +14,9 @@ type Props = {
 function healthDotClass(health: DataFileHealth): string {
 	switch (health) {
 		case 'active':
-			return 'bg-emerald-500'
+			return 'bg-success-text'
 		case 'connected-with-issues':
-			return 'bg-amber-500'
+			return 'bg-warning-text'
 		case 'unavailable':
 			return 'bg-destructive'
 	}
@@ -25,11 +25,11 @@ function healthDotClass(health: DataFileHealth): string {
 function healthBadgeClass(health: DataFileHealth): string {
 	switch (health) {
 		case 'active':
-			return 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+			return 'border-success-border bg-success-soft text-success-text'
 		case 'connected-with-issues':
-			return 'border-amber-500/30 bg-amber-500/10 text-amber-800 dark:text-amber-200'
+			return 'border-warning-border bg-warning-soft text-warning-text'
 		case 'unavailable':
-			return 'border-destructive/30 bg-destructive/10 text-destructive-text'
+			return 'border-destructive-border bg-destructive-soft text-destructive-text'
 	}
 }
 
@@ -44,7 +44,7 @@ export function DataFileHealthIndicator({ health, className, compact = false }: 
 			className={cn(
 				'gap-1.5 font-normal',
 				healthBadgeClass(health),
-				compact && 'rounded-sm px-1.5 py-0 text-[10px] leading-4 h-4',
+				compact && 'rounded-sm px-1.5 py-0 text-2xs leading-4 h-4',
 				className
 			)}
 		>

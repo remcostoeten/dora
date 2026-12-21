@@ -10,7 +10,7 @@ type Props = {
 
 function Code({ children }: { children: ReactNode }) {
 	return (
-		<code className='rounded bg-muted px-1 py-px font-mono text-[11px] text-foreground/80'>
+		<code className='rounded bg-muted px-1 py-px font-mono text-2xs text-foreground/80'>
 			{children}
 		</code>
 	)

@@ -896,7 +896,7 @@ export const DataGrid = memo(function DataGrid({
 								/>
 								<span>
 									Double-click or press{' '}
-									<kbd className='rounded border border-border bg-muted px-1 py-0.5 font-mono text-[11px]'>
+									<kbd className='rounded border border-border bg-muted px-1 py-0.5 font-mono text-2xs'>
 										{formatShortcutList(shortcuts.editCell.combo)}
 									</kbd>{' '}
 									to {isDryEditMode ? 'stage an edit' : 'edit'}

@@ -51,7 +51,7 @@ export function MockProviderConnectFlow({ config, onComplete }: Props) {
 					</Label>
 					<p className='mt-1 text-xs text-subtle-foreground'>{config.blurb}</p>
 				</div>
-				<span className='inline-flex shrink-0 items-center gap-1.5 border border-border/60 bg-background/45 px-2 py-1 text-[10px] font-medium uppercase tracking-wide text-muted-foreground'>
+				<span className='inline-flex shrink-0 items-center gap-1.5 border border-border/60 bg-background/45 px-2 py-1 text-2xs font-medium uppercase tracking-wide text-muted-foreground'>
 					<Sparkles className='h-3 w-3' />
 					Demo
 				</span>
@@ -65,7 +65,7 @@ export function MockProviderConnectFlow({ config, onComplete }: Props) {
 			) : (
 				<div className='space-y-4'>
 					<p className='flex items-center gap-1.5 text-xs text-subtle-foreground'>
-						<Check className='h-3.5 w-3.5 shrink-0 text-emerald-500' />
+						<Check className='h-3.5 w-3.5 shrink-0 text-success-text' />
 						Connected. Pick a {config.itemNoun} to preview.
 					</p>
 

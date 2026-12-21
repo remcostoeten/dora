@@ -259,7 +259,7 @@ export function KvStudio({
 					<div className='min-w-0'>
 						<div className='truncate text-sm font-medium'>{connectionName}</div>
 						<div className='flex items-center gap-1.5 text-xs uppercase tracking-widest text-muted-foreground'>
-							<span className='size-1.5 rounded-full bg-emerald-500' /> Key-value
+							<span className='size-1.5 rounded-full bg-success-text' /> Key-value
 							studio
 						</div>
 					</div>
@@ -281,7 +281,7 @@ export function KvStudio({
 			</header>
 
 			{error && (
-				<div className='flex items-center gap-2 border-b border-destructive/20 bg-destructive/5 px-4 py-2 text-xs text-destructive-text'>
+				<div className='flex items-center gap-2 border-b border-destructive-border bg-destructive-soft px-4 py-2 text-xs text-destructive-text'>
 					<AlertTriangle className='size-3.5' />
 					<span className='flex-1'>{error}</span>
 					<Button
@@ -480,7 +480,7 @@ export function KvStudio({
 											aria-label='Delete key'
 											variant='outline'
 											size='icon'
-											className='text-destructive-text hover:bg-destructive/10 hover:text-destructive-text'
+											className='text-destructive-text hover:bg-destructive-soft hover:text-destructive-text'
 											onClick={() =>
 												setConfirm({ kind: 'delete', key: selectedKey })
 											}

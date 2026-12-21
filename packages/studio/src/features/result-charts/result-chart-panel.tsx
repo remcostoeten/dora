@@ -410,7 +410,7 @@ export function ResultChartPanel({
 							</p>
 						)}
 						{dataset.wasDownsampled && (
-							<div className='shrink-0 rounded-md border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-700 dark:text-amber-300'>
+							<div className='shrink-0 rounded-md border border-warning-border bg-warning-soft px-3 py-2 text-xs text-warning-text'>
 								Showing {dataset.points.length.toLocaleString()} sampled points from{' '}
 								{dataset.originalPointCount.toLocaleString()} aggregated points.
 							</div>
@@ -433,7 +433,7 @@ export function ResultChartPanel({
 function Field({ label, children }: { label: string; children: ReactNode }) {
 	return (
 		<div className='flex items-center gap-2'>
-			<span className='shrink-0 text-[11px] font-medium uppercase tracking-wide text-muted-foreground'>
+			<span className='shrink-0 text-2xs font-medium uppercase tracking-wide text-muted-foreground'>
 				{label}
 			</span>
 			{children}

@@ -342,7 +342,7 @@ function TursoConnectFlowInner({ onComplete }: Props) {
 					</Label>
 					{isConnected ? (
 						<p className='mt-1 flex items-center gap-1.5 text-xs text-subtle-foreground'>
-							<Check className='h-3.5 w-3.5 shrink-0 text-emerald-500' />
+							<Check className='h-3.5 w-3.5 shrink-0 text-success-text' />
 							{accountLabel ? (
 								<span>
 									Connected as{' '}
@@ -377,7 +377,7 @@ function TursoConnectFlowInner({ onComplete }: Props) {
 			{authError ? (
 				<p
 					role='alert'
-					className='border border-red-500/25 bg-red-500/10 px-3 py-2 text-xs text-red-700 dark:text-red-300'
+					className='border border-destructive-border bg-destructive-soft px-3 py-2 text-xs text-destructive-text'
 				>
 					{authError}
 				</p>
@@ -435,7 +435,7 @@ function TursoConnectFlowInner({ onComplete }: Props) {
 							)}
 							<div className='flex items-center gap-3 py-1'>
 								<span className='h-px flex-1 bg-border/60' />
-								<span className='text-[10px] uppercase tracking-[0.18em] text-subtle-foreground'>
+								<span className='text-2xs uppercase tracking-[0.18em] text-subtle-foreground'>
 									or paste manually
 								</span>
 								<span className='h-px flex-1 bg-border/60' />
@@ -456,7 +456,7 @@ function TursoConnectFlowInner({ onComplete }: Props) {
 							</Button>
 							<p className='text-xs text-subtle-foreground'>
 								Opens{' '}
-								<span className='font-mono text-[11px]'>
+								<span className='font-mono text-2xs'>
 									app.turso.tech/settings/tokens
 								</span>
 								. Create a token there, then paste it below.
@@ -482,7 +482,7 @@ function TursoConnectFlowInner({ onComplete }: Props) {
 										: 'Install Turso CLI'}
 								</Button>
 								<div className='flex items-center gap-2 border border-border/60 bg-background/70 px-3 py-2'>
-									<code className='flex-1 truncate font-mono text-[11px] text-foreground/80'>
+									<code className='flex-1 truncate font-mono text-2xs text-foreground/80'>
 										{CLI_INSTALL_CMD}
 									</code>
 									<button
@@ -509,7 +509,7 @@ function TursoConnectFlowInner({ onComplete }: Props) {
 									</button>
 								</div>
 								<div className='flex items-center justify-between gap-2 pt-0.5'>
-									<p className='text-[11px] text-subtle-foreground'>
+									<p className='text-2xs text-subtle-foreground'>
 										Already have the Turso CLI?
 									</p>
 									<button
@@ -529,7 +529,7 @@ function TursoConnectFlowInner({ onComplete }: Props) {
 							</div>
 							<div className='flex items-center gap-3 py-1'>
 								<span className='h-px flex-1 bg-border/60' />
-								<span className='text-[10px] uppercase tracking-[0.18em] text-subtle-foreground'>
+								<span className='text-2xs uppercase tracking-[0.18em] text-subtle-foreground'>
 									paste token
 								</span>
 								<span className='h-px flex-1 bg-border/60' />
@@ -612,7 +612,7 @@ function TursoConnectFlowInner({ onComplete }: Props) {
 						{error ? (
 							<p
 								role='alert'
-								className='border border-red-500/25 bg-red-500/10 px-3 py-2 text-xs text-red-700 dark:text-red-300'
+								className='border border-destructive-border bg-destructive-soft px-3 py-2 text-xs text-destructive-text'
 							>
 								{error}
 							</p>

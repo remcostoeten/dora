@@ -642,7 +642,7 @@ export function AiKeysSection({ activeProvider: assistantProvider, onKeysChange 
 					<div
 						className={cn(
 							'text-xs font-mono',
-							settingsTest.ok ? 'text-emerald-500' : 'text-destructive-text'
+							settingsTest.ok ? 'text-success-text' : 'text-destructive-text'
 						)}
 					>
 						{settingsTest.ok ? '✓' : '✗'} {settingsTest.message}
@@ -688,7 +688,7 @@ export function AiKeysSection({ activeProvider: assistantProvider, onKeysChange 
 								// colour-blind users; aria-label/aria-pressed cover SRs.
 								'h-2 w-2 rounded-full flex-shrink-0 border',
 								key.is_active
-									? 'bg-emerald-500 border-emerald-500'
+									? 'bg-success-text border-success-text'
 									: 'bg-transparent border-muted-foreground/50'
 							)}
 							role='switch'
@@ -800,7 +800,7 @@ export function AiKeysSection({ activeProvider: assistantProvider, onKeysChange 
 						<div
 							className={cn(
 								'text-xs font-mono',
-								testNew.ok ? 'text-emerald-500' : 'text-destructive-text'
+								testNew.ok ? 'text-success-text' : 'text-destructive-text'
 							)}
 						>
 							{testNew.ok ? '✓' : '✗'} {testNew.message}

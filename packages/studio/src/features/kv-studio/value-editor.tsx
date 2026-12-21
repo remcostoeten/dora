@@ -157,7 +157,7 @@ export function ValueEditor({ value, isSaving, onSave, onLoadMore }: Props) {
 				</>
 			) : (
 				<div className='min-h-0 overflow-auto rounded-md border border-border/70'>
-					<div className='sticky top-0 z-10 grid grid-cols-[3rem_minmax(0,1fr)_minmax(0,1fr)_2.5rem] border-b bg-muted/90 px-2 py-1.5 text-[10px] font-semibold uppercase tracking-widest text-muted-foreground backdrop-blur'>
+					<div className='sticky top-0 z-10 grid grid-cols-[3rem_minmax(0,1fr)_minmax(0,1fr)_2.5rem] border-b bg-muted/90 px-2 py-1.5 text-2xs leading-[15px] font-semibold uppercase tracking-widest text-muted-foreground backdrop-blur'>
 						<span>#</span>
 						<span>
 							{draft.type === 'hash'
@@ -189,7 +189,7 @@ export function ValueEditor({ value, isSaving, onSave, onLoadMore }: Props) {
 								key={index}
 								className='group grid grid-cols-[3rem_minmax(0,1fr)_minmax(0,1fr)_2.5rem] items-center border-b border-border/50 px-2 py-1 last:border-0'
 							>
-								<div className='flex items-center gap-0.5 font-mono text-[10px] text-muted-foreground'>
+								<div className='flex items-center gap-0.5 font-mono text-2xs text-muted-foreground'>
 									{draft.type === 'list' && (
 										<span className='flex flex-col'>
 											<button
@@ -268,7 +268,7 @@ export function ValueEditor({ value, isSaving, onSave, onLoadMore }: Props) {
 			)}
 
 			{value.truncated && (
-				<div className='flex items-center justify-between rounded-md border border-amber-500/25 bg-amber-500/5 px-3 py-2 text-xs text-muted-foreground'>
+				<div className='flex items-center justify-between rounded-md border border-warning-border bg-warning-soft px-3 py-2 text-xs text-muted-foreground'>
 					<span>Only part of this value is loaded, so it can't be saved.</span>
 					<Button variant='outline' size='sm' onClick={onLoadMore}>
 						Load more

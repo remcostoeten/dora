@@ -94,7 +94,7 @@ export function RowImportSummary({ action, summary, children }: SummaryProps) {
 				))}
 			</dl>
 			{unknown > 0 && (
-				<p className='text-xs text-amber-500 flex gap-1.5 items-start'>
+				<p className='text-xs text-warning-text flex gap-1.5 items-start'>
 					<AlertTriangle className='h-3.5 w-3.5 shrink-0 mt-0.5' />
 					The database did not confirm {unknown} row{unknown === 1 ? '' : 's'}. Check the
 					table before you add {unknown === 1 ? 'it' : 'them'} again.
@@ -102,7 +102,7 @@ export function RowImportSummary({ action, summary, children }: SummaryProps) {
 			)}
 			{errorCount > 0 && (
 				<details className='text-xs' open>
-					<summary className='cursor-pointer text-amber-500'>
+					<summary className='cursor-pointer text-warning-text'>
 						{errorCount} error{errorCount === 1 ? '' : 's'}
 					</summary>
 					<ul className='mt-2 space-y-1 font-mono max-h-48 overflow-y-auto'>

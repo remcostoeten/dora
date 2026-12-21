@@ -174,7 +174,9 @@ export function StorageSection() {
 									)}
 								</div>
 								{db.active ? (
-									<span className='text-xs text-green-500 shrink-0'>active</span>
+									<span className='text-xs text-success-text shrink-0'>
+										active
+									</span>
 								) : (
 									<Button
 										variant={armedSwitch === db.name ? 'destructive' : 'ghost'}
@@ -292,7 +294,7 @@ export function StorageSection() {
 					<Button
 						variant='ghost'
 						size='sm'
-						className='h-7 text-xs w-full text-destructive-text hover:text-destructive-text hover:bg-destructive/10'
+						className='h-7 text-xs w-full text-destructive-text hover:text-destructive-text hover:bg-destructive-soft'
 						disabled={resetting}
 						onClick={handleReset}
 					>
@@ -300,7 +302,7 @@ export function StorageSection() {
 						Reset database
 					</Button>
 				) : (
-					<div className='space-y-2 rounded-md border border-destructive/40 bg-destructive/5 p-2.5'>
+					<div className='space-y-2 rounded-md border border-destructive-border bg-destructive-soft p-2.5'>
 						<div className='text-xs font-medium text-destructive-text'>
 							Type <code className='font-mono font-semibold'>RESET</code> to wipe the
 							active storage database.

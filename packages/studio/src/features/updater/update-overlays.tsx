@@ -16,13 +16,13 @@ function RestartOverlay() {
 				role='status'
 				className='w-[300px] rounded-md border border-border bg-popover p-4 shadow-lg'
 			>
-				<div className='flex items-center gap-2.5 text-[13px] font-medium'>
+				<div className='flex items-center gap-2.5 text-sm font-medium'>
 					<Spinner className='h-3.5 w-3.5' />
 					Restarting Dora
 				</div>
-				<p className='mt-2 text-[12.5px] leading-snug text-secondary-foreground'>
-					Version <span className='font-mono text-[11.5px]'>{version}</span> is installed.
-					Your open tabs are restored after the restart.
+				<p className='mt-2 text-xs leading-snug text-secondary-foreground'>
+					Version <span className='font-mono text-2xs'>{version}</span> is installed. Your
+					open tabs are restored after the restart.
 				</p>
 			</div>
 		</div>
@@ -53,7 +53,7 @@ function WhatsNewCard() {
 			aria-label='What changed in this version'
 			className='fixed bottom-4 right-4 z-40 w-[320px] rounded-md border border-border bg-popover p-3.5 shadow-lg animate-in fade-in-0 slide-in-from-bottom-2 duration-200'
 		>
-			<div className='flex items-center text-[11.5px] text-muted-foreground'>
+			<div className='flex items-center text-xs text-muted-foreground'>
 				<span>
 					Updated to <span className='font-mono'>{whatsNew.version}</span>
 				</span>
@@ -66,7 +66,7 @@ function WhatsNewCard() {
 					<X className='h-3.5 w-3.5' />
 				</button>
 			</div>
-			<div className='mt-2 text-[15px] font-semibold'>What changed</div>
+			<div className='mt-2 text-base font-semibold leading-snug'>What changed</div>
 			<div className='mt-3'>
 				<ReleaseNotes notes={whatsNew.notes} />
 			</div>
