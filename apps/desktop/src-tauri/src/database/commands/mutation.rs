@@ -121,8 +121,8 @@ pub async fn insert_rows(
     let result = svc
         .insert_rows(connection_id, table_name.clone(), schema_name.clone(), rows)
         .await;
-    if result.is_err() {
-        recount_after_failed_batch(&app, state.inner(), connection_id, table_name, schema_name);
+    if matches!(&result, Err(error) if !matches!(error, Error::NotSaved(_))) {
+        recount_table(&app, connection_id, table_name, schema_name);
     }
     result
 }

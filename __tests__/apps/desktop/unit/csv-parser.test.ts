@@ -79,4 +79,10 @@ describe('parseCSV', () => {
 		const result = parseCSV('a,b;c\n1,2')
 		expect(result.headers).toEqual(['a', 'b;c'])
 	})
+
+	it('gives each row its own line in the file', () => {
+		const result = parseCSV('\uFEFFname,note\r\n\r\nAda,"one\r\ntwo\n"\n\nBob,x\nCyd,y')
+		expect(result.rows.map(([name]) => name)).toEqual(['Ada', 'Bob', 'Cyd'])
+		expect(result.lineNumbers).toEqual([3, 7, 8])
+	})
 })

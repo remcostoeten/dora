@@ -1,6 +1,9 @@
 import { useRef, useState, useMemo } from 'react'
 import { parseCSV } from '../utils/csv-parser'
 import { autoMapColumns, detectTypeMismatch, type ColumnMapping } from '../utils/csv-type-check'
+import type { ImportRow } from '../utils/row-import'
+import { useRowImport, type RowImporter } from '../hooks/use-row-import'
+import { RowImportProgress, RowImportSummary } from './row-import-status'
 import type { ColumnDefinition } from '../types'
 import {
 	Dialog,
@@ -15,19 +18,20 @@ import { AlertTriangle, Upload } from 'lucide-react'
 type Props = {
 	open: boolean
 	onOpenChange: (open: boolean) => void
+	tableName: string
 	columns: ColumnDefinition[]
-	onImport: (rows: Record<string, unknown>[]) => Promise<{ imported: number; errors: string[] }>
+	onImport: RowImporter
 }
 
-export function ImportCsvDialog({ open, onOpenChange, columns, onImport }: Props) {
+export function ImportCsvDialog({ open, onOpenChange, tableName, columns, onImport }: Props) {
 	const fileInputRef = useRef<HTMLInputElement>(null)
 	const [csvHeaders, setCsvHeaders] = useState<string[]>([])
 	const [csvRows, setCsvRows] = useState<string[][]>([])
+	const [lineNumbers, setLineNumbers] = useState<number[]>([])
 	const [mapping, setMapping] = useState<ColumnMapping>({})
 	const [parseError, setParseError] = useState<string | null>(null)
-	const [step, setStep] = useState<'pick' | 'map' | 'importing' | 'done'>('pick')
-	const [progress, setProgress] = useState(0)
-	const [result, setResult] = useState<{ imported: number; errors: string[] } | null>(null)
+	const [hasFile, setHasFile] = useState(false)
+	const { progress, isCancelling, summary, start, cancel, clearSummary } = useRowImport(onImport)
 	const [skipFirstRow, setSkipFirstRow] = useState(false)
 	const [stopOnError, setStopOnError] = useState(false)
 	const nonPKColumns = useMemo(() => columns.filter((c) => !c.primaryKey), [columns])
@@ -55,72 +59,45 @@ export function ImportCsvDialog({ open, onOpenChange, columns, onImport }: Props
 			}
 			setCsvHeaders(parsed.headers)
 			setCsvRows(parsed.rows)
+			setLineNumbers(parsed.lineNumbers)
 			setMapping(autoMapColumns(parsed.headers, nonPKColumns))
 			setParseError(null)
-			setStep('map')
+			setHasFile(true)
 		}
 		reader.readAsText(file)
 	}
 
-	async function handleImport() {
-		setStep('importing')
-		const rowsToProcess = skipFirstRow ? csvRows.slice(1) : csvRows
-		if (rowsToProcess.length === 0) {
-			setResult({ imported: 0, errors: [] })
-			setStep('done')
-			return
-		}
-		const total = rowsToProcess.length
-		let done = 0
-		const errors: string[] = []
-		let importedCount = 0
+	const firstRow = skipFirstRow ? 1 : 0
+	const rowCount = Math.max(0, csvRows.length - firstRow)
+	const hasMappedColumn = Object.values(mapping).some(Boolean)
 
-		for (const csvRow of rowsToProcess) {
-			const obj: Record<string, unknown> = {}
-			csvHeaders.forEach((header, idx) => {
-				const dbCol = mapping[header]
-				if (!dbCol) return
-				const val = csvRow[idx]
-				obj[dbCol] = val === '' ? null : val
+	function readRows(start: number, end: number): ImportRow[] {
+		return csvRows.slice(firstRow + start, firstRow + end).map((csvRow, index) => {
+			const values: Record<string, unknown> = {}
+			csvHeaders.forEach((header, column) => {
+				const name = mapping[header]
+				if (name) values[name] = csvRow[column] === '' ? null : csvRow[column]
 			})
+			return { position: lineNumbers[firstRow + start + index], values }
+		})
+	}
 
-			try {
-				const res = await onImport([obj])
-				importedCount += res.imported
-				if (res.errors.length > 0) {
-					const rowNum = done + (skipFirstRow ? 2 : 1)
-					errors.push(...res.errors.map((e) => `Row ${rowNum}: ${e}`))
-					if (stopOnError) {
-						done++
-						setProgress(Math.round((done / total) * 100))
-						break
-					}
-				}
-			} catch (err) {
-				const rowNum = done + (skipFirstRow ? 2 : 1)
-				errors.push(`Row ${rowNum}: ${err instanceof Error ? err.message : String(err)}`)
-				if (stopOnError) {
-					done++
-					setProgress(Math.round((done / total) * 100))
-					break
-				}
-			}
-			done++
-			setProgress(Math.round((done / total) * 100))
-		}
-
-		setResult({ imported: importedCount, errors })
-		setStep('done')
+	function handleImport() {
+		void start({ total: rowCount, readRows, unit: 'Line', stopOnError })
 	}
 
 	function handleClose() {
-		setStep('pick')
+		if (progress) {
+			cancel()
+			return
+		}
+		setHasFile(false)
 		setCsvHeaders([])
 		setCsvRows([])
+		setLineNumbers([])
 		setMapping({})
 		setParseError(null)
-		setProgress(0)
-		setResult(null)
+		clearSummary()
 		setSkipFirstRow(false)
 		setStopOnError(false)
 		if (fileInputRef.current) fileInputRef.current.value = ''
@@ -131,10 +108,12 @@ export function ImportCsvDialog({ open, onOpenChange, columns, onImport }: Props
 		<Dialog open={open} onOpenChange={handleClose}>
 			<DialogContent className='max-w-2xl'>
 				<DialogHeader>
-					<DialogTitle>Import CSV</DialogTitle>
+					<DialogTitle>
+						Import CSV into <span className='font-mono'>{tableName}</span>
+					</DialogTitle>
 				</DialogHeader>
 
-				{step === 'pick' && (
+				{!hasFile && (
 					<div className='flex flex-col items-center gap-4 py-8'>
 						{parseError && (
 							<p className='text-sm text-destructive-text flex gap-2 items-center'>
@@ -155,12 +134,12 @@ export function ImportCsvDialog({ open, onOpenChange, columns, onImport }: Props
 					</div>
 				)}
 
-				{step === 'map' && (
+				{hasFile && !progress && !summary && (
 					<div className='flex flex-col gap-4'>
-						{csvRows.length > 5000 && (
+						{rowCount > 5000 && (
 							<p className='text-xs text-amber-500 flex gap-1 items-center'>
 								<AlertTriangle className='h-3 w-3' />
-								Large file ({csvRows.length} rows). Import may take a moment.
+								Large file ({rowCount} rows). Import may take a moment.
 							</p>
 						)}
 
@@ -177,17 +156,15 @@ export function ImportCsvDialog({ open, onOpenChange, columns, onImport }: Props
 									</tr>
 								</thead>
 								<tbody>
-									{csvRows
-										.slice(skipFirstRow ? 1 : 0, skipFirstRow ? 6 : 5)
-										.map((row, i) => (
-											<tr key={i} className='border-t'>
-												{row.map((cell, j) => (
-													<td key={j} className='px-2 py-1 font-mono'>
-														{cell}
-													</td>
-												))}
-											</tr>
-										))}
+									{csvRows.slice(firstRow, firstRow + 5).map((row, i) => (
+										<tr key={i} className='border-t'>
+											{row.map((cell, j) => (
+												<td key={j} className='px-2 py-1 font-mono'>
+													{cell}
+												</td>
+											))}
+										</tr>
+									))}
 								</tbody>
 							</table>
 						</div>
@@ -263,52 +240,28 @@ export function ImportCsvDialog({ open, onOpenChange, columns, onImport }: Props
 							<Button variant='outline' onClick={handleClose}>
 								Cancel
 							</Button>
-							<Button onClick={handleImport}>
-								Import{' '}
-								{skipFirstRow ? Math.max(0, csvRows.length - 1) : csvRows.length}{' '}
-								rows
+							<Button
+								onClick={handleImport}
+								disabled={rowCount === 0 || !hasMappedColumn}
+							>
+								Import {rowCount} rows
 							</Button>
 						</DialogFooter>
 					</div>
 				)}
 
-				{step === 'importing' && (
-					<div className='flex flex-col gap-4 py-8'>
-						<p className='text-sm text-center'>Importing {csvRows.length} rows...</p>
-						<div className='w-full bg-muted rounded-full h-2'>
-							<div
-								className='bg-primary h-2 rounded-full transition-all'
-								style={{ width: `${progress}%` }}
-							/>
-						</div>
-						<p className='text-xs text-center text-muted-foreground'>{progress}%</p>
-					</div>
+				{progress && (
+					<RowImportProgress
+						progress={progress}
+						isCancelling={isCancelling}
+						onCancel={cancel}
+					/>
 				)}
 
-				{step === 'done' && result && (
-					<div className='flex flex-col gap-4 py-4'>
-						<p className='text-sm font-medium'>
-							Imported {result.imported} row{result.imported !== 1 ? 's' : ''}
-							{result.errors.length > 0 && `, ${result.errors.length} skipped`}
-						</p>
-						{result.errors.length > 0 && (
-							<details className='text-xs'>
-								<summary className='cursor-pointer text-amber-500'>
-									View {result.errors.length} errors
-								</summary>
-								<ul className='mt-2 space-y-1 font-mono'>
-									{result.errors.map((e, i) => (
-										<li key={i} className='text-destructive-text'>
-											{e}
-										</li>
-									))}
-								</ul>
-							</details>
-						)}
-						<DialogFooter>
-							<Button onClick={handleClose}>Done</Button>
-						</DialogFooter>
-					</div>
+				{summary && (
+					<RowImportSummary action='Import' summary={summary}>
+						<Button onClick={handleClose}>Done</Button>
+					</RowImportSummary>
 				)}
 			</DialogContent>
 		</Dialog>

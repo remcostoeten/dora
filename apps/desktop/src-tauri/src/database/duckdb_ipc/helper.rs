@@ -89,6 +89,7 @@ fn lookup(state: &HelperState, conn_id: ConnId) -> Result<BoxedDuckDbConn, WireE
         .map(|c| c.clone())
         .ok_or_else(|| WireError {
             message: format!("unknown DuckDB connection id {conn_id}"),
+            saved_nothing: true,
         })
 }
 

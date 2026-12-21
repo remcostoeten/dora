@@ -28,6 +28,19 @@ fn updated_rows(conn: &mysql_async::Conn) -> usize {
     matched_rows(&conn.info()).unwrap_or(conn.affected_rows()) as usize
 }
 
+const ER_SERVER_SHUTDOWN: u16 = 1053;
+const ER_ERROR_DURING_COMMIT: u16 = 1180;
+
+/// The server answered with an error and did not save the row. After the two
+/// errors above it cannot say whether the row was saved.
+fn refused_insert(error: &mysql_async::Error) -> bool {
+    matches!(
+        error,
+        mysql_async::Error::Server(server)
+            if ![ER_SERVER_SHUTDOWN, ER_ERROR_DURING_COMMIT].contains(&server.code)
+    )
+}
+
 #[async_trait]
 impl WriteAdapter for MySqlAdapter {
     async fn write_result(&self, write: ResultWrite) -> Result<MutationResult, Error> {
@@ -148,10 +161,12 @@ impl WriteAdapter for MySqlAdapter {
             .pool()
             .get_conn()
             .await
-            .map_err(|e| Error::Any(anyhow!("MySQL connect failed: {}", e)))?;
+            .map_err(|e| Error::not_saved(anyhow!("MySQL connect failed: {}", e)))?;
         conn.exec_drop(query, Params::Positional(params))
             .await
-            .map_err(|e| Error::Any(anyhow!("MySQL insert failed: {}", e)))?;
+            .map_err(|e| {
+                Error::not_saved_if(refused_insert(&e), anyhow!("MySQL insert failed: {}", e))
+            })?;
         let rows = conn.affected_rows() as usize;
 
         Ok(batch_outcome("Inserted", rows, 1))

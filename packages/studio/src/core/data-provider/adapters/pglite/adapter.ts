@@ -562,24 +562,30 @@ export function createPgliteAdapter(): DataAdapter {
 		async insertRows(connectionId, tableName, rows) {
 			const databaseId = resolveDemoDatabaseId(connectionId)
 			if (!databaseId) return base.insertRows(connectionId, tableName, rows)
-			return withDatabase(databaseId, function (db) {
-				return db.transaction(async function (tx) {
-					let affected = 0
-					for (const row of rows) {
-						const columns = Object.keys(row)
-						const result = await tx.query(
-							columns.length === 0
-								? `INSERT INTO ${tableRef(tableName)} DEFAULT VALUES`
-								: `INSERT INTO ${tableRef(tableName)} (${columns.map(quoteIdent).join(', ')}) VALUES (${placeholders(columns.length)})`,
-							columns.map(function (column) {
-								return toParam(row[column])
-							})
-						)
-						affected += result.affectedRows ?? 0
-					}
-					schemaChanged(databaseId)
-					return mutation(affected, rows.length, 'inserted')
-				})
+			return withDatabase(databaseId, async function (db) {
+				let isCommitting = false
+				try {
+					return await db.transaction(async function (tx) {
+						let affected = 0
+						for (const row of rows) {
+							const columns = Object.keys(row)
+							const result = await tx.query(
+								columns.length === 0
+									? `INSERT INTO ${tableRef(tableName)} DEFAULT VALUES`
+									: `INSERT INTO ${tableRef(tableName)} (${columns.map(quoteIdent).join(', ')}) VALUES (${placeholders(columns.length)})`,
+								columns.map(function (column) {
+									return toParam(row[column])
+								})
+							)
+							affected += result.affectedRows ?? 0
+						}
+						schemaChanged(databaseId)
+						isCommitting = true
+						return mutation(affected, rows.length, 'inserted')
+					})
+				} catch (error) {
+					return { ok: false, error: errorMessage(error), savedNothing: !isCommitting }
+				}
 			})
 		},
 

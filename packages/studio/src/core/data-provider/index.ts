@@ -8,6 +8,7 @@ export {
 	useExecuteQuery,
 	useDataMutation,
 	RowChangedError,
+	WriteFailedError,
 	useQueryHistory,
 	useScripts,
 	useScriptMutations

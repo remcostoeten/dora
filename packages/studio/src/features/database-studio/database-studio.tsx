@@ -62,6 +62,7 @@ import { DropTableDialog } from './components/drop-table-dialog'
 import { useStableHandlers } from './hooks/use-stable-handlers'
 import { createLoadingStore } from './utils/loading-store'
 import { memoWhileClosed } from './utils/memo-while-closed'
+import { getImportChunkSize } from './utils/row-import'
 import { getDraftInsertIndex, getOffsetForRow, getPagedOffset } from './utils/pagination'
 import { buildPendingEditsSql, toTableDialect } from './utils/pending-edits-sql'
 import { TableLoadingSkeleton } from './components/table-loading-skeleton'
@@ -93,6 +94,7 @@ import { useDatabaseStudioActions } from './hooks/use-database-studio-actions'
 import { useDatabaseStudioEdits } from './hooks/use-database-studio-edits'
 import { useDatabaseStudioCommands } from './hooks/use-database-studio-commands'
 import { useSelectionFollowsRows } from './hooks/use-selection-follows-rows'
+import { useTableImport } from './hooks/use-table-import'
 import { useTableWrites } from './hooks/use-table-writes'
 import { settleTableWrites } from './utils/table-writes'
 import {
@@ -280,8 +282,16 @@ export function DatabaseStudio({
 		},
 		[schemaQuery.data]
 	)
-	const { updateCell, updateCells, deleteRows, insertRow, insertRows, duplicateRows } =
-		useDataMutation()
+	const {
+		updateCell,
+		updateCells,
+		deleteRows,
+		insertRow,
+		insertRows,
+		duplicateRows,
+		insertImportedRows,
+		finishImport
+	} = useDataMutation()
 	const {
 		isDryEditMode,
 		setDryEditMode,
@@ -548,6 +558,12 @@ export function DatabaseStudio({
 		tableRefName,
 		setTableData,
 		loadTableData
+	})
+	const { importTarget, setImportTarget, importInto } = useTableImport({
+		openTable,
+		insertImportedRows,
+		finishImport,
+		toast
 	})
 	useEffect(
 		function guardUnloadWithPendingEdits() {
@@ -1019,47 +1035,6 @@ export function DatabaseStudio({
 	const handleOpenSetNull = useCallback(() => setShowSetNullDialog(true), [])
 	const handleOpenBulkEdit = useCallback(() => setShowBulkEditDialog(true), [])
 
-	async function handleSeederGenerate(data: any[]) {
-		if (!activeConnectionId || !tableId) return
-		const table = openTable(activeConnectionId, tableRefName ?? tableId)
-
-		try {
-			for (const row of data) {
-				await insertRow.mutateAsync({
-					connectionId: activeConnectionId,
-					tableName: tableRefName ?? tableId,
-					rowData: row
-				})
-			}
-			table.reload()
-		} catch (error) {
-			notifyActionFailure('Seeder failed', error)
-		}
-	}
-
-	async function handleImportRows(
-		rows: Record<string, unknown>[]
-	): Promise<{ imported: number; errors: string[] }> {
-		if (!activeConnectionId || !tableId) return { imported: 0, errors: ['No active table'] }
-		const table = openTable(activeConnectionId, tableRefName ?? tableId)
-		let imported = 0
-		const errors: string[] = []
-		for (const row of rows) {
-			try {
-				await insertRow.mutateAsync({
-					connectionId: activeConnectionId,
-					tableName: tableRefName ?? tableId,
-					rowData: row
-				})
-				imported++
-			} catch (err) {
-				errors.push(err instanceof Error ? err.message : String(err))
-			}
-		}
-		if (imported > 0) table.reload()
-		return { imported, errors }
-	}
-
 	function handleToggleColumn(columnName: string, visible: boolean) {
 		setVisibleColumns((prev) => {
 			const next = new Set(prev)
@@ -1212,8 +1187,24 @@ export function DatabaseStudio({
 		requestExport('sql')
 	}
 
+	function targetShownTable(): boolean {
+		if (!activeConnectionId || !tableRefName || !tableData || !sourceCaps) return false
+		setImportTarget({
+			connectionId: activeConnectionId,
+			tableName: tableRefName,
+			label: displayTableName,
+			columns: tableData.columns,
+			chunkSize: getImportChunkSize(sourceCaps)
+		})
+		return true
+	}
+
 	function openImportDialog() {
-		setShowImportDialog(true)
+		if (targetShownTable()) setShowImportDialog(true)
+	}
+
+	function openDataSeederDialog() {
+		if (targetShownTable()) setShowDataSeederDialog(true)
 	}
 
 	function handleAddDialogOpenChange(open: boolean) {
@@ -1398,6 +1389,7 @@ export function DatabaseStudio({
 		restore: canRestore ? handleRestoreDatabase : undefined,
 		addRecord: canEditRows ? handleAddRecord : undefined,
 		importCsv: canImportFile ? openImportDialog : undefined,
+		seed: canEditRows ? openDataSeederDialog : undefined,
 		toggleColumn: handleToggleColumn,
 		dryEditModeChange: canEditRows ? setDryEditMode : undefined,
 		copySchema: handleCopySchema,
@@ -1431,7 +1423,6 @@ export function DatabaseStudio({
 		confirmDelete: handleConfirmDelete,
 		bulkEditSubmit: handleBulkEditSubmit,
 		setNullSubmit: handleSetNullSubmit,
-		importRows: handleImportRows,
 		exportDialogChange: handleExportDialogChange,
 		exportMatchingRows,
 		exportAllRows
@@ -1543,6 +1534,7 @@ export function DatabaseStudio({
 			onRestore={on.restore}
 			onAddRecord={on.addRecord}
 			onImportCsv={on.importCsv}
+			onSeed={viewMode === 'content' ? on.seed : undefined}
 			importFilesAction={importFilesAction}
 			loadingStore={loadingStore}
 			filterGroup={filterGroup}
@@ -1859,28 +1851,29 @@ export function DatabaseStudio({
 				/>
 			)}
 
-			{tableData && canImportFile && (
+			{importTarget && (
 				<QuietImportCsvDialog
 					open={showImportDialog}
 					onOpenChange={setShowImportDialog}
-					columns={tableData.columns}
-					onImport={on.importRows}
+					tableName={importTarget.label}
+					columns={importTarget.columns}
+					onImport={(request) => importInto(importTarget, request)}
 				/>
 			)}
 
-			{tableData && showDataSeederDialog && (
+			{importTarget && showDataSeederDialog && (
 				<Suspense fallback={null}>
 					<DataSeederDialog
 						open={showDataSeederDialog}
 						onOpenChange={setShowDataSeederDialog}
-						tableName={displayTableName || ''}
-						columns={tableData.columns.map((c) => ({
+						tableName={importTarget.label}
+						columns={importTarget.columns.map((c) => ({
 							name: c.name,
 							type: c.type,
 							isNullable: c.nullable,
 							isPrimaryKey: c.primaryKey
 						}))}
-						onGenerate={handleSeederGenerate}
+						onImport={(request) => importInto(importTarget, request)}
 					/>
 				</Suspense>
 			)}

@@ -6,7 +6,7 @@ import {
 	describeConnectionSource,
 	resolvePresetToEngine
 } from '@studio/features/connections/resolve-source'
-import { getSourceCaps } from '@studio/features/connections/source-caps'
+import { getEngineCaps, getSourceCaps, listEngines } from '@studio/features/connections/source-caps'
 import type { Connection } from '@studio/features/connections/types'
 import { describe, expect, it } from 'vitest'
 
@@ -102,6 +102,13 @@ describe('source capabilities', function () {
 		expect(caps.supportsSshTunnel).toBe(true)
 		expect(caps.supportsLiveMonitor).toBe(false)
 		expect(caps.canImportFile).toBe(false)
+	})
+
+	it('knows which engines save all rows of a batch or none', function () {
+		const atomic = listEngines().filter(function (engine) {
+			return getEngineCaps(engine).hasAtomicBatches
+		})
+		expect(atomic).toEqual(['postgres', 'cockroach', 'sqlite', 'libsql'])
 	})
 
 	it('treats CSV, JSON, and Parquet as DuckDB data-file sessions', function () {

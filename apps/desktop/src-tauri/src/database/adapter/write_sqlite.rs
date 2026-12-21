@@ -13,6 +13,7 @@ use crate::database::maintenance;
 use crate::database::maintenance::{DumpResult, SoftDeleteResult, TruncateResult};
 use crate::database::services::mutation::{json_to_sqlite_value, CellUpdate, MutationResult};
 use crate::Error;
+use rusqlite::ErrorCode;
 use serde_json::{Map, Value};
 
 impl SqliteAdapter {
@@ -26,15 +27,40 @@ impl SqliteAdapter {
             .connection()
             .lock()
             .map_err(|_| Error::Internal("Mutex poisoned".into()))?;
-        let tx = conn.transaction()?;
+        let tx = conn.transaction().map_err(Error::not_saved)?;
         let requested = items.len();
-        let mut affected_rows = 0;
-        for item in items {
-            affected_rows += require_one_row(write(&tx, item)?)?;
-        }
-        tx.commit()?;
-        Ok(batch_outcome(verb, affected_rows, requested))
+        let written = items
+            .into_iter()
+            .try_fold(0, |rows, item| -> Result<usize, Error> {
+                Ok(rows + require_one_row(write(&tx, item)?)?)
+            });
+        let (error, was_not_committed) = match written {
+            Ok(rows) => match tx.commit() {
+                Ok(()) => return Ok(batch_outcome(verb, rows, requested)),
+                Err(error) => {
+                    let is_refused = refused_commit(&error);
+                    (Error::from(error), is_refused)
+                }
+            },
+            Err(error) => {
+                drop(tx);
+                (error, true)
+            }
+        };
+        let is_rolled_back = conn.is_autocommit();
+        Err(Error::not_saved_if(
+            was_not_committed && is_rolled_back,
+            error,
+        ))
     }
+}
+
+/// SQLite answers a COMMIT with these before it writes anything.
+fn refused_commit(error: &rusqlite::Error) -> bool {
+    matches!(
+        error.sqlite_error_code(),
+        Some(ErrorCode::ConstraintViolation | ErrorCode::DatabaseBusy)
+    )
 }
 
 fn update_cell(
@@ -507,13 +533,40 @@ mod tests {
         ];
 
         let result = adapter.insert_rows("t".into(), None, rows).await;
-        assert!(result.is_err());
+        assert!(matches!(result, Err(Error::NotSaved(_))));
 
         let conn = shared.lock().unwrap();
         let count: i64 = conn
             .query_row("SELECT COUNT(*) FROM t", [], |r| r.get(0))
             .unwrap();
         assert_eq!(count, 1);
+    }
+
+    #[tokio::test]
+    async fn insert_rows_refused_at_commit_saves_nothing() {
+        let (adapter, shared) = setup();
+        shared
+            .lock()
+            .unwrap()
+            .execute_batch(
+                "PRAGMA foreign_keys = ON;
+                 CREATE TABLE child (
+                    t_id INTEGER REFERENCES t(id) DEFERRABLE INITIALLY DEFERRED
+                 );",
+            )
+            .unwrap();
+        let rows = [1, 9]
+            .map(|id| json!({ "t_id": id }).as_object().unwrap().clone())
+            .to_vec();
+
+        let result = adapter.insert_rows("child".into(), None, rows).await;
+        assert!(matches!(result, Err(Error::NotSaved(_))));
+
+        let conn = shared.lock().unwrap();
+        let count: i64 = conn
+            .query_row("SELECT COUNT(*) FROM child", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(count, 0);
     }
 
     #[tokio::test]
