@@ -14,6 +14,7 @@ import {
 	setConnectionsError,
 	setConnectionsLoading
 } from '@studio/core/workspace-store'
+import { dispatchRowCountsChanged } from '@studio/core/schema-refresh'
 import { useAdapter, useIsTauri } from './context'
 import { applyDatabaseChange, patchTableRowCount, type DatabaseChangedPayload } from './row-counts'
 import { schemaQueryOptions } from './schema-query'
@@ -258,6 +259,7 @@ export function useDatabaseChangeListener() {
 
 	useBackendEvent<{ connectionId: string }>('schema-row-counts-updated', ({ connectionId }) => {
 		void queryClient.invalidateQueries({ queryKey: ['schema', connectionId] })
+		dispatchRowCountsChanged(connectionId)
 	})
 	useBackendEvent<DatabaseChangedPayload>('database-changed', (payload) => {
 		applyDatabaseChange(queryClient, payload)

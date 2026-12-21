@@ -46,6 +46,9 @@ const SQLITE_COUNT_BATCH_SIZE: usize = 25;
 /// Upper bound on one whole count run; a hung remote must not zombie the task.
 const COUNT_RUN_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(180);
 
+/// Quiet time on a connection before queued recounts start.
+const RECOUNT_DELAY: std::time::Duration = std::time::Duration::from_millis(250);
+
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct PendingCount {
     pub schema: String,
@@ -307,10 +310,25 @@ async fn run_count_task(
 
 async fn run_recounts(app: AppHandle, connection_id: Uuid, generation: u64) {
     loop {
+        wait_until_idle(&app, connection_id).await;
         let queued = try_refresher(&app)
             .and_then(|refresher| refresher.take_recounts(connection_id, generation));
         let Some(tables) = queued else { return };
         count_tables(&app, connection_id, generation, tables).await;
+    }
+}
+
+/// A script can write to the same table hundreds of times, and most engines
+/// count on the connection the script runs on, so count once after it ended.
+async fn wait_until_idle(app: &AppHandle, connection_id: Uuid) {
+    loop {
+        tokio::time::sleep(RECOUNT_DELAY).await;
+        let is_busy = app
+            .try_state::<AppState>()
+            .is_some_and(|state| state.stmt_manager.has_active_queries(connection_id));
+        if !is_busy {
+            return;
+        }
     }
 }
 
@@ -411,23 +429,6 @@ enum CountTarget {
     Sqlite(Arc<std::sync::Mutex<rusqlite::Connection>>),
     LibSql(Arc<crate::database::libsql::LibSqlConnection>),
     D1(Arc<crate::database::d1::D1Http>),
-}
-
-/// @name can_count_tables
-/// @description Tells whether the refresher can count the tables of an engine.
-/// The other engines read their counts during introspection.
-///
-/// @example
-/// if can_count_tables(&connection.database) { /* recount */ }
-pub fn can_count_tables(database: &Database) -> bool {
-    matches!(
-        database,
-        Database::Postgres { .. }
-            | Database::MySQL { .. }
-            | Database::SQLite { .. }
-            | Database::LibSQL { .. }
-            | Database::D1 { .. }
-    )
 }
 
 fn count_target(app: &AppHandle, connection_id: Uuid) -> Option<CountTarget> {

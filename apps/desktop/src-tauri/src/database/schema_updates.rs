@@ -10,7 +10,7 @@ use tauri::{AppHandle, Emitter, EventTarget, Manager};
 use uuid::Uuid;
 
 use crate::database::{
-    row_count_refresher::{can_count_tables, PendingCount, RowCountRefresher},
+    row_count_refresher::{PendingCount, RowCountRefresher},
     schema_cache::{patch_row_count, RowCountDelta},
     schema_persistence::forget_schema,
     statement_effect::{RowCountEffect, StatementEffect, TableEffect},
@@ -36,6 +36,43 @@ struct DatabaseChangedPayload {
     change: DatabaseChange,
 }
 
+/// The largest table that is counted again on an engine that keeps estimates.
+/// Postgres counts on the connection the user works on, so the next query waits
+/// for the scan. Above this an estimate that is a little off costs less.
+const RECOUNT_LIMIT: u64 = 100_000;
+
+/// Where the row counts on screen come from.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum CountSource {
+    /// The engine keeps no estimates, so every count is exact.
+    Counted,
+    /// The engine keeps estimates that are cheap to read.
+    Estimated,
+    /// Counts are only read together with the schema.
+    Introspected,
+}
+
+impl CountSource {
+    fn of(database: &Database) -> Self {
+        match database {
+            Database::SQLite { .. } | Database::LibSQL { .. } | Database::D1 { .. } => {
+                Self::Counted
+            }
+            Database::Postgres { .. } | Database::MySQL { .. } => Self::Estimated,
+            _ => Self::Introspected,
+        }
+    }
+
+    /// Cascading deletes change counts that are otherwise right.
+    fn follows_cascades(self) -> bool {
+        self != Self::Estimated
+    }
+
+    fn should_recount(self, table: &TableInfo) -> bool {
+        self != Self::Estimated || table.row_count_estimate.unwrap_or(0) <= RECOUNT_LIMIT
+    }
+}
+
 #[derive(Debug, Default, PartialEq, Eq)]
 struct RowCountPlan {
     patches: Vec<(PendingCount, RowCountDelta)>,
@@ -44,8 +81,8 @@ struct RowCountPlan {
 
 /// @name apply_settled_statement
 /// @description Updates the cached schema after a statement ended and tells the
-/// frontend what changed. A write that failed or was cancelled may still have
-/// changed something on some engines, so it drops the cached schema.
+/// frontend what changed. A cancelled write can still have finished on the
+/// server, so its tables are counted again.
 ///
 /// @example
 /// apply_settled_statement(&app, connection_id, &effect, outcome);
@@ -60,7 +97,12 @@ pub fn apply_settled_statement(
         (StatementEffect::Rows(tables), StatementOutcome::Completed { changed_rows }) => {
             apply_row_changes(app, connection_id, tables, changed_rows);
         }
-        (StatementEffect::Rows(_), _) | (StatementEffect::Schema, StatementOutcome::Cancelled) => {
+        (StatementEffect::Rows(_), StatementOutcome::Failed) => {}
+        (StatementEffect::Rows(tables), StatementOutcome::Cancelled) => {
+            let tables: Vec<_> = tables.iter().map(TableEffect::with_unknown_count).collect();
+            apply_row_changes(app, connection_id, &tables, 0);
+        }
+        (StatementEffect::Schema, StatementOutcome::Cancelled) => {
             drop_cached_schema(app, connection_id);
         }
         (StatementEffect::Schema, _) => refresh_schema(app, connection_id),
@@ -98,23 +140,30 @@ fn apply_row_changes(
     ) else {
         return;
     };
-    let Some((can_count, counts_every_table)) =
-        state.connections.get(&connection_id).map(|entry| {
-            (
-                can_count_tables(&entry.database),
-                has_only_exact_counts(&entry.database),
-            )
-        })
-    else {
+    let Some((source, has_partitions)) = state.connections.get(&connection_id).map(|entry| {
+        (
+            CountSource::of(&entry.database),
+            matches!(entry.database, Database::Postgres { .. }),
+        )
+    }) else {
         return;
     };
+    // Truncating a partitioned table also empties its partitions, which are listed as tables.
+    if has_partitions
+        && tables
+            .iter()
+            .any(|table| table.rows == RowCountEffect::Emptied)
+    {
+        refresh_schema(app, connection_id);
+        return;
+    }
     let plan = state
         .schemas
         .get(&connection_id)
-        .and_then(|schema| plan_row_counts(&schema, tables, changed_rows, counts_every_table));
+        .and_then(|schema| plan_row_counts(&schema, tables, changed_rows, source));
 
     match plan {
-        Some(plan) if can_count || plan.recounts.is_empty() => {
+        Some(plan) if source != CountSource::Introspected || plan.recounts.is_empty() => {
             for (table, delta) in &plan.patches {
                 patch_row_count(
                     &state.schemas,
@@ -138,22 +187,13 @@ fn apply_row_changes(
     }
 }
 
-/// SQLite engines have no row estimates, so every count on screen is exact and
-/// has to follow cascading deletes too.
-fn has_only_exact_counts(database: &Database) -> bool {
-    matches!(
-        database,
-        Database::SQLite { .. } | Database::LibSQL { .. } | Database::D1 { .. }
-    )
-}
-
 /// Decides per table whether the count can be calculated or has to be read.
 /// Returns `None` when a table is not in the cached schema.
 fn plan_row_counts(
     schema: &DatabaseSchema,
     effects: &[TableEffect],
     changed_rows: usize,
-    follow_cascades: bool,
+    source: CountSource,
 ) -> Option<RowCountPlan> {
     let mut plan = RowCountPlan::default();
     for effect in effects {
@@ -172,11 +212,14 @@ fn plan_row_counts(
             {
                 plan.patches.push((count_of(table), delta));
             }
-            _ => plan
-                .recounts
-                .extend(tables.iter().map(|table| count_of(table))),
+            _ => plan.recounts.extend(
+                tables
+                    .iter()
+                    .filter(|table| source.should_recount(table))
+                    .map(|table| count_of(table)),
+            ),
         }
-        if follow_cascades
+        if source.follows_cascades()
             && matches!(
                 effect.rows,
                 RowCountEffect::Removed | RowCountEffect::Unknown
@@ -323,7 +366,12 @@ mod tests {
             (RowCountEffect::Removed, RowCountDelta::Add(-3)),
             (RowCountEffect::Emptied, RowCountDelta::Zero),
         ] {
-            let plan = plan_row_counts(&schema, &[effect(Some("Audit"), "Users", rows)], 3, false);
+            let plan = plan_row_counts(
+                &schema,
+                &[effect(Some("Audit"), "Users", rows)],
+                3,
+                CountSource::Estimated,
+            );
             assert_eq!(
                 plan,
                 Some(RowCountPlan {
@@ -339,7 +387,12 @@ mod tests {
         let schema = schema_of(vec![table("public", "users", Some(10))]);
         for rows in [RowCountEffect::Added, RowCountEffect::Removed] {
             assert_eq!(
-                plan_row_counts(&schema, &[effect(None, "users", rows)], 0, true),
+                plan_row_counts(
+                    &schema,
+                    &[effect(None, "users", rows)],
+                    0,
+                    CountSource::Counted
+                ),
                 Some(RowCountPlan::default())
             );
         }
@@ -353,7 +406,7 @@ mod tests {
             table("public", "posts", None),
         ]);
         let recounts = |effect: TableEffect| {
-            let plan = plan_row_counts(&schema, &[effect], 2, false).unwrap();
+            let plan = plan_row_counts(&schema, &[effect], 2, CountSource::Estimated).unwrap();
             assert!(plan.patches.is_empty());
             plan.recounts
         };
@@ -379,10 +432,26 @@ mod tests {
                 &schema,
                 &[effect(None, "active_users", RowCountEffect::Added)],
                 1,
-                false
+                CountSource::Estimated
             ),
             None
         );
+    }
+
+    #[test]
+    fn a_large_estimated_table_keeps_its_estimate_instead_of_blocking_the_connection() {
+        let schema = schema_of(vec![
+            table("public", "events", Some(RECOUNT_LIMIT + 1)),
+            table("audit", "events", Some(5)),
+        ]);
+        let upsert = [effect(None, "events", RowCountEffect::Unknown)];
+        let recounts = |source| {
+            plan_row_counts(&schema, &upsert, 1, source)
+                .unwrap()
+                .recounts
+        };
+        assert_eq!(recounts(CountSource::Estimated), [count("audit", "events")]);
+        assert_eq!(recounts(CountSource::Counted).len(), 2);
     }
 
     #[test]
@@ -394,8 +463,10 @@ mod tests {
             table("", "settings", Some(1)),
         ]);
         let deleted = [effect(Some("main"), "users", RowCountEffect::Removed)];
-        let plan = plan_row_counts(&schema, &deleted, 1, true).unwrap();
-        assert_eq!(plan.patches, [(count("", "users"), RowCountDelta::Add(-1))]);
-        assert_eq!(plan.recounts, [count("", "posts"), count("", "comments")]);
+        for source in [CountSource::Counted, CountSource::Introspected] {
+            let plan = plan_row_counts(&schema, &deleted, 1, source).unwrap();
+            assert_eq!(plan.patches, [(count("", "users"), RowCountDelta::Add(-1))]);
+            assert_eq!(plan.recounts, [count("", "posts"), count("", "comments")]);
+        }
     }
 }

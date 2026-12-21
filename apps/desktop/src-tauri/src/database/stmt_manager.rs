@@ -387,6 +387,13 @@ impl StatementManager {
         }
     }
 
+    /// Whether a statement of this connection still waits or runs.
+    pub fn has_active_queries(&self, connection_id: Uuid) -> bool {
+        self.queries
+            .iter()
+            .any(|entry| entry.connection_id == connection_id && !entry.is_finished())
+    }
+
     pub fn cancel_connection_queries(&self, connection_id: Uuid) {
         let query_ids = self
             .queries
@@ -1704,7 +1711,11 @@ mod tests {
             )
             .unwrap();
 
+        assert!(stmt_manager.has_active_queries(connection_a));
         stmt_manager.cancel_connection_queries(connection_a);
+
+        assert!(!stmt_manager.has_active_queries(connection_a));
+        assert!(stmt_manager.has_active_queries(connection_b));
 
         assert_eq!(
             stmt_manager.get_query_status(ids_a[0]).unwrap(),

@@ -126,10 +126,12 @@ every entry point that submits SQL through `StatementManager` gets it for free.
 
 - A known number of added or removed rows patches the cached count.
 - An unknown number (`MERGE`, upserts, a joined `DELETE`) makes
-  `RowCountRefresher::recount` count only those tables. Engines it cannot count
-  get a full refresh.
+  `RowCountRefresher::recount` count only those tables, once the connection is
+  idle. Postgres and MySQL keep the estimate of a table above `RECOUNT_LIMIT`.
+  Engines it cannot count get a full refresh.
 - A schema change, or a table that is not in the cached schema, drops the cache.
-- A write that failed or was cancelled drops the cache without an event.
+- A failed write changes nothing. A cancelled one can have finished on the
+  server, so its tables are counted again.
 
 The frontend hears about it through the `database-changed` event with `rows`,
 `rowCounts` or `schema`, handled once by `useDatabaseChangeListener`. Do not add

@@ -24,6 +24,15 @@ pub struct TableEffect {
     pub rows: RowCountEffect,
 }
 
+impl TableEffect {
+    pub fn with_unknown_count(&self) -> Self {
+        Self {
+            rows: RowCountEffect::Unknown,
+            ..self.clone()
+        }
+    }
+}
+
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub enum StatementEffect {
     #[default]
@@ -143,15 +152,9 @@ impl StatementEffect {
 
     fn with_unknown_counts(self) -> Self {
         match self {
-            Self::Rows(tables) => Self::Rows(
-                tables
-                    .into_iter()
-                    .map(|table| TableEffect {
-                        rows: RowCountEffect::Unknown,
-                        ..table
-                    })
-                    .collect(),
-            ),
+            Self::Rows(tables) => {
+                Self::Rows(tables.iter().map(TableEffect::with_unknown_count).collect())
+            }
             effect => effect,
         }
     }
