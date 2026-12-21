@@ -26,6 +26,7 @@ import { cn } from '@studio/shared/utils/cn'
 import { noop } from '@studio/shared/utils/noop'
 import { ColumnDefinition, SortDescriptor, FilterDescriptor } from '../types'
 import { getTableEditReadiness } from '../utils/edit-readiness'
+import { followCell, followRows } from '../utils/follow-rows'
 import { NoColumnsState } from './data-grid/empty-states'
 import { GoToCellPrompt } from './data-grid/go-to-cell-prompt'
 import { GridCheatSheetDialog } from './data-grid/grid-cheat-sheet-dialog'
@@ -70,6 +71,8 @@ export type { ContextMenuState }
 
 type Props = {
 	columns: ColumnDefinition[]
+	/** Identifies rows, also when the user hid this column. Defaults to the key among the shown columns. */
+	primaryKeyColumn?: string
 	rows: Record<string, unknown>[]
 	selectedRows: Set<number>
 	onRowSelect: (rowIndex: number, checked: boolean) => void
@@ -166,6 +169,7 @@ const VIRTUALIZE_THRESHOLD = 100
 
 export const DataGrid = memo(function DataGrid({
 	columns,
+	primaryKeyColumn: primaryKeyColumnProp,
 	rows,
 	selectedRows,
 	onRowSelect: onRowSelectProp,
@@ -343,7 +347,9 @@ export const DataGrid = memo(function DataGrid({
 		editingCell,
 		editValue,
 		setEditValue,
-		editInputRef,
+		attachEditInput,
+		closeEditor,
+		followEditedRow,
 		handleCellDoubleClick,
 		handleSaveEdit,
 		handleSelectCommit,
@@ -358,8 +364,6 @@ export const DataGrid = memo(function DataGrid({
 		readOnlyReason: effectiveReadOnlyReason,
 		onReadOnlyAttempt: handleReadOnlyAttempt,
 		onEditLost: handleReadOnlyAttempt,
-		primaryKeyColumn: primaryKeyColumnName,
-		tableKey: workspaceStateKey,
 		rows,
 		selectedCellsSet,
 		setAnchorCell,
@@ -419,10 +423,54 @@ export const DataGrid = memo(function DataGrid({
 		onRowOpenChange: handleRowContextMenuChange,
 		ensureRowSelection: ensureRowSelectionForContextMenu
 	})
+	const { followTarget } = contextMenu
+
+	const shownRowsRef = useRef({ tableKey: workspaceStateKey, rows })
+	const followedFocusRef = useRef<CellPosition | null>(null)
+	const isEditingRef = useRef(false)
+	isEditingRef.current = editingCell !== null
+	const rowKeyColumn = primaryKeyColumnProp ?? primaryKeyColumnName
+	useLayoutEffect(
+		function followMovedRows() {
+			const shown = shownRowsRef.current
+			shownRowsRef.current = { tableKey: workspaceStateKey, rows }
+			if (shown.tableKey !== workspaceStateKey) {
+				closeEditor()
+				setAnchorCell(null)
+				lastClickedRowRef.current = null
+				return
+			}
+			const follow = rowKeyColumn ? followRows(shown.rows, rows, rowKeyColumn) : null
+			if (!follow) return
+			followEditedRow(follow)
+			followTarget(follow)
+			setAnchorCell((cell) => followCell(cell, follow))
+			setDragStart((cell) => followCell(cell, follow))
+			if (lastClickedRowRef.current !== null)
+				lastClickedRowRef.current = follow(lastClickedRowRef.current)
+			const movedFocus = followCell(focusedCell, follow)
+			followedFocusRef.current = movedFocus === focusedCell ? null : movedFocus
+		},
+		[
+			closeEditor,
+			focusedCell,
+			followEditedRow,
+			followTarget,
+			rowKeyColumn,
+			rows,
+			workspaceStateKey
+		]
+	)
 
 	useEffect(
 		function keepFocusedCellInView() {
 			if (!focusedCell || !gridRef.current) return
+			const followed = followedFocusRef.current
+			if (followed?.row === focusedCell.row && followed.col === focusedCell.col) {
+				followedFocusRef.current = null
+				// A reload moved the focused row. The user may be reading elsewhere, unless they are typing.
+				if (!isEditingRef.current) return
+			}
 			const targetCell = gridRef.current.querySelector(
 				`[data-cell-key="${focusedCell.row}:${focusedCell.col}"]`
 			) as HTMLElement | null
@@ -757,7 +805,7 @@ export const DataGrid = memo(function DataGrid({
 							columns={columns}
 							draftInsertIndex={draftInsertIndex}
 							draftRow={draftRow}
-							editInputRef={editInputRef}
+							attachEditInput={attachEditInput}
 							editingCell={editingCell}
 							editValue={editValue}
 							focusedCell={isHeaderFocused ? null : focusedCell}

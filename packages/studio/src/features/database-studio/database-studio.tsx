@@ -35,7 +35,6 @@ import {
 	Suspense,
 	useCallback,
 	useEffect,
-	useLayoutEffect,
 	useMemo,
 	useRef,
 	useState,
@@ -93,6 +92,7 @@ import { useDatabaseStudioSync } from './hooks/use-database-studio-sync'
 import { useDatabaseStudioActions } from './hooks/use-database-studio-actions'
 import { useDatabaseStudioEdits } from './hooks/use-database-studio-edits'
 import { useDatabaseStudioCommands } from './hooks/use-database-studio-commands'
+import { useSelectionFollowsRows } from './hooks/use-selection-follows-rows'
 import { useTableWrites } from './hooks/use-table-writes'
 import { settleTableWrites } from './utils/table-writes'
 import {
@@ -132,7 +132,6 @@ import { bytesToBase64, bytesToHex } from './components/cells/blob-utils'
 import { useWorkspaceState } from '@studio/core/workspace-state'
 import { EmptyState } from '@studio/shared/ui/empty-state'
 import { RecordIllustration } from '@studio/shared/ui/empty-state-illustrations'
-import { followCellSelection, followRows, followRowSelection } from './utils/follow-rows'
 import { findSinglePrimaryKey } from './utils/primary-key'
 import type { RequestedCellEdit } from './utils/cell-changes'
 
@@ -653,43 +652,31 @@ export function DatabaseStudio({
 		[selectedRows, selectedCells, focusedCell]
 	)
 
-	const rowsForActionsRef = useRef(rowsForActions)
-	rowsForActionsRef.current = rowsForActions
-	const shownRows = tableData?.rows
 	const primaryKeyColumn = tableColumns && findSinglePrimaryKey(tableColumns)?.name
-	const followedRowsRef = useRef({ tableKey: workspaceStateKey, rows: shownRows, isTablePending })
-	useLayoutEffect(
-		function keepSelectionOnItsRows() {
-			const before = followedRowsRef.current
-			followedRowsRef.current = { tableKey: workspaceStateKey, rows: shownRows, isTablePending }
-			if (before.tableKey !== workspaceStateKey || before.isTablePending) return
-			if (!before.rows || !shownRows || !primaryKeyColumn) return
-			const follow = followRows(before.rows, shownRows, primaryKeyColumn)
-			if (!follow) return
-			if (Array.from(rowsForActionsRef.current).some((rowIndex) => follow(rowIndex) === null)) {
-				// The dialogs act on the selection, which no longer holds the rows they were opened for.
-				if (!pendingSingleDeleteRow) setShowDeleteConfirmDialog(false)
-				setShowBulkEditDialog(false)
-				setShowSetNullDialog(false)
-			}
-			setSelectedRows((selected) => followRowSelection(selected, follow))
-			setSelectedCells((selected) => followCellSelection(selected, follow))
-			setFocusedCell((cell) => {
-				const row = cell && follow(cell.row)
-				return cell && row !== null && row !== cell.row ? { ...cell, row } : cell
-			})
-		},
-		[
-			isTablePending,
-			pendingSingleDeleteRow,
-			primaryKeyColumn,
-			setFocusedCell,
-			setSelectedCells,
-			setSelectedRows,
-			shownRows,
-			workspaceStateKey
-		]
-	)
+
+	/** The dialogs act on the selection, which no longer holds the rows they were opened for. */
+	function closeSelectionDialogs() {
+		const isBulkDelete = showDeleteConfirmDialog && !pendingSingleDeleteRow
+		if (!isBulkDelete && !showBulkEditDialog && !showSetNullDialog) return
+		if (isBulkDelete) setShowDeleteConfirmDialog(false)
+		setShowBulkEditDialog(false)
+		setShowSetNullDialog(false)
+		toast({
+			title: 'Nothing was changed',
+			description: 'Some of the selected rows are no longer shown. Select the rows again.'
+		})
+	}
+
+	useSelectionFollowsRows({
+		workspaceStateKey,
+		rows: tableData?.rows,
+		primaryKeyColumn,
+		rowsForActions,
+		setSelectedRows,
+		setSelectedCells,
+		setFocusedCell,
+		onTargetsGone: closeSelectionDialogs
+	})
 
 	function applyUndoOptimistically(mutation: Mutation, direction: UndoDirection) {
 		const target = { connectionId: activeConnectionId, tableName: tableRefName }
@@ -1610,6 +1597,7 @@ export function DatabaseStudio({
 					<div className='h-full min-h-0'>
 						<DataGrid
 							columns={filteredColumns}
+							primaryKeyColumn={primaryKeyColumn}
 							rows={tableData.rows}
 							selectedRows={selectedRows}
 							onRowSelect={on.rowSelect}

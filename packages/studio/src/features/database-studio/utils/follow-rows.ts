@@ -1,5 +1,6 @@
 import { getDatabaseKey, isSameDatabaseRow } from '@studio/shared/utils/row-identity'
 import { getCellKey, parseCellKey } from '../components/data-grid/selection'
+import type { CellPosition } from '../components/data-grid/types'
 
 type Row = Record<string, unknown>
 
@@ -35,6 +36,19 @@ export function followRows(
 		if (isInPlace(rowIndex)) return rowIndex
 		return positions.get(getDatabaseKey(previous[rowIndex], primaryKeyColumn)) ?? null
 	}
+}
+
+/**
+ * @name followCell
+ * @description Moves a cell position along with its row, or returns null when that row is gone.
+ * @example
+ * followCell({ row: 0, col: 2 }, follow)
+ */
+export function followCell(cell: CellPosition | null, follow: FollowRow): CellPosition | null {
+	if (!cell) return null
+	const row = follow(cell.row)
+	if (row === null) return null
+	return row === cell.row ? cell : { ...cell, row }
 }
 
 /**

@@ -9,7 +9,7 @@ import { DraftRow } from './draft-row'
 import { NoRowsState } from './empty-states'
 import { FKNavigateIcon } from './fk-icon'
 import { getCellId } from './selection'
-import type { ActiveCellEdit } from './use-cell-editing'
+import type { ActiveCellEdit, EditInput } from './use-cell-editing'
 import { useRowVirtualizer } from './use-row-virtualizer'
 
 type GridRowProps = {
@@ -32,7 +32,7 @@ type GridRowProps = {
 	pendingEdits?: Set<string>
 	primaryKeyColumnName?: string
 	getColumnWidth: (columnName: string) => number | undefined
-	editInputRef: React.RefObject<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>
+	attachEditInput: (input: EditInput | null) => void
 	onCellContextMenu: (rowIndex: number, colIndex: number) => void
 	onRowContextMenu: (rowIndex: number) => void
 	handleCellDoubleClick: (rowIndex: number, columnName: string, currentValue: unknown) => void
@@ -70,7 +70,7 @@ const GridRow = memo(function GridRow({
 	pendingEdits,
 	primaryKeyColumnName,
 	getColumnWidth,
-	editInputRef,
+	attachEditInput,
 	onCellContextMenu,
 	onRowContextMenu,
 	handleCellDoubleClick,
@@ -205,7 +205,7 @@ const GridRow = memo(function GridRow({
 					>
 						{isEditing && col.allowedValues ? (
 							<select
-								ref={editInputRef as React.RefObject<HTMLSelectElement>}
+								ref={attachEditInput}
 								value={editValue}
 								onChange={function (e) {
 									handleSelectCommit(e.target.value)
@@ -231,7 +231,7 @@ const GridRow = memo(function GridRow({
 							</select>
 						) : isEditing && !isFloatingEditor ? (
 							<input
-								ref={editInputRef as React.RefObject<HTMLInputElement>}
+								ref={attachEditInput}
 								type='text'
 								value={editValue}
 								onChange={function (e) {
@@ -275,7 +275,7 @@ const GridRow = memo(function GridRow({
 								</div>
 								{isFloatingEditor && (
 									<textarea
-										ref={editInputRef as React.RefObject<HTMLTextAreaElement>}
+										ref={attachEditInput}
 										value={editValue}
 										onChange={function (e) {
 											setEditValue(e.target.value)
@@ -301,7 +301,7 @@ type GridBodyProps = {
 	columns: ColumnDefinition[]
 	draftInsertIndex?: number | null
 	draftRow?: Record<string, unknown> | null
-	editInputRef: React.RefObject<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>
+	attachEditInput: (input: EditInput | null) => void
 	editingCell: ActiveCellEdit | null
 	editValue: string
 	focusedCell: { row: number; col: number } | null
@@ -347,7 +347,7 @@ function GridBody({
 	columns,
 	draftInsertIndex,
 	draftRow,
-	editInputRef,
+	attachEditInput,
 	editingCell,
 	editValue,
 	focusedCell,
@@ -446,7 +446,7 @@ function GridBody({
 							pendingEdits={pendingEdits}
 							primaryKeyColumnName={primaryKeyColumnName}
 							getColumnWidth={getColumnWidth}
-							editInputRef={editInputRef}
+							attachEditInput={attachEditInput}
 							onCellContextMenu={onCellContextMenu}
 							onRowContextMenu={onRowContextMenu}
 							handleCellDoubleClick={handleCellDoubleClick}
