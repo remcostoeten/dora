@@ -1,4 +1,3 @@
-import { Inter, JetBrains_Mono } from 'next/font/google'
 import localFont from 'next/font/local'
 import type { ReactNode } from 'react'
 import { GeistMono } from 'geist/font/mono'
@@ -31,15 +30,15 @@ const PixelFont = localFont({
 
 /* The hero demo renders in the desktop app's typefaces (Inter + JetBrains
    Mono) so it matches the real studio instead of the marketing site's Geist. */
-const InterFont = Inter({
-    subsets: ['latin'],
-    weight: ['400', '500', '600'],
+const InterFont = localFont({
+    src: '../app/fonts/Inter-Latin.woff2',
+    weight: '400 600',
     variable: '--font-inter'
 })
 
-const JetBrainsMono = JetBrains_Mono({
-    subsets: ['latin'],
-    weight: ['400', '500'],
+const JetBrainsMono = localFont({
+    src: '../app/fonts/JetBrainsMono-Latin.woff2',
+    weight: '400 500',
     variable: '--font-jetbrains-mono'
 })
 
