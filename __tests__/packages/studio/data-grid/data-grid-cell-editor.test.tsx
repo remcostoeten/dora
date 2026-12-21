@@ -26,6 +26,38 @@ function getCell(key: string) {
 }
 
 describe('cell editor', () => {
+	it('stays on its row when a reload puts the rows in another order', async () => {
+		const user = userEvent.setup()
+		const spies = createGridSpies()
+		const [first, second, third] = createPeople(3)
+		const { rerender } = render(<GridHarness spies={spies} rows={[first, second, third]} />)
+
+		await user.dblClick(getCell('1:1'))
+		await user.keyboard('Half')
+		rerender(<GridHarness spies={spies} rows={[{ ...first }, { ...third }, { ...second }]} />)
+
+		expect(screen.getByRole('textbox', { name: 'Edit name in row 3' })).toHaveValue('Half')
+		await user.keyboard(' done{Enter}')
+		expect(spies.onCellEdit.mock.calls).toEqual([[2, 'name', 'Half done']])
+	})
+
+	it('closes without saving when a reload no longer shows its row', async () => {
+		const user = userEvent.setup()
+		const spies = createGridSpies()
+		const [first, second, third] = createPeople(3)
+		const { rerender } = render(<GridHarness spies={spies} rows={[first, second, third]} />)
+
+		await user.dblClick(getCell('1:1'))
+		await user.keyboard('Half')
+		rerender(<GridHarness spies={spies} rows={[first, third]} />)
+
+		expect(screen.queryByRole('textbox', { name: /Edit name/ })).toBeNull()
+		expect(spies.onCellEdit).not.toHaveBeenCalled()
+		expect(spies.onNotify).toHaveBeenCalledWith(
+			expect.objectContaining({ message: expect.stringContaining('nothing was saved') })
+		)
+	})
+
 	it('stays open with its text when the user clicks inside it', async () => {
 		const user = userEvent.setup()
 		const spies = createGridSpies()

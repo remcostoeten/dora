@@ -4,6 +4,7 @@ import { ColumnDefinition } from '../../types'
 import { planFillSelection } from './grid-edits'
 import { getCellKey } from './selection'
 import { CellPosition, EditingCell } from './types'
+import { followRows } from '../../utils/follow-rows'
 import { areValuesEqual } from '@studio/shared/utils/value-equality'
 
 export function valueToEditString(value: unknown): string {
@@ -50,6 +51,11 @@ type UseCellEditingArgs = {
 	onCellEdit?: (rowIndex: number, columnName: string, newValue: unknown) => void
 	readOnlyReason?: string | null
 	onReadOnlyAttempt?: (reason: string) => void
+	/** Called with a message when a reload takes away the row that is being edited. */
+	onEditLost?: (message: string) => void
+	primaryKeyColumn?: string
+	/** Identifies the table, whose rows have nothing to do with those of another one. */
+	tableKey: string
 	rows: Record<string, unknown>[]
 	selectedCellsSet: Set<string>
 	setAnchorCell: (cell: CellPosition | null) => void
@@ -64,6 +70,9 @@ export function useCellEditing({
 	onCellEdit,
 	readOnlyReason,
 	onReadOnlyAttempt,
+	onEditLost,
+	primaryKeyColumn,
+	tableKey,
 	rows,
 	selectedCellsSet,
 	setAnchorCell,
@@ -337,6 +346,41 @@ export function useCellEditing({
 			}
 		},
 		[editingCell]
+	)
+
+	const shownRowsRef = useRef({ tableKey, rows })
+	useLayoutEffect(
+		function keepEditorOnItsRow() {
+			const shown = shownRowsRef.current
+			shownRowsRef.current = { tableKey, rows }
+			const cell = editingCellRef.current
+			if (!cell) return
+			const isOtherTable = shown.tableKey !== tableKey
+			const follow = primaryKeyColumn
+				? followRows(shown.rows, rows, primaryKeyColumn)
+				: null
+			if (!isOtherTable && !follow) return
+
+			const rowIndex = isOtherTable || !follow ? null : follow(cell.rowIndex)
+			if (rowIndex === cell.rowIndex) return
+			skipNextBlurSaveRef.current = true
+			if (rowIndex !== null) {
+				const movedCell = { ...cell, rowIndex }
+				editingCellRef.current = movedCell
+				editSelectModeRef.current = 'end'
+				setEditingCell(movedCell)
+				return
+			}
+			const isEdited = editValueRef.current !== originalEditValueRef.current
+			editingCellRef.current = null
+			setEditingCell(null)
+			setEditValue('')
+			originalEditValueRef.current = ''
+			if (isEdited) {
+				onEditLost?.('The row you were editing is no longer shown, so nothing was saved.')
+			}
+		},
+		[onEditLost, primaryKeyColumn, rows, tableKey]
 	)
 
 	const commitFillSelection = useCallback(

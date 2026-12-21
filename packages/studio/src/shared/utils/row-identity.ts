@@ -7,6 +7,9 @@ export type RowCell = { key: unknown; column: string; value: unknown }
 /** The key the database knows a row under, kept only while its key cell shows another value. */
 const databaseKeys = new WeakMap<Row, unknown>()
 
+/** The key a row had before a saved key edit, so views that hold on to the row can recognise it. */
+const formerKeys = new WeakMap<Row, unknown>()
+
 /**
  * @name getDatabaseKey
  * @description Returns the primary key the database knows a row under. It differs from the shown key while a key edit is staged or not saved yet, so writes and lookups must use this one.
@@ -27,6 +30,18 @@ export function hasSameIdentity(a: Row, b: Row): boolean {
 	return (
 		databaseKeys.has(a) === databaseKeys.has(b) && databaseKeys.get(a) === databaseKeys.get(b)
 	)
+}
+
+/**
+ * @name isSameDatabaseRow
+ * @description Tells whether two versions of the rows on screen show the same database row, also when its key was changed and saved in between.
+ * @example
+ * isSameDatabaseRow(previousRows[2], rows[2], 'id')
+ */
+export function isSameDatabaseRow(before: Row, after: Row, primaryKeyColumn: string): boolean {
+	if (before === after) return true
+	const key = getDatabaseKey(before, primaryKeyColumn)
+	return key === getDatabaseKey(after, primaryKeyColumn) || key === formerKeys.get(after)
 }
 
 /**
@@ -67,6 +82,7 @@ export function paintRows<Shown extends Row>(
 		isChanged = true
 		const next: Shown = { ...row, ...patch }
 		if (next[primaryKeyColumn] !== key) databaseKeys.set(next, key)
+		if (formerKeys.has(row)) formerKeys.set(next, formerKeys.get(row))
 		return next
 	})
 	return isChanged ? painted : rows
@@ -90,6 +106,7 @@ export function rekeyRows<Shown extends Row>(
 		const nextKey = nextKeys.get(key)
 		const next = { ...row }
 		if (next[primaryKeyColumn] !== nextKey) databaseKeys.set(next, nextKey)
+		formerKeys.set(next, key)
 		return next
 	})
 }
