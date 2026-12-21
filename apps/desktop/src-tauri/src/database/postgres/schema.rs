@@ -105,7 +105,10 @@ pub async fn get_database_schema(
         let schema: &str = row.get(0);
         let table: &str = row.get(1);
         let index_name: &str = row.get(2);
-        let index_def: &str = row.get(3);
+        // NULL when another session just dropped the index. The same goes for a constraint below.
+        let Some(index_def) = row.get::<_, Option<&str>>(3) else {
+            continue;
+        };
 
         // Simple parsing of index definition to extract columns and uniqueness
         // Example: CREATE UNIQUE INDEX users_email_key ON public.users USING btree (email)
@@ -166,7 +169,9 @@ pub async fn get_database_schema(
                 let table: &str = row.get(1);
                 let column: &str = row.get(2);
                 let kind: &str = row.get(3);
-                let payload: &str = row.get(4);
+                let Some(payload) = row.get::<_, Option<&str>>(4) else {
+                    continue;
+                };
 
                 let values = match kind {
                     "enum" => vec![payload.to_owned()],
