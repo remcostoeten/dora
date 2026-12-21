@@ -93,6 +93,7 @@ import { useDatabaseStudioActions } from './hooks/use-database-studio-actions'
 import { useDatabaseStudioEdits } from './hooks/use-database-studio-edits'
 import { useDatabaseStudioCommands } from './hooks/use-database-studio-commands'
 import { useTableWrites } from './hooks/use-table-writes'
+import { settleTableWrites } from './utils/table-writes'
 import {
 	buildQuerySignature,
 	readDefaultPageSnapshot,
@@ -656,6 +657,11 @@ export function DatabaseStudio({
 		setTableData((shown) => shown && paintMutation(shown, mutation, direction))
 	}
 
+	async function waitForShownTable() {
+		if (activeConnectionId && tableRefName)
+			await settleTableWrites(activeConnectionId, tableRefName)
+	}
+
 	function reloadAfterUndo(mutation: Mutation) {
 		openTable(mutation.connectionId, mutation.tableName).reload()
 	}
@@ -694,7 +700,9 @@ export function DatabaseStudio({
 		redoLatest
 	} = useUndo({
 		onUndoComplete: reloadAfterUndo,
-		onUndoApply: applyUndoOptimistically
+		onUndoApply: applyUndoOptimistically,
+		waitForWrites: waitForShownTable,
+		onPartialDelete: notifyPartialDelete
 	})
 
 	function trackRowDeletion(
@@ -711,8 +719,8 @@ export function DatabaseStudio({
 		const title = describePartialDelete(deletedCount, requestedCount)
 		const description =
 			deletedCount === 0
-				? 'The selected rows were already gone.'
-				: 'The other rows were already gone, so this cannot be undone.'
+				? 'The rows may already be gone, or a trigger or policy kept them.'
+				: 'The others may already be gone, or a trigger or policy kept them. This cannot be undone.'
 		toast({ title, description })
 		announceToGrid(title)
 	}

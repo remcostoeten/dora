@@ -37,7 +37,7 @@ type Args = {
 		rows: Record<string, unknown>[],
 		primaryKeyColumn?: string
 	) => string | null
-	/** Tells the user that some of the rows were already gone. */
+	/** Tells the user that some of the rows were not deleted. */
 	notifyPartialDelete: (deletedCount: number, requestedCount: number) => void
 	setTableData: React.Dispatch<React.SetStateAction<TableData | null>>
 	setSelectedRows: React.Dispatch<React.SetStateAction<Set<number>>>

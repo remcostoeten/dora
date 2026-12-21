@@ -18,12 +18,25 @@ type UndoOptions = {
 	// data (e.g. server PKs for re-inserted rows); on failure it resyncs the grid
 	// back to the true database state, discarding this optimistic patch.
 	onUndoApply?: (mutation: Mutation, direction: UndoDirection) => void
+	/** Resolves once the writes on their way are saved or rolled back, so the last one can be undone. */
+	waitForWrites?: () => Promise<void>
+	/** A redone delete found fewer rows than it deleted the first time. */
+	onPartialDelete?: (deletedCount: number, requestedCount: number) => void
 }
 
 // Deleting more rows than this keeps no undo snapshot — re-inserting that many
 // rows is slow and holding their full contents in memory for the undo window
 // would bloat the store. The delete still happens; it is just not undoable.
 const MAX_UNDOABLE_DELETE_ROWS = 200
+
+let lastRun: Promise<unknown> = Promise.resolve()
+
+/** Runs undo and redo one at a time, so a quick second press works on the next action. */
+function runInTurn(task: () => Promise<boolean>): Promise<boolean> {
+	const run = lastRun.then(task)
+	lastRun = run.catch(() => undefined)
+	return run
+}
 
 /**
  * @name describeBatchCellMutation
@@ -65,6 +78,8 @@ export function useUndo(options: UndoOptions = {}) {
 		getLatestRedoAction,
 		removeAction,
 		removeRedoAction,
+		restoreAction,
+		restoreRedoAction,
 		actions,
 		redoActions,
 		timeoutDuration
@@ -72,164 +87,146 @@ export function useUndo(options: UndoOptions = {}) {
 	const { updateCell, updateCells, insertRows, deleteRows } = useDataMutation()
 
 	const performUndo = useCallback(
-		async function (mutation: Mutation): Promise<boolean> {
+		async function (mutation: Mutation): Promise<void> {
 			const { connectionId, tableName } = mutation
-			try {
-				if (mutation.type === 'row-delete') {
-					await insertRows.mutateAsync({ connectionId, tableName, rows: mutation.rows })
-					return true
-				}
-				const { primaryKeyColumn } = mutation
-				const cells = getCellUpdates(mutation, 'undo')
-				if (mutation.type === 'cell') {
-					await updateCell.mutateAsync({
-						connectionId,
-						tableName,
-						primaryKeyColumn,
-						...cells[0]
-					})
-				} else {
-					await updateCells.mutateAsync({
-						connectionId,
-						tableName,
-						primaryKeyColumn,
-						cells
-					})
-				}
-				return true
-			} catch (error) {
-				console.error('Failed to undo:', error)
-				return false
+			if (mutation.type === 'row-delete') {
+				await insertRows.mutateAsync({ connectionId, tableName, rows: mutation.rows })
+				return
 			}
+			const target = {
+				connectionId,
+				tableName,
+				primaryKeyColumn: mutation.primaryKeyColumn
+			}
+			const cells = getCellUpdates(mutation, 'undo')
+			if (mutation.type === 'cell') await updateCell.mutateAsync({ ...target, ...cells[0] })
+			else await updateCells.mutateAsync({ ...target, cells })
 		},
 		[updateCell, updateCells, insertRows]
 	)
 
-	const runUndo = useCallback(
-		async function (mutation: Mutation): Promise<boolean> {
-			optionsRef.current.onUndoApply?.(mutation, 'undo')
-			const success = await performUndo(mutation)
-			// Reconcile on success (authoritative data); on failure resync the grid
-			// to the true DB state, discarding the optimistic patch we just applied.
+	/** Returns why the write failed, or null. */
+	const run = useCallback(async function (
+		mutation: Mutation,
+		direction: UndoDirection,
+		write: () => Promise<void>
+	): Promise<string | null> {
+		optionsRef.current.onUndoApply?.(mutation, direction)
+		try {
+			await write()
+			return null
+		} catch (error) {
+			console.error(`Failed to ${direction}:`, error)
+			return error instanceof Error ? error.message : String(error)
+		} finally {
+			// Swaps in what the database holds, also when the write failed or was saved in part.
 			optionsRef.current.onUndoComplete?.(mutation)
-			return success
-		},
-		[performUndo]
-	)
+		}
+	}, [])
 
 	const undoAction = useCallback(
 		async function (action: UndoableAction): Promise<boolean> {
-			const success = await runUndo(action.mutation)
-			if (success) {
-				removeAction(action.id)
-				addRedoAction(action.description, action.mutation)
+			removeAction(action.id)
+			const failure = await run(action.mutation, 'undo', () => performUndo(action.mutation))
+			if (failure !== null) {
+				restoreAction(action)
+				toast.error('Failed to undo', { description: failure })
+				return false
 			}
-			return success
+			addRedoAction(action.description, action.mutation)
+			return true
 		},
-		[addRedoAction, removeAction, runUndo]
+		[addRedoAction, performUndo, removeAction, restoreAction, run]
 	)
 
 	const undoFromToast = useCallback(
-		async function (actionId: string) {
-			const action = useUndoStore.getState().getAction(actionId)
-			if (action && !(await undoAction(action))) toast.error('Failed to undo')
+		function (actionId: string) {
+			return runInTurn(async () => {
+				const action = useUndoStore.getState().getAction(actionId)
+				return action ? undoAction(action) : false
+			})
 		},
 		[undoAction]
 	)
 
 	const undoLatest = useCallback(
-		async function () {
-			const latestAction = getLatestAction()
-			if (!latestAction) {
-				toast.info('Nothing to undo')
-				return false
-			}
-
-			const success = await undoAction(latestAction)
-			if (success) {
-				toast.success('Undo successful', {
-					description: `Reverted: ${latestAction.description}`
-				})
-			} else {
-				toast.error('Failed to undo')
-			}
-			return success
+		function () {
+			return runInTurn(async () => {
+				await optionsRef.current.waitForWrites?.()
+				const latestAction = getLatestAction()
+				if (!latestAction) {
+					toast.info('Nothing to undo')
+					return false
+				}
+				const isUndone = await undoAction(latestAction)
+				if (isUndone) {
+					toast.success('Undo successful', {
+						description: `Reverted: ${latestAction.description}`
+					})
+				}
+				return isUndone
+			})
 		},
 		[getLatestAction, undoAction]
 	)
 
+	/** Returns how many rows a redone delete did not find. */
 	const performRedo = useCallback(
-		async function (mutation: Mutation): Promise<boolean> {
-			try {
-				if (mutation.type === 'cell') {
-					await updateCell.mutateAsync({
-						connectionId: mutation.connectionId,
-						tableName: mutation.tableName,
-						primaryKeyColumn: mutation.primaryKeyColumn,
-						...getCellUpdates(mutation, 'redo')[0]
-					})
-					return true
-				}
-				if (mutation.type === 'batch-cell') {
-					await updateCells.mutateAsync({
-						connectionId: mutation.connectionId,
-						tableName: mutation.tableName,
-						primaryKeyColumn: mutation.primaryKeyColumn,
-						cells: getCellUpdates(mutation, 'redo')
-					})
-					return true
-				}
-				const primaryKeyColumn = mutation.primaryKeyColumn
-				if (!primaryKeyColumn) return false
-				await deleteRows.mutateAsync({
-					connectionId: mutation.connectionId,
-					tableName: mutation.tableName,
-					primaryKeyColumn,
-					primaryKeyValues: mutation.rows.map(function (row) {
-						return row[primaryKeyColumn]
-					})
-				})
-				return true
-			} catch (error) {
-				console.error('Failed to redo:', error)
-				return false
+		async function (mutation: Mutation): Promise<number> {
+			const { connectionId, tableName, primaryKeyColumn } = mutation
+			if (!primaryKeyColumn) throw new Error('The deleted rows have no primary key.')
+			const target = { connectionId, tableName, primaryKeyColumn }
+			if (mutation.type === 'row-delete') {
+				const keys = mutation.rows.map((row) => row[primaryKeyColumn])
+				const outcome = await deleteRows.mutateAsync({ ...target, primaryKeyValues: keys })
+				return Math.max(0, keys.length - outcome.affected_rows)
 			}
+			const cells = getCellUpdates(mutation, 'redo')
+			if (mutation.type === 'cell') await updateCell.mutateAsync({ ...target, ...cells[0] })
+			else await updateCells.mutateAsync({ ...target, cells })
+			return 0
 		},
 		[updateCell, updateCells, deleteRows]
 	)
 
 	const redoLatest = useCallback(
-		async function () {
-			const latestRedo = getLatestRedoAction()
-			if (!latestRedo) {
-				toast.info('Nothing to redo')
-				return false
-			}
-			if (
-				latestRedo.mutation.type === 'row-delete' &&
-				!latestRedo.mutation.primaryKeyColumn
-			) {
-				toast.error('Cannot redo this delete', {
-					description: 'The deleted rows were recorded without a primary key.'
-				})
-				return false
-			}
+		function () {
+			return runInTurn(async () => {
+				await optionsRef.current.waitForWrites?.()
+				const latestRedo = getLatestRedoAction()
+				if (!latestRedo) {
+					toast.info('Nothing to redo')
+					return false
+				}
+				const { mutation, description } = latestRedo
+				if (mutation.type === 'row-delete' && !mutation.primaryKeyColumn) {
+					toast.error('Cannot redo this delete', {
+						description: 'The deleted rows were recorded without a primary key.'
+					})
+					return false
+				}
 
-			optionsRef.current.onUndoApply?.(latestRedo.mutation, 'redo')
-			const success = await performRedo(latestRedo.mutation)
-			optionsRef.current.onUndoComplete?.(latestRedo.mutation)
-			if (success) {
 				removeRedoAction(latestRedo.id)
-				addAction(latestRedo.description, latestRedo.mutation, { keepRedo: true })
-				toast.success('Redo successful', {
-					description: `Reapplied: ${latestRedo.description}`
+				let missing = 0
+				const failure = await run(mutation, 'redo', async () => {
+					missing = await performRedo(mutation)
 				})
-			} else {
-				toast.error('Failed to redo')
-			}
-			return success
+				if (failure !== null) {
+					restoreRedoAction(latestRedo)
+					toast.error('Failed to redo', { description: failure })
+					return false
+				}
+				if (missing > 0 && mutation.type === 'row-delete') {
+					const requested = mutation.rows.length
+					optionsRef.current.onPartialDelete?.(requested - missing, requested)
+					return false
+				}
+				addAction(description, mutation, { keepRedo: true })
+				toast.success('Redo successful', { description: `Reapplied: ${description}` })
+				return true
+			})
 		},
-		[addAction, getLatestRedoAction, performRedo, removeRedoAction]
+		[addAction, getLatestRedoAction, performRedo, removeRedoAction, restoreRedoAction, run]
 	)
 
 	const trackCellMutation = useCallback(

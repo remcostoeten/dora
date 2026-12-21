@@ -32,6 +32,21 @@ export function getTableWrites(connectionId: string, tableName: string): TableWr
 }
 
 /**
+ * @name settleTableWrites
+ * @description Waits until the writes on their way to a table are saved or rolled back.
+ * @example
+ * await settleTableWrites(connectionId, 'public.users')
+ */
+export async function settleTableWrites(connectionId: string, tableName: string): Promise<void> {
+	const { rows } = getTableWrites(connectionId, tableName)
+	const pending = Array.from(rows.values()).flatMap((row) => row.tail ?? [])
+	if (pending.length === 0) return
+	await Promise.all(pending)
+	// The handler of a write records its undo right after its turn ends.
+	await new Promise((resolve) => setTimeout(resolve, 0))
+}
+
+/**
  * @name overlayTableWrites
  * @description Shows the writes that are still on their way over rows that were just loaded: the latest value of each edited cell, without the rows being deleted.
  * @example

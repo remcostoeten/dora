@@ -157,7 +157,7 @@ pub(super) fn update_outcome(affected_rows: usize) -> MutationResult {
         success: affected_rows == 1,
         affected_rows,
         message: Some(match affected_rows {
-            0 => "Nothing was updated. A row may have been deleted or its key changed.".into(),
+            0 => "The row was not updated. It may have been deleted or its key changed.".into(),
             1 => "Updated 1 row(s)".into(),
             rows => format!("The primary key matched {rows} rows instead of one."),
         }),
