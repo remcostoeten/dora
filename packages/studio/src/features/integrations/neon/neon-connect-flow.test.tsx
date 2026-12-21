@@ -120,6 +120,25 @@ describe('NeonConnectFlow', function () {
 		)
 	})
 
+	it('picks the owner role after a failed database list is retried', async () => {
+		const user = userEvent.setup()
+		neonApiMocks.listNeonBranchDatabases.mockRejectedValueOnce(new Error('Try again.'))
+		neonApiMocks.listNeonBranchRoles.mockResolvedValueOnce([
+			{ name: 'readonly_user', protected: false },
+			{ name: 'neondb_owner', protected: false }
+		])
+		render(<NeonConnectFlow onComplete={vi.fn()} />)
+		await user.click(await screen.findByRole('button', { name: /my-app/i }))
+		await screen.findByRole('button', { name: 'readonly_user' })
+		await user.click(await screen.findByRole('button', { name: 'Retry' }))
+		await waitFor(() =>
+			expect(screen.getByRole('button', { name: /neondb_owner/ })).toHaveAttribute(
+				'aria-pressed',
+				'true'
+			)
+		)
+	})
+
 	it('keeps personal keys without organizations out of project discovery', async () => {
 		neonApiMocks.listNeonOrganizations.mockResolvedValueOnce({
 			requiresOrgId: true,

@@ -309,7 +309,7 @@ function NeonConnectFlowInner({ onComplete }: Props) {
 
 	// Preselect the database owner role if available on this branch, otherwise
 	// fall back to the first non-protected role or the first listed role.
-	// Wait while databases are still loading so a fast roles response cannot
+	// Wait until the databases are known so a fast roles response cannot
 	// lock in an arbitrary role before the selected database's owner is known.
 	useEffect(
 		function preselectRole() {
@@ -317,12 +317,9 @@ function NeonConnectFlowInner({ onComplete }: Props) {
 				setSelectedRoleName(null)
 				return
 			}
-			if (isLoadingDatabases) return
+			if (isLoadingDatabases || databases.length === 0) return
 			const effectiveDatabase =
-				selectedDatabase ??
-				databases.find((db) => db.name === 'neondb') ??
-				databases[0] ??
-				null
+				selectedDatabase ?? databases.find((db) => db.name === 'neondb') ?? databases[0]
 			setSelectedRoleName(function (previous) {
 				if (previous && roles.some((role) => role.name === previous)) {
 					return previous
