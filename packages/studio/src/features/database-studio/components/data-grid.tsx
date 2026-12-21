@@ -427,8 +427,6 @@ export const DataGrid = memo(function DataGrid({
 
 	const shownRowsRef = useRef({ tableKey: workspaceStateKey, rows })
 	const followedFocusRef = useRef<CellPosition | null>(null)
-	const isEditingRef = useRef(false)
-	isEditingRef.current = editingCell !== null
 	const rowKeyColumn = primaryKeyColumnProp ?? primaryKeyColumnName
 	useLayoutEffect(
 		function followMovedRows() {
@@ -469,7 +467,7 @@ export const DataGrid = memo(function DataGrid({
 			if (followed?.row === focusedCell.row && followed.col === focusedCell.col) {
 				followedFocusRef.current = null
 				// A reload moved the focused row. The user may be reading elsewhere, unless they are typing.
-				if (!isEditingRef.current) return
+				if (!editingCellRef.current) return
 			}
 			const targetCell = gridRef.current.querySelector(
 				`[data-cell-key="${focusedCell.row}:${focusedCell.col}"]`
