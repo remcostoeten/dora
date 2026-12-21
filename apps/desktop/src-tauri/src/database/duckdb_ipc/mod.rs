@@ -23,7 +23,8 @@ use proto::StreamEvent;
 impl From<QueryExecEvent> for StreamEvent {
     fn from(e: QueryExecEvent) -> Self {
         match e {
-            QueryExecEvent::TypesResolved { columns } => StreamEvent::TypesResolved { columns },
+            QueryExecEvent::ResultColumns { columns }
+            | QueryExecEvent::TypesResolved { columns } => StreamEvent::TypesResolved { columns },
             QueryExecEvent::Page { page_amount, page } => StreamEvent::Page { page_amount, page },
             QueryExecEvent::Finished {
                 elapsed_ms,

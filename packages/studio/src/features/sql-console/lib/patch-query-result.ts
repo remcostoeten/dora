@@ -1,4 +1,5 @@
 import type { QueryRowRange, QueryRowSource } from '@studio/core/data-provider/query-row-source'
+import { filterResultRows } from './filter-result-rows'
 import type { SqlQueryResult } from '../types'
 
 type Row = Record<string, unknown>
@@ -30,6 +31,33 @@ class ResultOverlay implements QueryRowSource {
 
 	read(index: number, row: Row): Row {
 		return this.patches.get(index) ?? row
+	}
+
+	filtered(offsets: readonly number[], text: string) {
+		const hidden = new Set(this.deleted)
+		const replaced = [...this.patches.keys()].sort((a, b) => a - b)
+		const removed = filteredDeletions(
+			offsets,
+			[...new Set([...hidden, ...replaced])].sort((a, b) => a - b)
+		)
+		const inserted: number[] = []
+		const additions: number[] = []
+		for (const index of replaced) {
+			const row = this.patches.get(index)
+			if (!row || hidden.has(index) || !filterResultRows([row], text).length) continue
+			const position = lowerBound(offsets, index)
+			inserted.push(position - lowerBound(removed, position) + additions.length)
+			additions.push(index)
+		}
+		return {
+			count: offsets.length - removed.length + additions.length,
+			at: (visible: number) => {
+				const before = lowerBound(inserted, visible)
+				if (inserted[before] === visible) return { index: additions[before], position: -1 }
+				const position = originalIndex(visible - before, removed)
+				return { index: offsets[position], position }
+			}
+		}
 	}
 
 	visible(rows: Row[], start: number): Row[] {
@@ -157,65 +185,4 @@ export function setResultRowDeleted(
 	if (deleted) offsets.splice(position, 0, index)
 	else offsets.splice(position, 1)
 	return patchedResult(new ResultOverlay(current.base, current.patches, offsets))
-}
-
-type CellState = {
-	confirmed: unknown
-	confirmedRevision: number
-	nextRevision: number
-	pending: Map<number, unknown>
-}
-const revisions = new WeakMap<SqlQueryResult, Map<unknown, Map<string, CellState>>>()
-
-/**
- * @name beginCellWrite
- * @description Tracks confirmed and pending values for one result, key and column across tab changes.
- * @example
- * const settle = beginCellWrite(result, 1, 'name', 'Alice', 'Ali')
- */
-export function beginCellWrite(
-	result: SqlQueryResult,
-	key: unknown,
-	column: string,
-	previous: unknown,
-	value: unknown
-) {
-	const { base } = resultOverlay(result)
-	const rows = revisions.get(base) ?? new Map<unknown, Map<string, CellState>>()
-	revisions.set(base, rows)
-	const cells = rows.get(key) ?? new Map<string, CellState>()
-	rows.set(key, cells)
-	const state: CellState = cells.get(column) ?? {
-		confirmed: previous,
-		confirmedRevision: 0,
-		nextRevision: 0,
-		pending: new Map()
-	}
-	cells.set(column, state)
-	const revision = ++state.nextRevision
-	state.pending.set(revision, value)
-	return (success: boolean) => {
-		state.pending.delete(revision)
-		if (success && revision > state.confirmedRevision) {
-			state.confirmedRevision = revision
-			state.confirmed = value
-		}
-		let visibleRevision = state.confirmedRevision
-		let visible = state.confirmed
-		for (const [pendingRevision, pendingValue] of state.pending) {
-			if (pendingRevision > visibleRevision) {
-				visibleRevision = pendingRevision
-				visible = pendingValue
-			}
-		}
-		if (!state.pending.size) {
-			cells.delete(column)
-			if (!cells.size) rows.delete(key)
-		}
-		return {
-			value: visible,
-			rollback: !success && revision > visibleRevision,
-			retry: !success && state.nextRevision === 1
-		}
-	}
 }

@@ -1,7 +1,7 @@
 import { useEffect } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { Connection } from '@studio/features/connections/types'
-import type { DatabaseInfo, JsonValue, MutationResult } from '@studio/lib/bindings'
+import type { DatabaseInfo, JsonValue, MutationResult, ResultWrite } from '@studio/lib/bindings'
 import { dataFileSourcesQueryKey } from '@studio/features/database-studio/hooks/use-data-file-sources'
 import {
 	dropTableSnapshot,
@@ -303,6 +303,16 @@ export function requireMutationOutcome(
 	return outcome
 }
 
+/** The database no longer holds the result row as shown, so a write to it changed nothing. */
+export class RowChangedError extends Error {
+	constructor(
+		message = 'This row was changed or is gone. Run the query again to see the current data.'
+	) {
+		super(message)
+		this.name = 'RowChangedError'
+	}
+}
+
 export function useDataMutation() {
 	const adapter = useAdapter()
 
@@ -367,6 +377,23 @@ export function useDataMutation() {
 			// refetches rather than painting a page that no longer exists.
 			dropTableSnapshot(variables.connectionId, variables.tableName)
 			scheduleSchemaRefresh(variables.connectionId)
+		}
+	})
+
+	const writeResultRow = useMutation({
+		mutationFn: async (params: {
+			connectionId: string
+			tableName: string
+			write: ResultWrite
+		}) => {
+			const res = await adapter.writeResultRow(params.connectionId, params.write)
+			if (res.ok && !res.data.success)
+				throw new RowChangedError(res.data.message ?? undefined)
+			return requireMutationOutcome(res, params.write.edit ? 'update' : 'delete', 1)
+		},
+		onSettled: (_data, _error, variables) => {
+			dropTableSnapshot(variables.connectionId, variables.tableName)
+			if (!variables.write.edit) scheduleSchemaRefresh(variables.connectionId)
 		}
 	})
 
@@ -477,6 +504,7 @@ export function useDataMutation() {
 		updateCell,
 		updateCells,
 		deleteRows,
+		writeResultRow,
 		insertRow,
 		insertRows,
 		duplicateRows

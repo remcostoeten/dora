@@ -10,6 +10,7 @@ use uuid::Uuid;
 
 use crate::{
     database::{
+        adapter::result_write::ResultWrite,
         connection_repository::ConnectionRepository,
         maintenance::{self, DumpResult, SoftDeleteResult, TruncateResult},
         types::{DatabaseClient, DatabaseSchema},
@@ -212,6 +213,31 @@ impl<'a> MutationService<'a> {
             schema_name.as_deref(),
             crate::database::schema_cache::RowCountDelta::Add(-(result.affected_rows as i64)),
         );
+        Ok(result)
+    }
+
+    /// Edits one cell or deletes one row that a SQL result shows.
+    #[instrument(skip(self, write), fields(connection_id = %connection_id, table = %write.table))]
+    pub async fn write_result_row(
+        &self,
+        connection_id: Uuid,
+        write: ResultWrite,
+    ) -> Result<MutationResult, Error> {
+        let (adapter, cid) = self.write_adapter(connection_id)?;
+        let deleted_from = write
+            .edit
+            .is_none()
+            .then(|| (write.table.clone(), write.schema.clone()));
+        let result = adapter.write_result(write).await?;
+        if let Some((table, schema)) = deleted_from {
+            crate::database::schema_cache::patch_row_count(
+                self.schemas,
+                cid,
+                &table,
+                schema.as_deref(),
+                crate::database::schema_cache::RowCountDelta::Add(-(result.affected_rows as i64)),
+            );
+        }
         Ok(result)
     }
 
@@ -681,8 +707,37 @@ fn pg_array_quote(text: &str) -> String {
     format!("\"{}\"", text.replace('\\', "\\\\").replace('"', "\\\""))
 }
 
-/// Looks up a column's full type name (`integer`, `numeric(10,2)`, `text[]`)
-/// for the `$n::text::<type>` cast. Unknown columns fall back to `text`.
+/// Maps every domain to the first type below it that is not a domain itself.
+pub(crate) const PG_DOMAIN_BASES: &str = "WITH RECURSIVE chain(domain_oid, base_oid) AS (
+                 SELECT oid, typbasetype FROM pg_catalog.pg_type WHERE typtype = 'd'
+                 UNION ALL
+                 SELECT chain.domain_oid, t.typbasetype
+                 FROM chain JOIN pg_catalog.pg_type t ON t.oid = chain.base_oid
+                 WHERE t.typtype = 'd'
+             ), domain_base AS (
+                 SELECT chain.domain_oid, chain.base_oid
+                 FROM chain JOIN pg_catalog.pg_type t ON t.oid = chain.base_oid
+                 WHERE t.typtype <> 'd'
+             )";
+
+/// @name pg_write_type
+/// @description Turns the type name of a column into one that keeps the whole
+/// value in a cast, so the assignment to the column raises the length error.
+/// CockroachDB names an unlimited `BIT` just `bit`, which means one bit.
+///
+/// @example
+/// assert_eq!(pg_write_type("bit[]".into()), "bit varying[]");
+pub(crate) fn pg_write_type(name: String) -> String {
+    match name.strip_prefix("bit") {
+        Some(rest @ ("" | "[]")) => format!("bit varying{rest}"),
+        _ => name,
+    }
+}
+
+/// Looks up the type name (`integer`, `numeric`, `text[]`) for the
+/// `$n::text::<type>` cast, without the column's length or precision, because
+/// a cast to `varchar(3)` cuts a longer value off without an error. Unknown
+/// columns fall back to `text`.
 pub(crate) async fn pg_column_type(
     client: &tokio_postgres::Client,
     table: &str,
@@ -690,28 +745,28 @@ pub(crate) async fn pg_column_type(
     column: &str,
 ) -> Result<String, Error> {
     let schema = schema.unwrap_or("public");
-    let row = client
-        .query_opt(
-            r#"
-            SELECT format_type(a.atttypid, a.atttypmod)
+    let query = format!(
+        "{PG_DOMAIN_BASES}
+            SELECT format_type(COALESCE(d.base_oid, a.atttypid), -1)
             FROM pg_attribute a
             JOIN pg_class c ON c.oid = a.attrelid
             JOIN pg_namespace n ON n.oid = c.relnamespace
+            LEFT JOIN domain_base d ON d.domain_oid = a.atttypid
             WHERE n.nspname = $1
               AND c.relname = $2
               AND a.attname = $3
               AND a.attnum > 0
-              AND NOT a.attisdropped
-            "#,
-            &[&schema, &table, &column],
-        )
+              AND NOT a.attisdropped"
+    );
+    let row = client
+        .query_opt(query.as_str(), &[&schema, &table, &column])
         .await?;
 
     let Some(row) = row else {
         return Ok("text".to_string());
     };
 
-    Ok(row.get::<_, String>(0))
+    Ok(pg_write_type(row.get(0)))
 }
 
 pub fn json_to_sqlite_value(value: &serde_json::Value) -> rusqlite::types::Value {

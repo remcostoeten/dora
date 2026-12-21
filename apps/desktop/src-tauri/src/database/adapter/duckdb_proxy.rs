@@ -12,7 +12,10 @@ use async_trait::async_trait;
 
 use crate::{
     database::{
-        adapter::{read::DatabaseAdapter, watch::WatchAdapter, write::WriteAdapter, DatabaseType},
+        adapter::{
+            read::DatabaseAdapter, result_write::ResultWrite, watch::WatchAdapter,
+            write::WriteAdapter, DatabaseType,
+        },
         duckdb_backend::DuckDbConn,
         maintenance::{DumpResult, SoftDeleteResult, TruncateResult},
         parser::ParsedStatement,
@@ -64,6 +67,10 @@ impl WriteAdapter for DuckDbConnAdapter {
         row_data: serde_json::Map<String, serde_json::Value>,
     ) -> Result<MutationResult, Error> {
         self.conn.insert_row(table, schema, row_data).await
+    }
+
+    async fn write_result(&self, write: ResultWrite) -> Result<MutationResult, Error> {
+        self.conn.write_result(write).await
     }
 
     async fn update_cell(

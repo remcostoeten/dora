@@ -1,23 +1,116 @@
 use anyhow::anyhow;
 use async_trait::async_trait;
+use bytes::BytesMut;
 use futures_util::TryStreamExt;
 use serde_json::Value;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
-use tokio_postgres::types::Type;
+use tokio_postgres::types::{Format, IsNull, Kind, ToSql, Type};
 
 use super::read::PostgresAdapter;
+use super::result_write::{result_outcome, PostgresRelation, ResultSyntax, ResultWrite};
 use super::write::WriteAdapter;
 use crate::database::adapter::DatabaseAdapter;
+use crate::database::dialect::PgDialect;
 use crate::database::ident::quote_ansi;
 use crate::database::maintenance;
 use crate::database::maintenance::{DumpResult, SoftDeleteResult, TruncateResult};
 use crate::database::services::mutation::{
-    json_to_pg_text, pg_column_type, qualified_table_name, CellUpdate, MutationResult,
+    json_to_pg_text, pg_column_type, pg_write_type, qualified_table_name, CellUpdate,
+    MutationResult, PG_DOMAIN_BASES,
 };
 use crate::Error;
 
+/// A parameter sent as text and typed by the statement around it, the way psql
+/// sends a quoted literal. The server parses it as the column's own type, so an
+/// over-long value raises an error where a cast would cut it off.
+#[derive(Debug)]
+struct Untyped(Option<String>);
+
+impl Untyped {
+    fn parameter(value: &Value) -> (Self, Type) {
+        let unspecified = Type::new(String::new(), 0, Kind::Simple, String::new());
+        (Self(json_to_pg_text(value, "")), unspecified)
+    }
+}
+
+impl ToSql for Untyped {
+    fn to_sql(
+        &self,
+        ty: &Type,
+        out: &mut BytesMut,
+    ) -> Result<IsNull, Box<dyn std::error::Error + Sync + Send>> {
+        self.0.to_sql(ty, out)
+    }
+
+    fn accepts(_ty: &Type) -> bool {
+        true
+    }
+
+    fn encode_format(&self, _ty: &Type) -> Format {
+        Format::Text
+    }
+
+    fn to_sql_checked(
+        &self,
+        ty: &Type,
+        out: &mut BytesMut,
+    ) -> Result<IsNull, Box<dyn std::error::Error + Sync + Send>> {
+        self.to_sql(ty, out)
+    }
+}
+
+impl PostgresAdapter {
+    /// Identifies the table a SQL result came from, by the OID the server sent
+    /// with the result or, when it sent none, by the name in the query.
+    pub async fn result_relation(
+        &self,
+        table_oid: Option<u32>,
+        identifier: &str,
+        key: &str,
+    ) -> Result<PostgresRelation, Error> {
+        let rows = self
+            .client()
+            .query_typed(
+                "SELECT n.nspname::text, c.relname::text, c.relkind::text,
+                    EXISTS (SELECT 1 FROM pg_catalog.pg_inherits i WHERE i.inhparent = c.oid),
+                    c.oid, a.attnum
+                 FROM pg_catalog.pg_class c
+                 JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+                 JOIN pg_catalog.pg_attribute a ON a.attrelid = c.oid
+                 WHERE c.oid = COALESCE($1, pg_catalog.to_regclass($2)::oid)
+                   AND a.attname = $3 AND a.attnum > 0 AND NOT a.attisdropped",
+                &[
+                    (&table_oid, Type::OID),
+                    (&identifier, Type::TEXT),
+                    (&key, Type::TEXT),
+                ],
+            )
+            .await?;
+        let row = rows
+            .first()
+            .ok_or_else(|| Error::InvalidInput("The table or its key column is gone.".into()))?;
+        Ok(PostgresRelation {
+            schema: row.try_get(0)?,
+            name: row.try_get(1)?,
+            kind: row.try_get(2)?,
+            has_children: row.try_get(3)?,
+            table_oid: row.try_get(4)?,
+            key_number: row.try_get(5)?,
+        })
+    }
+}
+
 #[async_trait]
 impl WriteAdapter for PostgresAdapter {
+    async fn write_result(&self, write: ResultWrite) -> Result<MutationResult, Error> {
+        let partitioned = write.postgres.as_ref().is_some_and(|t| t.partitioned);
+        let only = !partitioned && self.dialect() != PgDialect::CockroachDb;
+        let (sql, params) = write.statement(ResultSyntax::Postgres { only })?;
+        let params: Vec<_> = params.iter().map(Untyped::parameter).collect();
+        let stream = self.client().query_typed_raw(&sql, params).await?;
+        Ok(result_outcome(count_written(stream).await?))
+    }
+
     async fn update_cells(
         &self,
         table: String,
@@ -531,14 +624,17 @@ impl Parameters {
     }
 
     async fn execute(self, client: &tokio_postgres::Client, query: &str) -> Result<usize, Error> {
-        let stream = client.query_typed_raw(query, self.0).await?;
-        futures_util::pin_mut!(stream);
-        while stream.try_next().await?.is_some() {}
-        stream
-            .rows_affected()
-            .map(|n| n as usize)
-            .ok_or_else(|| Error::Internal("Missing Postgres write count".into()))
+        count_written(client.query_typed_raw(query, self.0).await?).await
     }
+}
+
+async fn count_written(stream: tokio_postgres::RowStream) -> Result<usize, Error> {
+    futures_util::pin_mut!(stream);
+    while stream.try_next().await?.is_some() {}
+    stream
+        .rows_affected()
+        .map(|n| n as usize)
+        .ok_or_else(|| Error::Internal("Missing Postgres write count".into()))
 }
 
 struct Columns {
@@ -560,13 +656,17 @@ impl Columns {
         let qualified = qualified_table_name(table, schema);
         let rows = client
             .query_typed(
-                "SELECT a.attname::text, format_type(a.atttypid, a.atttypmod),
+                &format!(
+                    "{PG_DOMAIN_BASES}
+             SELECT a.attname::text, format_type(COALESCE(d.base_oid, a.atttypid), -1),
                     a.attgenerated = '' AND a.attidentity <> 'a', n.nspname::text
              FROM pg_catalog.pg_attribute a
              JOIN pg_catalog.pg_class c ON c.oid = a.attrelid
              JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+             LEFT JOIN domain_base d ON d.domain_oid = a.atttypid
              WHERE c.oid = $1::text::regclass
-               AND a.attnum > 0 AND NOT a.attisdropped ORDER BY a.attnum",
+               AND a.attnum > 0 AND NOT a.attisdropped ORDER BY a.attnum"
+                ),
                 &[(&qualified, Type::TEXT)],
             )
             .await?;
@@ -581,7 +681,7 @@ impl Columns {
             if row.try_get::<_, bool>(2)? {
                 copyable.push(name.clone());
             }
-            types.insert(name, row.try_get(1)?);
+            types.insert(name, pg_write_type(row.try_get(1)?));
         }
         Ok(Self {
             table: qualified_table_name(table, Some(&namespace)),

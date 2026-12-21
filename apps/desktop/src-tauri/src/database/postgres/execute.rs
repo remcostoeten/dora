@@ -212,6 +212,21 @@ async fn execute_query_with_results(
                 })?;
             }
 
+            let origins = prepared_stmt
+                .columns()
+                .iter()
+                .map(|column| {
+                    serde_json::json!({
+                        "name": column.name(),
+                        "tableOid": column.table_oid(),
+                        "columnId": column.column_id(),
+                        "typeOid": column.type_().oid()
+                    })
+                })
+                .collect::<Vec<_>>();
+            sender.send(QueryExecEvent::ResultColumns {
+                columns: serde_json::value::to_raw_value(&origins)?,
+            })?;
             let duration = started_at.elapsed().as_millis() as u64;
 
             sender.send(QueryExecEvent::Finished {
@@ -450,6 +465,13 @@ mod tests {
             other => panic!("Expected Page event, got {:?}", other),
         }
 
+        let QueryExecEvent::ResultColumns { columns } = events.next().unwrap() else {
+            panic!("missing column origins")
+        };
+        let origins: serde_json::Value = serde_json::from_str(columns.get())?;
+        assert_eq!(origins[0]["columnId"], 1);
+        assert_eq!(origins[0]["typeOid"], 23);
+        assert_eq!(origins[0]["tableOid"], origins[1]["tableOid"]);
         let finished = events.next().unwrap();
         match finished {
             QueryExecEvent::Finished {

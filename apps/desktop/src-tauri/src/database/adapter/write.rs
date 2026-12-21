@@ -6,6 +6,7 @@
 
 use async_trait::async_trait;
 
+use super::result_write::ResultWrite;
 use crate::{
     database::{
         maintenance::{DumpResult, SoftDeleteResult, TruncateResult},
@@ -19,6 +20,10 @@ use crate::{
 /// the adapter already owns the driver handle.
 #[async_trait]
 pub trait WriteAdapter: Send + Sync {
+    /// Edits one cell or deletes one row that a SQL result shows. The database
+    /// decides whether exactly that row is still there; otherwise nothing changes.
+    async fn write_result(&self, write: ResultWrite) -> Result<MutationResult, Error>;
+
     async fn insert_row(
         &self,
         table: String,

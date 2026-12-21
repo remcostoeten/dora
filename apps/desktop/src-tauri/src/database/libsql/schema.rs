@@ -11,13 +11,14 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
+use super::LibSqlConnection;
 use crate::database::sqlite_introspection::{
     assemble, CollapsedQueries, RawColumn, RawForeignKey, RawIndexColumn, RawTable,
 };
 use crate::database::types::{ColumnInfo, DatabaseSchema, ForeignKeyInfo, IndexInfo, TableInfo};
 use crate::Error;
 
-pub async fn get_database_schema(conn: Arc<libsql::Connection>) -> Result<DatabaseSchema, Error> {
+pub async fn get_database_schema(conn: Arc<LibSqlConnection>) -> Result<DatabaseSchema, Error> {
     match collapsed_introspect(&conn).await {
         Ok(schema) => Ok(schema),
         Err(err) => {
@@ -115,7 +116,7 @@ pub async fn collapsed_introspect(conn: &libsql::Connection) -> Result<DatabaseS
 
 /// The pre-collapse per-table introspection, kept as the fallback for sqld
 /// deployments that reject the pragma table-valued functions.
-async fn legacy_introspect(conn: &Arc<libsql::Connection>) -> Result<DatabaseSchema, Error> {
+async fn legacy_introspect(conn: &Arc<LibSqlConnection>) -> Result<DatabaseSchema, Error> {
     let mut tables = Vec::new();
     let mut unique_columns = std::collections::HashSet::new();
 
@@ -148,7 +149,7 @@ async fn legacy_introspect(conn: &Arc<libsql::Connection>) -> Result<DatabaseSch
     })
 }
 
-async fn get_table_names(conn: &Arc<libsql::Connection>) -> Result<Vec<String>, Error> {
+async fn get_table_names(conn: &Arc<LibSqlConnection>) -> Result<Vec<String>, Error> {
     let rows = query_rows(
         conn,
         "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name",
@@ -161,13 +162,16 @@ async fn get_table_names(conn: &Arc<libsql::Connection>) -> Result<Vec<String>, 
 }
 
 async fn get_table_columns(
-    conn: &Arc<libsql::Connection>,
+    conn: &Arc<LibSqlConnection>,
     table_name: &str,
 ) -> Result<(Vec<ColumnInfo>, Vec<String>), Error> {
     let mut columns = Vec::new();
     let mut pk_columns = Vec::new();
 
-    let query = format!("PRAGMA table_info(\"{}\")", table_name.replace('"', "\"\""));
+    let query = format!(
+        "PRAGMA main.table_info(\"{}\")",
+        table_name.replace('"', "\"\"")
+    );
     for row in query_rows(conn, &query).await? {
         let Ok(name) = row.get::<String>(1) else {
             continue;
@@ -208,13 +212,13 @@ async fn get_table_columns(
 }
 
 async fn get_foreign_keys(
-    conn: &Arc<libsql::Connection>,
+    conn: &Arc<LibSqlConnection>,
     table_name: &str,
 ) -> Result<HashMap<String, ForeignKeyInfo>, Error> {
     let mut fk_map = HashMap::new();
 
     let query = format!(
-        "PRAGMA foreign_key_list(\"{}\")",
+        "PRAGMA main.foreign_key_list(\"{}\")",
         table_name.replace('"', "\"\"")
     );
     for row in query_rows(conn, &query).await? {
@@ -239,17 +243,20 @@ async fn get_foreign_keys(
 }
 
 async fn get_table_indexes(
-    conn: &Arc<libsql::Connection>,
+    conn: &Arc<LibSqlConnection>,
     table_name: &str,
 ) -> Result<Vec<IndexInfo>, Error> {
     let mut indexes = Vec::new();
 
-    let query = format!("PRAGMA index_list(\"{}\")", table_name.replace('"', "\"\""));
+    let query = format!(
+        "PRAGMA main.index_list(\"{}\")",
+        table_name.replace('"', "\"\"")
+    );
     for row in query_rows(conn, &query).await? {
         let name: String = row.get(1).unwrap_or_default();
         let is_unique: i64 = row.get(2).unwrap_or(0);
 
-        let info_query = format!("PRAGMA index_info(\"{}\")", name.replace('"', "\"\""));
+        let info_query = format!("PRAGMA main.index_info(\"{}\")", name.replace('"', "\"\""));
         let column_names: Vec<String> = query_rows(conn, &info_query)
             .await
             .unwrap_or_default()

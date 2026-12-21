@@ -9,6 +9,8 @@ import type {
 import {
 	DatabaseSchema,
 	MutationResult,
+	PostgresRelation,
+	ResultWrite,
 	QueryHistoryEntry,
 	JsonValue,
 	DatabaseInfo,
@@ -82,13 +84,16 @@ export type CellWrite = {
 	newValue: JsonValue
 }
 
-export type PostgresRelation = [schema: string, name: string, kind: string, hasChildren: boolean]
-
 export type DataAdapter = {
+	/** Finds the table a Postgres result came from: by OID when the server sent one, else by the name in the query. */
 	resolvePostgresRelation(
 		connectionId: string,
-		identifier: string
+		tableOid: number | null,
+		identifier: string,
+		key: string
 	): Promise<AdapterResult<PostgresRelation>>
+	/** Edits one cell or deletes one row of a SQL result, or changes nothing when that row is no longer there as shown. */
+	writeResultRow(connectionId: string, write: ResultWrite): Promise<AdapterResult<MutationResult>>
 	bootstrap(): Promise<AdapterResult<BootstrapSnapshot>>
 	getConnections(): Promise<AdapterResult<Connection[]>>
 	addConnection(name: string, databaseType: DatabaseInfo): Promise<AdapterResult<Connection>>

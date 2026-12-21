@@ -4,6 +4,7 @@ use mysql_async::prelude::Queryable;
 use mysql_async::{Params, Row as MySqlRow, Value as MySqlValue};
 
 use super::read::MySqlAdapter;
+use super::result_write::{result_outcome, ResultSyntax, ResultWrite};
 use super::write::{duplicate_outcome, require_copyable_columns, WriteAdapter};
 use crate::database::adapter::DatabaseAdapter;
 use crate::database::maintenance;
@@ -13,8 +14,30 @@ use crate::database::services::mutation::{
 };
 use crate::Error;
 
+/// Reads the matched count of an UPDATE from the server's `Rows matched: 1  Changed: 0` text.
+/// The affected count leaves out a row that already held the new value.
+fn matched_rows(info: &str) -> Option<u64> {
+    let (count, _) = info.strip_prefix("Rows matched: ")?.split_once(' ')?;
+    count.parse().ok()
+}
+
 #[async_trait]
 impl WriteAdapter for MySqlAdapter {
+    async fn write_result(&self, write: ResultWrite) -> Result<MutationResult, Error> {
+        let (sql, params) = write.statement(ResultSyntax::MySql)?;
+        let values = params.iter().map(json_to_mysql_value).collect();
+        let mut conn = self
+            .pool()
+            .get_conn()
+            .await
+            .map_err(|e| Error::Any(anyhow!("MySQL connect failed: {e}")))?;
+        conn.exec_drop(sql, Params::Positional(values))
+            .await
+            .map_err(|e| Error::Any(anyhow!("MySQL write failed: {e}")))?;
+        let matched = matched_rows(&conn.info()).unwrap_or(conn.affected_rows());
+        Ok(result_outcome(matched as usize))
+    }
+
     async fn update_cell(
         &self,
         table: String,

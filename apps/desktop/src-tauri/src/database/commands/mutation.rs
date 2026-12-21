@@ -3,6 +3,7 @@ use uuid::Uuid;
 
 use crate::{
     database::{
+        adapter::result_write::ResultWrite,
         maintenance::{DumpResult, SoftDeleteResult, TruncateResult},
         services::mutation::{CellUpdate, ExportFormat, MutationResult, MutationService},
     },
@@ -29,6 +30,17 @@ pub async fn insert_row(
     let svc = mutation_service(state.inner());
     svc.insert_row(connection_id, table_name, schema_name, row_data)
         .await
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn write_result_row(
+    connection_id: Uuid,
+    write: ResultWrite,
+    state: State<'_, AppState>,
+) -> Result<MutationResult, Error> {
+    let svc = mutation_service(state.inner());
+    svc.write_result_row(connection_id, write).await
 }
 
 #[tauri::command]

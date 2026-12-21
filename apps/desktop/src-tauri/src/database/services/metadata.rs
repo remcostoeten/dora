@@ -29,7 +29,7 @@ enum IntrospectTarget {
     },
     Sqlite(Arc<std::sync::Mutex<rusqlite::Connection>>),
     DuckDb(Arc<dyn crate::database::duckdb_backend::DuckDbConn>),
-    LibSql(Arc<libsql::Connection>),
+    LibSql(Arc<crate::database::libsql::LibSqlConnection>),
     D1(Arc<crate::database::d1::D1Http>),
     Posthog(Arc<crate::database::posthog::PosthogHttp>),
     MySql {

@@ -871,7 +871,7 @@ async fn duckdb_primary_key_columns(
 }
 
 async fn fetch_libsql_snapshot(
-    connection: Arc<libsql::Connection>,
+    connection: Arc<crate::database::libsql::LibSqlConnection>,
     table_name: &str,
 ) -> Result<TableSnapshot, Error> {
     let (schema, table) = split_table_reference(table_name)?;

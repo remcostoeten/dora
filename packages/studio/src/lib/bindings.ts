@@ -1482,9 +1482,17 @@ async executeBatch(connectionId: string, statements: string[]) : Promise<Result<
     else return { status: "error", error: e  as any };
 }
 },
-async resolvePostgresRelation(connectionId: string, identifier: string) : Promise<Result<[string, string, string, boolean], { kind: string; detail: string }>> {
+async resolvePostgresRelation(connectionId: string, tableOid: number | null, identifier: string, key: string) : Promise<Result<PostgresRelation, { kind: string; detail: string }>> {
     try {
-    return { status: "ok", data: await TAURI_INVOKE("resolve_postgres_relation", { connectionId, identifier }) };
+    return { status: "ok", data: await TAURI_INVOKE("resolve_postgres_relation", { connectionId, tableOid, identifier, key }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async writeResultRow(connectionId: string, write: ResultWrite) : Promise<Result<MutationResult, { kind: string; detail: string }>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("write_result_row", { connectionId, write }) };
 } catch (e) {
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
@@ -2240,6 +2248,7 @@ export type DockerStreamEvent = { type: "output"; data: string } | { type: "erro
  * Result of a database dump operation
  */
 export type DumpResult = { success: boolean; file_path: string; size_bytes: number; tables_dumped: number; rows_dumped: number; message: string | null }
+export type ExactValue = { value: JsonValue; integer: boolean }
 /**
  * Export format options
  */
@@ -2349,6 +2358,8 @@ export type PlanetscaleOrganization = { name: string }
  * immediately to assemble a connection string — the user never copies a secret.
  */
 export type PlanetscalePassword = { username: string; host: string; password: string }
+export type PostgresRelation = { schema: string; name: string; kind: string; has_children: boolean; table_oid: number; key_number: number }
+export type PostgresTarget = { table_oid: number; key_number: number; partitioned: boolean }
 /**
  * The connection config surfaced to the UI for prefilling — deliberately
  * excludes the API key, which never leaves the device unencrypted.
@@ -2370,6 +2381,8 @@ export type QueryStatus = "Pending" | "Running" | "Completed" | "Error"
 export type RawCommandResult = { type: "null" } | { type: "integer"; value: number } | { type: "double"; value: number } | { type: "boolean"; value: boolean } | { type: "text"; value: string } | { type: "bytes"; value: KvBytes } | { type: "array"; value: RawCommandResult[] } | { type: "map"; value: ([RawCommandResult, RawCommandResult])[] } | { type: "set"; value: RawCommandResult[] }
 export type ReadEnforcement = "engine" | "policy_only" | "api"
 export type RegisteredDatabase = { name: string; path: string; active: boolean }
+export type ResultEdit = { column: string; value: JsonValue; previous: ExactValue | null }
+export type ResultWrite = { schema: string | null; table: string; postgres: PostgresTarget | null; key_column: string; key: ExactValue; edit: ResultEdit | null }
 export type SaveDataFileSessionResult = { path: string; tables: SavedDataFileTable[]; skipped: SkippedDataFileSource[]; warnings: string[] }
 export type SavedDataFileTable = { name: string; sourcePath: string; rowCount: number | null }
 export type SavedQuery = { id: number; name: string; description: string | null; query_text: string; connection_id: string | null; tags: string | null; category: string | null; created_at: number; updated_at: number; favorite: boolean; is_snippet: boolean; is_system: boolean; language: string | null; folder_id: number | null }

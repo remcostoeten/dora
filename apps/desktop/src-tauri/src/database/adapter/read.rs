@@ -14,6 +14,7 @@ use tokio_postgres::Client as PgClient;
 use crate::{
     database::{
         dialect::{MySqlDialect, PgDialect},
+        libsql::LibSqlConnection,
         parser::ParsedStatement,
         types::{DatabaseSchema, ExecSender},
     },
@@ -262,15 +263,15 @@ impl DatabaseAdapter for DuckDbAdapter {
 }
 
 pub struct LibSqlAdapter {
-    connection: Arc<libsql::Connection>,
+    connection: Arc<LibSqlConnection>,
 }
 
 impl LibSqlAdapter {
-    pub fn new(connection: Arc<libsql::Connection>) -> Self {
+    pub fn new(connection: Arc<LibSqlConnection>) -> Self {
         Self { connection }
     }
 
-    pub fn connection(&self) -> &Arc<libsql::Connection> {
+    pub fn connection(&self) -> &Arc<LibSqlConnection> {
         &self.connection
     }
 }

@@ -25,6 +25,7 @@ use crate::database::adapter::{
 };
 use crate::{
     database::{
+        adapter::result_write::ResultWrite,
         duckdb::{
             file_source::DataFileSourceEntry, import_files::ImportFilesIntoDuckDbResult,
             save_session::SaveDataFileSessionResult,
@@ -77,6 +78,8 @@ pub trait DuckDbConn: Send + Sync + std::fmt::Debug {
         schema: Option<String>,
         row_data: serde_json::Map<String, serde_json::Value>,
     ) -> Result<MutationResult, Error>;
+
+    async fn write_result(&self, write: ResultWrite) -> Result<MutationResult, Error>;
 
     async fn update_cell(
         &self,
@@ -271,6 +274,10 @@ impl DuckDbConn for InProcessDuckDbConn {
         row_data: serde_json::Map<String, serde_json::Value>,
     ) -> Result<MutationResult, Error> {
         self.adapter().insert_row(table, schema, row_data).await
+    }
+
+    async fn write_result(&self, write: ResultWrite) -> Result<MutationResult, Error> {
+        self.adapter().write_result(write).await
     }
 
     async fn update_cell(

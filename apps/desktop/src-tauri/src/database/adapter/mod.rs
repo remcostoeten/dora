@@ -8,6 +8,7 @@
 pub mod duckdb_proxy;
 pub mod grid_sql;
 pub mod read;
+pub mod result_write;
 pub mod watch;
 pub mod write;
 mod write_d1;

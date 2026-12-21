@@ -4,11 +4,22 @@ export type ForeignKeyRef = {
 	referencedSchema?: string
 }
 
+/** Where a column of a SQL result came from, as far as the engine reports it. */
+export type ColumnOrigin = {
+	postgres?: { tableOid: number; columnId: number; typeOid: number }
+	sqlite?: { database: string; table: string; column: string }
+	/** A temporary table on the same libSQL connection may hide the table the query names. */
+	mayBeTemporary?: boolean
+	/** Result rows that show a stand-in for the stored value; null when there are too many to list. */
+	lossyRows?: number[] | null
+}
+
 export type ColumnDefinition = {
 	name: string
 	type: string
 	nullable: boolean
 	primaryKey: boolean
+	origin?: ColumnOrigin
 	foreignKey?: ForeignKeyRef
 	/**
 	 * Closed set of values the database constrains this column to (a Postgres

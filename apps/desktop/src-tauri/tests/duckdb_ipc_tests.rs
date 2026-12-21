@@ -61,7 +61,9 @@ async fn helper_round_trips_batch_query_and_stream() {
     let mut finished_ok = false;
     while let Some(ev) = rx.recv().await {
         match ev {
-            QueryExecEvent::TypesResolved { .. } => saw_types = true,
+            QueryExecEvent::ResultColumns { .. } | QueryExecEvent::TypesResolved { .. } => {
+                saw_types = true
+            }
             QueryExecEvent::Page { .. } => saw_page = true,
             QueryExecEvent::Finished { error, .. } => {
                 assert!(error.is_none(), "stream finished with error: {error:?}");

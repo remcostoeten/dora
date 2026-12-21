@@ -87,10 +87,25 @@ fn execute_query_with_results(
 
                     let mut total_rows = 0;
                     let mut writer = RowWriter::new(column_types);
+                    let mut origins = Vec::new();
 
                     loop {
                         match rows.next() {
                             Ok(Some(row)) => {
+                                if total_rows == 0 {
+                                    origins = row
+                                        .as_ref()
+                                        .columns_with_metadata()
+                                        .map(|column| {
+                                            serde_json::json!({
+                                                "name": column.name(),
+                                                "database": column.database_name(),
+                                                "table": column.table_name(),
+                                                "origin": column.origin_name()
+                                            })
+                                        })
+                                        .collect();
+                                }
                                 writer.add_row(row)?;
                                 total_rows += 1;
 
@@ -128,6 +143,14 @@ fn execute_query_with_results(
                         })?;
                     }
 
+                    for (origin, lossy) in origins.iter_mut().zip(writer.into_lossy_rows()) {
+                        origin["lossyRows"] = lossy.into_json();
+                    }
+                    if origins.iter().any(|column| column["table"].is_string()) {
+                        sender.send(QueryExecEvent::ResultColumns {
+                            columns: serde_json::value::to_raw_value(&origins)?,
+                        })?;
+                    }
                     let duration = started_at.elapsed().as_millis() as u64;
                     log::info!(
                         "SQLite query completed: {} rows in {}ms",
@@ -247,6 +270,44 @@ mod tests {
         }
 
         Ok(events)
+    }
+
+    #[tokio::test]
+    async fn reports_shadowing_and_lossy_rows_across_pages() -> anyhow::Result<()> {
+        let conn = Connection::open_in_memory()?;
+        conn.execute_batch(
+            "CREATE TABLE main.t(id TEXT PRIMARY KEY);
+            INSERT INTO main.t VALUES ('0xDEAD'), (X'DEAD');
+            CREATE TEMP TABLE t(id TEXT PRIMARY KEY);
+            INSERT INTO temp.t VALUES ('0xDEAD');
+            ATTACH ':memory:' AS other;
+            CREATE TABLE other.t(id TEXT PRIMARY KEY);
+            INSERT INTO other.t VALUES ('0xDEAD');",
+        )?;
+        let conn = Arc::new(Mutex::new(conn));
+        for (sql, database, lossy_rows) in [
+            ("SELECT * FROM t", "temp", serde_json::json!([])),
+            (
+                "SELECT * FROM main.t ORDER BY typeof(id) DESC",
+                "main",
+                serde_json::json!([1]),
+            ),
+            ("SELECT * FROM other.t", "other", serde_json::json!([])),
+        ] {
+            let events =
+                run_query_with_config(conn.clone(), sql, SqliteExecuteConfig::new(1)).await?;
+            let columns = events
+                .iter()
+                .find_map(|event| match event {
+                    QueryExecEvent::ResultColumns { columns } => Some(columns),
+                    _ => None,
+                })
+                .expect("missing result origins");
+            let origins: serde_json::Value = serde_json::from_str(columns.get())?;
+            assert_eq!(origins[0]["database"], database);
+            assert_eq!(origins[0]["lossyRows"], lossy_rows);
+        }
+        Ok(())
     }
 
     #[tokio::test]
@@ -409,6 +470,10 @@ mod tests {
             other => return Err(anyhow::anyhow!("Expected Page event, got {:?}", other)),
         }
 
+        assert!(matches!(
+            events.next(),
+            Some(QueryExecEvent::ResultColumns { .. })
+        ));
         let finished = events.next().unwrap();
         match finished {
             QueryExecEvent::Finished {

@@ -632,6 +632,8 @@ export function analyzeEditableSelect(
 	const tokens = tokenizeSingleStatement(sql, databaseType)
 	if (!tokens) return null
 	if (!isWord(tokens[0], 'SELECT')) return null
+	// SQL Server reads "name" as text instead of a column under SET QUOTED_IDENTIFIER OFF.
+	if (databaseType === 'mssql' && tokens.some((token) => token.raw.startsWith('"'))) return null
 
 	let index = 1
 	if (isWord(tokens[index], 'ALL')) {

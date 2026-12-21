@@ -7,7 +7,13 @@ import type {
 	SortDescriptor,
 	TableData
 } from '@studio/features/database-studio/types'
-import type { DatabaseSchema, JsonValue, MutationResult, TableInfo } from '@studio/lib/bindings'
+import type {
+	DatabaseSchema,
+	JsonValue,
+	MutationResult,
+	PostgresRelation,
+	TableInfo
+} from '@studio/lib/bindings'
 import { getTableRefParts } from '@studio/shared/utils/table-ref'
 import { MOCK_SCHEMAS } from '../../mock-data'
 import { buildWhereClauseFrom } from '../../filter-sql'
@@ -15,7 +21,6 @@ import { BufferedQueryRowSource, QUERY_PAGE_SIZE } from '../../query-row-source'
 import type {
 	AdapterResult,
 	CellWrite,
-	PostgresRelation,
 	DataAdapter,
 	ExecuteQueryOptions,
 	QueryResult
@@ -368,28 +373,57 @@ export function createPgliteAdapter(): DataAdapter {
 			})
 		},
 
-		async resolvePostgresRelation(
-			connectionId,
-			identifier
-		): Promise<AdapterResult<PostgresRelation>> {
+		async resolvePostgresRelation(connectionId, tableOid, identifier, key) {
 			const databaseId = resolveDemoDatabaseId(connectionId)
-			if (!databaseId) return base.resolvePostgresRelation(connectionId, identifier)
-			return withDatabase<PostgresRelation>(databaseId, async (db) => {
-				const result = await db.query<{
-					schema: string
-					name: string
-					kind: string
-					children: boolean
-				}>(
+			if (!databaseId)
+				return base.resolvePostgresRelation(connectionId, tableOid, identifier, key)
+			return withDatabase(databaseId, async (db) => {
+				const result = await db.query<PostgresRelation>(
 					`SELECT n.nspname AS schema, c.relname AS name, c.relkind::text AS kind,
-					 EXISTS (SELECT 1 FROM pg_catalog.pg_inherits i WHERE i.inhparent = c.oid) AS children
-					 FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
-					 WHERE c.oid = pg_catalog.to_regclass($1)`,
-					[identifier]
+					 EXISTS (SELECT 1 FROM pg_catalog.pg_inherits i WHERE i.inhparent = c.oid) AS has_children,
+					 c.oid::int AS table_oid, a.attnum::int AS key_number
+					 FROM pg_catalog.pg_class c
+					 JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+					 JOIN pg_catalog.pg_attribute a ON a.attrelid = c.oid
+					 WHERE c.oid = pg_catalog.to_regclass($1) AND a.attname = $2`,
+					[identifier, key]
 				)
-				const row = result.rows[0]
-				if (!row) return err('Table not found')
-				return ok<PostgresRelation>([row.schema, row.name, row.kind, row.children])
+				const relation = result.rows[0]
+				return relation ? ok(relation) : err('Table not found')
+			})
+		},
+
+		async writeResultRow(connectionId, write) {
+			const databaseId = resolveDemoDatabaseId(connectionId)
+			if (!databaseId) return base.writeResultRow(connectionId, write)
+			const { edit } = write
+			const table = (write.schema ? [write.schema, write.table] : [write.table])
+				.map(quoteIdent)
+				.join('.')
+			const key = quoteIdent(write.key_column)
+			const params: unknown[] = []
+			function bind(value: JsonValue) {
+				params.push(toParam(value))
+				return `$${params.length}`
+			}
+			const action = edit
+				? `UPDATE ${table} SET ${quoteIdent(edit.column)} = ${bind(edit.value)}`
+				: `DELETE FROM ${table}`
+			const conditions = [
+				`${key} = ${bind(write.key.value)}`,
+				`(SELECT count(*) FROM ${table} WHERE ${key} = ${bind(write.key.value)}) = 1`
+			]
+			if (edit?.previous) {
+				const { value } = edit.previous
+				conditions.push(
+					`${quoteIdent(edit.column)} ${value === null ? 'IS NULL' : `= ${bind(value)}`}`
+				)
+			}
+			return withDatabase(databaseId, async (db) => {
+				const result = await db.query(`${action} WHERE ${conditions.join(' AND ')}`, params)
+				const affected = result.affectedRows ?? 0
+				if (!edit) schemaChanged(databaseId)
+				return ok({ success: affected === 1, affected_rows: affected, message: null })
 			})
 		},
 

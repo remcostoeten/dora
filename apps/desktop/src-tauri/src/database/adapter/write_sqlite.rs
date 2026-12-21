@@ -3,6 +3,7 @@ use async_trait::async_trait;
 
 use super::grid_sql;
 use super::read::SqliteAdapter;
+use super::result_write::{result_outcome, ResultSyntax, ResultWrite};
 use super::write::{duplicate_outcome, require_copyable_columns, WriteAdapter};
 use crate::database::ident::quote_ansi;
 use crate::database::maintenance;
@@ -152,6 +153,21 @@ impl WriteAdapter for SqliteAdapter {
         self.write_batch("Inserted", pk_values, |conn, key| {
             duplicate_row(conn, &table, &pk_column, key)
         })
+    }
+
+    async fn write_result(&self, write: ResultWrite) -> Result<MutationResult, Error> {
+        let write = ResultWrite {
+            schema: Some("main".into()),
+            ..write
+        };
+        let (sql, params) = write.statement(ResultSyntax::Sqlite)?;
+        let conn = self
+            .connection()
+            .lock()
+            .map_err(|_| Error::Internal("SQLite connection mutex poisoned".into()))?;
+        let values = params.iter().map(json_to_sqlite_value);
+        let changed = conn.execute(&sql, rusqlite::params_from_iter(values))?;
+        Ok(result_outcome(changed))
     }
 
     async fn update_cell(

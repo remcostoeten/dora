@@ -7,9 +7,11 @@ use std::time::Instant;
 
 use serde_json::value::RawValue;
 
+use super::LibSqlConnection;
 use crate::{
     database::{
         parser::ParsedStatement,
+        sqlite_introspection::LossyRows,
         types::{ExecSender, Page, QueryExecEvent},
     },
     Error,
@@ -19,11 +21,12 @@ const PAGE_SIZE: usize = 500;
 
 /// Execute a parsed statement on a libSQL connection
 pub async fn execute_query(
-    conn: &Arc<libsql::Connection>,
+    conn: &Arc<LibSqlConnection>,
     stmt: ParsedStatement,
     sender: &ExecSender,
 ) -> Result<(), Error> {
     let start = Instant::now();
+    conn.note_statement(&stmt.statement);
 
     if stmt.returns_values {
         execute_query_with_results(conn, stmt, sender, start).await
@@ -34,7 +37,7 @@ pub async fn execute_query(
 
 /// Execute a query that returns results (SELECT, etc.)
 async fn execute_query_with_results(
-    conn: &Arc<libsql::Connection>,
+    conn: &Arc<LibSqlConnection>,
     stmt: ParsedStatement,
     sender: &ExecSender,
     start: Instant,
@@ -61,7 +64,8 @@ async fn execute_query_with_results(
 
     // Collect rows into pages
     let mut current_page: Vec<Vec<serde_json::Value>> = Vec::with_capacity(PAGE_SIZE);
-    let mut page_count = 0;
+    let mut lossy = vec![LossyRows::default(); column_names.len()];
+    let mut row_index = 0;
 
     while let Some(row) = rows
         .next()
@@ -71,24 +75,42 @@ async fn execute_query_with_results(
         let mut row_data = Vec::with_capacity(column_count as usize);
 
         for i in 0..column_count {
-            let value = row_to_json_value(&row, i as i32)?;
-            row_data.push(value);
+            let value = read_value(&row, i as i32)?;
+            if matches!(value, libsql::Value::Blob(_)) {
+                lossy[i as usize].mark(row_index);
+            }
+            row_data.push(value_to_json(value));
         }
 
         current_page.push(row_data);
+        row_index += 1;
 
         if current_page.len() >= PAGE_SIZE {
-            send_page(sender, &current_page, page_count)?;
-            page_count += 1;
+            send_page(sender, &current_page)?;
             current_page.clear();
         }
     }
 
     // Send remaining rows
     if !current_page.is_empty() {
-        send_page(sender, &current_page, page_count)?;
+        send_page(sender, &current_page)?;
     }
 
+    let may_be_temporary = conn.may_hide_tables();
+    let origins = column_names
+        .iter()
+        .zip(lossy)
+        .map(|(name, lossy)| {
+            serde_json::json!({
+                "name": name,
+                "mayBeTemporary": may_be_temporary,
+                "lossyRows": lossy.into_json()
+            })
+        })
+        .collect::<Vec<_>>();
+    sender.send(QueryExecEvent::ResultColumns {
+        columns: serde_json::value::to_raw_value(&origins)?,
+    })?;
     let elapsed_ms = start.elapsed().as_millis() as u64;
     sender.send(QueryExecEvent::Finished {
         elapsed_ms,
@@ -101,7 +123,7 @@ async fn execute_query_with_results(
 
 /// Execute a modification query (INSERT, UPDATE, DELETE, etc.)
 async fn execute_modification_query(
-    conn: &Arc<libsql::Connection>,
+    conn: &Arc<LibSqlConnection>,
     stmt: ParsedStatement,
     sender: &ExecSender,
     start: Instant,
@@ -121,19 +143,21 @@ async fn execute_modification_query(
     Ok(())
 }
 
-/// Convert a libSQL row value to JSON
-fn row_to_json_value(row: &libsql::Row, idx: i32) -> Result<serde_json::Value, Error> {
-    use libsql::Value;
-
-    let value = row.get_value(idx).map_err(|e| {
+fn read_value(row: &libsql::Row, idx: i32) -> Result<libsql::Value, Error> {
+    row.get_value(idx).map_err(|e| {
         Error::Any(anyhow::anyhow!(
             "Failed to get value at index {}: {}",
             idx,
             e
         ))
-    })?;
+    })
+}
 
-    Ok(match value {
+/// Convert a libSQL value to JSON
+fn value_to_json(value: libsql::Value) -> serde_json::Value {
+    use libsql::Value;
+
+    match value {
         Value::Null => serde_json::Value::Null,
         Value::Integer(i) => crate::database::safe_int::i64_to_json(i),
         Value::Real(f) => serde_json::Value::from(f),
@@ -142,20 +166,16 @@ fn row_to_json_value(row: &libsql::Row, idx: i32) -> Result<serde_json::Value, E
             use base64::Engine;
             serde_json::Value::from(base64::engine::general_purpose::STANDARD.encode(&b))
         }
-    })
+    }
 }
 
 /// Send a page of results
-fn send_page(
-    sender: &ExecSender,
-    rows: &[Vec<serde_json::Value>],
-    page_index: usize,
-) -> Result<(), Error> {
+fn send_page(sender: &ExecSender, rows: &[Vec<serde_json::Value>]) -> Result<(), Error> {
     let page_json = serde_json::to_string(rows)?;
     let page: Page = RawValue::from_string(page_json)?;
 
     sender.send(QueryExecEvent::Page {
-        page_amount: page_index + 1,
+        page_amount: rows.len(),
         page,
     })?;
 

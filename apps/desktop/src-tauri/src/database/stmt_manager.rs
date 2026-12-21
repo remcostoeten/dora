@@ -74,6 +74,7 @@ enum ExecResult {
         pages: RwLock<Vec<Page>>,
         rows_received: RwLock<usize>,
         columns: RwLock<Option<Box<RawValue>>>,
+        result_columns: std::sync::OnceLock<Box<RawValue>>,
     },
     /// The statement returns no rows (DML/DDL without `RETURNING`); only the
     /// shared `rows_affected` on `ExecState` is meaningful.
@@ -505,7 +506,13 @@ impl StatementManager {
     }
 
     pub fn get_columns(&self, query_id: QueryId) -> Result<Option<Box<RawValue>>, Error> {
-        Ok(self.get(query_id)?.columns())
+        let state = self.get(query_id)?;
+        if let ExecResult::Rows { result_columns, .. } = &state.result {
+            if let Some(columns) = result_columns.get() {
+                return Ok(Some(columns.clone()));
+            }
+        }
+        Ok(state.columns())
     }
 }
 
@@ -526,6 +533,7 @@ impl StatementManager {
                 pages: RwLock::new(vec![]),
                 rows_received: RwLock::new(0),
                 columns: RwLock::new(None),
+                result_columns: Default::default(),
             }
         } else {
             ExecResult::NoRows
@@ -696,6 +704,19 @@ impl StatementManager {
 
             while let Some(event) = recv.recv().await {
                 match event {
+                    QueryExecEvent::ResultColumns { columns } => {
+                        if let ExecResult::Rows { result_columns, .. } = &exec_storage.result {
+                            let columns = result_columns.get_or_init(|| columns);
+                            if let Some(channel) = &exec_storage.event_channel {
+                                if let Err(error) = channel.send(QueryEvent::Columns {
+                                    query_id: id,
+                                    columns: columns.clone(),
+                                }) {
+                                    log::warn!("Failed to send result column origins: {error}");
+                                }
+                            }
+                        }
+                    }
                     QueryExecEvent::TypesResolved { columns } => {
                         if let Some(channel) = &exec_storage.event_channel {
                             let _ = channel.send(QueryEvent::Columns {

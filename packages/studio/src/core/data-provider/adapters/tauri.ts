@@ -4,7 +4,8 @@ import type {
 	FilterDescriptor,
 	FilterConjunction,
 	FilterGroup,
-	ColumnDefinition
+	ColumnDefinition,
+	ColumnOrigin
 } from '@studio/features/database-studio/types'
 import { buildWhereClauseFrom } from '../filter-sql'
 import { nextPollDelay, QUERY_POLL_INITIAL_MS } from '../poll-delay'
@@ -33,7 +34,6 @@ import type {
 	CellWrite,
 	AdapterResult,
 	BootstrapSnapshot,
-	PostgresRelation,
 	DataAdapter,
 	ExecuteQueryOptions,
 	QueryResult
@@ -417,11 +417,18 @@ export function createTauriAdapter(): DataAdapter {
 			return err(formatError(testResult.error))
 		},
 
-		async resolvePostgresRelation(
-			connectionId,
-			identifier
-		): Promise<AdapterResult<PostgresRelation>> {
-			const result = await commands.resolvePostgresRelation(connectionId, identifier)
+		async resolvePostgresRelation(connectionId, tableOid, identifier, key) {
+			const result = await commands.resolvePostgresRelation(
+				connectionId,
+				tableOid,
+				identifier,
+				key
+			)
+			return result.status === 'ok' ? ok(result.data) : err(formatError(result.error))
+		},
+
+		async writeResultRow(connectionId, write) {
+			const result = await commands.writeResultRow(connectionId, write)
 			return result.status === 'ok' ? ok(result.data) : err(formatError(result.error))
 		},
 
@@ -891,6 +898,25 @@ function delay(ms: number): Promise<void> {
 	})
 }
 
+function parseColumnOrigin(col: Record<string, unknown>): ColumnOrigin | undefined {
+	const { tableOid, columnId, typeOid, database, table, origin, mayBeTemporary, lossyRows } = col
+	const hasPostgres =
+		typeof tableOid === 'number' && typeof columnId === 'number' && typeof typeOid === 'number'
+	const hasSqlite =
+		typeof database === 'string' && typeof table === 'string' && typeof origin === 'string'
+	if (!hasPostgres && lossyRows === undefined) return undefined
+	return {
+		postgres: hasPostgres ? { tableOid, columnId, typeOid } : undefined,
+		sqlite: hasSqlite ? { database, table, column: origin } : undefined,
+		mayBeTemporary: mayBeTemporary === true,
+		lossyRows: Array.isArray(lossyRows)
+			? lossyRows.filter((row): row is number => typeof row === 'number')
+			: lossyRows === null
+				? null
+				: undefined
+	}
+}
+
 function parseColumns(data: JsonValue): ColumnDefinition[] {
 	if (!Array.isArray(data)) return []
 
@@ -918,6 +944,7 @@ function parseColumns(data: JsonValue): ColumnDefinition[] {
 		}
 		return {
 			name: typeof col.name === 'string' ? col.name : 'unknown',
+			origin: parseColumnOrigin(col),
 			type:
 				typeof col.data_type === 'string'
 					? col.data_type

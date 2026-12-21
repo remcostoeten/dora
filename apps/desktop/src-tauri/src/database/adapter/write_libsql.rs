@@ -3,12 +3,14 @@ use async_trait::async_trait;
 
 use super::grid_sql;
 use super::read::LibSqlAdapter;
+use super::result_write::{result_outcome, ResultSyntax, ResultWrite};
 use super::write::{
     duplicate_outcome, duplicate_rows_in_order, insert_rows_concurrently, require_copyable_columns,
     update_cells_concurrently, WriteAdapter,
 };
 use crate::database::adapter::DatabaseAdapter;
 use crate::database::ident::quote_ansi;
+use crate::database::libsql::LibSqlConnection;
 use crate::database::maintenance;
 use crate::database::maintenance::{DumpResult, SoftDeleteResult, TruncateResult};
 use crate::database::services::mutation::{json_to_libsql_value, CellUpdate, MutationResult};
@@ -27,7 +29,7 @@ impl LibSqlAdapter {
             .transaction()
             .await
             .map_err(|e| Error::Any(anyhow!("LibSQL BEGIN failed: {e}")))?;
-        let adapter = Self::new(std::sync::Arc::new((*tx).clone()));
+        let adapter = Self::new(std::sync::Arc::new(LibSqlConnection::new((*tx).clone())));
         match write(adapter).await {
             Ok(result) => {
                 tx.commit()
@@ -83,6 +85,21 @@ impl WriteAdapter for LibSqlAdapter {
             duplicate_rows_in_order(&adapter, table, schema, pk_column, pk_values).await
         })
         .await
+    }
+
+    async fn write_result(&self, write: ResultWrite) -> Result<MutationResult, Error> {
+        let write = ResultWrite {
+            schema: Some("main".into()),
+            ..write
+        };
+        let (sql, params) = write.statement(ResultSyntax::Sqlite)?;
+        let values: Vec<libsql::Value> = params.iter().map(json_to_libsql_value).collect();
+        let changed = self
+            .connection()
+            .execute(&sql, values)
+            .await
+            .map_err(|e| Error::Any(anyhow!("LibSQL write failed: {e}")))?;
+        Ok(result_outcome(changed as usize))
     }
 
     async fn update_cell(
@@ -316,6 +333,9 @@ impl WriteAdapter for LibSqlAdapter {
             });
         }
 
+        for statement in &statements {
+            self.connection().note_statement(statement);
+        }
         self.transaction(|adapter| async move {
             let mut affected_rows = 0usize;
             for stmt in &statements {

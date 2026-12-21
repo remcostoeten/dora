@@ -7,6 +7,7 @@ export {
 	useSchema,
 	useExecuteQuery,
 	useDataMutation,
+	RowChangedError,
 	useQueryHistory,
 	useScripts,
 	useScriptMutations
