@@ -4,6 +4,8 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [v0.49.0] - 2026-12-21
+
 ### Features
 
 - Edits, deletes and undo find a row by its primary key, so they land in the right row after a reload (#350, #354, #372, #376)

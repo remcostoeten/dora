@@ -1,6 +1,6 @@
 [package]
 name = "dora"
-version = "0.48.0"
+version = "0.49.0"
 description = ""
 authors = ["Remco Stoeten"]
 license = "GPL-3.0-or-later"

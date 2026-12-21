@@ -1,5 +1,7 @@
 # Unreleased
 
+# Version v0.49.0
+
 ## Highlights
 
 - **Edits land in the right row.** Dora now finds a row by its primary key when you edit, delete, undo or change a SQL result, also after a reload changes the order. The database refuses an edit when the row changed since you loaded it, and a failed edit goes back without touching your other changes.
