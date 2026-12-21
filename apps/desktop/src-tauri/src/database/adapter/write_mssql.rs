@@ -2,6 +2,7 @@ use async_trait::async_trait;
 use tiberius::Query;
 
 use super::read::MssqlAdapter;
+use super::result_write::{result_outcome, ResultSyntax, ResultWrite};
 use super::write::{duplicate_outcome, require_copyable_columns, WriteAdapter};
 use crate::database::ident::{qualified_mssql, quote_mssql};
 use crate::database::maintenance::{DumpResult, SoftDeleteResult, TruncateResult};
@@ -57,6 +58,29 @@ fn not_implemented(operation: &'static str) -> Error {
 
 #[async_trait]
 impl WriteAdapter for MssqlAdapter {
+    async fn write_result(&self, write: ResultWrite) -> Result<MutationResult, Error> {
+        let (sql, params) = write.statement(ResultSyntax::SqlServer)?;
+        // @@ROWCOUNT ignores rows touched by triggers and still works under SET NOCOUNT ON.
+        let mut query = Query::new(format!("{sql}; SELECT CAST(@@ROWCOUNT AS BIGINT)"));
+        for value in &params {
+            bind_json(&mut query, value);
+        }
+        let mut client = self.client().lock().await;
+        let results = query
+            .query(&mut *client)
+            .await
+            .map_err(|e| mssql_error("write failed", e))?
+            .into_results()
+            .await
+            .map_err(|e| mssql_error("write failed", e))?;
+        let changed: i64 = results
+            .last()
+            .and_then(|rows| rows.first())
+            .and_then(|row| row.get(0))
+            .ok_or_else(|| Error::Internal("SQL Server did not report the write count".into()))?;
+        Ok(result_outcome(changed as usize))
+    }
+
     async fn update_cell(
         &self,
         table: String,

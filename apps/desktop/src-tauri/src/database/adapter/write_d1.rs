@@ -11,6 +11,7 @@ use serde_json::Value;
 
 use super::grid_sql;
 use super::read::D1Adapter;
+use super::result_write::{result_outcome, ResultSyntax, ResultWrite};
 use super::write::{duplicate_outcome, require_copyable_columns, WriteAdapter};
 use crate::database::ident::quote_ansi;
 use crate::database::maintenance::{DumpResult, SoftDeleteResult, TruncateResult};
@@ -59,6 +60,17 @@ impl WriteAdapter for D1Adapter {
             affected_rows: changes,
             message: Some(format!("Inserted {changes} row(s)")),
         })
+    }
+
+    async fn write_result(&self, write: ResultWrite) -> Result<MutationResult, Error> {
+        let write = ResultWrite {
+            schema: None,
+            ..write
+        };
+        let (sql, params) = write.statement(ResultSyntax::Sqlite)?;
+        let (_, changes) = run(self, &sql, params).await?;
+        // D1 also counts rows changed by triggers and cascades; the statement itself reaches one row.
+        Ok(result_outcome(changes.min(1)))
     }
 
     async fn update_cell(

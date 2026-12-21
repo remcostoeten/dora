@@ -108,7 +108,6 @@ async fn stream_rows(
 
     let mut columns_sent = false;
     let mut current_page: Vec<Vec<serde_json::Value>> = Vec::with_capacity(PAGE_SIZE);
-    let mut page_count = 0;
 
     while let Some(item) = stream
         .try_next()
@@ -124,8 +123,7 @@ async fn stream_rows(
             QueryItem::Row(row) if row.result_index() == 0 => {
                 current_page.push(row_writer::row_to_json(row));
                 if current_page.len() >= PAGE_SIZE {
-                    send_page(sender, &current_page, page_count)?;
-                    page_count += 1;
+                    send_page(sender, &current_page)?;
                     current_page.clear();
                 }
             }
@@ -137,7 +135,7 @@ async fn stream_rows(
         send_columns(sender, &[])?;
     }
     if !current_page.is_empty() {
-        send_page(sender, &current_page, page_count)?;
+        send_page(sender, &current_page)?;
     }
     Ok(())
 }
@@ -190,14 +188,10 @@ fn send_columns(sender: &ExecSender, names: &[&str]) -> Result<(), Error> {
     Ok(())
 }
 
-fn send_page(
-    sender: &ExecSender,
-    rows: &[Vec<serde_json::Value>],
-    page_index: usize,
-) -> Result<(), Error> {
+fn send_page(sender: &ExecSender, rows: &[Vec<serde_json::Value>]) -> Result<(), Error> {
     let page: Page = RawValue::from_string(serde_json::to_string(rows)?)?;
     sender.send(QueryExecEvent::Page {
-        page_amount: page_index + 1,
+        page_amount: rows.len(),
         page,
     })?;
     Ok(())

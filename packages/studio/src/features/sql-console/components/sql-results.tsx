@@ -38,7 +38,7 @@ import {
 import type React from 'react'
 import { useVirtualizer } from '@tanstack/react-virtual'
 import { collectQueryRows } from '@studio/core/data-provider/query-row-source'
-import { useAdapter, useDataMutation } from '@studio/core/data-provider'
+import { RowChangedError, useAdapter, useDataMutation } from '@studio/core/data-provider'
 import { useSettings } from '@studio/core/settings'
 import { useStableCallback } from '@studio/shared/hooks/use-stable-callback'
 import { MASK_TOKEN, maskRowsForJson } from '@studio/core/privacy/mask'
@@ -75,20 +75,27 @@ import {
 	keepLineBreaks
 } from '@studio/features/database-studio/components/data-grid/use-cell-editing'
 import type { DatabaseType } from '@studio/features/connections/types'
+import type { ExactValue, JsonValue, PostgresTarget } from '@studio/lib/bindings'
 import type { ColumnDefinition } from '@studio/features/database-studio/types'
 import { inferColumnDefinitions } from '../lib/infer-column-definitions'
 import { normalizeValueForInsert } from '@studio/features/database-studio/utils/studio-data'
 import { filterResultRows, searchRowSource } from '../lib/filter-result-rows'
 import {
-	beginCellWrite,
-	filteredDeletions,
 	originalIndex,
 	patchQueryResultCell,
 	resultOverlay,
 	setResultRowDeleted
 } from '../lib/patch-query-result'
 import { RESULT_WINDOW_MARGIN, getMissingRowBlock, mergeLoadedRows } from '../lib/result-window'
-import { checkResultRelation, resolveMutationPrimaryKey } from '../mutation-primary-key'
+import { writeResultDelete, writeResultEdit } from '../lib/result-write-queue'
+import {
+	buildResultWrite,
+	checkResultRelation,
+	previousCellValue,
+	resolveMutationPrimaryKey,
+	resultRowKey,
+	type RelationCheck
+} from '../mutation-primary-key'
 import { SqlQueryResult, ResultViewMode, TableInfo } from '../types'
 import { EmptyState } from '@studio/shared/ui/empty-state'
 import { RecordIllustration } from '@studio/shared/ui/empty-state-illustrations'
@@ -113,22 +120,21 @@ type Props = {
 		targetResult: SqlQueryResult,
 		updater: (current: SqlQueryResult) => SqlQueryResult
 	) => void
+	/** False once the tab is closed or runs a new query, so edits of its old result are not sent anymore. */
+	isResultCurrent?: (tabId: string, targetResult: SqlQueryResult) => boolean | undefined
 	sourceTable?: string
 	query?: string
 	schemaTables?: TableInfo[]
 }
 
 type RowTarget = { index: number; row: Record<string, unknown> }
-function validKey(value: unknown) {
-	return (
-		typeof value === 'string' ||
-		typeof value === 'boolean' ||
-		(typeof value === 'number' && Number.isSafeInteger(value))
-	)
-}
+
+type VerifiedRowTarget = RowTarget & { key: ExactValue; postgres: PostgresTarget | null }
 
 type EditingCell = {
 	index: number
+	key: ExactValue
+	postgres: PostgresTarget | null
 	rowData: Record<string, unknown>
 	column: string
 	originalValue: unknown
@@ -156,7 +162,7 @@ function formatCellTitle(value: unknown): string {
 
 const relationChecks = new WeakMap<
 	SqlQueryResult,
-	{ tableName: string; check: Promise<string | null> }
+	{ tableName: string; check: Promise<RelationCheck> }
 >()
 
 type ResultSessionKey = string | SqlQueryResult
@@ -170,6 +176,8 @@ type SourceSearch = {
 }
 
 const SOURCE_SEARCH_DELAY_MS = 200
+const UNSAFE_KEY_REASON =
+	'The primary key of this row is not shown exactly as stored, so the row is read-only.'
 
 type ResultRowProps = {
 	row: Record<string, unknown>
@@ -179,6 +187,7 @@ type ResultRowProps = {
 	columns: string[]
 	columnDefinitions: ColumnDefinition[]
 	editableColumns: ReadonlySet<string> | null
+	hasUnsafeKey: boolean
 	masked: boolean
 	editingColumn: string | null
 	editingValue: string
@@ -204,6 +213,7 @@ const ResultRow = memo(function ResultRow({
 	columns,
 	columnDefinitions,
 	editableColumns,
+	hasUnsafeKey,
 	masked,
 	editingColumn,
 	editingValue,
@@ -289,7 +299,10 @@ const ResultRow = memo(function ResultRow({
 									title={
 										col === keyColumn
 											? formatCellTitle(cellValue) +
-												' · Primary keys are read-only because they identify the row for edits and deletes.'
+												' · ' +
+												(hasUnsafeKey
+													? UNSAFE_KEY_REASON
+													: 'Primary keys are read-only because they identify the row for edits and deletes.')
 											: formatCellTitle(cellValue)
 									}
 								>
@@ -331,6 +344,7 @@ export const SqlResults = memo(function SqlResults({
 	currentDatabase,
 	showFilter,
 	onPatchResult,
+	isResultCurrent,
 	sourceTable,
 	query,
 	schemaTables
@@ -356,14 +370,14 @@ export const SqlResults = memo(function SqlResults({
 	const overlay = useMemo(() => (result ? resultOverlay(result) : null), [result])
 	const base = overlay?.base
 	const adapter = useAdapter()
-	const { updateCell, deleteRows } = useDataMutation()
+	const { writeResultRow } = useDataMutation()
 	const { settings } = useSettings()
 	const masked = settings.privacyMaskData
 	const { toast } = useToast()
 	const [editingCell, setEditingCell] = useState<EditingCell | null>(null)
 	const [filterText, setFilterText] = useState('')
 	const [sourceSearch, setSourceSearch] = useState<SourceSearch | null>(null)
-	const [rowToDelete, setRowToDelete] = useState<RowTarget | null>(null)
+	const [rowToDelete, setRowToDelete] = useState<VerifiedRowTarget | null>(null)
 	const initialRows = useMemo(() => {
 		const rows = new Map<number, Record<string, unknown>>()
 		if (base?.rowSource) {
@@ -459,7 +473,10 @@ export const SqlResults = memo(function SqlResults({
 		)
 	}, [base])
 
-	function normalizeCellValue(columnName: string, value: string): unknown {
+	function normalizeCellValue(columnName: string, value: string, shown: unknown): unknown {
+		const word = value.trim().toLowerCase()
+		if (typeof shown === 'boolean' && (word === 'true' || word === 'false'))
+			return word === 'true'
 		const column = result?.columnDefinitions?.find(function (definition) {
 			return definition.name === columnName
 		})
@@ -473,6 +490,7 @@ export const SqlResults = memo(function SqlResults({
 		if (!(base.databaseType ?? databaseType))
 			return { kind: 'disabled' as const, reason: 'The query dialect is unknown.' }
 		return resolveMutationPrimaryKey({
+			columnDefinitions: base.columnDefinitions,
 			executedQuery: base.executedQuery,
 			databaseType: base.databaseType ?? databaseType,
 			currentDatabase,
@@ -514,7 +532,7 @@ export const SqlResults = memo(function SqlResults({
 		connectionId,
 		masked,
 		mutationContext?.tableName,
-		mutationContext?.primaryKeyColumn,
+		mutationContext?.key.name,
 		mutationContext?.name
 	])
 	const activeContext = useRef(mutationContext)
@@ -522,11 +540,16 @@ export const SqlResults = memo(function SqlResults({
 	const activeConnection = useRef(connectionId)
 	activeConnection.current = connectionId
 
-	function withVerifiedRelation(action: () => void) {
+	function withVerifiedRow(
+		{ index, row }: RowTarget,
+		action: (key: ExactValue, postgres: PostgresTarget | null) => void
+	) {
 		if (!base || !connectionId || !mutationContext || masked) return
+		const key = resultRowKey(mutationContext, row, index)
+		if (!key) return
 		const ticket = ++attempt.current
-		if (!mutationContext.relationIdentifier) {
-			action()
+		if (!mutationContext.postgres) {
+			action(key, null)
 			return
 		}
 		let entry = relationChecks.get(base)
@@ -544,7 +567,7 @@ export const SqlResults = memo(function SqlResults({
 			})
 			return
 		}
-		entry.check.then((reason) => {
+		entry.check.then((check) => {
 			if (
 				ticket !== attempt.current ||
 				latestResultKeyRef.current !== resultKey ||
@@ -552,8 +575,30 @@ export const SqlResults = memo(function SqlResults({
 				activeContext.current !== mutationContext
 			)
 				return
-			if (reason) setRelationFailure({ base, reason })
-			else action()
+			if (check.ok) action(key, check.postgres)
+			else setRelationFailure({ base, reason: check.reason })
+		})
+	}
+
+	function isStillCurrent(capturedTabId: string | undefined, capturedResult: SqlQueryResult) {
+		if (isResultCurrent && capturedTabId)
+			return isResultCurrent(capturedTabId, capturedResult) === true
+		return latestResultKeyRef.current === (capturedResult.resultId ?? capturedResult)
+	}
+
+	function reportWriteFailure(title: string, error: unknown) {
+		toast({
+			title,
+			description: error instanceof Error ? error.message : 'An error occurred',
+			variant: 'destructive'
+		})
+	}
+
+	function reportDroppedWrite(title: string) {
+		toast({
+			title,
+			description: 'The tab was closed or a new query started before it was sent.',
+			variant: 'destructive'
 		})
 	}
 
@@ -585,10 +630,12 @@ export const SqlResults = memo(function SqlResults({
 		value: unknown
 	) {
 		if (!editableColumnSet?.has(column)) return
-		withVerifiedRelation(() => {
+		withVerifiedRow({ index, row: rowData }, (key, postgres) => {
 			isSavingEditRef.current = false
 			setEditingCell({
 				index,
+				key,
+				postgres,
 				rowData,
 				column,
 				originalValue: value,
@@ -616,37 +663,17 @@ export const SqlResults = memo(function SqlResults({
 			return
 		}
 
-		const row = editingCell.rowData
-		const column = editingCell.column
-		const dbColumnName = mutationContext.editableColumns[column]
-		if (masked || !dbColumnName || dbColumnName === mutationContext.primaryKeyColumn) {
+		const { index, key, postgres, rowData: row, column, originalText } = editingCell
+		const resultColumn = mutationContext.editableColumns[column]
+		if (masked || !resultColumn) {
 			setEditingCell(null)
 			return
 		}
 
-		const originalValue = overlay
-			? overlay.read(editingCell.index, row)[column]
-			: editingCell.originalValue
-		const originalText = editingCell.originalText
-		const index = editingCell.index
-		const pkValue = row[mutationContext.name]
-		const normalizedNewValue = normalizeCellValue(column, editedText)
-
-		function closeSavedCell() {
-			setEditingCell((current) => (current === editingCell ? null : current))
-		}
-
-		if (!validKey(pkValue)) {
-			toast({
-				title: 'Failed to update cell',
-				description: 'The primary key for this row cannot be represented safely.',
-				variant: 'destructive'
-			})
-			return
-		}
-
+		const originalValue = overlay ? overlay.read(index, row)[column] : editingCell.originalValue
+		const normalizedNewValue = normalizeCellValue(column, editedText, originalValue)
 		if (areValuesEqual(originalValue, normalizedNewValue)) {
-			closeSavedCell()
+			setEditingCell(null)
 			return
 		}
 
@@ -655,96 +682,85 @@ export const SqlResults = memo(function SqlResults({
 		const capturedBaseResult = propResult
 		const capturedResultKey = resultKey
 		const context = mutationContext
-		const settle = beginCellWrite(result, pkValue, column, originalValue, normalizedNewValue)
-		function paint(value: unknown) {
-			applyResultUpdate(capturedTabId, capturedBaseResult, (current) =>
-				patchQueryResultCell(current, index, row, column, value)
+		setEditingCell((current) => (current === editingCell ? null : current))
+		const outcome = await writeResultEdit({
+			result,
+			index,
+			column,
+			previous: originalValue,
+			value: normalizedNewValue,
+			isCurrent: () => isStillCurrent(capturedTabId, capturedBaseResult),
+			paint: (value) =>
+				applyResultUpdate(capturedTabId, capturedBaseResult, (current) =>
+					patchQueryResultCell(current, index, row, column, value)
+				),
+			send: (previous) =>
+				writeResultRow.mutateAsync({
+					connectionId,
+					tableName: context.tableName,
+					write: buildResultWrite(context, postgres, key, {
+						column: resultColumn.name,
+						value: normalizedNewValue as JsonValue,
+						previous: previousCellValue(context, resultColumn, index, previous)
+					})
+				})
+		})
+		isSavingEditRef.current = false
+
+		if (outcome.status === 'dropped' && !outcome.superseded)
+			reportDroppedWrite('Edit not saved')
+		if (outcome.status !== 'failed') return
+		if (
+			outcome.canRetry &&
+			!(outcome.error instanceof RowChangedError) &&
+			latestResultKeyRef.current === capturedResultKey &&
+			activeContext.current === context
+		) {
+			setEditingCell(
+				(current) =>
+					current ?? {
+						...editingCell,
+						originalValue: outcome.confirmed,
+						originalText,
+						value: editedText
+					}
 			)
 		}
-		paint(normalizedNewValue)
-		closeSavedCell()
-		try {
-			await updateCell.mutateAsync({
-				connectionId,
-				tableName: context.tableName,
-				primaryKeyColumn: context.primaryKeyColumn,
-				primaryKeyValue: pkValue,
-				columnName: dbColumnName,
-				newValue: normalizedNewValue
-			})
-			settle(true)
-		} catch (error) {
-			const outcome = settle(false)
-			if (outcome.rollback) paint(outcome.value)
-			if (
-				outcome.retry &&
-				latestResultKeyRef.current === capturedResultKey &&
-				activeContext.current === context
-			) {
-				setEditingCell(
-					(current) =>
-						current ?? {
-							index,
-							rowData: row,
-							column,
-							originalValue,
-							originalText,
-							value: editedText
-						}
-				)
-			}
-			toast({
-				title: 'Failed to update cell',
-				description: error instanceof Error ? error.message : 'An error occurred',
-				variant: 'destructive'
-			})
-		} finally {
-			isSavingEditRef.current = false
-		}
+		reportWriteFailure('Failed to update cell', outcome.error)
 	}
 
 	function handleDeleteRow(target: RowTarget) {
-		withVerifiedRelation(() => {
-			if (settings.confirmBeforeDelete) setRowToDelete(target)
-			else void performDeleteRow(target)
+		withVerifiedRow(target, (key, postgres) => {
+			const row = { ...target, key, postgres }
+			if (settings.confirmBeforeDelete) setRowToDelete(row)
+			else void performDeleteRow(row)
 		})
 	}
 
-	async function performDeleteRow({ row, index }: RowTarget) {
-		if (!propResult || !connectionId || !mutationContext || masked) return
-		const pkValue = row[mutationContext.name]
-		if (!validKey(pkValue)) {
-			toast({
-				title: 'Failed to delete row',
-				description: 'The primary key for this row cannot be represented safely.',
-				variant: 'destructive'
-			})
-			return
-		}
+	async function performDeleteRow({ index, key, postgres }: VerifiedRowTarget) {
+		if (!result || !propResult || !connectionId || !mutationContext || masked) return
+		const capturedTabId = tabId
 		const capturedResult = propResult
-		function hide(deleted: boolean) {
-			applyResultUpdate(tabId, capturedResult, (current) =>
-				setResultRowDeleted(current, index, deleted)
-			)
-		}
+		const context = mutationContext
 		setRowToDelete(null)
 		setEditingCell((current) => (current?.index === index ? null : current))
-		hide(true)
-		try {
-			await deleteRows.mutateAsync({
-				connectionId,
-				tableName: mutationContext.tableName,
-				primaryKeyColumn: mutationContext.primaryKeyColumn,
-				primaryKeyValues: [pkValue]
-			})
-		} catch (error) {
-			hide(false)
-			toast({
-				title: 'Failed to delete row',
-				description: error instanceof Error ? error.message : 'An error occurred',
-				variant: 'destructive'
-			})
-		}
+		const outcome = await writeResultDelete({
+			result,
+			index,
+			isCurrent: () => isStillCurrent(capturedTabId, capturedResult),
+			setHidden: (hidden) =>
+				applyResultUpdate(capturedTabId, capturedResult, (current) =>
+					setResultRowDeleted(current, index, hidden)
+				),
+			send: () =>
+				writeResultRow.mutateAsync({
+					connectionId,
+					tableName: context.tableName,
+					write: buildResultWrite(context, postgres, key)
+				})
+		})
+		if (outcome.status === 'dropped') reportDroppedWrite('Row not deleted')
+		if (outcome.status === 'failed') reportWriteFailure('Failed to delete row', outcome.error)
 	}
 
 	const overlayRef = useRef(overlay)
@@ -775,8 +791,7 @@ export const SqlResults = memo(function SqlResults({
 				filterText,
 				controller.signal,
 				(rows) => publish(rows, 'searching'),
-				offsets,
-				(index, row) => overlayRef.current?.read(index, row) ?? row
+				offsets
 			)
 				.then((rows) => publish(rows, 'done'))
 				.catch((error) => {
@@ -806,21 +821,14 @@ export const SqlResults = memo(function SqlResults({
 		}
 		const start = performance.now()
 		const offsets: number[] = []
-		const filteredRows = filterResultRows(
-			base.rows,
-			filterText,
-			offsets,
-			(index, row) => overlayRef.current?.read(index, row) ?? row
-		)
+		const filteredRows = filterResultRows(base.rows, filterText, offsets)
 		return { filteredRows, offsets, filterTime: (performance.now() - start).toFixed(2) }
 	}, [base, resultKey, filterText, sourceSearch])
-	const deleted = useMemo(
-		() =>
-			filterText
-				? filteredDeletions(offsets, overlay?.deleted ?? [])
-				: (overlay?.deleted ?? []),
-		[filterText, offsets, overlay?.deleted]
+	const matches = useMemo(
+		() => (filterText && overlay ? overlay.filtered(offsets, filterText) : null),
+		[filterText, offsets, overlay]
 	)
+	const deleted = overlay?.deleted ?? []
 
 	const isCurrentSearch =
 		sourceSearch?.resultKey === resultKey && sourceSearch?.text === filterText
@@ -846,7 +854,7 @@ export const SqlResults = memo(function SqlResults({
 	// in a context menu) makes big SELECTs unusable.
 	const VIRTUALIZE_THRESHOLD = 100
 	const visibleRowCount = filterText
-		? filteredRows.length - deleted.length
+		? (matches?.count ?? 0)
 		: result?.columns.length
 			? result.rowCount
 			: 0
@@ -1327,16 +1335,16 @@ export const SqlResults = memo(function SqlResults({
 												</tr>
 											)}
 											{rowIndexesToRender.map((rowIndex) => {
-												const position = originalIndex(rowIndex, deleted)
-												const index = filterText
-													? offsets[position]
-													: position
-												const raw = filterText
-													? filteredRows[position]
+												const match = matches?.at(rowIndex)
+												const index = match
+													? match.index
+													: originalIndex(rowIndex, deleted)
+												const raw = match
+													? filteredRows[match.position]
 													: base?.rowSource
 														? loadedRows.get(index)
 														: base?.rows[index]
-												const row = raw && overlay?.read(index, raw)
+												const row = overlay?.patches.get(index) ?? raw
 												if (!row) {
 													return (
 														<tr key={rowIndex} className='h-[34px]'>
@@ -1349,6 +1357,9 @@ export const SqlResults = memo(function SqlResults({
 												const isEditingRow =
 													editingCell !== null &&
 													editingCell.index === index
+												const hasUnsafeKey =
+													mutationContext !== null &&
+													!resultRowKey(mutationContext, row, index)
 												return (
 													<ResultRow
 														key={rowIndex}
@@ -1362,7 +1373,10 @@ export const SqlResults = memo(function SqlResults({
 														}
 														columns={result.columns}
 														columnDefinitions={rowColumnDefinitions}
-														editableColumns={editableColumnSet}
+														editableColumns={
+															hasUnsafeKey ? null : editableColumnSet
+														}
+														hasUnsafeKey={hasUnsafeKey}
 														masked={masked}
 														editingColumn={
 															isEditingRow ? editingCell.column : null
@@ -1408,7 +1422,15 @@ export const SqlResults = memo(function SqlResults({
 											</ContextMenuItem>
 											<ContextMenuSeparator />
 											<ContextMenuItem
-												disabled={!mutationContext || masked}
+												disabled={
+													!mutationContext ||
+													masked ||
+													!resultRowKey(
+														mutationContext,
+														menuRow.row,
+														menuRow.index
+													)
+												}
 												variant='destructive'
 												onClick={() => handleDeleteRow(menuRow)}
 											>

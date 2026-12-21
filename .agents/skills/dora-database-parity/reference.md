@@ -23,6 +23,7 @@ read-only sentence.
 | Method | Postgres | MySQL | SQLite | DuckDB | libSQL | D1 | PostHog | SQL Server |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | `insert_row`, `update_cell`, `delete_rows`, `duplicate_row` | yes | yes | yes | yes | yes | yes | read-only | yes |
+| `write_result` (one row of a SQL result) | yes | yes | yes | yes | yes | yes | read-only | yes |
 | `truncate_table` | yes | yes | yes | yes | yes | yes, as an unfiltered `DELETE` | read-only | yes |
 | `truncate_database` | yes | no | no | no | no | no | read-only | no |
 | `soft_delete_rows` | yes | yes | yes | no | yes | no | read-only | no |
@@ -51,6 +52,7 @@ populated for Postgres, MySQL, SQLite and libSQL.
 | `DROP COLUMN` | `buildDropColumnSql` deliberately omits `IF EXISTS` because Postgres supports it and MySQL and SQLite do not — the intersection is emitted so a missing column fails loudly instead of silently succeeding on one engine. |
 | Statement parsing | One `sqlparser` dialect per engine in the per-engine `parser.rs`: `PostgreSqlDialect`, `MySqlDialect`, `SQLiteDialect`, `DuckDbDialect`, `MsSqlDialect`. SQL Server first splits on `GO` lines and runs a batch that uses variables or control flow as one unit. libSQL delegates to the SQLite parser; D1 and PostHog are routed to it by `ConnectionRepository::parse_statements`. Only the SQLite path has a keyword-heuristic fallback for statements `sqlparser` rejects, so `VACUUM`, `DETACH DATABASE` and some `PRAGMA` forms parse there and would fail elsewhere. |
 | Schema introspection | Postgres and MySQL resolve their queries through `PgIntrospection` / `MySqlIntrospection` in `apps/desktop/src-tauri/src/database/dialect.rs`; CockroachDB and MariaDB override only the constants that differ. The other engines have a single introspection implementation each. |
+| SQL result writes | `ResultWrite::statement` in `apps/desktop/src-tauri/src/database/adapter/result_write.rs` builds one guarded statement for every engine. MySQL and MariaDB wrap the count in a derived table. Postgres and CockroachDB also check the table OID and send untyped text parameters; only Postgres uses `ONLY`. Which key types are editable is decided per engine in `packages/studio/src/features/sql-console/lib/exact-value.ts`: D1 refuses integers past 2^53, the other engines bind them as integers. |
 | Export | `MutationService::export_table` in `apps/desktop/src-tauri/src/database/services/mutation.rs` has a per-engine query match and a second dispatch to a `fetch_*_data` helper; every driver has one, and the `SqlInsert` format branches on MySQL and SQL Server for quoting; SQL Server pages with `TOP (n)` and writes booleans as `1`/`0`. |
 | Seeding | `apps/desktop/src-tauri/src/database/services/seeding.rs` matches on `DatabaseClient` and inserts through each driver; PostHog is the refused arm. |
 | Metadata | `apps/desktop/src-tauri/src/database/metadata.rs` has a `get_*_metadata` per engine; DuckDB has only `get_duckdb_counts`. |

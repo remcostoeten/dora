@@ -13,6 +13,7 @@ use crate::{
             import_files::ImportFilesIntoDuckDbResult,
             save_session::{self, SaveDataFileSessionResult},
         },
+        libsql::LibSqlConnection,
         mssql::connect as mssql_connect,
         postgres::{
             connect::connect,
@@ -1036,7 +1037,7 @@ impl<'a> ConnectionService<'a> {
                                 connection.connected = false;
                                 return Ok(connect_failed(e));
                             }
-                            *libsql_conn = Some(Arc::new(conn));
+                            *libsql_conn = Some(Arc::new(LibSqlConnection::new(conn)));
                             connection.connected = true;
 
                             log::info!("Successfully connected to LibSQL database: {}", url_str);

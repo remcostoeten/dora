@@ -182,6 +182,13 @@ async fn dispatch(req: Request, state: &HelperState) -> Result<RespPayload, Wire
                 .map(RespPayload::Mutation)
                 .map_err(wire)
         }
+        Request::WriteResult { conn_id, write } => {
+            let conn = lookup(state, conn_id)?;
+            conn.write_result(write)
+                .await
+                .map(RespPayload::Mutation)
+                .map_err(wire)
+        }
         Request::UpdateCell {
             conn_id,
             table,

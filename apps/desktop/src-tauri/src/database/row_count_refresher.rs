@@ -306,7 +306,7 @@ enum CountTarget {
     Postgres(Arc<tokio_postgres::Client>),
     MySql(Arc<mysql_async::Pool>),
     Sqlite(Arc<std::sync::Mutex<rusqlite::Connection>>),
-    LibSql(Arc<libsql::Connection>),
+    LibSql(Arc<crate::database::libsql::LibSqlConnection>),
     D1(Arc<crate::database::d1::D1Http>),
 }
 

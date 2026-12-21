@@ -19,6 +19,7 @@ use tokio::sync::{mpsc, Mutex};
 
 use crate::{
     database::{
+        adapter::result_write::ResultWrite,
         duckdb::{
             file_source::DataFileSourceEntry, import_files::ImportFilesIntoDuckDbResult,
             save_session::SaveDataFileSessionResult,
@@ -329,6 +330,14 @@ impl DuckDbConn for IpcDuckDbConn {
             table,
             schema,
             row_data,
+        })
+        .await
+    }
+
+    async fn write_result(&self, write: ResultWrite) -> Result<MutationResult, Error> {
+        self.mutation(Request::WriteResult {
+            conn_id: self.conn_id,
+            write,
         })
         .await
     }

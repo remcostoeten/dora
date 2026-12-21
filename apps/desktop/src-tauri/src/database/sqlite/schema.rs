@@ -144,6 +144,22 @@ mod tests {
     }
 
     #[test]
+    fn a_temporary_table_does_not_replace_the_columns_of_the_real_one() {
+        let conn = fixture();
+        conn.execute_batch(
+            "CREATE TEMP TABLE users (email TEXT PRIMARY KEY, note TEXT);
+             CREATE INDEX temp.users_note ON users (note);",
+        )
+        .expect("shadowing table");
+        let schema = introspect(&conn).expect("introspection");
+
+        let users = schema.tables.iter().find(|t| t.name == "users").unwrap();
+        assert_eq!(users.primary_key_columns, vec!["id"]);
+        assert_eq!(users.columns.len(), 3);
+        assert!(users.indexes.iter().all(|i| i.name != "users_note"));
+    }
+
+    #[test]
     fn empty_database_yields_empty_schema() {
         let conn = Connection::open_in_memory().expect("in-memory sqlite");
         let schema = introspect(&conn).expect("introspection");

@@ -1,9 +1,15 @@
 import { describe, expect, it } from 'vitest'
 import {
+	checkResultRelation,
+	previousCellValue,
 	resolveMutationPrimaryKey,
-	checkResultRelation
+	resultRowKey,
+	type MutationPrimaryKeyResolution,
+	type ResultTarget
 } from '@/features/sql-console/mutation-primary-key'
 import type { TableInfo } from '@/features/sql-console/types'
+import type { DatabaseType } from '@studio/features/connections/types'
+import type { ColumnOrigin } from '@studio/features/database-studio/types'
 
 function makeColumn(name: string, primaryKey: boolean) {
 	return { name, type: 'integer', nullable: false, primaryKey }
@@ -23,6 +29,22 @@ function makeTable(
 		columns: columns.map(function (column) {
 			return { name: column.name, type: 'integer', primaryKey: column.primaryKey ?? false }
 		})
+	}
+}
+
+function targetOf(resolution: MutationPrimaryKeyResolution): ResultTarget {
+	if (resolution.kind !== 'ok') throw new Error(resolution.reason)
+	return resolution
+}
+
+function mapping(resolution: MutationPrimaryKeyResolution) {
+	const { name, tableName, key, editableColumns } = targetOf(resolution)
+	const columns = Object.entries(editableColumns).map(([shown, column]) => [shown, column.name])
+	return {
+		name,
+		tableName,
+		primaryKeyColumn: key.name,
+		editableColumns: Object.fromEntries(columns)
 	}
 }
 
@@ -93,8 +115,7 @@ describe('resolveMutationPrimaryKey', function () {
 			columnDefinitions: [makeColumn('id', false), makeColumn('name', false)],
 			schemaTables: [makeTable('users', [{ name: 'id', primaryKey: true }, { name: 'name' }])]
 		})
-		expect(resolution).toEqual({
-			kind: 'ok',
+		expect(mapping(resolution)).toEqual({
 			name: 'id',
 			tableName: 'users',
 			primaryKeyColumn: 'id',
@@ -112,8 +133,7 @@ describe('resolveMutationPrimaryKey', function () {
 				makeTable('users', [{ name: 'user_uuid', primaryKey: true }, { name: 'name' }])
 			]
 		})
-		expect(resolution).toEqual({
-			kind: 'ok',
+		expect(mapping(resolution)).toEqual({
 			name: 'user_uuid',
 			tableName: 'users',
 			primaryKeyColumn: 'user_uuid',
@@ -129,8 +149,7 @@ describe('resolveMutationPrimaryKey', function () {
 			columnDefinitions: [],
 			schemaTables: [makeTable('users', [{ name: 'id', primaryKey: true }], 'public')]
 		})
-		expect(resolution).toEqual({
-			kind: 'ok',
+		expect(mapping(resolution)).toEqual({
 			name: 'id',
 			tableName: 'public.users',
 			primaryKeyColumn: 'id',
@@ -161,6 +180,21 @@ describe('resolveMutationPrimaryKey', function () {
 			]
 		})
 		expect(resolution.kind).toBe('disabled')
+	})
+
+	it('picks the public table for an unqualified Postgres name, and none without one', function () {
+		function resolve(...schemas: string[]) {
+			return resolveMutationPrimaryKey({
+				executedQuery: 'SELECT id FROM users',
+				databaseType: 'postgres',
+				resultColumns: ['id'],
+				schemaTables: schemas.map((schema) =>
+					makeTable('users', [{ name: 'id', primaryKey: true }], schema)
+				)
+			})
+		}
+		expect(targetOf(resolve('auth', 'public')).schema).toBe('public')
+		expect(resolve('auth', 'audit').kind).toBe('disabled')
 	})
 
 	it('disables mutations on views', function () {
@@ -223,8 +257,7 @@ describe('resolveMutationPrimaryKey', function () {
 				])
 			]
 		})
-		expect(resolution).toEqual({
-			kind: 'ok',
+		expect(mapping(resolution)).toEqual({
 			name: 'id',
 			tableName: 'users',
 			primaryKeyColumn: 'id',
@@ -286,8 +319,7 @@ describe('resolveMutationPrimaryKey', function () {
 			columnDefinitions: [],
 			schemaTables: [makeTable('users', [{ name: 'id', primaryKey: true }, { name: 'name' }])]
 		})
-		expect(resolution).toEqual({
-			kind: 'ok',
+		expect(mapping(resolution)).toEqual({
 			name: 'ID',
 			tableName: 'users',
 			primaryKeyColumn: 'id',
@@ -331,129 +363,345 @@ describe('resolveMutationPrimaryKey', function () {
 	})
 })
 
+const POSTGRES_ORIGIN: ColumnOrigin = { postgres: { tableOid: 42, columnId: 1, typeOid: 23 } }
+
+function sqliteOrigin(database = 'main', lossyRows: number[] | null = []): ColumnOrigin {
+	return { sqlite: { database, table: 'users', column: 'id' }, lossyRows }
+}
+
+function typedTable(keyType: string, schema?: string): TableInfo {
+	return {
+		name: 'users',
+		schema,
+		type: 'table',
+		rowCount: 0,
+		columns: [
+			{ name: 'id', type: keyType, primaryKey: true },
+			{ name: 'name', type: 'varchar(50)' }
+		]
+	}
+}
+
+describe('ordinary results stay editable', () => {
+	const uuid = '7b6f0f4e-1d2c-4c4e-9a3b-0a1b2c3d4e5f'
+	const big = '9007199254740993'
+	type Case = [
+		databaseType: DatabaseType,
+		schema: string | undefined,
+		keyType: string,
+		value: unknown,
+		origin?: ColumnOrigin
+	]
+	function postgres(typeOid: number): ColumnOrigin {
+		return { postgres: { tableOid: 42, columnId: 1, typeOid } }
+	}
+	const cases: Case[] = [
+		['postgres', 'public', 'integer', 7, postgres(23)],
+		['postgres', 'public', 'bigint', big, postgres(20)],
+		['postgres', 'public', 'uuid', uuid, postgres(2950)],
+		['postgres', 'public', 'character', 'ab  ', postgres(1042)],
+		['postgres', 'public', 'character varying', 'ab', postgres(1043)],
+		['postgres', 'public', 'USER-DEFINED', 'a domain over text', postgres(25)],
+		['postgres', 'public', 'integer', '7'],
+		['postgres', 'public', 'uuid', uuid],
+		['cockroach', 'public', 'INT8', big, postgres(20)],
+		['cockroach', 'public', 'STRING', 'ab', postgres(25)],
+		['cockroach', 'public', 'uuid', uuid, postgres(2950)],
+		['mysql', 'app', 'int', '7'],
+		['mysql', 'app', 'bigint(20) unsigned', '18446744073709551615'],
+		['mysql', 'app', 'char(36)', uuid],
+		['mysql', 'app', 'varchar(191)', 'ab'],
+		['mariadb', 'app', 'int(11)', '7'],
+		['mariadb', 'app', 'uuid', uuid],
+		['mssql', 'dbo', 'int', 7],
+		['mssql', 'dbo', 'bigint', big],
+		['mssql', 'dbo', 'nchar(10)', 'ab'],
+		['mssql', 'dbo', 'uniqueidentifier', uuid],
+		['sqlite', undefined, 'INTEGER', 7, sqliteOrigin()],
+		['sqlite', undefined, 'INTEGER', big, sqliteOrigin()],
+		['sqlite', undefined, 'CHAR(36)', uuid, sqliteOrigin()],
+		['sqlite', undefined, '', 'ab', sqliteOrigin()],
+		['libsql', undefined, 'INTEGER', 7, { mayBeTemporary: false, lossyRows: [] }],
+		['libsql', undefined, 'TEXT', uuid, { mayBeTemporary: false, lossyRows: [] }],
+		['d1', undefined, 'INTEGER', 7],
+		['d1', undefined, 'NCHAR(36)', uuid],
+		['duckdb', 'main', 'INTEGER', 7],
+		['duckdb', 'main', 'UBIGINT', '18446744073709551615'],
+		['duckdb', 'main', 'UUID', uuid],
+		['duckdb', 'main', 'VARCHAR', 'ab']
+	]
+	for (const [databaseType, schema, keyType, value, origin] of cases) {
+		it(`${databaseType} with a ${keyType || 'typeless'} key ${origin ? 'and' : 'without'} origins`, () => {
+			for (const executedQuery of [
+				'SELECT * FROM users',
+				'SELECT id, name FROM users WHERE id IS NOT NULL ORDER BY name'
+			]) {
+				const target = targetOf(
+					resolveMutationPrimaryKey({
+						executedQuery,
+						databaseType,
+						currentDatabase: 'app',
+						resultColumns: ['id', 'name'],
+						columnDefinitions: [{ ...makeColumn('id', false), origin }],
+						schemaTables: [typedTable(keyType, schema)]
+					})
+				)
+				expect(Object.keys(target.editableColumns)).toEqual(['name'])
+				expect(resultRowKey(target, { id: value }, 0)?.value).toBe(value)
+			}
+		})
+	}
+})
+
 describe('dialect and catalog checks', () => {
+	it('keeps unqualified libSQL results read-only only while a temporary table may hide the real one', () => {
+		function resolve(source: string, mayBeTemporary: boolean) {
+			return resolveMutationPrimaryKey({
+				databaseType: 'libsql',
+				resultColumns: ['id'],
+				columnDefinitions: [
+					{ ...makeColumn('id', true), origin: { mayBeTemporary, lossyRows: [] } }
+				],
+				schemaTables: [typedTable('INTEGER')],
+				executedQuery: 'SELECT * FROM ' + source
+			}).kind
+		}
+		expect(resolve('users', false)).toBe('ok')
+		expect(resolve('users', true)).toBe('disabled')
+		expect(resolve('main.users', true)).toBe('ok')
+		expect(resolve('temp.users', true)).toBe('disabled')
+		expect(resolve('other.users', false)).toBe('disabled')
+	})
+
+	it('makes only the rows with an unsafe key read-only', () => {
+		const args = {
+			databaseType: 'sqlite' as const,
+			executedQuery: 'SELECT * FROM users',
+			resultColumns: ['id', 'name'],
+			columnDefinitions: [{ ...makeColumn('id', true), origin: sqliteOrigin('main', [1]) }],
+			schemaTables: [typedTable('')]
+		}
+		const target = targetOf(resolveMutationPrimaryKey(args))
+		expect(resultRowKey(target, { id: 'ab' }, 0)).toEqual({ value: 'ab', integer: false })
+		expect(resultRowKey(target, { id: '0xDEAD' }, 1)).toBeNull()
+		expect(resultRowKey(target, { id: null }, 2)).toBeNull()
+		expect(resultRowKey(target, { id: { a: 1 } }, 3)).toBeNull()
+		expect(resultRowKey(target, { id: 2 ** 53 }, 4)).toBeNull()
+		expect(resultRowKey(target, { id: '9007199254740993' }, 5)).toBeNull()
+
+		const unlisted = [{ ...makeColumn('id', true), origin: sqliteOrigin('main', null) }]
+		const lossy = targetOf(resolveMutationPrimaryKey({ ...args, columnDefinitions: unlisted }))
+		expect(resultRowKey(lossy, { id: 'ab' }, 0)).toBeNull()
+	})
+
+	it('refuses key types that do not round-trip and tables another database shadows', () => {
+		for (const type of ['jsonb', 'numeric', 'real', 'timestamp', 'bytea', 'int[]']) {
+			expect(
+				resolveMutationPrimaryKey({
+					databaseType: 'postgres',
+					executedQuery: 'SELECT * FROM users',
+					resultColumns: ['id'],
+					schemaTables: [typedTable(type, 'public')]
+				}).kind
+			).toBe('disabled')
+		}
+		for (const origin of [undefined, sqliteOrigin('temp'), sqliteOrigin('other')]) {
+			expect(
+				resolveMutationPrimaryKey({
+					databaseType: 'sqlite',
+					executedQuery: 'SELECT * FROM users',
+					resultColumns: ['id'],
+					columnDefinitions: [{ ...makeColumn('id', true), origin }],
+					schemaTables: [typedTable('INTEGER')]
+				}).kind
+			).toBe('disabled')
+		}
+	})
+
+	it('compares the old value only when it round-trips', () => {
+		const target = targetOf(
+			resolveMutationPrimaryKey({
+				databaseType: 'postgres',
+				executedQuery: 'SELECT * FROM users',
+				resultColumns: ['id', 'name', 'seen', 'score', 'active'],
+				columnDefinitions: [{ ...makeColumn('id', true), origin: POSTGRES_ORIGIN }],
+				schemaTables: [
+					{
+						...typedTable('integer', 'public'),
+						columns: [
+							{ name: 'id', type: 'integer', primaryKey: true },
+							{ name: 'name', type: 'text' },
+							{ name: 'seen', type: 'timestamp with time zone' },
+							{ name: 'score', type: 'numeric' },
+							{ name: 'active', type: 'boolean' }
+						]
+					}
+				]
+			})
+		)
+		function previous(column: string, value: unknown) {
+			return previousCellValue(target, target.editableColumns[column], 0, value)
+		}
+		expect(previous('name', 'Alice')).toEqual({ value: 'Alice', integer: false })
+		expect(previous('active', true)).toEqual({ value: true, integer: false })
+		expect(previous('seen', null)).toEqual({ value: null, integer: false })
+		expect(previous('seen', '2026-01-01 10:00:00 UTC')).toBeNull()
+		expect(previous('score', '1.50')).toBeNull()
+	})
+
 	const columns = [{ name: 'id', primaryKey: true }, { name: 'name' }]
 	for (const databaseType of ['postgres', 'cockroach'] as const) {
 		it('preserves quoted names and folds only bare words on ' + databaseType, () => {
-			const schemaTables = [makeTable('users', [...columns, { name: 'ID' }], 'public')]
-			const args = { databaseType, schemaTables, resultColumns: ['ID', 'name'] }
-			expect(
-				resolveMutationPrimaryKey({
-					...args,
-					executedQuery: 'SELECT "ID", name FROM users'
-				}).kind
-			).toBe('disabled')
-			expect(
-				resolveMutationPrimaryKey({
-					...args,
-					executedQuery: 'SELECT "ID" AS id, name FROM users',
-					resultColumns: ['id', 'name']
-				}).kind
-			).toBe('disabled')
-			expect(
-				resolveMutationPrimaryKey({
-					...args,
-					executedQuery: 'SELECT ID, "ID", NAME FROM USERS',
-					resultColumns: ['id', 'ID', 'name']
-				})
-			).toMatchObject({
-				kind: 'ok',
-				name: 'id',
-				editableColumns: { ID: 'ID', name: 'name' },
-				relationIdentifier: '"users"'
-			})
-			expect(
-				resolveMutationPrimaryKey({
-					...args,
-					executedQuery: 'SELECT * FROM "Users"',
-					resultColumns: ['id', 'name']
-				}).kind
-			).toBe('disabled')
-		})
-	}
-	for (const databaseType of ['mysql', 'mariadb', 'sqlite', 'mssql'] as const) {
-		it('requires an unambiguous case-insensitive mapping on ' + databaseType, () => {
-			const schema = databaseType === 'sqlite' ? 'main' : 'app'
 			const args = {
 				databaseType,
-				currentDatabase: 'app',
-				executedQuery:
-					databaseType === 'mssql'
-						? 'SELECT [ID], [NAME] FROM [USERS]'
-						: 'SELECT `ID`, `NAME` FROM `USERS`',
+				schemaTables: [makeTable('users', [...columns, { name: 'ID' }], 'public')],
+				resultColumns: ['id', 'name'],
+				columnDefinitions: [{ ...makeColumn('id', true), origin: POSTGRES_ORIGIN }]
+			}
+			for (const [executedQuery, resultColumns] of [
+				['SELECT "ID", name FROM users', ['ID', 'name']],
+				['SELECT "ID" AS id, name FROM users', ['id', 'name']],
+				['SELECT * FROM "Users"', ['id', 'name']]
+			] as const) {
+				expect(
+					resolveMutationPrimaryKey({
+						...args,
+						executedQuery,
+						resultColumns: [...resultColumns]
+					}).kind
+				).toBe('disabled')
+			}
+			const target = resolveMutationPrimaryKey({
+				...args,
+				executedQuery: 'SELECT ID, "ID", NAME FROM USERS',
+				resultColumns: ['id', 'ID', 'name']
+			})
+			expect(mapping(target)).toEqual({
+				name: 'id',
+				tableName: 'public.users',
+				primaryKeyColumn: 'id',
+				editableColumns: { ID: 'ID', name: 'name' }
+			})
+			expect(targetOf(target).postgres).toEqual({
+				tableOid: 42,
+				columnId: 1,
+				identifier: '"users"'
+			})
+		})
+	}
+
+	for (const databaseType of ['sqlite', 'mssql', 'duckdb'] as const) {
+		it('requires an unambiguous case-insensitive mapping on ' + databaseType, () => {
+			const args = {
+				databaseType,
+				columnDefinitions: [{ ...makeColumn('ID', true), origin: sqliteOrigin() }],
+				executedQuery: 'SELECT ID, NAME FROM USERS',
 				resultColumns: ['ID', 'NAME']
 			}
-			expect(
-				resolveMutationPrimaryKey({
-					...args,
-					schemaTables: [makeTable('users', columns, schema)]
-				})
-			).toEqual({
-				kind: 'ok',
+			const schema = databaseType === 'sqlite' ? undefined : 'main'
+			const target = resolveMutationPrimaryKey({
+				...args,
+				schemaTables: [makeTable('users', columns, schema)]
+			})
+			expect(mapping(target)).toEqual({
 				name: 'ID',
-				tableName: schema + '.users',
+				tableName: schema ? 'main.users' : 'users',
 				primaryKeyColumn: 'id',
 				editableColumns: { NAME: 'name' }
 			})
-			expect(
-				resolveMutationPrimaryKey({
-					...args,
-					schemaTables: [makeTable('users', [...columns, { name: 'ID' }], schema)]
-				}).kind
-			).toBe('disabled')
-			const duplicates = [
-				makeTable('users', columns, schema),
-				makeTable('users', columns, 'other')
-			]
-			expect(resolveMutationPrimaryKey({ ...args, schemaTables: duplicates }).kind).toBe(
-				databaseType === 'mssql' ? 'disabled' : 'ok'
-			)
+			for (const schemaTables of [
+				[makeTable('users', [...columns, { name: 'ID' }], schema)],
+				[makeTable('users', columns, schema), makeTable('Users', columns, 'other')]
+			]) {
+				expect(resolveMutationPrimaryKey({ ...args, schemaTables }).kind).toBe('disabled')
+			}
 		})
 	}
-	it('checks the exact quoted relation, including inheritance and partitions', async () => {
-		const target = resolveMutationPrimaryKey({
-			executedQuery: 'SELECT * FROM "Us""ers"',
-			databaseType: 'postgres',
-			schemaTables: [makeTable('Us"ers', columns, 'public')],
-			resultColumns: ['id', 'name']
+
+	for (const databaseType of ['mysql', 'mariadb'] as const) {
+		it('requires the exact table name on ' + databaseType, () => {
+			function resolve(source: string, currentDatabase: string | undefined, names: string[]) {
+				return resolveMutationPrimaryKey({
+					databaseType,
+					currentDatabase,
+					executedQuery: 'SELECT ID, name FROM ' + source,
+					resultColumns: ['ID', 'name'],
+					schemaTables: names.map((name) => makeTable(name, columns, 'app'))
+				})
+			}
+			expect(resolve('Users', 'app', ['users']).kind).toBe('disabled')
+			expect(resolve('App.users', 'app', ['users']).kind).toBe('disabled')
+			expect(targetOf(resolve('Users', 'app', ['users', 'Users'])).table).toBe('Users')
+			expect(targetOf(resolve('users', 'App', ['users'])).schema).toBe('app')
+			expect(targetOf(resolve('users', undefined, ['users'])).schema).toBe('app')
 		})
-		if (target.kind !== 'ok') throw new Error(target.reason)
-		for (const [schema, kind, children, allowed] of [
-			['public', 'r', false, true],
-			['public', 'p', true, true],
-			['public', 'r', true, false],
-			['public', 'v', false, false],
-			['audit', 'r', false, false]
-		] as const) {
-			const reason = await checkResultRelation(
-				{
-					resolvePostgresRelation: async (_, identifier) => {
-						expect(identifier).toBe('"Us""ers"')
-						return { ok: true, data: [schema, 'Us"ers', kind, children] }
-					}
-				},
-				'conn',
-				target
-			)
-			expect(reason === null).toBe(allowed)
+	}
+
+	it('keeps schema and table apart when a name contains a dot', () => {
+		const target = targetOf(
+			resolveMutationPrimaryKey({
+				databaseType: 'mssql',
+				executedQuery: 'SELECT * FROM [dbo].[user.accounts]',
+				resultColumns: ['id'],
+				schemaTables: [makeTable('user.accounts', columns, 'dbo')]
+			})
+		)
+		expect([target.schema, target.table]).toEqual(['dbo', 'user.accounts'])
+	})
+
+	it('checks the source relation, including inheritance and partitions', async () => {
+		const target = targetOf(
+			resolveMutationPrimaryKey({
+				executedQuery: 'SELECT * FROM "Us""ers"',
+				databaseType: 'postgres',
+				schemaTables: [makeTable('Us"ers', columns, 'public')],
+				columnDefinitions: [{ ...makeColumn('id', true), origin: POSTGRES_ORIGIN }],
+				resultColumns: ['id', 'name']
+			})
+		)
+		const table = {
+			schema: 'public',
+			name: 'Us"ers',
+			kind: 'r',
+			has_children: false,
+			table_oid: 42,
+			key_number: 1
 		}
-		expect(
-			await checkResultRelation(
-				{ resolvePostgresRelation: async () => ({ ok: false, error: 'offline' }) },
-				'conn',
-				target
-			)
-		).toContain('offline')
-		expect(
-			await checkResultRelation(
+		for (const [change, allowed] of [
+			[{}, true],
+			[{ kind: 'p', has_children: true }, true],
+			[{ has_children: true }, false],
+			[{ kind: 'v' }, false],
+			[{ schema: 'audit' }, false],
+			[{ key_number: 2 }, false]
+		] as const) {
+			const relation = { ...table, ...change }
+			const check = await checkResultRelation(
 				{
-					resolvePostgresRelation: async () => {
-						throw new Error('timeout')
+					resolvePostgresRelation: async (_connection, tableOid, identifier, key) => {
+						expect([tableOid, identifier, key]).toEqual([42, '"Us""ers"', 'id'])
+						return { ok: true, data: relation }
 					}
 				},
 				'conn',
 				target
 			)
-		).toContain('timeout')
+			expect(check.ok).toBe(allowed)
+			if (check.ok)
+				expect(check.postgres).toEqual({
+					table_oid: 42,
+					key_number: 1,
+					partitioned: relation.kind === 'p'
+				})
+		}
+		for (const resolvePostgresRelation of [
+			async () => ({ ok: false as const, error: 'offline' }),
+			async () => {
+				throw new Error('offline')
+			}
+		]) {
+			const check = await checkResultRelation({ resolvePostgresRelation }, 'conn', target)
+			expect(check).toMatchObject({ ok: false, reason: expect.stringContaining('offline') })
+		}
 	})
 })

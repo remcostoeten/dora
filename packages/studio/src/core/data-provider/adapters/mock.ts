@@ -23,13 +23,13 @@ import type {
 	CellWrite,
 	AdapterResult,
 	BootstrapSnapshot,
-	PostgresRelation,
 	DataAdapter,
 	ExecuteQueryOptions,
 	QueryResult
 } from '../types'
 import { BufferedQueryRowSource, QUERY_PAGE_SIZE } from '../query-row-source'
-import { getTableRefParts } from '@studio/shared/utils/table-ref'
+import { getTableRefId, getTableRefParts } from '@studio/shared/utils/table-ref'
+import { areValuesEqual } from '@studio/shared/utils/value-equality'
 import { extractMutationSourceTable } from '@studio/features/sql-console/query-target'
 
 type InMemoryStore = {
@@ -595,10 +595,7 @@ export function buildMockAdapter(): DataAdapter {
 			return ok(true)
 		},
 
-		async resolvePostgresRelation(
-			connectionId,
-			identifier
-		): Promise<AdapterResult<PostgresRelation>> {
+		async resolvePostgresRelation(connectionId, _tableOid, identifier, key) {
 			const schema = MOCK_SCHEMAS[resolveSchemaConnectionId(connectionId)]
 			const table = schema?.tables.find(({ name, schema }) => {
 				const quoted = '"' + name.replace(/"/g, '""') + '"'
@@ -607,8 +604,40 @@ export function buildMockAdapter(): DataAdapter {
 					identifier === '"' + schema.replace(/"/g, '""') + '".' + quoted
 				)
 			})
-			if (!table) return err('Table not found')
-			return ok<PostgresRelation>([table.schema, table.name, 'r', false])
+			const keyIndex = table?.columns.findIndex((column) => column.name === key) ?? -1
+			if (!table || keyIndex === -1) return err('Table not found')
+			return ok({
+				schema: table.schema,
+				name: table.name,
+				kind: 'r',
+				has_children: false,
+				table_oid: 1,
+				key_number: keyIndex + 1
+			})
+		},
+
+		async writeResultRow(connectionId, write) {
+			const tableName = getTableRefId({ schema: write.schema, name: write.table })
+			const rows = store.tables[resolveStoreKey(connectionId, tableName)] ?? []
+			const matches = rows.filter(
+				(row) => String(row[write.key_column]) === String(write.key.value)
+			)
+			const { edit } = write
+			const isUnchanged =
+				!edit?.previous || areValuesEqual(matches[0]?.[edit.column], edit.previous.value)
+			if (matches.length !== 1 || !isUnchanged)
+				return ok({ success: false, affected_rows: 0, message: null })
+			const key = matches[0][write.key_column] as JsonValue
+			if (edit)
+				return this.updateCell(
+					connectionId,
+					tableName,
+					write.key_column,
+					key,
+					edit.column,
+					edit.value
+				)
+			return this.deleteRows(connectionId, tableName, write.key_column, [key])
 		},
 
 		async getSchema(connectionId: string): Promise<AdapterResult<DatabaseSchema>> {
@@ -877,11 +906,13 @@ CREATE TABLE posts (
 
 			const slicedRows = rows.slice(offset, offset + limit)
 			const columns = Object.keys(slicedRows[0] || rows[0] || {})
+			const { tableName: table } = getTableRefParts(tableName)
 			const columnDefinitions = columns.map((name) => ({
 				name,
 				type: 'unknown',
 				nullable: true,
-				primaryKey: name === 'id'
+				primaryKey: name === 'id',
+				origin: { sqlite: { database: 'main', table, column: name } }
 			}))
 			const pageCount = Math.ceil(slicedRows.length / QUERY_PAGE_SIZE)
 			const rowSource = new BufferedQueryRowSource(

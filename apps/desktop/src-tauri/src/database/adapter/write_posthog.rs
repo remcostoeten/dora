@@ -9,6 +9,7 @@
 use async_trait::async_trait;
 
 use super::read::PosthogAdapter;
+use super::result_write::ResultWrite;
 use super::write::WriteAdapter;
 use crate::database::maintenance::{DumpResult, SoftDeleteResult, TruncateResult};
 use crate::database::services::mutation::MutationResult;
@@ -22,6 +23,10 @@ fn read_only<T>() -> Result<T, Error> {
 
 #[async_trait]
 impl WriteAdapter for PosthogAdapter {
+    async fn write_result(&self, _write: ResultWrite) -> Result<MutationResult, Error> {
+        read_only()
+    }
+
     async fn insert_row(
         &self,
         _table: String,

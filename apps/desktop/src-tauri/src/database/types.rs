@@ -319,7 +319,7 @@ pub enum DatabaseClient {
         read_only: bool,
     },
     LibSQL {
-        connection: Arc<libsql::Connection>,
+        connection: Arc<crate::database::libsql::LibSqlConnection>,
     },
     /// Cloudflare D1 over HTTP. The `D1Http` holds the account/database ids and
     /// the bearer token and is cheap to clone (the inner `reqwest::Client` is an
@@ -378,7 +378,7 @@ pub enum Database {
     LibSQL {
         url: String,
         auth_token: Option<String>,
-        connection: Option<Arc<libsql::Connection>>,
+        connection: Option<Arc<crate::database::libsql::LibSqlConnection>>,
     },
     /// Cloudflare D1. `url` is `d1://{account_id}/{database_id}`. `connection`
     /// is `None` until `connect` loads the encrypted Cloudflare token and builds
@@ -898,6 +898,9 @@ pub fn channel() -> (
 #[derive(Debug)]
 /// An event sent by a query executor to the main thread
 pub enum QueryExecEvent {
+    ResultColumns {
+        columns: Box<RawValue>,
+    },
     /// Sent by a query executor when the column types of a query are now known
     TypesResolved {
         // Serialized Vec<String>, because I can't help myself

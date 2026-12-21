@@ -2,7 +2,6 @@ import { collectQueryRows } from '@studio/core/data-provider/query-row-source'
 import { describe, expect, it, vi } from 'vitest'
 import type { QueryRowRange, QueryRowSource } from '@studio/core/data-provider/query-row-source'
 import {
-	beginCellWrite,
 	filteredDeletions,
 	originalIndex,
 	patchQueryResultCell,
@@ -38,28 +37,23 @@ function makeResult(rows: Record<string, unknown>[], rowSource?: QueryRowSource)
 }
 
 describe('patch-query-result', () => {
-	for (const oldestFirst of [true, false]) {
-		it('restores A after two failures, oldest first = ' + oldestFirst, () => {
-			const result = makeResult([{ id: 1, name: 'A' }])
-			const first = beginCellWrite(result, 1, 'name', 'A', 'B')
-			const edited = patchQueryResultCell(result, 0, result.rows[0], 'name', 'B')
-			const second = beginCellWrite(edited, 1, 'name', 'B', 'C')
-			const early = oldestFirst ? first(false) : second(false)
-			expect(early.value).toBe(oldestFirst ? 'C' : 'B')
-			expect(early.rollback).toBe(!oldestFirst)
-			expect(oldestFirst ? second(false) : first(false)).toMatchObject({
-				value: 'A',
-				rollback: true
-			})
-		})
-	}
-	it('keeps the newest confirmation when an older write fails', () => {
-		const result = makeResult([{ id: 1, name: 'A' }])
-		const first = beginCellWrite(result, 1, 'name', 'A', 'B')
-		const second = beginCellWrite(result, 1, 'name', 'B', 'C')
-		second(true)
-		expect(first(false)).toMatchObject({ value: 'C', rollback: false })
+	it('rechecks edits and rollbacks against already scanned offsets', () => {
+		const rows = [
+			{ id: 1, name: 'Bob' },
+			{ id: 2, name: 'Alice' },
+			{ id: 3, name: 'Bob' }
+		]
+		const base = makeResult([], createMockRowSource([rows]))
+		const removed = patchQueryResultCell(base, 0, rows[0], 'name', 'Alice')
+		const added = patchQueryResultCell(removed, 1, rows[1], 'name', 'Bob')
+		const matches = resultOverlay(added).filtered([0, 2], 'bob')
+		expect(matches.count).toBe(2)
+		expect(matches.at(0).index).toBe(1)
+		expect(matches.at(1).index).toBe(2)
+		const rollback = patchQueryResultCell(added, 0, rows[0], 'name', 'Bob')
+		expect(resultOverlay(rollback).filtered([0, 2], 'bob').count).toBe(3)
 	})
+
 	it('applies edits and independent delete rollbacks to pages and JSON', async () => {
 		const rows = [
 			{ id: 1, name: 'Alice' },

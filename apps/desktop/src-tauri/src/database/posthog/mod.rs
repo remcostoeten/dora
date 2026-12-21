@@ -24,6 +24,7 @@ use serde_json::value::RawValue;
 use serde_json::Value;
 
 use crate::database::parser::ParsedStatement;
+use crate::database::sqlite::execute::DEFAULT_QUERY_PAGE_SIZE;
 use crate::database::types::ExecSender;
 use crate::database::QueryExecEvent;
 use crate::Error;
@@ -279,11 +280,10 @@ impl PosthogAdapter {
                         columns: columns_json,
                     })?;
 
-                    if !set.rows.is_empty() {
-                        let page = rows_to_page(&set.rows);
+                    for rows in set.rows.chunks(DEFAULT_QUERY_PAGE_SIZE) {
                         sender.send(QueryExecEvent::Page {
-                            page_amount: set.rows.len(),
-                            page,
+                            page_amount: rows.len(),
+                            page: rows_to_page(rows),
                         })?;
                     }
                 }

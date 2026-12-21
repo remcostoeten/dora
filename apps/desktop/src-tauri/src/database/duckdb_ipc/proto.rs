@@ -12,6 +12,7 @@ use serde_json::value::RawValue;
 
 use crate::{
     database::{
+        adapter::result_write::ResultWrite,
         duckdb::{
             file_source::DataFileSourceEntry, import_files::ImportFilesIntoDuckDbResult,
             save_session::SaveDataFileSessionResult,
@@ -62,6 +63,10 @@ pub enum Request {
         table: String,
         schema: Option<String>,
         row_data: serde_json::Map<String, serde_json::Value>,
+    },
+    WriteResult {
+        conn_id: ConnId,
+        write: ResultWrite,
     },
     UpdateCell {
         conn_id: ConnId,

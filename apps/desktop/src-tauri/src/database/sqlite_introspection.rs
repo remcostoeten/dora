@@ -153,6 +153,35 @@ pub fn assemble(
     }
 }
 
+/// The rows of one result column that show a stand-in for the stored value,
+/// such as the summary of a blob. Such a row cannot be found by what it shows.
+#[derive(Debug, Clone, Default)]
+pub(crate) struct LossyRows {
+    rows: Vec<usize>,
+    too_many: bool,
+}
+
+impl LossyRows {
+    const LIMIT: usize = 1000;
+
+    pub(crate) fn mark(&mut self, row: usize) {
+        if self.rows.len() < Self::LIMIT {
+            self.rows.push(row);
+        } else {
+            self.too_many = true;
+        }
+    }
+
+    /// The row offsets, or `null` when there are too many to list.
+    pub(crate) fn into_json(self) -> serde_json::Value {
+        if self.too_many {
+            serde_json::Value::Null
+        } else {
+            self.rows.into()
+        }
+    }
+}
+
 /// The four constant introspection queries every SQLite-family engine can run
 /// instead of per-table PRAGMA loops. The pragma table-valued functions
 /// (`pragma_table_info(...)`) are plain SELECT sources, available since SQLite
@@ -166,19 +195,19 @@ impl CollapsedQueries {
     pub const COLUMNS: &'static str =
         "SELECT m.name AS tbl, p.name AS col, p.\"type\" AS col_type, \
                 p.\"notnull\" AS not_null, p.dflt_value AS dflt_value, p.pk AS pk \
-         FROM sqlite_master m JOIN pragma_table_info(m.name) p \
+         FROM sqlite_master m JOIN pragma_table_info(m.name, 'main') p \
          WHERE m.type='table' AND m.name NOT LIKE 'sqlite_%' \
          ORDER BY m.name, p.cid";
 
     pub const FOREIGN_KEYS: &'static str = "SELECT m.name AS tbl, f.\"table\" AS ref_table, f.\"from\" AS from_col, f.\"to\" AS to_col \
-         FROM sqlite_master m JOIN pragma_foreign_key_list(m.name) f \
+         FROM sqlite_master m JOIN pragma_foreign_key_list(m.name, 'main') f \
          WHERE m.type='table' AND m.name NOT LIKE 'sqlite_%'";
 
     pub const INDEXES: &'static str =
         "SELECT m.name AS tbl, il.name AS idx, il.\"unique\" AS is_unique, ii.name AS col \
          FROM sqlite_master m \
-         JOIN pragma_index_list(m.name) il \
-         LEFT JOIN pragma_index_info(il.name) ii \
+         JOIN pragma_index_list(m.name, 'main') il \
+         LEFT JOIN pragma_index_info(il.name, 'main') ii \
          WHERE m.type='table' AND m.name NOT LIKE 'sqlite_%' \
          ORDER BY m.name, il.seq, ii.seqno";
 }

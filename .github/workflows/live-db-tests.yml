@@ -60,7 +60,7 @@ jobs:
               run: cargo test --test live_db_tests --test write_matrix_tests --no-run
 
             - name: Start database containers
-              run: docker compose -f docker-compose.databases.yml up -d --wait postgres mysql mariadb cockroach libsql redis valkey redis-tls redis-cluster
+              run: docker compose -f docker-compose.databases.yml up -d --wait postgres mysql mariadb cockroach libsql mssql redis valkey redis-tls redis-cluster
 
             # A background RDB save stops the key table from growing, so SCAN COUNT returns every key in one page and the pagination tests fail.
             - name: Turn off Redis and Valkey snapshots

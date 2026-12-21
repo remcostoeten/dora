@@ -1,5 +1,6 @@
 import { buildMockAdapter } from '@studio/core/data-provider/adapters/mock'
-import type { AdapterResult, PostgresRelation } from '@studio/core/data-provider/types'
+import type { AdapterResult } from '@studio/core/data-provider/types'
+import type { PostgresRelation, ResultWrite } from '@studio/lib/bindings'
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it, vi, beforeEach } from 'vitest'
 import { SqlResults } from '@/features/sql-console/components/sql-results'
@@ -14,28 +15,23 @@ const schemaTables = [
 		rowCount: 2,
 		columns: [
 			{ name: 'id', type: 'integer', primaryKey: true },
-			{ name: 'name', type: 'text' }
+			{ name: 'name', type: 'varchar(50)' }
 		]
 	}
 ]
 
 describe('SqlResults', function () {
-	const updateCellMutate = vi.fn()
-	const deleteRowsMutate = vi.fn()
+	const writeMutate = vi.fn()
 
 	beforeEach(function () {
 		vi.clearAllMocks()
 
 		vi.spyOn(dataProviderModule, 'useDataMutation').mockReturnValue({
-			updateCell: {
-				mutate: updateCellMutate,
+			writeResultRow: {
 				mutateAsync: vi.fn(function (payload) {
-					updateCellMutate(payload)
+					writeMutate(payload)
 					return Promise.resolve({ success: true, affected_rows: 1 })
 				})
-			},
-			deleteRows: {
-				mutateAsync: deleteRowsMutate
 			}
 		} as any)
 
@@ -136,17 +132,23 @@ describe('SqlResults', function () {
 		fireEvent.change(input, { target: { value: 'Bobby' } })
 		fireEvent.keyDown(input, { key: 'Enter' })
 
-		expect(updateCellMutate).toHaveBeenCalledTimes(1)
-		expect(updateCellMutate).toHaveBeenCalledWith(
-			expect.objectContaining({
-				connectionId: 'conn-1',
-				tableName: 'users',
-				primaryKeyColumn: 'id',
-				primaryKeyValue: 2,
-				columnName: 'name',
-				newValue: 'Bobby'
-			})
-		)
+		expect(writeMutate).toHaveBeenCalledTimes(1)
+		expect(writeMutate).toHaveBeenCalledWith({
+			connectionId: 'conn-1',
+			tableName: 'users',
+			write: {
+				schema: null,
+				table: 'users',
+				postgres: null,
+				key_column: 'id',
+				key: { value: 2, integer: false },
+				edit: {
+					column: 'name',
+					value: 'Bobby',
+					previous: { value: 'Bob', integer: false }
+				}
+			}
+		})
 
 		await act(async () => {})
 		expect(screen.getByText('Bobby')).toBeInTheDocument()
@@ -156,8 +158,7 @@ describe('SqlResults', function () {
 		vi.spyOn(console, 'error').mockImplementation(() => {})
 		const mutateAsync = vi.fn(() => Promise.reject(new Error('constraint failed')))
 		vi.spyOn(dataProviderModule, 'useDataMutation').mockReturnValue({
-			updateCell: { mutateAsync },
-			deleteRows: { mutateAsync: deleteRowsMutate }
+			writeResultRow: { mutateAsync }
 		} as any)
 		const result = {
 			columns: ['id', 'name'],
@@ -209,8 +210,7 @@ describe('SqlResults', function () {
 	it('rolls back an optimistic cell edit when the mutation hook rejects', async function () {
 		const mutateAsync = vi.fn(() => Promise.reject(new Error('No matching row found')))
 		vi.spyOn(dataProviderModule, 'useDataMutation').mockReturnValue({
-			updateCell: { mutateAsync },
-			deleteRows: { mutateAsync: deleteRowsMutate }
+			writeResultRow: { mutateAsync }
 		} as any)
 		const result = {
 			columns: ['id', 'name'],
@@ -328,6 +328,15 @@ describe('SqlResults', function () {
 
 	it('waits for one relation lookup before opening a Postgres editor', async () => {
 		const result = {
+			columnDefinitions: [
+				{
+					name: 'id',
+					type: 'integer',
+					primaryKey: true,
+					nullable: false,
+					origin: { postgres: { tableOid: 42, columnId: 1, typeOid: 23 } }
+				}
+			],
 			columns: ['id', 'name'],
 			rows: [{ id: 1, name: 'Alice' }],
 			rowCount: 1,
@@ -366,9 +375,19 @@ describe('SqlResults', function () {
 			expect(lookup).not.toHaveBeenCalled()
 			fireEvent.doubleClick(cell)
 			expect(screen.queryByDisplayValue('Alice')).toBeNull()
-			expect(lookup).toHaveBeenCalledWith('conn-1', '"users"')
+			expect(lookup).toHaveBeenCalledWith('conn-1', 42, '"users"', 'id')
 			await act(async () => {
-				finish({ ok: true, data: ['public', 'users', 'r', false] })
+				finish({
+					ok: true,
+					data: {
+						schema: 'public',
+						name: 'users',
+						kind: 'r',
+						has_children: false,
+						table_oid: 42,
+						key_number: 1
+					}
+				})
 			})
 			fireEvent.keyDown(await screen.findByDisplayValue('Alice'), { key: 'Escape' })
 			fireEvent.doubleClick(screen.getByText('Alice'))
@@ -466,19 +485,27 @@ describe('SqlResults', function () {
 		fireEvent.doubleClick(await screen.findByText(/one/))
 		fireEvent.keyDown(screen.getByRole('textbox'), { key: 'Enter' })
 		expect(screen.queryByRole('textbox')).toBeNull()
-		expect(updateCellMutate).not.toHaveBeenCalled()
+		expect(writeMutate).not.toHaveBeenCalled()
 
 		fireEvent.doubleClick(screen.getByText(/one/))
 		const editor = screen.getByRole('textbox')
 		fireEvent.change(editor, { target: { value: 'one\ntwo!' } })
 		fireEvent.keyDown(editor, { key: 'Enter', shiftKey: true })
-		expect(updateCellMutate).not.toHaveBeenCalled()
+		expect(writeMutate).not.toHaveBeenCalled()
 		fireEvent.keyDown(editor, { key: 'Enter' })
 		await act(async () => {})
 
-		expect(updateCellMutate).toHaveBeenCalledTimes(1)
-		expect(updateCellMutate).toHaveBeenCalledWith(
-			expect.objectContaining({ columnName: 'name', newValue: 'one\r\ntwo!' })
+		expect(writeMutate).toHaveBeenCalledTimes(1)
+		expect(writeMutate).toHaveBeenCalledWith(
+			expect.objectContaining({
+				write: expect.objectContaining({
+					edit: {
+						column: 'name',
+						value: 'one\r\ntwo!',
+						previous: { value: 'one\r\ntwo', integer: false }
+					}
+				})
+			})
 		)
 	})
 
@@ -648,8 +675,7 @@ describe('SqlResults', function () {
 				})
 		)
 		vi.spyOn(dataProviderModule, 'useDataMutation').mockReturnValue({
-			updateCell: { mutateAsync: vi.fn() },
-			deleteRows: { mutateAsync: deleteMutate }
+			writeResultRow: { mutateAsync: deleteMutate }
 		} as any)
 
 		let publish!: (rows: { id: number; name: string }[]) => void
@@ -703,8 +729,10 @@ describe('SqlResults', function () {
 			expect.objectContaining({
 				connectionId: 'conn-1',
 				tableName: 'users',
-				primaryKeyColumn: 'id',
-				primaryKeyValues: [1]
+				write: expect.objectContaining({
+					key: { value: 1, integer: false },
+					edit: null
+				})
 			})
 		)
 		expect(screen.queryByText('Alice')).toBeNull()
@@ -734,8 +762,7 @@ describe('SqlResults', function () {
 				})
 		)
 		vi.spyOn(dataProviderModule, 'useDataMutation').mockReturnValue({
-			updateCell: { mutateAsync },
-			deleteRows: { mutateAsync: deleteRowsMutate }
+			writeResultRow: { mutateAsync }
 		} as any)
 
 		const tab1Result = {
@@ -832,5 +859,126 @@ describe('SqlResults', function () {
 		expect(onPatchResult).toHaveBeenCalledTimes(2)
 		expect(onPatchResult).toHaveBeenLastCalledWith('tab-1', tab1Result, expect.any(Function))
 		expect(storedTab1.rows[0].name).toBe('Alice')
+	})
+
+	function renderEditable(isCurrent = () => true) {
+		const sent: { write: ResultWrite; settle: (error?: Error) => void }[] = []
+		vi.spyOn(dataProviderModule, 'useDataMutation').mockReturnValue({
+			writeResultRow: {
+				mutateAsync: ({ write }: { write: ResultWrite }) =>
+					new Promise<void>((resolve, reject) => {
+						sent.push({
+							write,
+							settle: (error) => (error ? reject(error) : resolve())
+						})
+					})
+			}
+		} as any)
+		vi.spyOn(settingsModule, 'useSettings').mockReturnValue({
+			settings: { confirmBeforeDelete: false }
+		} as any)
+		let stored = {
+			resultId: 'res-1',
+			connectionId: 'conn-1',
+			columns: ['id', 'name'],
+			rows: [
+				{ id: 1, name: 'Alice' },
+				{ id: 2, name: 'Bob' }
+			],
+			rowCount: 2,
+			executionTime: 5,
+			queryType: 'SELECT',
+			executedQuery: 'SELECT id, name FROM users'
+		} as any
+		function view() {
+			return (
+				<TooltipProvider>
+					<dataProviderModule.DataProvider forceMock>
+						<SqlResults
+							schemaTables={schemaTables}
+							databaseType='mssql'
+							result={stored}
+							viewMode='table'
+							onViewModeChange={vi.fn()}
+							onExport={vi.fn()}
+							chartConfig={null}
+							onChartConfigChange={vi.fn()}
+							connectionId='conn-1'
+							tabId='tab-1'
+							isResultCurrent={isCurrent}
+							onPatchResult={(_tab, _base, updater) => {
+								stored = updater(stored)
+							}}
+						/>
+					</dataProviderModule.DataProvider>
+				</TooltipProvider>
+			)
+		}
+		const { rerender } = render(view())
+		async function settle(index: number, error?: Error) {
+			await act(async () => sent[index].settle(error))
+			rerender(view())
+		}
+		async function edit(from: string, to: string) {
+			fireEvent.doubleClick(await screen.findByText(from))
+			const input = screen.getByDisplayValue(from)
+			fireEvent.change(input, { target: { value: to } })
+			await act(async () => {
+				fireEvent.keyDown(input, { key: 'Enter' })
+			})
+			rerender(view())
+		}
+		async function remove(text: string) {
+			fireEvent.contextMenu(await screen.findByText(text))
+			const item = await screen.findByText('Delete Row')
+			await act(async () => {
+				fireEvent.click(item)
+			})
+			rerender(view())
+		}
+		return { sent, settle, edit, remove }
+	}
+
+	it('deletes a row after the edit in flight and drops the edit that was still waiting', async () => {
+		const { sent, settle, edit, remove } = renderEditable()
+		await edit('Alice', 'Alicia')
+		await edit('Alicia', 'Alina')
+		await remove('Alina')
+		expect(sent.map(({ write }) => write.edit?.value)).toEqual(['Alicia'])
+		expect(screen.queryByText('Alina')).toBeNull()
+
+		await settle(0)
+		expect(sent).toHaveLength(2)
+		expect(sent[1].write).toMatchObject({ key: { value: 1 }, edit: null })
+
+		await settle(1, new Error('Referenced by foreign key'))
+		expect(await screen.findByText('Alicia')).toBeInTheDocument()
+		expect(sent).toHaveLength(2)
+	})
+
+	it('sends the next edit after a failed one, with the value the database still holds', async () => {
+		const { sent, settle, edit } = renderEditable()
+		await edit('Alice', 'Alicia')
+		await edit('Alicia', 'Alina')
+		await settle(0, new Error('too long'))
+		expect(sent).toHaveLength(2)
+		expect(sent[1].write.edit).toEqual({
+			column: 'name',
+			value: 'Alina',
+			previous: { value: 'Alice', integer: false }
+		})
+		await settle(1)
+		expect(screen.getByText('Alina')).toBeInTheDocument()
+	})
+
+	it('drops edits that were not sent when the tab closes or runs a new query', async () => {
+		let isCurrent = true
+		const { sent, settle, edit } = renderEditable(() => isCurrent)
+		await edit('Alice', 'Alicia')
+		await edit('Alicia', 'Alina')
+		isCurrent = false
+		await settle(0)
+		expect(sent).toHaveLength(1)
+		expect(screen.getByText('Alicia')).toBeInTheDocument()
 	})
 })

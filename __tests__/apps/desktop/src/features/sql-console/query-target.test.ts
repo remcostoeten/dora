@@ -165,5 +165,7 @@ describe('analyzeEditableSelect', function () {
 			analyzeEditableSelect('SELECT /*!50000 DISTINCT */ id FROM users', 'mysql')
 		).toBeNull()
 		expect(analyzeEditableSelect('SELECT * FROM "users"', 'mysql')).toBeNull()
+		expect(analyzeEditableSelect('SELECT * FROM "users"', 'mssql')).toBeNull()
+		expect(analyzeEditableSelect('SELECT id, "name" FROM users', 'mssql')).toBeNull()
 	})
 })

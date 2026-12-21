@@ -23,6 +23,7 @@ import { PrismaRunner } from '@studio/features/prisma-runner'
 
 import { DEFAULT_QUERY } from '../../features/drizzle-runner/data'
 import { isBlankEditorContent, resolveSeedQueries } from './lib/seed-query'
+import { hasQueuedWrites } from './lib/result-write-queue'
 import { buildDefaultSqlQuery } from '@studio/shared/utils/default-query-table'
 import { drizzleQueryToSql } from '../../features/drizzle-runner/utils/drizzle-query'
 import { AiCmdK } from './components/ai-cmd-k'
@@ -740,6 +741,8 @@ function SqlConsoleInner({ activeConnectionId, getConnectionName }: Props) {
 			if (!tab || tabStore.tabs.length <= 1) return
 			const closedTab = {
 				...tab,
+				// Undo must not bring back edits that were shown but never saved.
+				result: tab.result && hasQueuedWrites(tab.result) ? null : tab.result,
 				sqlContent:
 					getEditorModels('sql').get(`sql:${tabId}`)?.getValue() ?? tab.sqlContent,
 				drizzleContent:
@@ -939,6 +942,13 @@ function SqlConsoleInner({ activeConnectionId, getConnectionName }: Props) {
 		},
 		[tabStore]
 	)
+	const isResultCurrent = useStableCallback((tabId: string, targetResult: SqlQueryResult) => {
+		const current = tabStore.tabs.find((tab) => tab.id === tabId)?.result
+		if (!current || executingTabsRef.current.has(tabId)) return false
+		return targetResult.resultId
+			? current.resultId === targetResult.resultId
+			: current === targetResult
+	})
 	const handleViewModeChange = useStableCallback(setViewMode)
 
 	const handleExport = useCallback(async () => {
@@ -1532,6 +1542,7 @@ function SqlConsoleInner({ activeConnectionId, getConnectionName }: Props) {
 											databaseType={databaseType}
 											showFilter={showFilter}
 											onPatchResult={handlePatchResult}
+											isResultCurrent={isResultCurrent}
 											query={
 												!result?.error || result.cancelled
 													? undefined

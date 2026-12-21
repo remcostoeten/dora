@@ -3,13 +3,15 @@ use std::fmt::Write;
 use rusqlite::{types::ValueRef, Row};
 use serde_json::value::RawValue;
 
-use crate::utils;
+use crate::{database::sqlite_introspection::LossyRows, utils};
 
 /// A somewhat efficient way of converting the raw SQLite query results into JSON values.
 pub struct RowWriter {
     buf: String,
     row_count: usize,
     column_decltypes: Vec<Option<String>>,
+    rows_written: usize,
+    lossy: Vec<LossyRows>,
 }
 
 impl RowWriter {
@@ -17,6 +19,8 @@ impl RowWriter {
         Self {
             buf: String::new(),
             row_count: 0,
+            rows_written: 0,
+            lossy: vec![LossyRows::default(); column_decltypes.len()],
             column_decltypes,
         }
     }
@@ -63,6 +67,7 @@ impl RowWriter {
                     // If this is a JSON object or array, convert it so that it's picked up by JsonInspector in the front-end
                     let is_json = val_is_json(value);
                     let Ok(utf8) = std::str::from_utf8(value) else {
+                        self.lossy[i].mark(self.rows_written);
                         let utf8_lossy = String::from_utf8_lossy(value);
                         self.write_json_string(&utf8_lossy);
                         continue;
@@ -75,14 +80,21 @@ impl RowWriter {
                     }
                 }
                 ValueRef::Blob(value) => {
+                    self.lossy[i].mark(self.rows_written);
                     self.write_json_string(&crate::database::blob_display::describe_blob(value));
                 }
             };
         }
         self.buf.push(']');
         self.row_count += 1;
+        self.rows_written += 1;
 
         Ok(())
+    }
+
+    /// Per column, the rows whose text form does not identify the stored value.
+    pub(super) fn into_lossy_rows(self) -> Vec<LossyRows> {
+        self.lossy
     }
 
     pub fn len(&self) -> usize {

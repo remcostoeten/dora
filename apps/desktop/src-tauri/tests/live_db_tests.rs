@@ -19,8 +19,12 @@
 //! (`DORA_REDIS_TLS_URL` / `DORA_REDIS_CLUSTER_URL`). Each test works under its
 //! own key prefix and removes it afterwards with SCAN, never KEYS.
 
-use app_lib::database::adapter::{MySqlAdapter, WriteAdapter};
-use app_lib::database::dialect::MySqlDialect;
+use app_lib::database::adapter::result_write::{
+    ExactValue, PostgresTarget, ResultEdit, ResultWrite,
+};
+use app_lib::database::adapter::{MySqlAdapter, PostgresAdapter, WriteAdapter};
+use app_lib::database::dialect::{MySqlDialect, PgDialect};
+use app_lib::database::libsql::LibSqlConnection;
 use app_lib::database::services::connection::mysql_opts_with_pool_constraints;
 use app_lib::database::stmt_manager::StatementManager;
 use app_lib::database::types::{DatabaseClient, QueryStatus, StatementResult};
@@ -209,6 +213,15 @@ async fn mysql_family_statement_pipeline(url: &str, dialect: MySqlDialect) {
         "reads should reuse pooled sessions, saw {session_ids:?}"
     );
 
+    let numbers = mysql_statement(
+        &manager,
+        &client,
+        "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 600)
+         SELECT i FROM n",
+    )
+    .await;
+    assert_eq!((numbers.page_count, numbers.rows_received), (2, 600));
+
     let failed = mysql_statement(
         &manager,
         &client,
@@ -323,6 +336,335 @@ async fn postgres_introspection_roundtrip() {
     let url = std::env::var("DORA_POSTGRES_URL")
         .unwrap_or_else(|_| "postgres://postgres:rootpass@127.0.0.1:5432/dora".into());
     pg_introspection_roundtrip(&url, app_lib::database::dialect::PgDialect::Postgres).await;
+}
+
+// ---------------------------------------------------------------------------
+// Writes from a SQL result: one guarded statement per engine.
+// ---------------------------------------------------------------------------
+
+const RESULT_UUID: &str = "7b6f0f4e-1d2c-4c4e-9a3b-0a1b2c3d4e5f";
+
+fn exact_text(value: &str) -> ExactValue {
+    ExactValue {
+        value: json!(value),
+        integer: false,
+    }
+}
+
+fn exact_integer(value: &str) -> ExactValue {
+    ExactValue {
+        value: json!(value),
+        integer: true,
+    }
+}
+
+fn delete_row(table: &str, key: ExactValue) -> ResultWrite {
+    ResultWrite {
+        schema: None,
+        table: table.into(),
+        postgres: None,
+        key_column: "id".into(),
+        key,
+        edit: None,
+    }
+}
+
+fn edit_label(row: &ResultWrite, value: &str, previous: &str) -> ResultWrite {
+    ResultWrite {
+        edit: Some(ResultEdit {
+            column: "label".into(),
+            value: json!(value),
+            previous: Some(exact_text(previous)),
+        }),
+        ..row.clone()
+    }
+}
+
+/// Expects one row under the key of `row`, with the label `old`.
+async fn edits_and_deletes_one_row(adapter: &dyn WriteAdapter, row: ResultWrite) {
+    for (value, previous, affected) in [
+        ("new", "changed by someone else", 0),
+        ("new", "old", 1),
+        ("new", "new", 1),
+    ] {
+        let edit = edit_label(&row, value, previous);
+        let result = adapter.write_result(edit).await.expect("edit failed");
+        assert_eq!(result.affected_rows, affected, "{previous}, {:?}", row.key);
+        assert_eq!(result.success, affected == 1);
+    }
+    for affected in [1, 0] {
+        let result = adapter.write_result(row.clone()).await;
+        let result = result.expect("delete failed");
+        assert_eq!(result.affected_rows, affected, "delete {:?}", row.key);
+    }
+}
+
+async fn mysql_result_writes(url: &str, dialect: MySqlDialect) {
+    let pool = mysql_async::Pool::new(mysql_async::Opts::from_url(url).unwrap());
+    let adapter = MySqlAdapter::new(Arc::new(pool.clone()), dialect);
+    let mut conn = pool.get_conn().await.unwrap();
+    for (ty, key) in [
+        ("INT", exact_integer("7")),
+        ("BIGINT UNSIGNED", exact_integer("18446744073709551615")),
+        ("CHAR(36)", exact_text(RESULT_UUID)),
+        ("VARCHAR(20)", exact_text("seven")),
+    ] {
+        let id = key.value.as_str().unwrap();
+        for sql in [
+            "DROP TABLE IF EXISTS live_result".to_string(),
+            format!("CREATE TABLE live_result (id {ty} PRIMARY KEY, label VARCHAR(40))"),
+            format!("INSERT INTO live_result VALUES ('{id}', 'old')"),
+        ] {
+            conn.query_drop(sql).await.unwrap();
+        }
+        edits_and_deletes_one_row(&adapter, delete_row("live_result", key.clone())).await;
+    }
+    conn.query_drop("DROP TABLE live_result").await.unwrap();
+    drop(conn);
+    pool.disconnect().await.unwrap();
+}
+
+#[tokio::test]
+#[ignore = "requires live database containers from docker-compose.databases.yml"]
+async fn mysql_result_writes_live() {
+    let url = std::env::var("DORA_MYSQL_URL")
+        .unwrap_or_else(|_| "mysql://root:rootpass@127.0.0.1:3307/dora".into());
+    mysql_result_writes(&url, MySqlDialect::MySql).await;
+}
+
+#[tokio::test]
+#[ignore = "requires live database containers from docker-compose.databases.yml"]
+async fn mariadb_result_writes_live() {
+    let url = std::env::var("DORA_MARIADB_URL")
+        .unwrap_or_else(|_| "mysql://root:rootpass@127.0.0.1:3306/dora".into());
+    mysql_result_writes(&url, MySqlDialect::MariaDb).await;
+}
+
+#[tokio::test]
+#[ignore = "requires live database containers from docker-compose.databases.yml"]
+async fn mssql_result_writes_live() {
+    use app_lib::database::adapter::MssqlAdapter;
+    use app_lib::database::mssql::connect::{connect, parse_connection_string};
+
+    install_crypto_provider();
+    let url = std::env::var("DORA_MSSQL_URL").unwrap_or_else(|_| {
+        "sqlserver://sa:Str0ng!Pass@127.0.0.1:1433/master?trustServerCertificate=true".into()
+    });
+    let params = parse_connection_string(&url).unwrap();
+    let (client, _) = connect(&params).await.expect("failed to connect");
+    let client = Arc::new(tokio::sync::Mutex::new(client));
+    let adapter = MssqlAdapter::new(client.clone());
+    for (ty, key) in [
+        ("INT", exact_integer("7")),
+        ("BIGINT", exact_integer("9007199254740993")),
+        ("NCHAR(40)", exact_text("seven")),
+        ("UNIQUEIDENTIFIER", exact_text(RESULT_UUID)),
+    ] {
+        let id = key.value.as_str().unwrap();
+        // The trigger's own row count must not be taken for the count of the write.
+        for sql in [
+            "DROP TABLE IF EXISTS live_result; DROP TABLE IF EXISTS live_result_log".to_string(),
+            format!(
+                "CREATE TABLE live_result (id {ty} PRIMARY KEY, label NVARCHAR(40));
+                 CREATE TABLE live_result_log (note INT);
+                 INSERT INTO live_result VALUES ('{id}', 'old')"
+            ),
+            "CREATE TRIGGER live_result_trigger ON live_result AFTER UPDATE, DELETE AS
+             INSERT INTO live_result_log VALUES (1), (2)"
+                .to_string(),
+        ] {
+            let mut client = client.lock().await;
+            client
+                .simple_query(sql)
+                .await
+                .unwrap()
+                .into_results()
+                .await
+                .unwrap();
+        }
+        edits_and_deletes_one_row(&adapter, delete_row("live_result", key.clone())).await;
+    }
+    client
+        .lock()
+        .await
+        .simple_query("DROP TABLE live_result; DROP TABLE live_result_log")
+        .await
+        .unwrap()
+        .into_results()
+        .await
+        .unwrap();
+}
+
+async fn postgres_row(
+    adapter: &PostgresAdapter,
+    table: &str,
+    key: ExactValue,
+) -> anyhow::Result<ResultWrite> {
+    let by_name = adapter
+        .result_relation(None, &format!("\"{table}\""), "id")
+        .await?;
+    let by_oid = adapter
+        .result_relation(Some(by_name.table_oid), "no_such_table", "id")
+        .await?;
+    assert_eq!(by_oid.name, table);
+    assert_eq!(by_oid.key_number, by_name.key_number);
+    Ok(ResultWrite {
+        schema: Some(by_oid.schema),
+        table: by_oid.name,
+        postgres: Some(PostgresTarget {
+            table_oid: by_oid.table_oid,
+            key_number: by_oid.key_number,
+            partitioned: by_oid.kind == "p",
+        }),
+        ..delete_row(table, key)
+    })
+}
+
+async fn postgres_result_writes(url: &str, dialect: PgDialect) -> anyhow::Result<()> {
+    let client = Arc::new(pg_client(url).await);
+    let adapter = PostgresAdapter::new(client.clone(), false, dialect);
+    // Postgres returns a char key with its padding and CockroachDB without it.
+    let char_key = match dialect {
+        PgDialect::CockroachDb => "seven",
+        _ => "seven     ",
+    };
+    for (ty, key) in [
+        ("INT8", exact_integer("9007199254740993")),
+        ("TEXT", exact_text("seven")),
+        ("CHAR(10)", exact_text(char_key)),
+        ("UUID", exact_text(RESULT_UUID)),
+    ] {
+        let id = key.value.as_str().unwrap();
+        client
+            .batch_execute("DROP TABLE IF EXISTS live_result")
+            .await?;
+        client
+            .batch_execute(&format!(
+                "CREATE TABLE live_result (id {ty} PRIMARY KEY, label VARCHAR(40))"
+            ))
+            .await?;
+        client
+            .batch_execute(&format!("INSERT INTO live_result VALUES ('{id}', 'old')"))
+            .await?;
+        let row = postgres_row(&adapter, "live_result", key).await?;
+        let mut other_table = row.clone();
+        if let Some(target) = &mut other_table.postgres {
+            target.table_oid += 1;
+        }
+        let refused = adapter.write_result(other_table).await?;
+        assert_eq!(refused.affected_rows, 0);
+        edits_and_deletes_one_row(&adapter, row).await;
+    }
+    client.batch_execute("DROP TABLE live_result").await?;
+    Ok(())
+}
+
+#[tokio::test]
+#[ignore = "requires live database containers from docker-compose.databases.yml"]
+async fn cockroach_result_writes_live() -> anyhow::Result<()> {
+    let url = std::env::var("DORA_COCKROACH_URL")
+        .unwrap_or_else(|_| "postgres://root@127.0.0.1:26257/defaultdb?sslmode=disable".into());
+    postgres_result_writes(&url, PgDialect::CockroachDb).await
+}
+
+#[tokio::test]
+#[ignore = "requires live database containers from docker-compose.databases.yml"]
+async fn postgres_result_writes_live() -> anyhow::Result<()> {
+    let url = std::env::var("DORA_POSTGRES_URL")
+        .unwrap_or_else(|_| "postgres://postgres:rootpass@127.0.0.1:5432/dora".into());
+    postgres_result_writes(&url, PgDialect::Postgres).await
+}
+
+#[tokio::test]
+#[ignore = "requires live database containers from docker-compose.databases.yml"]
+async fn postgres_result_writes_exclude_late_children_and_reach_partitions() -> anyhow::Result<()> {
+    let url = std::env::var("DORA_POSTGRES_URL")
+        .unwrap_or_else(|_| "postgres://postgres:rootpass@127.0.0.1:5432/dora".into());
+    let client = Arc::new(pg_client(&url).await);
+    let adapter = PostgresAdapter::new(client.clone(), false, PgDialect::Postgres);
+    client.batch_execute(
+        "CREATE TEMP TABLE parent_result (id integer PRIMARY KEY, label text);
+         INSERT INTO parent_result VALUES (1, 'old');
+         CREATE TEMP TABLE partition_result (id integer PRIMARY KEY, label text) PARTITION BY LIST (id);
+         CREATE TEMP TABLE part_result PARTITION OF partition_result DEFAULT;
+         INSERT INTO partition_result VALUES (1, 'old');"
+    ).await?;
+    let parent = postgres_row(&adapter, "parent_result", exact_integer("1")).await?;
+    client
+        .batch_execute(
+            "CREATE TEMP TABLE child_result () INHERITS (parent_result);
+             INSERT INTO child_result VALUES (1, 'child');",
+        )
+        .await?;
+    edits_and_deletes_one_row(&adapter, parent).await;
+    let partition = postgres_row(&adapter, "partition_result", exact_integer("1")).await?;
+    edits_and_deletes_one_row(&adapter, partition).await;
+    let child = client
+        .query_one("SELECT label FROM child_result", &[])
+        .await?;
+    assert_eq!(child.get::<_, String>(0), "child");
+    Ok(())
+}
+
+/// A cast to `varchar(3)` cuts a longer value off without an error, so every
+/// write has to leave the length check to the column.
+#[tokio::test]
+#[ignore = "requires live database containers from docker-compose.databases.yml"]
+async fn postgres_writes_refuse_values_the_column_would_cut_off() -> anyhow::Result<()> {
+    let url = std::env::var("DORA_POSTGRES_URL")
+        .unwrap_or_else(|_| "postgres://postgres:rootpass@127.0.0.1:5432/dora".into());
+    let client = Arc::new(pg_client(&url).await);
+    let adapter = PostgresAdapter::new(client.clone(), false, PgDialect::Postgres);
+    client
+        .batch_execute(
+            "DROP TABLE IF EXISTS live_length;
+             DROP DOMAIN IF EXISTS live_code; DROP DOMAIN IF EXISTS live_short;
+             CREATE DOMAIN live_short AS varchar(3);
+             CREATE DOMAIN live_code AS live_short;",
+        )
+        .await?;
+    for (ty, short, long) in [
+        ("varchar(3)", json!("abc"), json!("abcdef")),
+        ("char(3)", json!("abc"), json!("abcdef")),
+        ("bit(3)", json!("101"), json!("101010")),
+        ("live_code", json!("abc"), json!("abcdef")),
+        ("varchar(3)[]", json!(["abc"]), json!(["abcdef"])),
+    ] {
+        client
+            .batch_execute(&format!(
+                "DROP TABLE IF EXISTS live_length;
+                 CREATE TABLE live_length (id int PRIMARY KEY, label {ty});
+                 INSERT INTO live_length VALUES (1, NULL);"
+            ))
+            .await?;
+        for (value, fits) in [(long.clone(), false), (short, true)] {
+            let grid = adapter
+                .update_cell(
+                    "live_length".into(),
+                    Some("public".into()),
+                    "id".into(),
+                    json!(1),
+                    "label".into(),
+                    value,
+                )
+                .await;
+            assert_eq!(grid.is_ok(), fits, "{ty}: {grid:?}");
+        }
+        if long.is_string() {
+            let mut edit = postgres_row(&adapter, "live_length", exact_integer("1")).await?;
+            edit.edit = Some(ResultEdit {
+                column: "label".into(),
+                value: long,
+                previous: None,
+            });
+            let result = adapter.write_result(edit).await;
+            assert!(result.is_err(), "{ty}: {result:?}");
+        }
+    }
+    client
+        .batch_execute("DROP TABLE live_length; DROP DOMAIN live_code; DROP DOMAIN live_short;")
+        .await?;
+    Ok(())
 }
 
 /// Batched grid writes on Postgres run pipelined inside one transaction: a
@@ -579,7 +921,7 @@ async fn libsql_failed_grid_batch_rolls_back_against_sqld() {
         .build()
         .await
         .unwrap();
-    let conn = Arc::new(db.connect().unwrap());
+    let conn = Arc::new(LibSqlConnection::new(db.connect().unwrap()));
     conn.execute_batch(
         "DROP TABLE IF EXISTS live_grid;
         CREATE TABLE live_grid (id INTEGER PRIMARY KEY, label TEXT)",
@@ -731,11 +1073,15 @@ async fn libsql_statement_pipeline_against_sqld() {
     .expect("fixture setup failed");
 
     let client = DatabaseClient::LibSQL {
-        connection: Arc::new(conn),
+        connection: Arc::new(LibSqlConnection::new(conn)),
     };
     let manager = StatementManager::new();
     let ids = manager
-        .submit_query_for_connection(uuid::Uuid::nil(), client, "SELECT * FROM live_pipeline")
+        .submit_query_for_connection(
+            uuid::Uuid::nil(),
+            client.clone(),
+            "SELECT * FROM live_pipeline",
+        )
         .expect("statement should submit");
     let read = manager
         .wait_for_statement(ids[0], Duration::from_secs(10))
@@ -745,6 +1091,20 @@ async fn libsql_statement_pipeline_against_sqld() {
     assert_eq!(read.status, QueryStatus::Completed, "{:?}", read.error);
     let page = read.first_page.expect("a page of rows");
     assert_eq!(page.get(), r#"[[1,"Alice"]]"#);
+
+    let ids = manager
+        .submit_query_for_connection(
+            uuid::Uuid::nil(),
+            client,
+            "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 600)
+             SELECT i FROM n",
+        )
+        .expect("statement should submit");
+    let numbers = manager
+        .wait_for_statement(ids[0], Duration::from_secs(10))
+        .await
+        .expect("statement should be tracked");
+    assert_eq!((numbers.page_count, numbers.rows_received), (2, 600));
 
     db.connect()
         .expect("failed to connect to sqld")

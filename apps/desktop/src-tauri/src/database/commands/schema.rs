@@ -5,10 +5,12 @@ use uuid::Uuid;
 
 use crate::{
     database::{
+        adapter::{result_write::PostgresRelation, PostgresAdapter},
+        connection_repository::ConnectionRepository,
         metadata::DatabaseMetadata,
         row_count_refresher::{pending_counts, RowCountRefresher},
         services::metadata::MetadataService,
-        types::DatabaseSchema,
+        types::{DatabaseClient, DatabaseSchema},
     },
     error::Error,
     AppState,
@@ -18,37 +20,23 @@ use crate::{
 #[specta::specta]
 pub async fn resolve_postgres_relation(
     connection_id: Uuid,
+    table_oid: Option<u32>,
     identifier: String,
+    key: String,
     state: State<'_, AppState>,
-) -> Result<(String, String, String, bool), Error> {
-    let client = {
-        let connection = state
-            .connections
-            .get(&connection_id)
-            .ok_or_else(|| Error::Internal("Connection not found".into()))?;
-        match &connection.value().database {
-            crate::database::types::Database::Postgres {
-                client: Some(client),
-                ..
-            } => Arc::clone(client),
-            _ => return Err(Error::Internal("Postgres connection is not active".into())),
-        }
+) -> Result<PostgresRelation, Error> {
+    let DatabaseClient::Postgres {
+        client,
+        use_simple_query,
+        dialect,
+        ..
+    } = state.get_client(connection_id)?
+    else {
+        return Err(Error::Internal("Postgres connection is not active".into()));
     };
-    let row = client
-        .query_one(
-            "SELECT n.nspname::text, c.relname::text, c.relkind::text,
-                EXISTS (SELECT 1 FROM pg_catalog.pg_inherits i WHERE i.inhparent = c.oid)
-         FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
-         WHERE c.oid = pg_catalog.to_regclass($1)",
-            &[&identifier],
-        )
-        .await?;
-    Ok((
-        row.try_get(0)?,
-        row.try_get(1)?,
-        row.try_get(2)?,
-        row.try_get(3)?,
-    ))
+    PostgresAdapter::new(client, use_simple_query, dialect)
+        .result_relation(table_oid, &identifier, &key)
+        .await
 }
 
 #[tauri::command]

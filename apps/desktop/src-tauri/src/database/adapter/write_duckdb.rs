@@ -3,6 +3,7 @@ use async_trait::async_trait;
 
 use super::grid_sql;
 use super::read::DuckDbAdapter;
+use super::result_write::{result_outcome, ResultSyntax, ResultWrite};
 use super::write::{duplicate_outcome, require_copyable_columns, WriteAdapter};
 use crate::database::maintenance::{DumpResult, SoftDeleteResult, TruncateResult};
 use crate::database::services::mutation::MutationResult;
@@ -45,6 +46,23 @@ pub(crate) fn json_to_duckdb_value(value: &serde_json::Value) -> duckdb::types::
 
 #[async_trait]
 impl WriteAdapter for DuckDbAdapter {
+    async fn write_result(&self, write: ResultWrite) -> Result<MutationResult, Error> {
+        if self.is_read_only() {
+            return Err(read_only_error());
+        }
+        let (sql, params) = write.statement(ResultSyntax::DuckDb)?;
+        let conn = self
+            .connection()
+            .lock()
+            .map_err(|_| Error::Internal("DuckDB connection mutex poisoned".into()))?;
+        let values = params.iter().map(|value| match value.as_u64() {
+            Some(number) if i64::try_from(number).is_err() => duckdb::types::Value::UBigInt(number),
+            _ => json_to_duckdb_value(value),
+        });
+        let changed = conn.execute(&sql, duckdb::params_from_iter(values))?;
+        Ok(result_outcome(changed))
+    }
+
     async fn update_cell(
         &self,
         table: String,

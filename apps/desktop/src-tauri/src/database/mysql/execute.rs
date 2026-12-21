@@ -59,7 +59,6 @@ async fn execute_query_with_results(
     })?;
 
     let mut current_page: Vec<Vec<serde_json::Value>> = Vec::with_capacity(PAGE_SIZE);
-    let mut page_count = 0;
 
     let stream_opt = result
         .stream::<Row>()
@@ -88,14 +87,13 @@ async fn execute_query_with_results(
         current_page.push(row_data);
 
         if current_page.len() >= PAGE_SIZE {
-            send_page(sender, &current_page, page_count)?;
-            page_count += 1;
+            send_page(sender, &current_page)?;
             current_page.clear();
         }
     }
 
     if !current_page.is_empty() {
-        send_page(sender, &current_page, page_count)?;
+        send_page(sender, &current_page)?;
     }
 
     let elapsed_ms = start.elapsed().as_millis() as u64;
@@ -179,18 +177,28 @@ fn mysql_value_to_json(value: MysqlValue) -> serde_json::Value {
     }
 }
 
-fn send_page(
-    sender: &ExecSender,
-    rows: &[Vec<serde_json::Value>],
-    page_index: usize,
-) -> Result<(), Error> {
+fn send_page(sender: &ExecSender, rows: &[Vec<serde_json::Value>]) -> Result<(), Error> {
     let page_json = serde_json::to_string(rows)?;
     let page: Page = RawValue::from_string(page_json)?;
 
     sender.send(QueryExecEvent::Page {
-        page_amount: page_index + 1,
+        page_amount: rows.len(),
         page,
     })?;
 
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::database::types::channel;
+
+    #[test]
+    fn a_page_reports_its_own_row_count() {
+        let (sender, mut events) = channel();
+        send_page(&sender, &vec![vec![serde_json::json!(1)]; 3]).unwrap();
+        let event = events.try_recv().unwrap();
+        assert!(matches!(event, QueryExecEvent::Page { page_amount: 3, .. }));
+    }
 }
