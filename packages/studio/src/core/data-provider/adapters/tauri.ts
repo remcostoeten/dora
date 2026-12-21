@@ -721,7 +721,11 @@ export function createTauriAdapter(): DataAdapter {
 			if (result.status === 'ok') {
 				return ok(result.data)
 			}
-			return err(formatError(result.error))
+			return {
+				ok: false,
+				error: formatError(result.error),
+				savedNothing: result.error.kind === 'NotSaved'
+			}
 		},
 
 		async duplicateRows(

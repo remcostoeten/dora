@@ -69,6 +69,11 @@ pub enum Error {
     #[error("internal: {0}")]
     Internal(String),
 
+    /// A write that failed without saving anything. Only the code that ran the
+    /// write can know this; every other write error may have saved rows.
+    #[error("{0}")]
+    NotSaved(Box<Error>),
+
     // ---- Transparent wrappers (escape hatches for existing call sites) ----
     #[error(transparent)]
     Any(#[from] anyhow::Error),
@@ -122,6 +127,33 @@ impl From<std::io::Error> for Error {
 }
 
 impl Error {
+    /// @name not_saved
+    /// @description Marks a write error as having saved nothing, so the caller
+    /// may send the same rows again.
+    ///
+    /// @example
+    /// let tx = conn.transaction().map_err(Error::not_saved)?;
+    pub fn not_saved(error: impl Into<Error>) -> Self {
+        match error.into() {
+            error @ Error::NotSaved(_) => error,
+            error => Error::NotSaved(Box::new(error)),
+        }
+    }
+
+    /// @name not_saved_if
+    /// @description Applies [`Error::not_saved`] when the driver proved that the
+    /// write left nothing behind.
+    ///
+    /// @example
+    /// let error = Error::not_saved_if(refused(&error), error);
+    pub fn not_saved_if(is_proven: bool, error: impl Into<Error>) -> Self {
+        if is_proven {
+            Error::not_saved(error)
+        } else {
+            error.into()
+        }
+    }
+
     /// The serialized `kind` tag for this variant. Stable — frontend switches on it.
     fn tag(&self) -> &'static str {
         match self {
@@ -136,6 +168,7 @@ impl Error {
             Error::NotImplemented(_) => "NotImplemented",
             Error::InvalidInput(_) => "InvalidInput",
             Error::Io(_) => "Io",
+            Error::NotSaved(_) => "NotSaved",
             #[cfg(feature = "duckdb-engine")]
             Error::DuckDB(_) => "Driver",
             Error::Rusqlite(_) | Error::Postgres(_) | Error::MySQL(_) => "Driver",

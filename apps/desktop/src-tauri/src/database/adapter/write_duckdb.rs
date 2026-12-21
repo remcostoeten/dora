@@ -166,7 +166,9 @@ impl WriteAdapter for DuckDbAdapter {
         );
         let params: Vec<duckdb::types::Value> =
             row_data.values().map(json_to_duckdb_value).collect();
-        let changes = conn.execute(&query, duckdb::params_from_iter(params.iter()))?;
+        let changes = conn
+            .execute(&query, duckdb::params_from_iter(params.iter()))
+            .map_err(Error::not_saved)?;
 
         Ok(MutationResult {
             success: changes == 1,
@@ -471,6 +473,35 @@ mod tests {
             .query_row("SELECT n FROM t WHERE id = 1", [], |r| r.get(0))
             .unwrap();
         assert_eq!(n, 7);
+    }
+
+    #[tokio::test]
+    async fn insert_rows_writes_in_order_and_stops_at_the_row_that_fails() {
+        let (adapter, shared) = setup();
+        let to_rows = |ids: &[i64]| -> Vec<_> {
+            ids.iter()
+                .map(|id| json!({ "id": id }).as_object().unwrap().clone())
+                .collect()
+        };
+
+        let error = adapter
+            .insert_rows("t".into(), None, to_rows(&[2, 1, 3]))
+            .await
+            .expect_err("a duplicate key must fail the batch");
+        assert!(!matches!(error, Error::NotSaved(_)));
+        assert!(error.to_string().contains("1 of 3 writes went through"));
+
+        let error = adapter
+            .insert_rows("t".into(), None, to_rows(&[1]))
+            .await
+            .expect_err("a duplicate key must fail the row");
+        assert!(matches!(error, Error::NotSaved(_)));
+
+        let conn = shared.lock().unwrap();
+        let total: i64 = conn
+            .query_row("SELECT count(*) FROM t", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(total, 2);
     }
 
     #[tokio::test]

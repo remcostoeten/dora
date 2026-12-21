@@ -39,6 +39,27 @@ pub const USER_TABLES_SQL: &str = "SELECT name, sql FROM sqlite_master WHERE typ
      AND name NOT LIKE 'sqlite\\_%' ESCAPE '\\' AND name NOT LIKE '\\_cf\\_%' ESCAPE '\\' \
      ORDER BY name";
 
+/// D1 has one error code for everything, but names the SQLite error, as in
+/// `UNIQUE constraint failed: users.email: SQLITE_CONSTRAINT`, only when SQLite
+/// itself turned the statement down.
+const SQLITE_ERROR_MARKER: &str = "SQLITE_";
+
+/// D1 turned the statement down, so it changed nothing. Any other D1 error can
+/// come after the statement ran.
+#[derive(Debug, thiserror::Error)]
+#[error("{0}")]
+pub struct D1Refusal(String);
+
+/// @name is_refusal
+/// @description Tells a statement that D1 turned down apart from one that may
+/// have run.
+///
+/// @example
+/// let error = Error::not_saved_if(is_refusal(&error), error);
+pub fn is_refusal(error: &Error) -> bool {
+    matches!(error, Error::Any(error) if error.is::<D1Refusal>())
+}
+
 /// Holds the coordinates and credential needed to talk to one D1 database over
 /// the Cloudflare REST API. Cheap to clone (`reqwest::Client` is an `Arc`
 /// internally), so it lives behind an `Arc` on the `DatabaseClient::D1` variant.
@@ -120,10 +141,11 @@ impl D1Http {
         let text = read_body(response).await;
 
         if status == reqwest::StatusCode::UNAUTHORIZED || status == reqwest::StatusCode::FORBIDDEN {
-            return Err(Error::Any(anyhow::anyhow!(
+            return Err(Error::Any(anyhow::Error::new(D1Refusal(
                 "Cloudflare rejected this API token. It must have D1 read/write \
                  permission for this account."
-            )));
+                    .to_string(),
+            ))));
         }
 
         let parsed: D1QueryResponse = serde_json::from_str(&text).map_err(|error| {
@@ -135,7 +157,14 @@ impl D1Http {
         // Cloudflare returns `success: false` with a populated `errors` array for
         // SQL errors even on an HTTP 200, so check both the envelope and status.
         if !parsed.success || !status.is_success() {
-            return Err(Error::Any(anyhow::anyhow!("{}", parsed.error_message())));
+            let message = parsed.error_message();
+            let was_refused = status == reqwest::StatusCode::TOO_MANY_REQUESTS
+                || message.contains(SQLITE_ERROR_MARKER);
+            return Err(Error::Any(if was_refused {
+                anyhow::Error::new(D1Refusal(message))
+            } else {
+                anyhow::anyhow!(message)
+            }));
         }
 
         Ok(parsed.result)

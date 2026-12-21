@@ -20,6 +20,7 @@ variant to the `kind` string the frontend sees. Several variants share a tag.
 | `NotImplemented` | `NotImplemented(&'static str)` |
 | `InvalidInput` | `InvalidInput(String)` |
 | `Io` | `Io(String)` |
+| `NotSaved` | `NotSaved(Box<Error>)`, a write that failed and provably saved nothing |
 | `Internal` | `Internal(String)`, `Any`, `Tauri`, `Fmt` |
 
 `DatabaseKind`, the discriminator inside `Driver`, is a separate and narrower

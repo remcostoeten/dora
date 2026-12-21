@@ -31,6 +31,8 @@ export type AdapterResult<T> =
 	| {
 			ok: false
 			error: string
+			/** Set when the database proved that a failed insert saved no rows. */
+			savedNothing?: boolean
 	  }
 
 export function getAdapterError<T>(result: AdapterResult<T>): string {

@@ -1,27 +1,42 @@
 export type ParseCSVResult = {
 	headers: string[]
 	rows: string[][]
+	/** The line of the file on which each row starts, counted from 1. */
+	lineNumbers: number[]
+	/** Lines whose number of fields differs from the header. */
+	unevenLines: number[]
 	error?: string
 }
 
+type CsvRecord = { text: string; lineNumber: number }
+
 export function parseCSV(text: string): ParseCSVResult {
 	const content = text.charCodeAt(0) === 0xfeff ? text.slice(1) : text
-	if (!content.trim()) return { headers: [], rows: [], error: 'File is empty' }
+	if (!content.trim()) return failWith('File is empty')
 
-	const lines = splitLines(content)
-	if (lines.length === 0) return { headers: [], rows: [], error: 'File is empty' }
-
-	const delimiter = detectDelimiter(lines[0])
-	const headers = parseRow(lines[0], delimiter)
+	const { records: allRecords, unclosedQuoteLine } = splitRecords(content)
+	if (unclosedQuoteLine !== null)
+		return failWith(`The quote that opens in the row on line ${unclosedQuoteLine} is not closed.`)
+	const [header, ...records] = allRecords
+	const delimiter = detectDelimiter(header.text)
+	const headers = parseRow(header.text, delimiter)
 	const rows: string[][] = []
+	const lineNumbers: number[] = []
+	const unevenLines: number[] = []
 
-	for (let i = 1; i < lines.length; i++) {
-		const line = lines[i]
-		if (line.trim() === '') continue
-		rows.push(parseRow(line, delimiter))
+	for (const { text, lineNumber } of records) {
+		if (text.trim() === '') continue
+		const row = parseRow(text, delimiter)
+		rows.push(row)
+		lineNumbers.push(lineNumber)
+		if (row.length !== headers.length) unevenLines.push(lineNumber)
 	}
 
-	return { headers, rows }
+	return { headers, rows, lineNumbers, unevenLines }
+}
+
+function failWith(error: string): ParseCSVResult {
+	return { headers: [], rows: [], lineNumbers: [], unevenLines: [], error }
 }
 
 const DELIMITER_CANDIDATES = [',', ';', '\t']
@@ -57,8 +72,10 @@ function countOutsideQuotes(line: string, delimiter: string): number {
 	return count
 }
 
-function splitLines(text: string): string[] {
-	const lines: string[] = []
+function splitRecords(text: string): { records: CsvRecord[]; unclosedQuoteLine: number | null } {
+	const records: CsvRecord[] = []
+	let lineNumber = 1
+	let currentLine = 1
 	let current = ''
 	let inQuotes = false
 
@@ -78,15 +95,18 @@ function splitLines(text: string): string[] {
 			}
 		} else if ((ch === '\n' || (ch === '\r' && next === '\n')) && !inQuotes) {
 			if (ch === '\r') i++
-			lines.push(current)
+			records.push({ text: current, lineNumber })
+			currentLine++
+			lineNumber = currentLine
 			current = ''
 		} else {
+			if (ch === '\n') currentLine++
 			current += ch
 		}
 	}
 
-	if (current) lines.push(current)
-	return lines
+	if (current) records.push({ text: current, lineNumber })
+	return { records, unclosedQuoteLine: inQuotes ? lineNumber : null }
 }
 
 function parseRow(line: string, delimiter: string): string[] {

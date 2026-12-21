@@ -17,6 +17,8 @@ export type SourceCaps = {
 	canReadBlobs: boolean
 	canDump: boolean
 	isReadonly: boolean
+	/** A batch of rows that fails saves none of them. Mirrors `batches_are_atomic` in the backend. */
+	hasAtomicBatches: boolean
 }
 
 const ENGINE_CAPS: Record<DbEngine, SourceCaps> = {
@@ -34,7 +36,8 @@ const ENGINE_CAPS: Record<DbEngine, SourceCaps> = {
 		supportsLiveMonitor: true,
 		canReadBlobs: true,
 		canDump: true,
-		isReadonly: false
+		isReadonly: false,
+		hasAtomicBatches: true
 	},
 	cockroach: {
 		canRunSql: true,
@@ -50,7 +53,8 @@ const ENGINE_CAPS: Record<DbEngine, SourceCaps> = {
 		supportsLiveMonitor: true,
 		canReadBlobs: true,
 		canDump: true,
-		isReadonly: false
+		isReadonly: false,
+		hasAtomicBatches: true
 	},
 	mysql: {
 		canRunSql: true,
@@ -66,7 +70,8 @@ const ENGINE_CAPS: Record<DbEngine, SourceCaps> = {
 		supportsLiveMonitor: true,
 		canReadBlobs: true,
 		canDump: true,
-		isReadonly: false
+		isReadonly: false,
+		hasAtomicBatches: false
 	},
 	mariadb: {
 		canRunSql: true,
@@ -82,7 +87,8 @@ const ENGINE_CAPS: Record<DbEngine, SourceCaps> = {
 		supportsLiveMonitor: true,
 		canReadBlobs: true,
 		canDump: true,
-		isReadonly: false
+		isReadonly: false,
+		hasAtomicBatches: false
 	},
 	sqlite: {
 		canRunSql: true,
@@ -98,7 +104,8 @@ const ENGINE_CAPS: Record<DbEngine, SourceCaps> = {
 		supportsLiveMonitor: true,
 		canReadBlobs: true,
 		canDump: true,
-		isReadonly: false
+		isReadonly: false,
+		hasAtomicBatches: true
 	},
 	duckdb: {
 		canRunSql: true,
@@ -114,7 +121,8 @@ const ENGINE_CAPS: Record<DbEngine, SourceCaps> = {
 		supportsLiveMonitor: false,
 		canReadBlobs: true,
 		canDump: true,
-		isReadonly: false
+		isReadonly: false,
+		hasAtomicBatches: false
 	},
 	libsql: {
 		canRunSql: true,
@@ -130,7 +138,8 @@ const ENGINE_CAPS: Record<DbEngine, SourceCaps> = {
 		supportsLiveMonitor: false,
 		canReadBlobs: true,
 		canDump: true,
-		isReadonly: false
+		isReadonly: false,
+		hasAtomicBatches: true
 	},
 	d1: {
 		// Cloudflare D1: SQLite over the REST API. No local file or SSH; live
@@ -148,7 +157,8 @@ const ENGINE_CAPS: Record<DbEngine, SourceCaps> = {
 		supportsLiveMonitor: false,
 		canReadBlobs: false,
 		canDump: false,
-		isReadonly: false
+		isReadonly: false,
+		hasAtomicBatches: false
 	},
 	posthog: {
 		// PostHog: HogQL over the Query API. Read-only analytics source — browse
@@ -167,7 +177,8 @@ const ENGINE_CAPS: Record<DbEngine, SourceCaps> = {
 		supportsLiveMonitor: false,
 		canReadBlobs: false,
 		canDump: false,
-		isReadonly: true
+		isReadonly: true,
+		hasAtomicBatches: false
 	},
 	mssql: {
 		canRunSql: true,
@@ -183,7 +194,8 @@ const ENGINE_CAPS: Record<DbEngine, SourceCaps> = {
 		supportsLiveMonitor: false,
 		canReadBlobs: true,
 		canDump: false,
-		isReadonly: false
+		isReadonly: false,
+		hasAtomicBatches: false
 	}
 }
 

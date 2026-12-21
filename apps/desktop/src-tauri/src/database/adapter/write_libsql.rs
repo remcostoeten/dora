@@ -28,7 +28,7 @@ impl LibSqlAdapter {
             .connection()
             .transaction()
             .await
-            .map_err(|e| Error::Any(anyhow!("LibSQL BEGIN failed: {e}")))?;
+            .map_err(|e| Error::not_saved(anyhow!("LibSQL BEGIN failed: {e}")))?;
         let adapter = Self::new(std::sync::Arc::new(LibSqlConnection::new((*tx).clone())));
         match write(adapter).await {
             Ok(result) => {
@@ -41,7 +41,7 @@ impl LibSqlAdapter {
                 tx.rollback().await.map_err(|rollback| {
                     Error::Any(anyhow!("{error}. Rollback failed: {rollback}"))
                 })?;
-                Err(error)
+                Err(Error::not_saved(error))
             }
         }
     }

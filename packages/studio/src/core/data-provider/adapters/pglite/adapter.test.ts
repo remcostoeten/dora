@@ -180,6 +180,19 @@ describe('PGlite demo adapter', { timeout: 30_000 }, () => {
 		expect(found.rows).toEqual([{ found: null }])
 	})
 
+	it('proves that a refused insert saved nothing', async () => {
+		await adapter.executeBatch(SHOP, ['CREATE TABLE imported_tags (name text UNIQUE)'])
+
+		const refused = await adapter.insertRows(SHOP, 'imported_tags', [
+			{ name: 'a' },
+			{ name: 'a' }
+		])
+
+		expect(refused).toMatchObject({ ok: false, savedNothing: true })
+		const found = await query('SELECT count(*)::int AS total FROM imported_tags')
+		expect(found.rows).toEqual([{ total: 0 }])
+	})
+
 	it('duplicates rows in a table the fixtures do not know', async () => {
 		await adapter.executeBatch(SHOP, [
 			'CREATE TABLE notes_copy (id serial PRIMARY KEY, body text)',

@@ -47,6 +47,38 @@ fn install_crypto_provider() {
     let _ = rustls::crypto::ring::default_provider().install_default();
 }
 
+/// Expects a table with the integer key `id` that holds row 1, and leaves it that way.
+async fn accounts_for_refused_inserts(adapter: &dyn WriteAdapter, table: &str) {
+    let insert = |ids: &[i64]| {
+        let rows = ids
+            .iter()
+            .map(|id| json!({ "id": id }).as_object().unwrap().clone())
+            .collect();
+        adapter.insert_rows(table.into(), None, rows)
+    };
+
+    let refused = insert(&[1]).await;
+    assert!(
+        matches!(refused, Err(app_lib::Error::NotSaved(_))),
+        "{refused:?}"
+    );
+
+    let is_atomic = adapter.batches_are_atomic();
+    let error = insert(&[2, 1, 3]).await.expect_err("row 1 exists");
+    assert_eq!(
+        matches!(error, app_lib::Error::NotSaved(_)),
+        is_atomic,
+        "{error:?}"
+    );
+    for (id, saved) in [(2, usize::from(!is_atomic)), (3, 0)] {
+        let deleted = adapter
+            .delete_rows(table.into(), None, "id".into(), vec![json!(id)])
+            .await
+            .unwrap();
+        assert_eq!(deleted.affected_rows, saved, "row {id}");
+    }
+}
+
 async fn mysql_family_lifecycle(url: &str, dialect: MySqlDialect) {
     let opts = mysql_async::Opts::from_url(url).expect("invalid database URL");
     let pool = mysql_async::Pool::new(opts);
@@ -112,6 +144,8 @@ async fn mysql_family_lifecycle(url: &str, dialect: MySqlDialect) {
             .unwrap();
         assert_eq!(name.as_deref(), Some("beta"));
     }
+
+    accounts_for_refused_inserts(&adapter, "live_lifecycle").await;
 
     let deleted = adapter
         .delete_rows("live_lifecycle".into(), None, "id".into(), vec![json!(1)])
@@ -496,15 +530,42 @@ async fn mssql_result_writes_live() {
         assert_eq!(updated.affected_rows, 1, "grid edit past a trigger");
         edits_and_deletes_one_row(&adapter, delete_row("live_result", key.clone())).await;
     }
-    client
-        .lock()
+    let run = |sql: &'static str| {
+        let client = client.clone();
+        async move {
+            let mut client = client.lock().await;
+            let results = client.simple_query(sql).await.unwrap();
+            results.into_results().await.unwrap();
+        }
+    };
+    run("DROP TABLE live_result; DROP TABLE live_result_log").await;
+
+    run("DROP TABLE IF EXISTS live_import;
+         CREATE TABLE live_import (id INT PRIMARY KEY);
+         INSERT INTO live_import VALUES (1)")
+    .await;
+    accounts_for_refused_inserts(&adapter, "live_import").await;
+
+    run(
+        "CREATE TRIGGER live_import_trigger ON live_import AFTER INSERT AS
+         RAISERROR('noted', 16, 1)",
+    )
+    .await;
+    let row = json!({ "id": 4 }).as_object().unwrap().clone();
+    let error = adapter
+        .insert_rows("live_import".into(), None, vec![row])
         .await
-        .simple_query("DROP TABLE live_result; DROP TABLE live_result_log")
-        .await
-        .unwrap()
-        .into_results()
+        .expect_err("the trigger reports an error");
+    assert!(
+        !matches!(error, app_lib::Error::NotSaved(_)),
+        "a trigger error does not prove that the row is gone: {error:?}"
+    );
+    let deleted = adapter
+        .delete_rows("live_import".into(), None, "id".into(), vec![json!(4)])
         .await
         .unwrap();
+    assert_eq!(deleted.affected_rows, 1, "the row behind the trigger error");
+    run("DROP TABLE live_import").await;
 }
 
 async fn postgres_row(
@@ -568,6 +629,16 @@ async fn postgres_result_writes(url: &str, dialect: PgDialect) -> anyhow::Result
         edits_and_deletes_one_row(&adapter, row).await;
     }
     client.batch_execute("DROP TABLE live_result").await?;
+
+    for sql in [
+        "DROP TABLE IF EXISTS live_import",
+        "CREATE TABLE live_import (id INT PRIMARY KEY)",
+        "INSERT INTO live_import VALUES (1)",
+    ] {
+        client.batch_execute(sql).await?;
+    }
+    accounts_for_refused_inserts(&adapter, "live_import").await;
+    client.batch_execute("DROP TABLE live_import").await?;
     Ok(())
 }
 
@@ -982,6 +1053,16 @@ async fn libsql_failed_grid_batch_rolls_back_against_sqld() {
     let count = rows.next().await.unwrap().unwrap().get::<i64>(0).unwrap();
     conn.execute("DROP TABLE live_grid", ()).await.unwrap();
     assert_eq!(count, 2);
+
+    conn.execute_batch(
+        "DROP TABLE IF EXISTS live_import;
+        CREATE TABLE live_import (id INTEGER PRIMARY KEY);
+        INSERT INTO live_import VALUES (1)",
+    )
+    .await
+    .unwrap();
+    accounts_for_refused_inserts(&adapter, "live_import").await;
+    conn.execute("DROP TABLE live_import", ()).await.unwrap();
 }
 
 /// The decisive sqld test: the collapsed pragma-function introspection must be

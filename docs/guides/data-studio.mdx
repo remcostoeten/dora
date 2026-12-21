@@ -64,8 +64,16 @@ from the table header or context menu.
 - **Import CSV** from the toolbar: pick a file and map its columns to the table.
   Dora detects whether the file uses commas, semicolons, or tabs, and strips a
   UTF-8 byte order mark from the start of the file.
+- **Seed data** from the toolbar: adds 1 to 1000 generated rows, based on the
+  names and types of the columns.
 - **Export** with `Mod+E` (or the toolbar) to CSV, JSON, or SQL `INSERT`
   statements. See the [Export guide](/docs/guides/export) for scope options.
+
+Importing and seeding show their progress and can be cancelled between two
+writes. The result counts every row once: saved, failed, unknown, or not
+attempted. A row is unknown when Dora lost the answer of the database, for
+example because the connection dropped. Dora never sends such a row again, so
+check the table before you import it a second time.
 
 To copy the whole database to disk, see [Dump and restore](/docs/guides/database-dump).
 

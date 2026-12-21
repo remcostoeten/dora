@@ -286,7 +286,7 @@ const ToolbarActions = memo(function ToolbarActions({
 					size='icon'
 					className='h-7 w-7'
 					onClick={onSeed}
-					tooltip='Seed Data: generate mock data using AI'
+					tooltip='Seed data'
 				>
 					<Sparkles className='h-3.5 w-3.5 text-blue-400' />
 				</TooltipButton>

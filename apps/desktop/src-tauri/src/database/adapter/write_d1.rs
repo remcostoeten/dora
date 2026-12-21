@@ -16,6 +16,7 @@ use super::write::{
     batch_outcome, delete_outcome, duplicate_outcome, require_copyable_columns, update_outcome,
     WriteAdapter,
 };
+use crate::database::d1::is_refusal;
 use crate::database::ident::quote_ansi;
 use crate::database::maintenance::{DumpResult, SoftDeleteResult, TruncateResult};
 use crate::database::services::mutation::MutationResult;
@@ -58,7 +59,9 @@ impl WriteAdapter for D1Adapter {
         let query = grid_sql::insert_row_sql(&table, row_data.keys().map(String::as_str));
         let params: Vec<Value> = row_data.values().cloned().collect();
 
-        let (_rows, changes) = run(self, &query, params).await?;
+        let (_rows, changes) = run(self, &query, params)
+            .await
+            .map_err(|error| Error::not_saved_if(is_refusal(&error), error))?;
         Ok(batch_outcome("Inserted", changes.min(1), 1))
     }
 
@@ -380,6 +383,39 @@ mod tests {
         assert!(sent[1].contains("a@example.com"));
 
         server.await.expect("mock D1 server should finish cleanly");
+    }
+
+    #[tokio::test]
+    async fn insert_rows_tells_a_refused_row_apart_from_a_lost_one() {
+        for (message, saved_nothing) in [
+            (
+                "UNIQUE constraint failed: users.email: SQLITE_CONSTRAINT",
+                true,
+            ),
+            ("D1_ERROR: Network connection lost.", false),
+        ] {
+            let body = format!(
+                r#"{{"success":false,"errors":[{{"code":7500,"message":"{message}"}}],"result":[]}}"#
+            );
+            let (base_url, _received, server) = spawn_mock_d1(vec![(400, body)]).await;
+            let adapter = D1Adapter::new(Arc::new(D1Http::with_base_url(
+                base_url,
+                "acct-1".to_string(),
+                "db-1".to_string(),
+                "tok-test".to_string(),
+            )));
+            let mut row = serde_json::Map::new();
+            row.insert("email".into(), Value::String("a@example.com".into()));
+
+            let error = adapter
+                .insert_rows("users".into(), None, vec![row])
+                .await
+                .expect_err("a D1 error must fail the row");
+
+            assert_eq!(matches!(error, Error::NotSaved(_)), saved_nothing);
+            assert!(error.to_string().contains(message));
+            server.await.expect("mock D1 server should finish cleanly");
+        }
     }
 
     #[tokio::test]

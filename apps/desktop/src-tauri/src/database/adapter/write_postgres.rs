@@ -4,6 +4,7 @@ use bytes::BytesMut;
 use futures_util::TryStreamExt;
 use serde_json::Value;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
+use tokio_postgres::error::{Severity, SqlState};
 use tokio_postgres::types::{Format, IsNull, Kind, ToSql, Type};
 
 use super::read::PostgresAdapter;
@@ -170,15 +171,22 @@ impl WriteAdapter for PostgresAdapter {
         rows: Vec<serde_json::Map<String, serde_json::Value>>,
     ) -> Result<MutationResult, Error> {
         if rows.iter().any(serde_json::Map::is_empty) {
-            return Err(Error::InvalidInput("No data to insert".into()));
+            return Err(Error::not_saved(Error::InvalidInput(
+                "No data to insert".into(),
+            )));
         }
         if rows.is_empty() {
             return Ok(batch_outcome("Inserted", 0, 0));
         }
-        let columns = Columns::load(self.client(), &table, schema.as_deref()).await?;
+        let columns = Columns::load(self.client(), &table, schema.as_deref())
+            .await
+            .map_err(Error::not_saved)?;
         let mut params = Parameters::default();
         let query = build_insert(&columns, &rows, &mut params);
-        let inserted = params.execute(self.client(), &query).await?;
+        let inserted = params
+            .execute(self.client(), &query)
+            .await
+            .map_err(|error| Error::not_saved_if(undid_statement(&error), error))?;
         Ok(batch_outcome("Inserted", inserted, rows.len()))
     }
 
@@ -616,6 +624,21 @@ impl Parameters {
     }
 }
 
+/// The server undoes a statement it answers with an error. The exceptions are a
+/// commit whose outcome it does not know, and an error that ends the connection.
+fn undid_statement(error: &Error) -> bool {
+    let Error::Postgres(error) = error else {
+        return false;
+    };
+    error.as_db_error().is_some_and(|error| {
+        let ends_connection = matches!(
+            error.parsed_severity(),
+            Some(Severity::Fatal | Severity::Panic)
+        ) || matches!(error.severity(), "FATAL" | "PANIC");
+        !ends_connection && *error.code() != SqlState::T_R_STATEMENT_COMPLETION_UNKNOWN
+    })
+}
+
 async fn count_written(stream: tokio_postgres::RowStream) -> Result<usize, Error> {
     futures_util::pin_mut!(stream);
     while stream.try_next().await?.is_some() {}
@@ -769,7 +792,7 @@ mod tests {
                 adapter.client().batch_execute("UPDATE t SET qty = 4 WHERE id = 1")
             );
             edit.unwrap();
-            assert!(batch.is_err());
+            assert!(matches!(batch, Err(Error::NotSaved(_))));
             let row = adapter
                 .client()
                 .query_one("SELECT id, qty FROM t", &[])

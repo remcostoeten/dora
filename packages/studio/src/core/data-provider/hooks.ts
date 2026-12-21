@@ -282,11 +282,26 @@ const NOTHING_TO_WRITE: MutationResult = { success: true, affected_rows: 0, mess
 
 /** The database no longer holds the rows as shown, so a write did not do what it says. */
 export class RowChangedError extends Error {
+	readonly affectedRows: number
+
 	constructor(
-		message = 'This row was changed or is gone. Run the query again to see the current data.'
+		message = 'This row was changed or is gone. Run the query again to see the current data.',
+		affectedRows = 0
 	) {
 		super(message)
 		this.name = 'RowChangedError'
+		this.affectedRows = affectedRows
+	}
+}
+
+/** The database gave no result. Without `savedNothing`, it may still have saved the write. */
+export class WriteFailedError extends Error {
+	readonly savedNothing: boolean
+
+	constructor(message: string, savedNothing: boolean) {
+		super(message)
+		this.name = 'WriteFailedError'
+		this.savedNothing = savedNothing
 	}
 }
 
@@ -301,16 +316,21 @@ export function requireMutationOutcome(
 	operation: 'update' | 'delete' | 'insert' | 'duplicate',
 	expected: number
 ): MutationResult {
-	if (!result.ok) throw new Error(getAdapterError(result))
+	if (!result.ok)
+		throw new WriteFailedError(getAdapterError(result), result.savedNothing === true)
 	const outcome = result.data
-	if (!outcome.success) throw new RowChangedError(outcome.message?.trim() || undefined)
+	if (!outcome.success)
+		throw new RowChangedError(outcome.message?.trim() || undefined, outcome.affected_rows)
 	if (operation !== 'delete' && outcome.affected_rows !== expected) {
 		throw new RowChangedError(
-			`Expected ${expected} row(s) for ${operation}, received ${outcome.affected_rows}.`
+			`Expected ${expected} row(s) for ${operation}, received ${outcome.affected_rows}.`,
+			outcome.affected_rows
 		)
 	}
 	return outcome
 }
+
+type WriteTarget = { connectionId: string; tableName: string }
 
 type SavedCell = { primaryKeyValue: unknown; columnName: string; newValue: unknown }
 
@@ -345,7 +365,7 @@ export function useDataMutation() {
 	const queryClient = useQueryClient()
 
 	function countChangedRows(
-		target: { connectionId: string; tableName: string },
+		target: WriteTarget,
 		result: AdapterResult<MutationResult>,
 		direction: 'added' | 'removed'
 	) {
@@ -512,6 +532,23 @@ export function useDataMutation() {
 		}
 	})
 
+	/** Sends one part of an import. Call `finishImport` once after the last part. */
+	async function insertImportedRows(target: WriteTarget, rows: Record<string, unknown>[]) {
+		const res = await adapter.insertRows(
+			target.connectionId,
+			target.tableName,
+			rows as Record<string, JsonValue>[]
+		)
+		return requireMutationOutcome(res, 'insert', rows.length)
+	}
+
+	/** Drops the stored page of the table and reads the row counts again. */
+	function finishImport({ connectionId, tableName }: WriteTarget) {
+		dropTableSnapshot(connectionId, tableName)
+		dispatchRowCountsChanged(connectionId)
+		void queryClient.invalidateQueries({ queryKey: ['schema', connectionId] })
+	}
+
 	return {
 		updateCell,
 		updateCells,
@@ -519,7 +556,9 @@ export function useDataMutation() {
 		writeResultRow,
 		insertRow,
 		insertRows,
-		duplicateRows
+		duplicateRows,
+		insertImportedRows,
+		finishImport
 	}
 }
 

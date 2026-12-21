@@ -237,12 +237,16 @@ pub struct RequestFrame {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct WireError {
     pub message: String,
+    /// Carries [`Error::NotSaved`] across the pipe.
+    #[serde(default)]
+    pub saved_nothing: bool,
 }
 
 impl From<&Error> for WireError {
     fn from(e: &Error) -> Self {
         WireError {
             message: e.to_string(),
+            saved_nothing: matches!(e, Error::NotSaved(_)),
         }
     }
 }
@@ -255,7 +259,7 @@ impl From<Error> for WireError {
 
 impl From<WireError> for Error {
     fn from(e: WireError) -> Self {
-        Error::Internal(e.message)
+        Error::not_saved_if(e.saved_nothing, Error::Internal(e.message))
     }
 }
 

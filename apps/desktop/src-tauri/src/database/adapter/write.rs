@@ -62,7 +62,9 @@ pub trait WriteAdapter: Send + Sync {
     }
 
     /// Inserts many rows in one call, with the same contract as
-    /// [`WriteAdapter::update_cells`].
+    /// [`WriteAdapter::update_cells`]. The default writes in order and stops at
+    /// the first failure. The error is [`Error::NotSaved`] only when the engine
+    /// proved that no row was saved.
     async fn insert_rows(
         &self,
         table: String,
@@ -265,7 +267,8 @@ pub(super) async fn write_row<A: WriteAdapter + ?Sized>(
     let result = adapter
         .insert_row(table.to_string(), schema.map(str::to_string), row)
         .await?;
-    require_one_row(result)
+    let saved_nothing = result.affected_rows == 0;
+    require_one_row(result).map_err(|error| Error::not_saved_if(saved_nothing, error))
 }
 
 async fn update_cells_without_transaction<A: WriteAdapter + ?Sized>(
@@ -301,11 +304,15 @@ async fn insert_rows_without_transaction<A: WriteAdapter + ?Sized>(
     rows: Vec<serde_json::Map<String, serde_json::Value>>,
 ) -> Result<MutationResult, Error> {
     let requested = rows.len();
-    let results = futures_util::future::join_all(
-        rows.into_iter()
-            .map(|row| write_row(adapter, table, schema, row)),
-    )
-    .await;
+    let mut results = Vec::with_capacity(requested);
+    for row in rows {
+        let inserted = write_row(adapter, table, schema, row).await;
+        let failed = inserted.is_err();
+        results.push(inserted);
+        if failed {
+            break;
+        }
+    }
     settle_batch("Inserted", requested, results)
 }
 

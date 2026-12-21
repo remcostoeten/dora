@@ -38,29 +38,49 @@ fn placeholders(start: usize, count: usize) -> String {
         .join(", ")
 }
 
+const FIRST_CUSTOM_ERROR: u32 = 50000;
+const FIRST_FATAL_CLASS: u8 = 20;
+
+/// The server answered with an error and undid the insert. A trigger that calls
+/// RAISERROR reports a custom error but keeps the row, and a fatal error ends the
+/// connection, so neither proves anything.
+fn refused_insert(error: &tiberius::error::Error) -> bool {
+    matches!(
+        error,
+        tiberius::error::Error::Server(token)
+            if token.code() < FIRST_CUSTOM_ERROR && token.class() < FIRST_FATAL_CLASS
+    )
+}
+
 async fn execute(
     client: &mut MssqlClient,
     sql: String,
     values: &[&serde_json::Value],
     context: &str,
 ) -> Result<usize, Error> {
+    run_write(client, sql, values)
+        .await
+        .map_err(|e| mssql_error(context, e))
+}
+
+async fn run_write(
+    client: &mut MssqlClient,
+    sql: String,
+    values: &[&serde_json::Value],
+) -> Result<usize, tiberius::error::Error> {
     // @@ROWCOUNT ignores rows touched by triggers and still works under SET NOCOUNT ON.
     let mut query = Query::new(format!("{sql}; SELECT CAST(@@ROWCOUNT AS BIGINT)"));
     for value in values {
         bind_json(&mut query, value);
     }
-    let results = query
-        .query(client)
-        .await
-        .map_err(|e| mssql_error(context, e))?
-        .into_results()
-        .await
-        .map_err(|e| mssql_error(context, e))?;
+    let results = query.query(client).await?.into_results().await?;
     let changed: i64 = results
         .last()
         .and_then(|rows| rows.first())
         .and_then(|row| row.get(0))
-        .ok_or_else(|| Error::Internal("SQL Server did not report the write count".into()))?;
+        .ok_or_else(|| {
+            tiberius::error::Error::Protocol("SQL Server did not report the write count".into())
+        })?;
     Ok(changed as usize)
 }
 
@@ -150,7 +170,9 @@ impl WriteAdapter for MssqlAdapter {
         );
         let values: Vec<&serde_json::Value> = row_data.values().collect();
         let mut client = self.client().lock().await;
-        let rows = execute(&mut *client, sql, &values, "insert failed").await?;
+        let rows = run_write(&mut *client, sql, &values).await.map_err(|e| {
+            Error::not_saved_if(refused_insert(&e), mssql_error("insert failed", e))
+        })?;
 
         Ok(batch_outcome("Inserted", rows, 1))
     }
