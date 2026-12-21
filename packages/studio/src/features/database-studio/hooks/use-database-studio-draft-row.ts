@@ -1,7 +1,10 @@
 import { useRef } from 'react'
-import { appendRows, createDefaultValues, normalizeRowForInsert } from '../utils/studio-data'
+import { RowChangedError } from '@studio/core/data-provider'
+import { getDatabaseKey } from '@studio/shared/utils/row-identity'
+import { createDefaultValues, normalizeRowForInsert } from '../utils/studio-data'
 import type { RequestedCellEdit } from '../utils/cell-changes'
 import type { TableData } from '../types'
+import { useTableWrites } from './use-table-writes'
 
 type EditingRowState = {
 	primaryKeyColumn: string
@@ -20,7 +23,7 @@ type Args = {
 	editingRowState: EditingRowState
 	/** Saves or stages the edits. Resolves to false when nothing was written. */
 	onCellsEdit: (edits: RequestedCellEdit[]) => Promise<boolean>
-	insertRow: { mutateAsync: Function; mutate: Function }
+	insertRow: { mutateAsync: Function }
 	onLoadTableData: () => void
 	setTableData: React.Dispatch<React.SetStateAction<TableData | null>>
 	setDraftRow: React.Dispatch<React.SetStateAction<Record<string, unknown> | null>>
@@ -61,6 +64,12 @@ export function useDatabaseStudioDraftRow(args: Args) {
 	} = args
 	const latestRef = useRef({ activeConnectionId, tableId, editingRowState })
 	latestRef.current = { activeConnectionId, tableId, editingRowState }
+	const { openTable } = useTableWrites({
+		activeConnectionId,
+		tableRefName,
+		setTableData,
+		loadTableData: onLoadTableData
+	})
 
 	function handleAddRecord() {
 		if (!tableData) return
@@ -78,41 +87,40 @@ export function useDatabaseStudioDraftRow(args: Args) {
 		})
 	}
 
-	function handleDraftSave() {
-		if (!activeConnectionId || !tableId || !draftRow || !tableData) return
-		const normalizedDraftRow = normalizeRowForInsert(draftRow, tableData.columns)
-
-		const snapshot = tableData
+	/** Shows the row at once and takes it back when the insert fails. */
+	async function insertGridRow(rowData: Record<string, unknown>): Promise<boolean> {
+		if (!activeConnectionId || !tableRefName) return false
+		const table = openTable(activeConnectionId, tableRefName)
 		onRowsAdded()
-		setTableData(appendRows(tableData, [normalizedDraftRow]))
+		table.addRows([rowData])
+		try {
+			await table.track(
+				insertRow.mutateAsync({
+					connectionId: activeConnectionId,
+					tableName: tableRefName,
+					rowData
+				})
+			)
+		} catch (error) {
+			table.removeAddedRows([rowData])
+			notifyActionFailure('Failed to create row', error)
+			if (error instanceof RowChangedError) table.reload()
+			return false
+		}
+		table.reload()
+		return true
+	}
+
+	async function handleDraftSave() {
+		if (!activeConnectionId || !tableId || !draftRow || !tableData) return
 		setDraftRow(null)
 		setDraftInsertIndex(null)
+		if (await insertGridRow(normalizeRowForInsert(draftRow, tableData.columns))) return
 
-		insertRow.mutate(
-			{
-				connectionId: activeConnectionId,
-				tableName: tableRefName,
-				rowData: normalizedDraftRow
-			},
-			{
-				onSuccess: function onInsertSuccess() {
-					onLoadTableData()
-				},
-				onError: function onInsertError(error: unknown) {
-					setTableData(snapshot)
-					notifyActionFailure('Failed to create row', error)
-					const latest = latestRef.current
-					if (
-						latest.activeConnectionId !== activeConnectionId ||
-						latest.tableId !== tableId
-					) {
-						return
-					}
-					setDraftRow((current) => current ?? draftRow)
-					setDraftInsertIndex((current) => current ?? draftInsertIndex)
-				}
-			}
-		)
+		const latest = latestRef.current
+		if (latest.activeConnectionId !== activeConnectionId || latest.tableId !== tableId) return
+		setDraftRow((current) => current ?? draftRow)
+		setDraftInsertIndex((current) => current ?? draftInsertIndex)
 	}
 
 	function handleDraftCancel() {
@@ -133,7 +141,7 @@ export function useDatabaseStudioDraftRow(args: Args) {
 		data: TableData
 	) {
 		const rowIndex = data.rows.findIndex(
-			(row) => row[editing.primaryKeyColumn] === editing.primaryKeyValue
+			(row) => getDatabaseKey(row, editing.primaryKeyColumn) === editing.primaryKeyValue
 		)
 		if (rowIndex === -1) {
 			notifyActionFailure(
@@ -152,35 +160,15 @@ export function useDatabaseStudioDraftRow(args: Args) {
 		if (isSaved && latestRef.current.editingRowState === editing) closeRecordDialog()
 	}
 
-	function handleAddRecordSubmit(rowData: Record<string, unknown>) {
+	async function handleAddRecordSubmit(rowData: Record<string, unknown>) {
 		if (!activeConnectionId || !tableId || !tableData) return
 		if (addDialogMode === 'edit' && editingRowState) {
-			void saveEditedRow(editingRowState, rowData, tableData)
+			await saveEditedRow(editingRowState, rowData, tableData)
 			return
 		}
 
-		const normalizedRowData = normalizeRowForInsert(rowData, tableData.columns)
-		const snapshot = tableData
-		onRowsAdded()
-		setTableData(appendRows(tableData, [normalizedRowData]))
-
-		insertRow.mutate(
-			{
-				connectionId: activeConnectionId,
-				tableName: tableRefName,
-				rowData: normalizedRowData
-			},
-			{
-				onSuccess: function onInsertSuccess() {
-					if (latestRef.current.editingRowState === null) closeRecordDialog()
-					onLoadTableData()
-				},
-				onError: function onInsertError(error: unknown) {
-					setTableData(snapshot)
-					notifyActionFailure('Failed to create row', error)
-				}
-			}
-		)
+		const isInserted = await insertGridRow(normalizeRowForInsert(rowData, tableData.columns))
+		if (isInserted && latestRef.current.editingRowState === null) closeRecordDialog()
 	}
 
 	return {

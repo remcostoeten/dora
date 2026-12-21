@@ -997,24 +997,25 @@ CREATE TABLE posts (
 				return err('Table not found')
 			}
 
-			let updated = 0
-			for (const cell of cells) {
-				for (const row of rows) {
-					if (row[primaryKeyColumn] === cell.primaryKeyValue) {
-						row[cell.columnName] = cell.newValue
-						updated++
-					}
-				}
+			const rowsByKey = new Map(rows.map((row) => [row[primaryKeyColumn], row]))
+			const targets = cells.map((cell) => rowsByKey.get(cell.primaryKeyValue))
+			if (targets.some((row) => !row)) {
+				return ok({
+					success: false,
+					affected_rows: 0,
+					message: 'One of the rows no longer exists, so nothing was saved.'
+				})
 			}
-
-			if (updated > 0) {
-				saveToStorage()
-			}
+			cells.forEach((cell, index) => {
+				const row = targets[index]
+				if (row) row[cell.columnName] = cell.newValue
+			})
+			saveToStorage()
 
 			return ok({
-				success: updated > 0,
-				affected_rows: updated,
-				message: updated + ' row(s) updated'
+				success: true,
+				affected_rows: cells.length,
+				message: `${cells.length} cell(s) updated`
 			})
 		},
 
@@ -1035,7 +1036,7 @@ CREATE TABLE posts (
 			saveToStorage()
 
 			return ok({
-				success: rows.length > 0,
+				success: true,
 				affected_rows: rows.length,
 				message: rows.length + ' row(s) inserted'
 			})
@@ -1058,9 +1059,9 @@ CREATE TABLE posts (
 			saveToStorage()
 
 			return ok({
-				success: copies.length > 0,
+				success: copies.length === primaryKeyValues.length,
 				affected_rows: copies.length,
-				message: copies.length + ' row(s) inserted'
+				message: `${copies.length} of ${primaryKeyValues.length} row(s) inserted`
 			})
 		},
 
@@ -1088,7 +1089,7 @@ CREATE TABLE posts (
 			}
 
 			return ok({
-				success: deleted > 0,
+				success: true,
 				affected_rows: deleted,
 				message: deleted + ' row(s) deleted'
 			})

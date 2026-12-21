@@ -3,7 +3,10 @@ use tiberius::Query;
 
 use super::read::MssqlAdapter;
 use super::result_write::{result_outcome, ResultSyntax, ResultWrite};
-use super::write::{duplicate_outcome, require_copyable_columns, WriteAdapter};
+use super::write::{
+    batch_outcome, delete_outcome, duplicate_outcome, require_copyable_columns, update_outcome,
+    WriteAdapter,
+};
 use crate::database::ident::{qualified_mssql, quote_mssql};
 use crate::database::maintenance::{DumpResult, SoftDeleteResult, TruncateResult};
 use crate::database::mssql::{execute::run_counted, mssql_error, MssqlClient};
@@ -41,15 +44,24 @@ async fn execute(
     values: &[&serde_json::Value],
     context: &str,
 ) -> Result<usize, Error> {
-    let mut query = Query::new(sql);
+    // @@ROWCOUNT ignores rows touched by triggers and still works under SET NOCOUNT ON.
+    let mut query = Query::new(format!("{sql}; SELECT CAST(@@ROWCOUNT AS BIGINT)"));
     for value in values {
         bind_json(&mut query, value);
     }
-    let result = query
-        .execute(client)
+    let results = query
+        .query(client)
+        .await
+        .map_err(|e| mssql_error(context, e))?
+        .into_results()
         .await
         .map_err(|e| mssql_error(context, e))?;
-    Ok(result.total() as usize)
+    let changed: i64 = results
+        .last()
+        .and_then(|rows| rows.first())
+        .and_then(|row| row.get(0))
+        .ok_or_else(|| Error::Internal("SQL Server did not report the write count".into()))?;
+    Ok(changed as usize)
 }
 
 fn not_implemented(operation: &'static str) -> Error {
@@ -60,25 +72,10 @@ fn not_implemented(operation: &'static str) -> Error {
 impl WriteAdapter for MssqlAdapter {
     async fn write_result(&self, write: ResultWrite) -> Result<MutationResult, Error> {
         let (sql, params) = write.statement(ResultSyntax::SqlServer)?;
-        // @@ROWCOUNT ignores rows touched by triggers and still works under SET NOCOUNT ON.
-        let mut query = Query::new(format!("{sql}; SELECT CAST(@@ROWCOUNT AS BIGINT)"));
-        for value in &params {
-            bind_json(&mut query, value);
-        }
+        let values: Vec<&serde_json::Value> = params.iter().collect();
         let mut client = self.client().lock().await;
-        let results = query
-            .query(&mut *client)
-            .await
-            .map_err(|e| mssql_error("write failed", e))?
-            .into_results()
-            .await
-            .map_err(|e| mssql_error("write failed", e))?;
-        let changed: i64 = results
-            .last()
-            .and_then(|rows| rows.first())
-            .and_then(|row| row.get(0))
-            .ok_or_else(|| Error::Internal("SQL Server did not report the write count".into()))?;
-        Ok(result_outcome(changed as usize))
+        let changed = execute(&mut *client, sql, &values, "write failed").await?;
+        Ok(result_outcome(changed))
     }
 
     async fn update_cell(
@@ -99,15 +96,7 @@ impl WriteAdapter for MssqlAdapter {
         let mut client = self.client().lock().await;
         let updated = execute(&mut *client, sql, &[&new_value, &pk_value], "update failed").await?;
 
-        Ok(MutationResult {
-            success: updated > 0,
-            affected_rows: updated,
-            message: if updated > 0 {
-                Some(format!("Updated {} row(s)", updated))
-            } else {
-                Some("No rows were updated".to_string())
-            },
-        })
+        Ok(update_outcome(updated))
     }
 
     async fn delete_rows(
@@ -118,11 +107,7 @@ impl WriteAdapter for MssqlAdapter {
         pk_values: Vec<serde_json::Value>,
     ) -> Result<MutationResult, Error> {
         if pk_values.is_empty() {
-            return Ok(MutationResult {
-                success: true,
-                affected_rows: 0,
-                message: Some("No rows to delete".to_string()),
-            });
+            return Ok(delete_outcome(0));
         }
 
         let sql = format!(
@@ -135,11 +120,7 @@ impl WriteAdapter for MssqlAdapter {
         let mut client = self.client().lock().await;
         let deleted = execute(&mut *client, sql, &values, "delete failed").await?;
 
-        Ok(MutationResult {
-            success: deleted > 0,
-            affected_rows: deleted,
-            message: Some(format!("Deleted {} row(s)", deleted)),
-        })
+        Ok(delete_outcome(deleted))
     }
 
     async fn insert_row(
@@ -171,15 +152,7 @@ impl WriteAdapter for MssqlAdapter {
         let mut client = self.client().lock().await;
         let rows = execute(&mut *client, sql, &values, "insert failed").await?;
 
-        Ok(MutationResult {
-            success: true,
-            affected_rows: rows,
-            message: if rows == 1 {
-                Some("Inserted 1 row".to_string())
-            } else {
-                Some(format!("Inserted {} row(s)", rows))
-            },
-        })
+        Ok(batch_outcome("Inserted", rows, 1))
     }
 
     async fn duplicate_row(

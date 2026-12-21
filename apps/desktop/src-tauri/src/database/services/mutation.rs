@@ -86,9 +86,9 @@ impl<'a> MutationService<'a> {
         Ok(result)
     }
 
-    /// Applies many cell writes to one table in a single call. Engines that
-    /// can do so safely run the batch in one transaction; the rest apply the
-    /// writes in order and stop at the first failure.
+    /// Applies many cell writes to one table in a single call. On Postgres,
+    /// SQLite and libSQL all of them happen or none; elsewhere an error says when
+    /// part of the batch was saved.
     #[instrument(skip(self, cells), fields(connection_id = %connection_id, table = %table_name, count = cells.len()))]
     pub async fn update_cells(
         &self,
@@ -258,7 +258,7 @@ impl<'a> MutationService<'a> {
             cid,
             &table_name,
             schema_name.as_deref(),
-            crate::database::schema_cache::RowCountDelta::Add(1),
+            crate::database::schema_cache::RowCountDelta::Add(result.affected_rows as i64),
         );
         Ok(result)
     }
@@ -285,7 +285,7 @@ impl<'a> MutationService<'a> {
             cid,
             &table_name,
             schema_name.as_deref(),
-            crate::database::schema_cache::RowCountDelta::Add(1),
+            crate::database::schema_cache::RowCountDelta::Add(result.affected_rows as i64),
         );
         Ok(result)
     }

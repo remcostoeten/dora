@@ -14,7 +14,7 @@ const TABLE_ID = 'people'
 
 export function createStagingMocks() {
 	return {
-		updateCell: { mutate: vi.fn(), mutateAsync: vi.fn().mockResolvedValue(undefined) },
+		updateCell: { mutateAsync: vi.fn().mockResolvedValue(undefined) },
 		updateCells: { mutateAsync: vi.fn().mockResolvedValue(undefined) },
 		loadTableData: vi.fn(),
 		notifyActionFailure: vi.fn(),
@@ -52,7 +52,7 @@ export function StagingHarness({ connectionId, mocks }: Props) {
 		hasEdits: pending.hasEdits,
 		addEdit: pending.addEdit,
 		addEdits: pending.addEdits,
-		removeEdit: pending.removeEdit,
+		settleEdits: pending.settleEdits,
 		revertEdits: pending.revertEdits,
 		clearEdits: pending.clearEdits,
 		undoStagedEdit: pending.undoStagedEdit,

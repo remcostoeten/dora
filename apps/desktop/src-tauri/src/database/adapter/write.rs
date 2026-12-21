@@ -41,10 +41,10 @@ pub trait WriteAdapter: Send + Sync {
         new_value: serde_json::Value,
     ) -> Result<MutationResult, Error>;
 
-    /// Applies many cell writes in one call. The default issues them
-    /// concurrently with no rollback, so a failure can leave part of the batch
-    /// applied; adapters that own a single connection override it to wrap the
-    /// batch in a transaction.
+    /// Applies many cell writes in one call, each addressed by the key its row
+    /// has before the batch. The default has no rollback, so a failure can leave
+    /// part of the batch applied and says so in its error; adapters that can
+    /// write a batch atomically override it.
     async fn update_cells(
         &self,
         table: String,
@@ -52,7 +52,7 @@ pub trait WriteAdapter: Send + Sync {
         pk_column: String,
         cells: Vec<CellUpdate>,
     ) -> Result<MutationResult, Error> {
-        update_cells_concurrently(self, table, schema, pk_column, cells).await
+        update_cells_without_transaction(self, &table, schema.as_deref(), &pk_column, cells).await
     }
 
     /// Inserts many rows in one call, with the same contract as
@@ -63,7 +63,7 @@ pub trait WriteAdapter: Send + Sync {
         schema: Option<String>,
         rows: Vec<serde_json::Map<String, serde_json::Value>>,
     ) -> Result<MutationResult, Error> {
-        insert_rows_concurrently(self, table, schema, rows).await
+        insert_rows_without_transaction(self, &table, schema.as_deref(), rows).await
     }
 
     async fn delete_rows(
@@ -83,8 +83,8 @@ pub trait WriteAdapter: Send + Sync {
     ) -> Result<MutationResult, Error>;
 
     /// Copies many rows in one call, each inside the database. The default
-    /// stops at the first failure with no rollback; adapters that own a single
-    /// connection override it to wrap the batch in a transaction.
+    /// stops at the first failure, with the same contract as
+    /// [`WriteAdapter::update_cells`].
     async fn duplicate_rows(
         &self,
         table: String,
@@ -92,7 +92,8 @@ pub trait WriteAdapter: Send + Sync {
         pk_column: String,
         pk_values: Vec<serde_json::Value>,
     ) -> Result<MutationResult, Error> {
-        duplicate_rows_in_order(self, table, schema, pk_column, pk_values).await
+        duplicate_rows_without_transaction(self, &table, schema.as_deref(), &pk_column, pk_values)
+            .await
     }
 
     async fn truncate_table(
@@ -151,25 +152,183 @@ pub trait WriteAdapter: Send + Sync {
     }
 }
 
-pub(super) async fn duplicate_rows_in_order<A: WriteAdapter + ?Sized>(
+pub(super) fn update_outcome(affected_rows: usize) -> MutationResult {
+    MutationResult {
+        success: affected_rows == 1,
+        affected_rows,
+        message: Some(match affected_rows {
+            0 => "Nothing was updated. A row may have been deleted or its key changed.".into(),
+            1 => "Updated 1 row(s)".into(),
+            rows => format!("The primary key matched {rows} rows instead of one."),
+        }),
+    }
+}
+
+/// A row that was already gone needs no delete, so only `affected_rows` tells
+/// how many rows this delete removed.
+pub(super) fn delete_outcome(affected_rows: usize) -> MutationResult {
+    MutationResult {
+        success: true,
+        affected_rows,
+        message: Some(format!("Deleted {affected_rows} row(s)")),
+    }
+}
+
+/// A batch succeeds when every requested write happened, so an empty one does.
+pub(super) fn batch_outcome(verb: &str, written: usize, requested: usize) -> MutationResult {
+    MutationResult {
+        success: written == requested,
+        affected_rows: written,
+        message: Some(if written == requested {
+            format!("{verb} {written} row(s)")
+        } else {
+            format!("{verb} {written} of {requested} row(s)")
+        }),
+    }
+}
+
+/// Fails unless a write inside a batch touched exactly one row.
+pub(super) fn require_one_row(result: MutationResult) -> Result<usize, Error> {
+    if result.success && result.affected_rows == 1 {
+        return Ok(1);
+    }
+    let message = result
+        .message
+        .unwrap_or_else(|| format!("Changed {} rows instead of one.", result.affected_rows));
+    Err(Error::Any(anyhow::anyhow!(message)))
+}
+
+/// Moves key changes to the end, because the other edits of those rows still
+/// use the old key.
+pub(super) fn keys_last(mut cells: Vec<CellUpdate>, pk_column: &str) -> Vec<CellUpdate> {
+    cells.sort_by_key(|cell| cell.column_name == pk_column);
+    cells
+}
+
+fn partly_saved(error: Error, written: usize, requested: usize) -> Error {
+    if written == 0 {
+        return error;
+    }
+    let reason = error.to_string();
+    Error::Any(anyhow::anyhow!(
+        "{}. Part of the change may have been saved: {written} of {requested} writes went through.",
+        reason.trim_end_matches('.')
+    ))
+}
+
+/// Every write that was sent has finished by now, so a caller that reads the
+/// rows back sees what was saved.
+fn settle_batch(
+    verb: &str,
+    requested: usize,
+    results: Vec<Result<usize, Error>>,
+) -> Result<MutationResult, Error> {
+    let written = results.iter().filter(|result| result.is_ok()).count();
+    match results.into_iter().find_map(Result::err) {
+        Some(error) => Err(partly_saved(error, written, requested)),
+        None => Ok(batch_outcome(verb, written, requested)),
+    }
+}
+
+pub(super) async fn write_cell<A: WriteAdapter + ?Sized>(
     adapter: &A,
-    table: String,
-    schema: Option<String>,
-    pk_column: String,
+    table: &str,
+    schema: Option<&str>,
+    pk_column: &str,
+    cell: CellUpdate,
+) -> Result<usize, Error> {
+    let result = adapter
+        .update_cell(
+            table.to_string(),
+            schema.map(str::to_string),
+            pk_column.to_string(),
+            cell.primary_key_value,
+            cell.column_name,
+            cell.new_value,
+        )
+        .await?;
+    require_one_row(result)
+}
+
+pub(super) async fn write_row<A: WriteAdapter + ?Sized>(
+    adapter: &A,
+    table: &str,
+    schema: Option<&str>,
+    row: serde_json::Map<String, serde_json::Value>,
+) -> Result<usize, Error> {
+    let result = adapter
+        .insert_row(table.to_string(), schema.map(str::to_string), row)
+        .await?;
+    require_one_row(result)
+}
+
+async fn update_cells_without_transaction<A: WriteAdapter + ?Sized>(
+    adapter: &A,
+    table: &str,
+    schema: Option<&str>,
+    pk_column: &str,
+    cells: Vec<CellUpdate>,
+) -> Result<MutationResult, Error> {
+    let requested = cells.len();
+    let (key_cells, cells): (Vec<_>, Vec<_>) = cells
+        .into_iter()
+        .partition(|cell| cell.column_name == pk_column);
+    let mut results = futures_util::future::join_all(
+        cells
+            .into_iter()
+            .map(|cell| write_cell(adapter, table, schema, pk_column, cell)),
+    )
+    .await;
+    for cell in key_cells {
+        if results.iter().any(Result::is_err) {
+            break;
+        }
+        results.push(write_cell(adapter, table, schema, pk_column, cell).await);
+    }
+    settle_batch("Updated", requested, results)
+}
+
+async fn insert_rows_without_transaction<A: WriteAdapter + ?Sized>(
+    adapter: &A,
+    table: &str,
+    schema: Option<&str>,
+    rows: Vec<serde_json::Map<String, serde_json::Value>>,
+) -> Result<MutationResult, Error> {
+    let requested = rows.len();
+    let results = futures_util::future::join_all(
+        rows.into_iter()
+            .map(|row| write_row(adapter, table, schema, row)),
+    )
+    .await;
+    settle_batch("Inserted", requested, results)
+}
+
+async fn duplicate_rows_without_transaction<A: WriteAdapter + ?Sized>(
+    adapter: &A,
+    table: &str,
+    schema: Option<&str>,
+    pk_column: &str,
     pk_values: Vec<serde_json::Value>,
 ) -> Result<MutationResult, Error> {
-    let mut copied = 0usize;
+    let requested = pk_values.len();
+    let mut results = Vec::with_capacity(requested);
     for pk_value in pk_values {
-        copied += adapter
-            .duplicate_row(table.clone(), schema.clone(), pk_column.clone(), pk_value)
-            .await?
-            .affected_rows;
+        let copied = adapter
+            .duplicate_row(
+                table.to_string(),
+                schema.map(str::to_string),
+                pk_column.to_string(),
+                pk_value,
+            )
+            .await
+            .and_then(require_one_row);
+        let failed = copied.is_err();
+        results.push(copied);
+        if failed {
+            break;
+        }
     }
-    Ok(MutationResult {
-        success: copied > 0,
-        affected_rows: copied,
-        message: Some(format!("Inserted {} row(s)", copied)),
-    })
+    settle_batch("Inserted", requested, results)
 }
 
 /// Turns the row count of an in-database row copy into the command result.
@@ -199,53 +358,6 @@ pub(super) fn require_copyable_columns(columns: &[String]) -> Result<(), Error> 
         )));
     }
     Ok(())
-}
-
-pub(super) async fn update_cells_concurrently<A: WriteAdapter + ?Sized>(
-    adapter: &A,
-    table: String,
-    schema: Option<String>,
-    pk_column: String,
-    cells: Vec<CellUpdate>,
-) -> Result<MutationResult, Error> {
-    let results = futures_util::future::try_join_all(cells.into_iter().map(|cell| {
-        adapter.update_cell(
-            table.clone(),
-            schema.clone(),
-            pk_column.clone(),
-            cell.primary_key_value,
-            cell.column_name,
-            cell.new_value,
-        )
-    }))
-    .await?;
-    Ok(batch_result("Updated", &results))
-}
-
-pub(super) async fn insert_rows_concurrently<A: WriteAdapter + ?Sized>(
-    adapter: &A,
-    table: String,
-    schema: Option<String>,
-    rows: Vec<serde_json::Map<String, serde_json::Value>>,
-) -> Result<MutationResult, Error> {
-    let results = futures_util::future::try_join_all(
-        rows.into_iter()
-            .map(|row| adapter.insert_row(table.clone(), schema.clone(), row)),
-    )
-    .await?;
-    Ok(batch_result("Inserted", &results))
-}
-
-fn batch_result(verb: &str, results: &[MutationResult]) -> MutationResult {
-    let affected = results.iter().map(|result| result.affected_rows).sum();
-    MutationResult {
-        success: !results.is_empty()
-            && results
-                .iter()
-                .all(|result| result.success && result.affected_rows == 1),
-        affected_rows: affected,
-        message: Some(format!("{} {} row(s)", verb, affected)),
-    }
 }
 
 // -----------------------------------------------------------------------------

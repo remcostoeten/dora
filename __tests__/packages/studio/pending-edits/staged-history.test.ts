@@ -7,6 +7,7 @@ import {
 	getStagedPatches,
 	redoStaged,
 	revertEdits,
+	settleEdits,
 	stageEdits,
 	undoStaged,
 	type PendingEdit,
@@ -71,14 +72,34 @@ describe('revertEdits', function () {
 	})
 })
 
-describe('dropEdits', function () {
-	it('drops only the given edits and forgets the history of the table', function () {
+describe('settleEdits', function () {
+	it('takes out the saved edits and forgets the history of the table', function () {
 		const staged = stageEdits(createState(), 'users', [nameEdit, otherRowEdit])
-		const dropped = dropEdits(staged, 'users', ['users:1:name'])
-		expect(Array.from(dropped.pendingEdits.keys())).toEqual(['users:2:name'])
-		expect(dropped.undoStack).toHaveLength(0)
+		const settled = settleEdits(staged, 'users', [nameEdit])
+		expect(Array.from(settled.pendingEdits.keys())).toEqual(['users:2:name'])
+		expect(settled.undoStack).toHaveLength(0)
 	})
 
+	it('keeps an edit staged during the save and counts it from the saved value', function () {
+		const staged = stageEdits(createState(), 'users', [nameEdit])
+		const newer = stageEdits(staged, 'users', [edit(1, 'name', 'Ada', 'Hopper')])
+		const settled = settleEdits(newer, 'users', [nameEdit])
+		expect(Array.from(settled.pendingEdits.values())).toEqual([
+			edit(1, 'name', 'Grace', 'Hopper')
+		])
+	})
+
+	it('moves the edits that are still staged for a row to its new key', function () {
+		const keyEdits = [edit(1, 'id', 1, 2), edit(2, 'id', 2, 3)]
+		const staged = stageEdits(createState(), 'users', [...keyEdits, nameEdit, otherRowEdit])
+		const settled = settleEdits(staged, 'users', keyEdits)
+		expect(settled.pendingEdits.get('users:2:name')?.newValue).toBe('Grace')
+		expect(settled.pendingEdits.get('users:3:name')?.newValue).toBe('Ken')
+		expect(settled.pendingEdits.size).toBe(2)
+	})
+})
+
+describe('dropEdits', function () {
 	it('drops every edit of one table and keeps the other tables', function () {
 		const staged = stageEdits(stageEdits(createState(), 'users', [nameEdit]), 'orders', [
 			edit(5, 'total', 10, 20)

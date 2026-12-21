@@ -1,6 +1,5 @@
 import type { DataAdapter } from '@studio/core/data-provider/types'
 import {
-	patchTableSnapshotRows,
 	putTableSnapshot,
 	readTableSnapshot,
 	type TableSnapshot
@@ -89,23 +88,6 @@ export function readDefaultPageSnapshot(
 	const snapshot = readTableSnapshot(connectionId, tableId)
 	if (!snapshot) return undefined
 	return snapshotQuerySignature(snapshot) === DEFAULT_QUERY_SIGNATURE ? snapshot : undefined
-}
-
-/**
- * Apply an already-committed edit to the stored snapshot.
- *
- * The grid keeps the optimistic value on screen rather than refetching, so
- * without this the snapshot would still hold the pre-edit row and reopening the
- * table later would flash the old value back.
- */
-export function patchSnapshotRows(
-	connectionId: string | undefined,
-	tableId: string | null,
-	patchRow: (row: Record<string, unknown>) => Record<string, unknown>
-): void {
-	const snapshot = readTableSnapshot(connectionId, tableId)
-	if (!snapshot) return
-	patchTableSnapshotRows(snapshot.connectionId, snapshot.tableId, snapshot.rows.map(patchRow))
 }
 
 const inFlightPrefetches = new Set<string>()

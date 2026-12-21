@@ -1,6 +1,7 @@
-import { useCallback } from 'react'
+import { useCallback, useRef } from 'react'
 import { toast } from '@studio/shared/ui/notifier'
 import { useDataMutation } from '@studio/core/data-provider'
+import { getCellUpdates, type UndoDirection } from './apply-mutation'
 import {
 	useUndoStore,
 	Mutation,
@@ -11,12 +12,12 @@ import {
 } from './undo-store'
 
 type UndoOptions = {
-	onUndoComplete?: () => void
-	// Applied synchronously before the backend revert runs so the grid reflects
-	// the undo instantly. The reconcile in onUndoComplete swaps in authoritative
+	onUndoComplete?: (mutation: Mutation) => void
+	// Applied synchronously before the backend write runs so the grid reflects
+	// the undo or redo instantly. The reconcile in onUndoComplete swaps in authoritative
 	// data (e.g. server PKs for re-inserted rows); on failure it resyncs the grid
 	// back to the true database state, discarding this optimistic patch.
-	onUndoApply?: (mutation: Mutation) => void
+	onUndoApply?: (mutation: Mutation, direction: UndoDirection) => void
 }
 
 // Deleting more rows than this keeps no undo snapshot — re-inserting that many
@@ -42,35 +43,6 @@ export function describeBatchCellMutation(cells: Array<{ newValue: unknown }>): 
 }
 
 /**
- * @name invertMutation
- * @description Swaps the previous and new values of a cell mutation, so the
- * optimistic repaint written for undo can also paint a redo. A row deletion
- * has no inverse here and is returned unchanged.
- *
- * @example
- * invertMutation({ type: 'cell', previousValue: 'a', newValue: 'b', ...rest })
- * // { type: 'cell', previousValue: 'b', newValue: 'a', ...rest }
- */
-export function invertMutation(mutation: Mutation): Mutation {
-	if (mutation.type === 'cell') {
-		return {
-			...mutation,
-			previousValue: mutation.newValue,
-			newValue: mutation.previousValue
-		}
-	}
-	if (mutation.type === 'batch-cell') {
-		return {
-			...mutation,
-			cells: mutation.cells.map(function (cell) {
-				return { ...cell, previousValue: cell.newValue, newValue: cell.previousValue }
-			})
-		}
-	}
-	return mutation
-}
-
-/**
  * @name pickUndoTarget
  * @description Decides what undo and redo act on: the staged edits while dry
  * mode is on, the committed mutations otherwise.
@@ -83,6 +55,9 @@ export function pickUndoTarget(isDryEditMode: boolean): 'staged' | 'committed' {
 }
 
 export function useUndo(options: UndoOptions = {}) {
+	// Read when an undo runs: the button in a toast outlives the view it was made in.
+	const optionsRef = useRef(options)
+	optionsRef.current = options
 	const {
 		addAction,
 		addRedoAction,
@@ -98,40 +73,30 @@ export function useUndo(options: UndoOptions = {}) {
 
 	const performUndo = useCallback(
 		async function (mutation: Mutation): Promise<boolean> {
+			const { connectionId, tableName } = mutation
 			try {
-				if (mutation.type === 'cell') {
-					await updateCell.mutateAsync({
-						connectionId: mutation.connectionId,
-						tableName: mutation.tableName,
-						primaryKeyColumn: mutation.primaryKeyColumn,
-						primaryKeyValue: mutation.primaryKeyValue,
-						columnName: mutation.columnName,
-						newValue: mutation.previousValue
-					})
-					return true
-				} else if (mutation.type === 'batch-cell') {
-					await updateCells.mutateAsync({
-						connectionId: mutation.connectionId,
-						tableName: mutation.tableName,
-						primaryKeyColumn: mutation.primaryKeyColumn,
-						cells: mutation.cells.map(function (cell) {
-							return {
-								primaryKeyValue: cell.primaryKeyValue,
-								columnName: cell.columnName,
-								newValue: cell.previousValue
-							}
-						})
-					})
-					return true
-				} else if (mutation.type === 'row-delete') {
-					await insertRows.mutateAsync({
-						connectionId: mutation.connectionId,
-						tableName: mutation.tableName,
-						rows: mutation.rows
-					})
+				if (mutation.type === 'row-delete') {
+					await insertRows.mutateAsync({ connectionId, tableName, rows: mutation.rows })
 					return true
 				}
-				return false
+				const { primaryKeyColumn } = mutation
+				const cells = getCellUpdates(mutation, 'undo')
+				if (mutation.type === 'cell') {
+					await updateCell.mutateAsync({
+						connectionId,
+						tableName,
+						primaryKeyColumn,
+						...cells[0]
+					})
+				} else {
+					await updateCells.mutateAsync({
+						connectionId,
+						tableName,
+						primaryKeyColumn,
+						cells
+					})
+				}
+				return true
 			} catch (error) {
 				console.error('Failed to undo:', error)
 				return false
@@ -142,14 +107,14 @@ export function useUndo(options: UndoOptions = {}) {
 
 	const runUndo = useCallback(
 		async function (mutation: Mutation): Promise<boolean> {
-			options.onUndoApply?.(mutation)
+			optionsRef.current.onUndoApply?.(mutation, 'undo')
 			const success = await performUndo(mutation)
 			// Reconcile on success (authoritative data); on failure resync the grid
 			// to the true DB state, discarding the optimistic patch we just applied.
-			options.onUndoComplete?.()
+			optionsRef.current.onUndoComplete?.(mutation)
 			return success
 		},
-		[performUndo, options]
+		[performUndo]
 	)
 
 	const undoAction = useCallback(
@@ -162,6 +127,14 @@ export function useUndo(options: UndoOptions = {}) {
 			return success
 		},
 		[addRedoAction, removeAction, runUndo]
+	)
+
+	const undoFromToast = useCallback(
+		async function (actionId: string) {
+			const action = useUndoStore.getState().getAction(actionId)
+			if (action && !(await undoAction(action))) toast.error('Failed to undo')
+		},
+		[undoAction]
 	)
 
 	const undoLatest = useCallback(
@@ -193,9 +166,7 @@ export function useUndo(options: UndoOptions = {}) {
 						connectionId: mutation.connectionId,
 						tableName: mutation.tableName,
 						primaryKeyColumn: mutation.primaryKeyColumn,
-						primaryKeyValue: mutation.primaryKeyValue,
-						columnName: mutation.columnName,
-						newValue: mutation.newValue
+						...getCellUpdates(mutation, 'redo')[0]
 					})
 					return true
 				}
@@ -204,13 +175,7 @@ export function useUndo(options: UndoOptions = {}) {
 						connectionId: mutation.connectionId,
 						tableName: mutation.tableName,
 						primaryKeyColumn: mutation.primaryKeyColumn,
-						cells: mutation.cells.map(function (cell) {
-							return {
-								primaryKeyValue: cell.primaryKeyValue,
-								columnName: cell.columnName,
-								newValue: cell.newValue
-							}
-						})
+						cells: getCellUpdates(mutation, 'redo')
 					})
 					return true
 				}
@@ -250,9 +215,9 @@ export function useUndo(options: UndoOptions = {}) {
 				return false
 			}
 
-			options.onUndoApply?.(invertMutation(latestRedo.mutation))
+			optionsRef.current.onUndoApply?.(latestRedo.mutation, 'redo')
 			const success = await performRedo(latestRedo.mutation)
-			options.onUndoComplete?.()
+			optionsRef.current.onUndoComplete?.(latestRedo.mutation)
 			if (success) {
 				removeRedoAction(latestRedo.id)
 				addAction(latestRedo.description, latestRedo.mutation, { keepRedo: true })
@@ -264,7 +229,7 @@ export function useUndo(options: UndoOptions = {}) {
 			}
 			return success
 		},
-		[addAction, getLatestRedoAction, options, performRedo, removeRedoAction]
+		[addAction, getLatestRedoAction, performRedo, removeRedoAction]
 	)
 
 	const trackCellMutation = useCallback(
@@ -298,8 +263,7 @@ export function useUndo(options: UndoOptions = {}) {
 					label: 'Undo',
 					kbd: 'Ctrl+Z',
 					onClick: function () {
-						const action = useUndoStore.getState().getAction(actionId)
-						if (action) undoAction(action)
+						void undoFromToast(actionId)
 					}
 				},
 				duration: timeoutDuration
@@ -307,7 +271,7 @@ export function useUndo(options: UndoOptions = {}) {
 
 			return actionId
 		},
-		[addAction, undoAction, timeoutDuration]
+		[addAction, undoFromToast, timeoutDuration]
 	)
 
 	const trackBatchCellMutation = useCallback(
@@ -339,8 +303,7 @@ export function useUndo(options: UndoOptions = {}) {
 					label: 'Undo',
 					kbd: 'Ctrl+Z',
 					onClick: function () {
-						const action = useUndoStore.getState().getAction(actionId)
-						if (action) undoAction(action)
+						void undoFromToast(actionId)
 					}
 				},
 				duration: timeoutDuration
@@ -348,7 +311,7 @@ export function useUndo(options: UndoOptions = {}) {
 
 			return actionId
 		},
-		[addAction, undoAction, timeoutDuration]
+		[addAction, undoFromToast, timeoutDuration]
 	)
 
 	const trackRowDeletion = useCallback(
@@ -383,8 +346,7 @@ export function useUndo(options: UndoOptions = {}) {
 					label: 'Undo',
 					kbd: 'Ctrl+Z',
 					onClick: function () {
-						const action = useUndoStore.getState().getAction(actionId)
-						if (action) undoAction(action)
+						void undoFromToast(actionId)
 					}
 				},
 				duration: timeoutDuration
@@ -392,7 +354,7 @@ export function useUndo(options: UndoOptions = {}) {
 
 			return actionId
 		},
-		[addAction, undoAction, timeoutDuration]
+		[addAction, undoFromToast, timeoutDuration]
 	)
 
 	return {

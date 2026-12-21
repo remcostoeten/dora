@@ -35,7 +35,7 @@ const ROW = {
 function createMocks() {
 	return {
 		updateCells: { mutateAsync: vi.fn().mockResolvedValue(undefined) },
-		insertRow: { mutateAsync: vi.fn(), mutate: vi.fn() },
+		insertRow: { mutateAsync: vi.fn() },
 		track: vi.fn(),
 		notifyActionFailure: vi.fn()
 	}
@@ -72,7 +72,7 @@ function Harness({ connectionId, mocks, tableId = TABLE }: Props) {
 		tableId,
 		tableRefName: tableId,
 		tableData,
-		updateCell: { mutate: vi.fn(), mutateAsync: vi.fn() },
+		updateCell: { mutateAsync: vi.fn() },
 		updateCells: mocks.updateCells,
 		setTableData,
 		setIsApplyingEdits: vi.fn(),
@@ -240,31 +240,36 @@ describe('Edit row dialog', () => {
 
 describe('draft row', () => {
 	function saveDraft(mocks: ReturnType<typeof createMocks>) {
+		let reject = (_error: Error) => {}
+		mocks.insertRow.mutateAsync.mockReturnValue(
+			new Promise((_resolve, rejectInsert) => {
+				reject = rejectInsert
+			})
+		)
 		act(() => screen.getByText('Type draft').click())
 		act(() => screen.getByText('Save draft').click())
 		expect(screen.getByLabelText('Draft')).toHaveTextContent('[null,null]')
-		const options = mocks.insertRow.mutate.mock.calls[0][1]
-		return () => act(() => options.onError(new Error('violates check')))
+		return () => act(async () => reject(new Error('violates check')))
 	}
 
-	it('comes back as typed when the insert fails', () => {
+	it('comes back as typed when the insert fails', async () => {
 		const mocks = createMocks()
 		render(<Harness connectionId='draft-fail' mocks={mocks} />)
 
-		saveDraft(mocks)()
+		await saveDraft(mocks)()
 
 		expect(screen.getByLabelText('Draft')).toHaveTextContent(
 			'[{"title":"typed","big":"not yet a number"},1]'
 		)
 	})
 
-	it('does not come back in another table', () => {
+	it('does not come back in another table', async () => {
 		const mocks = createMocks()
 		const { rerender } = render(<Harness connectionId='draft-moved' mocks={mocks} />)
 
 		const fail = saveDraft(mocks)
 		rerender(<Harness connectionId='draft-moved' mocks={mocks} tableId='public.other' />)
-		fail()
+		await fail()
 
 		expect(screen.getByLabelText('Draft')).toHaveTextContent('[null,null]')
 	})

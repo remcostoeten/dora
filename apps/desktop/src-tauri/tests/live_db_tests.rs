@@ -482,6 +482,18 @@ async fn mssql_result_writes_live() {
                 .await
                 .unwrap();
         }
+        let updated = adapter
+            .update_cell(
+                "live_result".into(),
+                None,
+                "id".into(),
+                key.value.clone(),
+                "label".into(),
+                json!("old"),
+            )
+            .await
+            .unwrap();
+        assert_eq!(updated.affected_rows, 1, "grid edit past a trigger");
         edits_and_deletes_one_row(&adapter, delete_row("live_result", key.clone())).await;
     }
     client
@@ -915,6 +927,8 @@ async fn mariadb_introspection_roundtrip_live() {
 #[tokio::test]
 #[ignore = "requires live database containers from docker-compose.databases.yml"]
 async fn libsql_failed_grid_batch_rolls_back_against_sqld() {
+    use app_lib::database::services::mutation::CellUpdate;
+
     let _writer = SQLD_WRITER.lock().await;
     let url = std::env::var("DORA_LIBSQL_URL").unwrap_or_else(|_| "http://127.0.0.1:8081".into());
     let db = libsql::Builder::new_remote(url, String::new())
@@ -950,8 +964,19 @@ async fn libsql_failed_grid_batch_rolls_back_against_sqld() {
         .await;
     let error = result.err().expect("missing source must fail");
     assert!(error.to_string().contains("No row found"), "{error}");
+    let cells = [1, 99]
+        .map(|id| CellUpdate {
+            primary_key_value: json!(id),
+            column_name: "label".into(),
+            new_value: json!("changed"),
+        })
+        .to_vec();
+    assert!(adapter
+        .update_cells("live_grid".into(), None, "id".into(), cells)
+        .await
+        .is_err());
     let mut rows = conn
-        .query("SELECT COUNT(*) FROM live_grid", ())
+        .query("SELECT COUNT(*) FROM live_grid WHERE label = 'saved'", ())
         .await
         .unwrap();
     let count = rows.next().await.unwrap().unwrap().get::<i64>(0).unwrap();

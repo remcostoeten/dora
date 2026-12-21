@@ -1,3 +1,4 @@
+import { hasSameIdentity } from '@studio/shared/utils/row-identity'
 import { areValuesEqual } from '@studio/shared/utils/value-equality'
 import type { TableData } from '../types'
 
@@ -19,7 +20,7 @@ function reconcileList<Item extends PlainRecord>(previous: Item[], next: Item[])
 	let reused = 0
 	const merged = next.map(function (item, index) {
 		const before = previous[index]
-		if (before !== undefined && isSameRecord(before, item)) {
+		if (before !== undefined && isSameRecord(before, item) && hasSameIdentity(before, item)) {
 			reused += 1
 			return before
 		}

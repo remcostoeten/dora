@@ -12,8 +12,15 @@ import {
 	useShortcut,
 	type ShortcutName
 } from '@studio/core/shortcuts'
-import { pickUndoTarget, useUndo } from '@studio/core/undo'
-import type { Mutation } from '@studio/core/undo'
+import {
+	isMutationOfTable,
+	paintMutation,
+	pickUndoTarget,
+	useUndo,
+	type Mutation,
+	type UndoDirection
+} from '@studio/core/undo'
+import { getDatabaseKey } from '@studio/shared/utils/row-identity'
 import { getTableRefId, getTableRefParts } from '@studio/shared/utils/table-ref'
 import {
 	getSourceCaps,
@@ -40,6 +47,7 @@ import { DataGrid } from './components/data-grid'
 import {
 	describeApplyOutcome,
 	describeDeletedRows,
+	describePartialDelete,
 	describeStagedCount
 } from './components/data-grid/grid-announce'
 import type { GridNotice, StagedAction } from './components/data-grid/grid-edits'
@@ -84,12 +92,12 @@ import { useDatabaseStudioSync } from './hooks/use-database-studio-sync'
 import { useDatabaseStudioActions } from './hooks/use-database-studio-actions'
 import { useDatabaseStudioEdits } from './hooks/use-database-studio-edits'
 import { useDatabaseStudioCommands } from './hooks/use-database-studio-commands'
+import { useTableWrites } from './hooks/use-table-writes'
 import {
 	buildQuerySignature,
 	readDefaultPageSnapshot,
 	snapshotToTableData
 } from './utils/table-snapshot'
-import { appendRows, removeRowsByPrimaryKey } from './utils/studio-data'
 import {
 	getTableEditReadiness,
 	resolveStatusBarEditState,
@@ -277,7 +285,7 @@ export function DatabaseStudio({
 		setDryEditMode,
 		addEdit,
 		addEdits,
-		removeEdit,
+		settleEdits,
 		revertEdits,
 		undoStagedEdit,
 		redoStagedEdit,
@@ -533,6 +541,12 @@ export function DatabaseStudio({
 		setDraftRow,
 		setDraftInsertIndex
 	})
+	const { openTable } = useTableWrites({
+		activeConnectionId,
+		tableRefName,
+		setTableData,
+		loadTableData
+	})
 	useEffect(
 		function guardUnloadWithPendingEdits() {
 			if (!hasEdits()) return
@@ -636,44 +650,15 @@ export function DatabaseStudio({
 		[selectedRows, selectedCells, focusedCell]
 	)
 
-	const applyUndoOptimistically = useCallback(
-		function applyUndoOptimistically(mutation: Mutation) {
-			setTableData(function (prev) {
-				if (!prev) return prev
-				if (mutation.type === 'cell') {
-					return {
-						...prev,
-						rows: prev.rows.map(function (row) {
-							return row[mutation.primaryKeyColumn] === mutation.primaryKeyValue
-								? { ...row, [mutation.columnName]: mutation.previousValue }
-								: row
-						})
-					}
-				}
-				if (mutation.type === 'batch-cell') {
-					return {
-						...prev,
-						rows: prev.rows.map(function (row) {
-							const matching = mutation.cells.filter(function (cell) {
-								return cell.primaryKeyValue === row[mutation.primaryKeyColumn]
-							})
-							if (matching.length === 0) return row
-							const patched = { ...row }
-							for (const cell of matching) {
-								patched[cell.columnName] = cell.previousValue
-							}
-							return patched
-						})
-					}
-				}
-				if (mutation.type === 'row-delete') {
-					return appendRows(prev, mutation.rows)
-				}
-				return prev
-			})
-		},
-		[setTableData]
-	)
+	function applyUndoOptimistically(mutation: Mutation, direction: UndoDirection) {
+		const target = { connectionId: activeConnectionId, tableName: tableRefName }
+		if (!isMutationOfTable(mutation, target)) return
+		setTableData((shown) => shown && paintMutation(shown, mutation, direction))
+	}
+
+	function reloadAfterUndo(mutation: Mutation) {
+		openTable(mutation.connectionId, mutation.tableName).reload()
+	}
 
 	const [gridLiveMessage, setGridLiveMessage] = useState<GridLiveMessage>()
 	const gridLiveIdRef = useRef(0)
@@ -683,26 +668,23 @@ export function DatabaseStudio({
 	}, [])
 
 	const stagedEditCount = tableId ? getEditCount(tableId) : 0
-	const stagedTrackerRef = useRef({ count: stagedEditCount, applying: false, beforeApply: 0 })
+	const announcedStagedCountRef = useRef(stagedEditCount)
+	const isApplyingRef = useRef(isApplyingEdits)
 	useEffect(
 		function announceStagedEdits() {
-			const tracker = stagedTrackerRef.current
-			if (isApplyingEdits) {
-				if (!tracker.applying) tracker.beforeApply = tracker.count
-				tracker.applying = true
-				tracker.count = stagedEditCount
-				return
-			}
-			if (tracker.applying) {
-				tracker.applying = false
-				announceToGrid(describeApplyOutcome(tracker.beforeApply, stagedEditCount))
-			} else if (stagedEditCount !== tracker.count) {
+			const isApplyOutcome = isApplyingEdits || isApplyingRef.current
+			isApplyingRef.current = isApplyingEdits
+			if (!isApplyOutcome && stagedEditCount !== announcedStagedCountRef.current) {
 				announceToGrid(describeStagedCount(stagedEditCount))
 			}
-			tracker.count = stagedEditCount
+			announcedStagedCountRef.current = stagedEditCount
 		},
 		[announceToGrid, isApplyingEdits, stagedEditCount]
 	)
+
+	function announceAppliedEdits(total: number, failed: number) {
+		announceToGrid(describeApplyOutcome(total, failed))
+	}
 
 	const {
 		trackCellMutation,
@@ -711,7 +693,7 @@ export function DatabaseStudio({
 		undoLatest,
 		redoLatest
 	} = useUndo({
-		onUndoComplete: loadTableData,
+		onUndoComplete: reloadAfterUndo,
 		onUndoApply: applyUndoOptimistically
 	})
 
@@ -725,6 +707,16 @@ export function DatabaseStudio({
 		return trackRowDeletionForUndo(connectionId, deletedFrom, rows, primaryKeyColumn)
 	}
 
+	function notifyPartialDelete(deletedCount: number, requestedCount: number) {
+		const title = describePartialDelete(deletedCount, requestedCount)
+		const description =
+			deletedCount === 0
+				? 'The selected rows were already gone.'
+				: 'The other rows were already gone, so this cannot be undone.'
+		toast({ title, description })
+		announceToGrid(title)
+	}
+
 	const {
 		handleBulkDelete,
 		handleBulkCopy,
@@ -733,6 +725,7 @@ export function DatabaseStudio({
 		handleExportCsv,
 		handleClearSelection,
 		handleFilterAdd,
+		deleteGridRows,
 		deleteRowIndexes,
 		handleRowAction,
 		handleAddRecord,
@@ -749,6 +742,8 @@ export function DatabaseStudio({
 		tableName,
 		tableRefName,
 		tableData,
+		viewSignature: currentQuerySignature,
+		getEditsForTable,
 		draftRow,
 		draftInsertIndex,
 		addDialogMode,
@@ -763,6 +758,7 @@ export function DatabaseStudio({
 		duplicateRows,
 		onLoadTableData: loadTableData,
 		trackRowDeletion,
+		notifyPartialDelete,
 		setTableData,
 		setSelectedRows,
 		setSelectedCells,
@@ -804,7 +800,7 @@ export function DatabaseStudio({
 					tableRef.tableName,
 					tableRef.schemaName,
 					pkColumn.name,
-					row[pkColumn.name] as never,
+					getDatabaseKey(row, pkColumn.name) as never,
 					column.name
 				)
 				if (result.status !== 'ok') {
@@ -990,6 +986,7 @@ export function DatabaseStudio({
 
 	async function handleSeederGenerate(data: any[]) {
 		if (!activeConnectionId || !tableId) return
+		const table = openTable(activeConnectionId, tableRefName ?? tableId)
 
 		try {
 			for (const row of data) {
@@ -999,7 +996,7 @@ export function DatabaseStudio({
 					rowData: row
 				})
 			}
-			loadTableData()
+			table.reload()
 		} catch (error) {
 			notifyActionFailure('Seeder failed', error)
 		}
@@ -1009,6 +1006,7 @@ export function DatabaseStudio({
 		rows: Record<string, unknown>[]
 	): Promise<{ imported: number; errors: string[] }> {
 		if (!activeConnectionId || !tableId) return { imported: 0, errors: ['No active table'] }
+		const table = openTable(activeConnectionId, tableRefName ?? tableId)
 		let imported = 0
 		const errors: string[] = []
 		for (const row of rows) {
@@ -1023,7 +1021,7 @@ export function DatabaseStudio({
 				errors.push(err instanceof Error ? err.message : String(err))
 			}
 		}
-		if (imported > 0) loadTableData()
+		if (imported > 0) table.reload()
 		return { imported, errors }
 	}
 
@@ -1091,7 +1089,7 @@ export function DatabaseStudio({
 		hasEdits,
 		addEdit,
 		addEdits,
-		removeEdit,
+		settleEdits,
 		revertEdits,
 		clearEdits,
 		undoStagedEdit,
@@ -1105,7 +1103,8 @@ export function DatabaseStudio({
 		trackBatchCellMutation,
 		notifyMissingPrimaryKey,
 		notifyActionFailure,
-		onSaveStatusChange: setSaveFeedback
+		onSaveStatusChange: setSaveFeedback,
+		onStagedEditsApplied: announceAppliedEdits
 	})
 
 	const {
@@ -1206,41 +1205,8 @@ export function DatabaseStudio({
 		const pendingRow = pendingSingleDeleteRow
 		setShowDeleteConfirmDialog(false)
 		setPendingSingleDeleteRow(null)
-		if (pendingRow && activeConnectionId && tableId) {
-			const snapshot = tableData
-			if (tableData) {
-				setTableData(
-					removeRowsByPrimaryKey(tableData, pendingRow.primaryKeyColumn, [
-						pendingRow.primaryKeyValue
-					])
-				)
-			}
-			deleteRows.mutate(
-				{
-					connectionId: activeConnectionId,
-					tableName: tableRefName ?? tableId,
-					primaryKeyColumn: pendingRow.primaryKeyColumn,
-					primaryKeyValues: [pendingRow.primaryKeyValue]
-				},
-				{
-					onSuccess: function onSingleDeleteSuccess() {
-						trackRowDeletion(
-							activeConnectionId,
-							tableRefName ?? tableId,
-							[pendingRow.row],
-							pendingRow.primaryKeyColumn
-						)
-						loadTableData()
-					},
-					onError: function onSingleDeleteError(error) {
-						setTableData(snapshot)
-						notifyActionFailure('Failed to delete row', error)
-					}
-				}
-			)
-		} else {
-			deleteRowIndexes(Array.from(rowsForActions))
-		}
+		if (pendingRow) void deleteGridRows([pendingRow.row])
+		else deleteRowIndexes(Array.from(rowsForActions))
 	}
 
 	function handleUndoRedo(direction: 'undo' | 'redo') {
@@ -1306,8 +1272,10 @@ export function DatabaseStudio({
 	}
 
 	async function handleRowEditSubmit(edits: RequestedCellEdit[]) {
+		if (!activeConnectionId || !tableRefName) return false
+		const table = openTable(activeConnectionId, tableRefName)
 		const isSaved = await handleCellsEdit(edits)
-		if (isSaved && !isDryEditMode) loadTableData()
+		if (isSaved && !isDryEditMode) table.reload()
 		return isSaved
 	}
 
@@ -1730,7 +1698,7 @@ export function DatabaseStudio({
 						}
 						editStatus={resolveStatusBarEditState({
 							saveFeedback,
-							isSaving: updateCell.isPending || updateCells.isPending || isApplyingEdits,
+							isSaving: isApplyingEdits,
 							stagedCount: pendingEditCount
 						})}
 					/>

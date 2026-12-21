@@ -31,6 +31,7 @@ import {
 	snapshotToTableData
 } from '../utils/table-snapshot'
 import { createDefaultValues } from '../utils/studio-data'
+import { confirmLoadedRows, getTableWrites, overlayTableWrites } from '../utils/table-writes'
 import { getTableRefParts } from '@studio/shared/utils/table-ref'
 import type {
 	FilterConjunction,
@@ -69,7 +70,7 @@ type Args = {
 	contextMenuState: import('../components/data-grid').ContextMenuState
 	initialRowPK?: string | number | null
 	onRowSelectionChange?: (pk: string | number | null) => void
-	setTableData: (value: TableData | null) => void
+	setTableData: Dispatch<SetStateAction<TableData | null>>
 	setTableError?: (value: string | null) => void
 	setVisibleColumns: Dispatch<SetStateAction<Set<string>>>
 	setIsTablePending: (value: boolean) => void
@@ -143,15 +144,20 @@ export function useDatabaseStudioSync(args: Args) {
 	const onRowSelectionChangeRef = useRef(onRowSelectionChange)
 	onRowSelectionChangeRef.current = onRowSelectionChange
 
-	const withPendingEdits = useCallback(function (
-		data: TableData,
-		forTableId: string | null
-	): TableData {
-		if (!forTableId) return data
-		const edits = getEditsForTableRef.current(forTableId)
-		if (edits.length === 0) return data
-		return { ...data, rows: overlayPendingEditsOnRows(data.rows, edits) }
-	}, [])
+	const withLocalChanges = useCallback(
+		function (data: TableData): TableData {
+			if (!tableId || !tableRefName || !activeConnectionId) return data
+			const primaryKeyColumn = findSinglePrimaryKey(data.columns)?.name
+			const writes = getTableWrites(activeConnectionId, tableRefName)
+			const shown = primaryKeyColumn
+				? overlayTableWrites(writes, primaryKeyColumn, data)
+				: data
+			const edits = getEditsForTableRef.current(tableId)
+			if (edits.length === 0) return shown
+			return { ...shown, rows: overlayPendingEditsOnRows(shown.rows, edits) }
+		},
+		[activeConnectionId, tableId, tableRefName]
+	)
 
 	// The latest query state, readable from effects without subscribing to it.
 	const queryStateRef = useRef({ tableData })
@@ -167,7 +173,7 @@ export function useDatabaseStudioSync(args: Args) {
 			if (snapshot) {
 				const next = reconcileTableData(
 					tableData,
-					withPendingEdits(snapshotToTableData(snapshot), tableId)
+					withLocalChanges(snapshotToTableData(snapshot))
 				)
 				if (next !== tableData) setTableData(next)
 				setVisibleColumns(function keepIfEqual(previous) {
@@ -215,10 +221,7 @@ export function useDatabaseStudioSync(args: Args) {
 		if (cached && currentView !== displayedViewRef.current) {
 			paintedFromSnapshot = true
 			const current = queryStateRef.current.tableData
-			const next = reconcileTableData(
-				current,
-				withPendingEdits(snapshotToTableData(cached), tableId)
-			)
+			const next = reconcileTableData(current, withLocalChanges(snapshotToTableData(cached)))
 			if (next !== current) setTableData(next)
 			if (cached.visibleColumns.length > 0) {
 				setVisibleColumns(function keepIfEqual(previous) {
@@ -270,6 +273,16 @@ export function useDatabaseStudioSync(args: Args) {
 			)
 		}
 
+		const writes = getTableWrites(activeConnectionId, tableRefName)
+		// Rows read before a write was saved would paint its old value over the new one.
+		const fetchSettledRows = async function () {
+			for (;;) {
+				const { committed } = writes
+				const result = await fetchRows()
+				if (writes.committed === committed || !isCurrentRequest()) return result
+			}
+		}
+
 		try {
 			// Lets the snapshot paint reach the screen before the refresh fetch starts.
 			if (paintedFromSnapshot) {
@@ -277,7 +290,7 @@ export function useDatabaseStudioSync(args: Args) {
 				if (!isCurrentRequest()) return
 			}
 
-			let result = await fetchRows()
+			let result = await fetchSettledRows()
 			if (!isCurrentRequest()) return
 
 			// Cold boot: the connection opens inside the schema queryFn, so a
@@ -290,7 +303,7 @@ export function useDatabaseStudioSync(args: Args) {
 					noop()
 				}
 				if (!isCurrentRequest()) return
-				result = await fetchRows()
+				result = await fetchSettledRows()
 				if (!isCurrentRequest()) return
 			}
 
@@ -314,8 +327,11 @@ export function useDatabaseStudioSync(args: Args) {
 					)
 				}
 
+				const primaryKeyColumn = findSinglePrimaryKey(data.columns)?.name
+				if (primaryKeyColumn) confirmLoadedRows(writes, primaryKeyColumn, data.rows)
 				const current = queryStateRef.current.tableData
-				const next = reconcileTableData(current, withPendingEdits(data, tableId))
+				const shownData = withLocalChanges(data)
+				const next = reconcileTableData(current, shownData)
 				if (next !== current) setTableData(next)
 				displayedViewRef.current = currentView
 				let nextVisibleColumns: string[] = []
@@ -331,27 +347,22 @@ export function useDatabaseStudioSync(args: Args) {
 				}
 				setIsTablePending(false)
 
-				const snapshotRows =
-					getEditsForTableRef.current(tableId).length > 0 ? data.rows : next.rows
-				const snapshotOf = function (columns: TableData['columns']) {
-					return {
-						connectionId: activeConnectionId,
-						tableId: tableRefName,
-						columns,
-						rows: snapshotRows,
-						totalCount: data.totalCount,
-						visibleColumns: nextVisibleColumns,
-						offset: pagination.offset,
-						limit: pagination.limit,
-						sort,
-						filters,
-						conjunction: filterConjunction,
-						filterGroup,
-						fetchedAt: Date.now(),
-						executionTime: next.executionTime
-					}
-				}
-				putTableSnapshot(snapshotOf(next.columns))
+				putTableSnapshot({
+					connectionId: activeConnectionId,
+					tableId: tableRefName,
+					columns: next.columns,
+					rows: shownData === data ? next.rows : data.rows,
+					totalCount: data.totalCount,
+					visibleColumns: nextVisibleColumns,
+					offset: pagination.offset,
+					limit: pagination.limit,
+					sort,
+					filters,
+					conjunction: filterConjunction,
+					filterGroup,
+					fetchedAt: Date.now(),
+					executionTime: next.executionTime
+				})
 
 				if (!resolvedSchema) {
 					// Cold path: rows are painted; apply the schema verdict and
@@ -376,13 +387,13 @@ export function useDatabaseStudioSync(args: Args) {
 						schemaName ?? undefined
 					)
 					if (enriched !== data.columns) {
-						const shown = queryStateRef.current.tableData
-						const withForeignKeys = reconcileTableData(
-							shown,
-							withPendingEdits({ ...data, columns: enriched }, tableId)
+						// Only the columns: the rows can hold edits saved while the schema loaded.
+						setTableData(
+							(shown) =>
+								shown && reconcileTableData(shown, { ...shown, columns: enriched })
 						)
-						if (withForeignKeys !== shown) setTableData(withForeignKeys)
-						putTableSnapshot(snapshotOf(withForeignKeys.columns))
+						const stored = readTableSnapshot(activeConnectionId, tableRefName)
+						if (stored) putTableSnapshot({ ...stored, columns: enriched })
 					}
 				}
 			} else {
@@ -451,7 +462,7 @@ export function useDatabaseStudioSync(args: Args) {
 		sort,
 		tableId,
 		tableRefName,
-		withPendingEdits
+		withLocalChanges
 	])
 
 	useEffect(

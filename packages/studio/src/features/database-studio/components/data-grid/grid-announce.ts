@@ -120,3 +120,14 @@ export function describeApplyOutcome(stagedBefore: number, stagedAfter: number):
 export function describeDeletedRows(count: number): string {
 	return `${pluralize(count, 'row')} deleted`
 }
+
+/**
+ * @name describePartialDelete
+ * @description Words a delete that found fewer rows than were selected.
+ *
+ * @example
+ * describePartialDelete(1, 2) // '1 of 2 rows deleted'
+ */
+export function describePartialDelete(deletedCount: number, requestedCount: number): string {
+	return `${deletedCount} of ${pluralize(requestedCount, 'row')} deleted`
+}

@@ -24,8 +24,7 @@ function makeEdit(id: number, column: string, oldValue: string, newValue: string
 }
 
 function setup(edits: Edit[], failFor: (payload: Record<string, unknown>) => boolean) {
-	const removed: string[] = []
-	const cleared: string[] = []
+	const settled: Edit[] = []
 	const failures: { title: string; error: unknown }[] = []
 	let tableData = {
 		columns: [{ name: 'id', primaryKey: true }, { name: 'name' }, { name: 'email' }],
@@ -49,14 +48,11 @@ function setup(edits: Edit[], failFor: (payload: Record<string, unknown>) => boo
 			return edits.length > 0
 		},
 		addEdit: vi.fn(),
-		removeEdit: function (_tableId: string, key: string) {
-			removed.push(key)
+		settleEdits: function (_tableId: string, applied: Edit[]) {
+			settled.push(...applied)
 		},
-		clearEdits: function (tableId: string) {
-			cleared.push(tableId)
-		},
+		clearEdits: vi.fn(),
 		updateCell: {
-			mutate: vi.fn(),
 			mutateAsync: function (payload: Record<string, unknown>) {
 				if (failFor(payload)) return Promise.reject(new Error('constraint violation'))
 				return Promise.resolve({ affected_rows: 1 })
@@ -82,8 +78,7 @@ function setup(edits: Edit[], failFor: (payload: Record<string, unknown>) => boo
 	const { result } = renderHook(() => useDatabaseStudioEdits(args as never))
 	return {
 		result,
-		removed,
-		cleared,
+		settled,
 		failures,
 		getTableData: function () {
 			return tableData
@@ -106,21 +101,7 @@ describe('handleApplyPendingEdits partial failure', function () {
 			await ctx.result.current.handleApplyPendingEdits()
 		})
 
-		expect(ctx.removed).toEqual([`${TABLE_ID}:1:name`, `${TABLE_ID}:3:name`])
-		expect(ctx.removed).not.toContain(`${TABLE_ID}:2:name`)
-	})
-
-	it('does not clear the whole buffer on partial failure', async function () {
-		const edits = [makeEdit(1, 'name', 'a', 'A'), makeEdit(2, 'name', 'b', 'B')]
-		const ctx = setup(edits, function (payload) {
-			return payload.primaryKeyValue === 2
-		})
-
-		await act(async function () {
-			await ctx.result.current.handleApplyPendingEdits()
-		})
-
-		expect(ctx.cleared).toEqual([])
+		expect(ctx.settled).toEqual([edits[0], edits[2]])
 	})
 
 	it('names the failing row and column in the error', async function () {
@@ -163,7 +144,7 @@ describe('handleApplyPendingEdits partial failure', function () {
 		).toBe('A')
 	})
 
-	it('clears the buffer in one go when all succeed', async function () {
+	it('settles every edit in one go when all succeed', async function () {
 		const edits = [makeEdit(1, 'name', 'a', 'A'), makeEdit(2, 'name', 'b', 'B')]
 		const ctx = setup(edits, function () {
 			return false
@@ -173,8 +154,7 @@ describe('handleApplyPendingEdits partial failure', function () {
 			await ctx.result.current.handleApplyPendingEdits()
 		})
 
-		expect(ctx.cleared).toEqual([TABLE_ID])
-		expect(ctx.removed).toEqual([])
+		expect(ctx.settled).toEqual(edits)
 		expect(ctx.failures).toEqual([])
 	})
 })

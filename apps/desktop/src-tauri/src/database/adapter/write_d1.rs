@@ -12,14 +12,18 @@ use serde_json::Value;
 use super::grid_sql;
 use super::read::D1Adapter;
 use super::result_write::{result_outcome, ResultSyntax, ResultWrite};
-use super::write::{duplicate_outcome, require_copyable_columns, WriteAdapter};
+use super::write::{
+    batch_outcome, delete_outcome, duplicate_outcome, require_copyable_columns, update_outcome,
+    WriteAdapter,
+};
 use crate::database::ident::quote_ansi;
 use crate::database::maintenance::{DumpResult, SoftDeleteResult, TruncateResult};
 use crate::database::services::mutation::MutationResult;
 use crate::Error;
 
 /// Runs a single statement over HTTP and returns the rows it produced (empty for
-/// writes) plus the `changes` counter from `meta`.
+/// writes without `RETURNING`) plus the `changes` counter from `meta`, which also
+/// counts rows changed by triggers and cascades.
 async fn run(
     adapter: &D1Adapter,
     sql: &str,
@@ -55,11 +59,7 @@ impl WriteAdapter for D1Adapter {
         let params: Vec<Value> = row_data.values().cloned().collect();
 
         let (_rows, changes) = run(self, &query, params).await?;
-        Ok(MutationResult {
-            success: changes == 1,
-            affected_rows: changes,
-            message: Some(format!("Inserted {changes} row(s)")),
-        })
+        Ok(batch_outcome("Inserted", changes.min(1), 1))
     }
 
     async fn write_result(&self, write: ResultWrite) -> Result<MutationResult, Error> {
@@ -84,15 +84,7 @@ impl WriteAdapter for D1Adapter {
     ) -> Result<MutationResult, Error> {
         let query = grid_sql::update_cell_sql(&table, schema.as_deref(), &column, &pk_column);
         let (_rows, changes) = run(self, &query, vec![new_value, pk_value]).await?;
-        Ok(MutationResult {
-            success: changes > 0,
-            affected_rows: changes,
-            message: if changes > 0 {
-                Some(format!("Updated {} row(s)", changes))
-            } else {
-                Some("No rows were updated".to_string())
-            },
-        })
+        Ok(update_outcome(changes.min(1)))
     }
 
     async fn delete_rows(
@@ -103,21 +95,14 @@ impl WriteAdapter for D1Adapter {
         pk_values: Vec<serde_json::Value>,
     ) -> Result<MutationResult, Error> {
         if pk_values.is_empty() {
-            return Ok(MutationResult {
-                success: true,
-                affected_rows: 0,
-                message: Some("No rows to delete".to_string()),
-            });
+            return Ok(delete_outcome(0));
         }
 
         let query =
             grid_sql::delete_rows_sql(&table, schema.as_deref(), &pk_column, pk_values.len());
-        let (_rows, changes) = run(self, &query, pk_values).await?;
-        Ok(MutationResult {
-            success: changes > 0,
-            affected_rows: changes,
-            message: Some(format!("Deleted {} row(s)", changes)),
-        })
+        let query = format!("{query} RETURNING 1 AS deleted");
+        let (rows, _changes) = run(self, &query, pk_values).await?;
+        Ok(delete_outcome(rows.len()))
     }
 
     async fn duplicate_row(
@@ -144,7 +129,7 @@ impl WriteAdapter for D1Adapter {
 
         let query = grid_sql::duplicate_row_sql(&quote_ansi(&table), &columns, &pk_column);
         let (_rows, changes) = run(self, &query, vec![pk_value]).await?;
-        duplicate_outcome(changes, &table, &pk_column)
+        duplicate_outcome(changes.min(1), &table, &pk_column)
     }
 
     async fn truncate_table(

@@ -2,6 +2,7 @@ import { Check } from 'lucide-react'
 import React, { memo, useImperativeHandle } from 'react'
 import type { VirtualItem } from '@tanstack/react-virtual'
 import { cn } from '@studio/shared/utils/cn'
+import { getDatabaseKey } from '@studio/shared/utils/row-identity'
 import { ColumnDefinition } from '../../types'
 import { formatCellValue } from './cell-value'
 import { DraftRow } from './draft-row'
@@ -163,7 +164,7 @@ const GridRow = memo(function GridRow({
 				const isSelected = rowSelectedCols?.has(colIndex) || false
 				const width = getColumnWidth(col.name)
 				const isDirty = primaryKeyColumnName
-					? pendingEdits?.has(`${row[primaryKeyColumnName]}:${col.name}`)
+					? pendingEdits?.has(`${getDatabaseKey(row, primaryKeyColumnName)}:${col.name}`)
 					: false
 				const isFloatingEditor = isEditing && isEditingMultiline && !col.allowedValues
 				const needsCellLayer = isEditing || isFocused || isDirty

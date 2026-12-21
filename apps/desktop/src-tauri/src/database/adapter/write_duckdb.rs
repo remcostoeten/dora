@@ -4,7 +4,9 @@ use async_trait::async_trait;
 use super::grid_sql;
 use super::read::DuckDbAdapter;
 use super::result_write::{result_outcome, ResultSyntax, ResultWrite};
-use super::write::{duplicate_outcome, require_copyable_columns, WriteAdapter};
+use super::write::{
+    delete_outcome, duplicate_outcome, require_copyable_columns, update_outcome, WriteAdapter,
+};
 use crate::database::maintenance::{DumpResult, SoftDeleteResult, TruncateResult};
 use crate::database::services::mutation::MutationResult;
 use crate::Error;
@@ -91,15 +93,7 @@ impl WriteAdapter for DuckDbAdapter {
         ];
         let result = conn.execute(&query, duckdb::params_from_iter(params.iter()))?;
 
-        Ok(MutationResult {
-            success: result > 0,
-            affected_rows: result,
-            message: if result > 0 {
-                Some(format!("Updated {} row(s)", result))
-            } else {
-                Some("No rows were updated".to_string())
-            },
-        })
+        Ok(update_outcome(result))
     }
 
     async fn delete_rows(
@@ -113,11 +107,7 @@ impl WriteAdapter for DuckDbAdapter {
             return Err(read_only_error());
         }
         if pk_values.is_empty() {
-            return Ok(MutationResult {
-                success: true,
-                affected_rows: 0,
-                message: Some("No rows to delete".to_string()),
-            });
+            return Ok(delete_outcome(0));
         }
 
         let conn = self
@@ -135,11 +125,7 @@ impl WriteAdapter for DuckDbAdapter {
             pk_values.iter().map(json_to_duckdb_value).collect();
         let total_deleted = conn.execute(&query, duckdb::params_from_iter(params.iter()))?;
 
-        Ok(MutationResult {
-            success: total_deleted > 0,
-            affected_rows: total_deleted,
-            message: Some(format!("Deleted {} row(s)", total_deleted)),
-        })
+        Ok(delete_outcome(total_deleted))
     }
 
     async fn insert_row(
@@ -459,6 +445,32 @@ mod tests {
         .unwrap();
         let shared = Arc::new(Mutex::new(conn));
         (DuckDbAdapter::new(shared.clone()), shared)
+    }
+
+    #[tokio::test]
+    async fn a_batch_without_a_transaction_reports_what_was_saved() {
+        use crate::database::services::mutation::CellUpdate;
+
+        let (adapter, shared) = setup();
+        let cells = [1, 9]
+            .map(|id| CellUpdate {
+                primary_key_value: json!(id),
+                column_name: "n".into(),
+                new_value: json!(7),
+            })
+            .to_vec();
+        let error = adapter
+            .update_cells("t".into(), None, "id".into(), cells)
+            .await
+            .err()
+            .expect("a missing row must fail the batch");
+        assert!(error.to_string().contains("1 of 2 writes went through"));
+
+        let conn = shared.lock().unwrap();
+        let n: i64 = conn
+            .query_row("SELECT n FROM t WHERE id = 1", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(n, 7);
     }
 
     #[tokio::test]

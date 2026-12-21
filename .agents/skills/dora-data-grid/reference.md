@@ -343,15 +343,19 @@ window.
    `createEditKey(tableId, primaryKeyValue, columnName)` and the row is patched
    on screen. Re-editing back to the original `oldValue` removes the entry
    instead of storing a no-op.
-3. Dry mode off: the row is patched optimistically, the update is issued, and on
-   success the cached page is patched too — deliberately not reloaded, because a
-   reload repaints the stale page first and reads as a flash back to the old
-   value. On failure the cell reverts.
-4. Apply: `Promise.allSettled` over the buffer; the edits that landed become
-   one undoable committed batch; fulfilled edits are removed
-   individually when any failed, or the whole table's buffer is cleared when none
-   did; failed cells revert to `oldValue` and the toast names each failed row and
-   column.
+3. Dry mode off: the row is patched optimistically and the update goes through
+   the write queue of its row (`useTableWrites` over
+   `packages/studio/src/core/data-provider/row-write-queue.ts`), which sends the
+   writes of one row in order. On success the cached page is patched too,
+   deliberately not reloaded, because a reload repaints the stale page first and
+   reads as a flash back to the old value. On failure the cell goes back to the
+   value the database holds, unless a newer edit of that cell is waiting. A write
+   that matched no row, or a failed batch, reloads the page.
+4. Apply: every staged edit is sent on its own, key edits last; the edits that
+   landed become one undoable committed batch and leave the buffer through
+   `settleEdits`, which keeps newer edits and moves the edits of a row whose key
+   changed to the new key; failed cells revert to `oldValue` and the toast names
+   each failed row and column.
 5. Discard: clear the buffer, then reload. From the keyboard it sits behind a
    confirm dialog whose default focus is "Keep editing".
 6. Revert: `handleRevertStaged` removes the staged edit of one cell, or of
@@ -359,9 +363,9 @@ window.
 7. Undo and redo: the buffer keeps an undo and a redo stack of staged steps
    (`packages/studio/src/core/pending-edits/staged-history.ts`). A step is one
    user action, so a multi-cell clear or paste is undone in one go, and a revert
-   is itself undoable. `revertEdits` is the undoable removal; `removeEdit` and
+   is itself undoable. `revertEdits` is the undoable removal; `settleEdits` and
    `clearEdits` are not, and drop the table's history, because an applied or
    discarded edit must never come back through undo.
-8. Reload while edits are buffered: `overlayPendingEditsOnRows` repaints them by
-   primary key, so buffered edits for rows that are not on the current page stay
+8. Reload while edits are buffered or on their way: `overlayTableWrites` and
+   `overlayPendingEditsOnRows` repaint them by primary key, so buffered edits for rows that are not on the current page stay
    buffered and untouched.

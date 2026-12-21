@@ -1,3 +1,4 @@
+import { getDatabaseKey } from '@studio/shared/utils/row-identity'
 import type { ColumnDefinition, TableData } from '../types'
 
 /**
@@ -11,9 +12,10 @@ export function removeRowsByPrimaryKey(
 	primaryKeyColumn: string,
 	primaryKeyValues: unknown[]
 ): TableData {
+	if (primaryKeyValues.length === 0) return tableData
 	const removed = new Set(primaryKeyValues)
 	const rows = tableData.rows.filter(function (row) {
-		return !removed.has(row[primaryKeyColumn])
+		return !removed.has(getDatabaseKey(row, primaryKeyColumn))
 	})
 	if (rows.length === tableData.rows.length) return tableData
 	const removedCount = tableData.rows.length - rows.length
@@ -141,8 +143,8 @@ export function sendRowCopies(request: RowCopyRequest): Promise<unknown> {
 			connectionId,
 			tableName,
 			primaryKeyColumn,
-			primaryKeyValues: rowIndexes.map(
-				(rowIndex) => tableData.rows[rowIndex][primaryKeyColumn]
+			primaryKeyValues: rowIndexes.map((rowIndex) =>
+				getDatabaseKey(tableData.rows[rowIndex], primaryKeyColumn)
 			)
 		})
 	}

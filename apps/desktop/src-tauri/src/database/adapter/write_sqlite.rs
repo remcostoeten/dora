@@ -4,7 +4,10 @@ use async_trait::async_trait;
 use super::grid_sql;
 use super::read::SqliteAdapter;
 use super::result_write::{result_outcome, ResultSyntax, ResultWrite};
-use super::write::{duplicate_outcome, require_copyable_columns, WriteAdapter};
+use super::write::{
+    batch_outcome, delete_outcome, duplicate_outcome, keys_last, require_copyable_columns,
+    require_one_row, update_outcome, WriteAdapter,
+};
 use crate::database::ident::quote_ansi;
 use crate::database::maintenance;
 use crate::database::maintenance::{DumpResult, SoftDeleteResult, TruncateResult};
@@ -24,16 +27,13 @@ impl SqliteAdapter {
             .lock()
             .map_err(|_| Error::Internal("Mutex poisoned".into()))?;
         let tx = conn.transaction()?;
+        let requested = items.len();
         let mut affected_rows = 0;
         for item in items {
-            affected_rows += write(&tx, item)?.affected_rows;
+            affected_rows += require_one_row(write(&tx, item)?)?;
         }
         tx.commit()?;
-        Ok(MutationResult {
-            success: affected_rows > 0,
-            affected_rows,
-            message: Some(format!("{verb} {affected_rows} row(s)")),
-        })
+        Ok(batch_outcome(verb, affected_rows, requested))
     }
 }
 
@@ -57,15 +57,7 @@ fn update_cell(
         ],
     )?;
 
-    Ok(MutationResult {
-        success: result > 0,
-        affected_rows: result,
-        message: if result > 0 {
-            Some(format!("Updated {} row(s)", result))
-        } else {
-            Some("No rows were updated".to_string())
-        },
-    })
+    Ok(update_outcome(result))
 }
 
 fn insert_row(
@@ -121,7 +113,7 @@ impl WriteAdapter for SqliteAdapter {
         pk_column: String,
         cells: Vec<CellUpdate>,
     ) -> Result<MutationResult, Error> {
-        self.write_batch("Updated", cells, |conn, cell| {
+        self.write_batch("Updated", keys_last(cells, &pk_column), |conn, cell| {
             update_cell(
                 conn,
                 &table,
@@ -202,11 +194,7 @@ impl WriteAdapter for SqliteAdapter {
         pk_values: Vec<serde_json::Value>,
     ) -> Result<MutationResult, Error> {
         if pk_values.is_empty() {
-            return Ok(MutationResult {
-                success: true,
-                affected_rows: 0,
-                message: Some("No rows to delete".to_string()),
-            });
+            return Ok(delete_outcome(0));
         }
 
         let conn = self
@@ -221,11 +209,7 @@ impl WriteAdapter for SqliteAdapter {
             params.iter().map(|p| p as &dyn rusqlite::ToSql).collect();
         let total_deleted = conn.execute(&query, params_ref.as_slice())? as usize;
 
-        Ok(MutationResult {
-            success: total_deleted > 0,
-            affected_rows: total_deleted,
-            message: Some(format!("Deleted {} row(s)", total_deleted)),
-        })
+        Ok(delete_outcome(total_deleted))
     }
 
     async fn insert_row(
@@ -456,6 +440,56 @@ mod tests {
             .unwrap();
         assert_eq!(n, 0);
         assert!(conn.is_autocommit());
+    }
+
+    #[tokio::test]
+    async fn update_cells_saves_nothing_when_a_row_is_gone() {
+        let (adapter, shared) = setup();
+        let cells = [1, 9]
+            .map(|id| CellUpdate {
+                primary_key_value: json!(id),
+                column_name: "n".into(),
+                new_value: json!(7),
+            })
+            .to_vec();
+        assert!(adapter
+            .update_cells("t".into(), None, "id".into(), cells)
+            .await
+            .is_err());
+        let empty = adapter
+            .update_cells("t".into(), None, "id".into(), Vec::new())
+            .await
+            .unwrap();
+        assert!(empty.success);
+
+        let conn = shared.lock().unwrap();
+        let n: i64 = conn
+            .query_row("SELECT n FROM t WHERE id = 1", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(n, 0);
+    }
+
+    #[tokio::test]
+    async fn update_cells_changes_the_key_after_the_other_cells_of_the_row() {
+        let (adapter, shared) = setup();
+        let cells = [("id", json!(2)), ("name", json!("moved"))]
+            .map(|(column, new_value)| CellUpdate {
+                primary_key_value: json!(1),
+                column_name: column.into(),
+                new_value,
+            })
+            .to_vec();
+        let result = adapter
+            .update_cells("t".into(), None, "id".into(), cells)
+            .await
+            .unwrap();
+        assert_eq!(result.affected_rows, 2);
+
+        let conn = shared.lock().unwrap();
+        let name: String = conn
+            .query_row("SELECT name FROM t WHERE id = 2", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(name, "moved");
     }
 
     #[tokio::test]

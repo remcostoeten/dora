@@ -1,3 +1,4 @@
+import { groupByRow, paintRows } from '@studio/shared/utils/row-identity'
 import type { PendingEdit } from './pending-edits-store'
 
 /**
@@ -6,8 +7,9 @@ import type { PendingEdit } from './pending-edits-store'
  * live-monitor refresh) replaces the grid rows with database values; without
  * this overlay the grid would show the original values while the
  * pending-changes bar still counts N unsaved edits, and Apply would write
- * values the user can no longer see. Rows are matched by primary key, so
- * edits whose row is not on the current page stay buffered but untouched.
+ * values the user can no longer see. Rows are matched by the key the database
+ * knows them under, so a staged key edit never lands on another row and edits
+ * whose row is not on the current page stay buffered but untouched.
  */
 export function overlayPendingEditsOnRows(
 	rows: Record<string, unknown>[],
@@ -15,16 +17,8 @@ export function overlayPendingEditsOnRows(
 ): Record<string, unknown>[] {
 	if (edits.length === 0) return rows
 
-	return rows.map(function (row) {
-		const matching = edits.filter(function (edit) {
-			return row[edit.primaryKeyColumn] === edit.primaryKeyValue
-		})
-		if (matching.length === 0) return row
-
-		const patched = { ...row }
-		for (const edit of matching) {
-			patched[edit.columnName] = edit.newValue
-		}
-		return patched
+	const cells = edits.map(function (edit) {
+		return { key: edit.primaryKeyValue, column: edit.columnName, value: edit.newValue }
 	})
+	return paintRows(rows, edits[0].primaryKeyColumn, groupByRow(cells))
 }
