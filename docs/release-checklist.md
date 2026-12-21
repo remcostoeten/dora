@@ -25,6 +25,20 @@ What to check in an installed build before a release. Riskiest first. Every item
 | MySQL or D1: run a query with more than 500 rows and scroll down | The row count is right, and no rows are blank |
 | Edit and delete in a result on doradb.app/app | Both work |
 
+### Table view: saving and undo, [#354](https://github.com/remcostoeten/dora/pull/354), [#376](https://github.com/remcostoeten/dora/pull/376)
+
+| Step | Expected |
+| --- | --- |
+| Postgres table without a sort: start typing in a cell while another client changes a row | The editor stays on its row, and the value is saved there |
+| Hide the `id` column and do the same | The same |
+| Tick three rows, visit another table, come back, sort another way | The same rows are ticked, or none |
+| Make two quick changes, then press Ctrl+Z twice quickly | Both are undone, the last one first |
+| Edit two cells quickly, the first with a value the column rejects | Only the first goes back, and the error says why |
+| Tick two rows, delete one of them in another client, then delete both in Dora | "1 of 2 rows deleted", without an undo |
+| Dry run: change a key to one that exists, edit another cell of that row, Apply | The cell is saved on the right row. The key change stays staged with an error |
+| Paste into several rows with one invalid value | Postgres and SQLite save nothing. MySQL says part may have been saved, and the table shows what is |
+| Undo an edit after switching to another table | The undo applies to the first table only |
+
 ### Saved connections and keys, [#369](https://github.com/remcostoeten/dora/pull/369)
 
 | Step | Expected |
@@ -46,6 +60,23 @@ What to check in an installed build before a release. Riskiest first. Every item
 | Submit a key and disconnect while it is checked | Dora stays disconnected |
 | Open a project whose compute is suspended | A plain message, and it works after Retry |
 | Use an expired key | A plain message asks for a new key |
+
+### CSV import and test data, [#362](https://github.com/remcostoeten/dora/pull/362)
+
+| Step | Expected |
+| --- | --- |
+| Import 5,000 rows where line 3,000 breaks a constraint | The line is named, and saved, failed, unknown and not attempted add up |
+| Cancel an import halfway | The write that is already on its way finishes, then it stops and says how many rows were saved |
+| Turn off the network during an import | It stops, and the dialog can be closed |
+| Seed data into a table with a required foreign key | The key points to existing rows. With an empty parent table, a message says what to add first |
+
+### Work after a write, [#366](https://github.com/remcostoeten/dora/pull/366)
+
+| Step | Expected |
+| --- | --- |
+| Run an `INSERT`, `DELETE` and `TRUNCATE` in the SQL console | The count in the sidebar follows each one |
+| Postgres: run `SELECT * INTO copy FROM users` | `copy` appears in the sidebar |
+| Postgres table with millions of rows: run `INSERT ... ON CONFLICT DO UPDATE`, then another query | The second query does not wait |
 
 ### Query states and cancel, [#357](https://github.com/remcostoeten/dora/pull/357), [#370](https://github.com/remcostoeten/dora/pull/370)
 
@@ -105,22 +136,3 @@ What to check in an installed build before a release. Riskiest first. Every item
 | Connect to Postgres, MySQL and a local SQLite file | Tables appear and the first table opens |
 | Edit a cell, reload the table | The new value is still there |
 | Connect to Neon with an API key and open a table on a branch that is not the default | The rows of that branch appear |
-
-## After a later pull request merges
-
-These are not on master yet.
-
-### Failed writes and rollback, [#354](https://github.com/remcostoeten/dora/pull/354)
-
-| Step | Expected |
-| --- | --- |
-| Edit a cell, then sort the table before the save finishes, with a value that fails | Only the edited cell goes back, in the right row |
-| Delete a row in another session, then edit that row in Dora | An error says the row no longer exists. Nothing looks saved |
-| Undo an edit after switching to another table | The undo applies to the first table only |
-
-### CSV import and seeding, [#362](https://github.com/remcostoeten/dora/pull/362)
-
-| Step | Expected |
-| --- | --- |
-| Import 5,000 rows where row 3,000 breaks a constraint | The result lists the failed row by number and says how many were saved |
-| Cancel an import halfway | Saved rows are reported, nothing else runs |
