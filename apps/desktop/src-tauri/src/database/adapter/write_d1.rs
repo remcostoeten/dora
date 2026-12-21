@@ -69,7 +69,8 @@ impl WriteAdapter for D1Adapter {
         };
         let (sql, params) = write.statement(ResultSyntax::Sqlite)?;
         let (_, changes) = run(self, &sql, params).await?;
-        Ok(result_outcome(changes))
+        // D1 also counts rows changed by triggers and cascades; the statement itself reaches one row.
+        Ok(result_outcome(changes.min(1)))
     }
 
     async fn update_cell(

@@ -27,6 +27,7 @@ use serde_json::value::RawValue;
 use serde_json::Value;
 
 use crate::database::parser::ParsedStatement;
+use crate::database::sqlite::execute::DEFAULT_QUERY_PAGE_SIZE;
 use crate::database::types::ExecSender;
 use crate::database::QueryExecEvent;
 use crate::Error;
@@ -341,11 +342,10 @@ impl D1Adapter {
                         columns: columns_json,
                     })?;
 
-                    if !set.results.is_empty() {
-                        let page = rows_to_page(&set.results, &columns);
+                    for rows in set.results.chunks(DEFAULT_QUERY_PAGE_SIZE) {
                         sender.send(QueryExecEvent::Page {
-                            page_amount: set.results.len(),
-                            page,
+                            page_amount: rows.len(),
+                            page: rows_to_page(rows, &columns),
                         })?;
                     }
 

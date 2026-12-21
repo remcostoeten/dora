@@ -182,6 +182,21 @@ describe('resolveMutationPrimaryKey', function () {
 		expect(resolution.kind).toBe('disabled')
 	})
 
+	it('picks the public table for an unqualified Postgres name, and none without one', function () {
+		function resolve(...schemas: string[]) {
+			return resolveMutationPrimaryKey({
+				executedQuery: 'SELECT id FROM users',
+				databaseType: 'postgres',
+				resultColumns: ['id'],
+				schemaTables: schemas.map((schema) =>
+					makeTable('users', [{ name: 'id', primaryKey: true }], schema)
+				)
+			})
+		}
+		expect(targetOf(resolve('auth', 'public')).schema).toBe('public')
+		expect(resolve('auth', 'audit').kind).toBe('disabled')
+	})
+
 	it('disables mutations on views', function () {
 		const resolution = resolveMutationPrimaryKey({
 			sourceTable: 'active_users',

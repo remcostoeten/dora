@@ -473,7 +473,10 @@ export const SqlResults = memo(function SqlResults({
 		)
 	}, [base])
 
-	function normalizeCellValue(columnName: string, value: string): unknown {
+	function normalizeCellValue(columnName: string, value: string, shown: unknown): unknown {
+		const word = value.trim().toLowerCase()
+		if (typeof shown === 'boolean' && (word === 'true' || word === 'false'))
+			return word === 'true'
 		const column = result?.columnDefinitions?.find(function (definition) {
 			return definition.name === columnName
 		})
@@ -668,7 +671,7 @@ export const SqlResults = memo(function SqlResults({
 		}
 
 		const originalValue = overlay ? overlay.read(index, row)[column] : editingCell.originalValue
-		const normalizedNewValue = normalizeCellValue(column, editedText)
+		const normalizedNewValue = normalizeCellValue(column, editedText, originalValue)
 		if (areValuesEqual(originalValue, normalizedNewValue)) {
 			setEditingCell(null)
 			return

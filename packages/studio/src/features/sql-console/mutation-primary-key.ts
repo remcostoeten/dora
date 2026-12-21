@@ -107,10 +107,13 @@ export function resolveMutationPrimaryKey(args: ResolveArgs): MutationPrimaryKey
 		return true
 	}
 
-	const matches = schemaTables.filter(
+	const named = schemaTables.filter(
 		(table) =>
 			canonicalTable(table.name) === canonicalTable(tableName) && isSourceSchema(table.schema)
 	)
+	// The live catalog check refuses the write when the search path picks another schema.
+	const inPublic = named.filter((table) => table.schema === 'public')
+	const matches = isPostgres && !schema && inPublic.length === 1 ? inPublic : named
 	if (matches.length !== 1)
 		return disabled(
 			matches.length
