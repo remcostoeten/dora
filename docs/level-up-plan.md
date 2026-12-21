@@ -45,7 +45,7 @@ Ranked by user impact against effort. Size: S is under half a day, M is a day or
 | ---: | --- | --- | --- |
 | 1 | Linux installer from any branch, without publishing | S | [#346](https://github.com/remcostoeten/dora/pull/346) merged |
 | 2 | Editing a SQL result can run the editor again or hit the wrong row | M | [#350](https://github.com/remcostoeten/dora/pull/350) and [#372](https://github.com/remcostoeten/dora/pull/372) merged |
-| 3 | Failed writes shown as saved, and rollback by row position | M | [#354](https://github.com/remcostoeten/dora/pull/354) being rebuilt on top of [#372](https://github.com/remcostoeten/dora/pull/372) |
+| 3 | Failed writes shown as saved, and rollback by row position | M | [#354](https://github.com/remcostoeten/dora/pull/354) and [#376](https://github.com/remcostoeten/dora/pull/376) merged |
 | 4 | Postgres batch writes share a transaction with unrelated edits | M | [#347](https://github.com/remcostoeten/dora/pull/347) merged |
 | 5 | Neon account flow misses the organization, and branch choice is incomplete | M | [#356](https://github.com/remcostoeten/dora/pull/356) merged, not tried with a real Neon account |
 | 6 | Keep the browser demo out of the desktop app | S | [#351](https://github.com/remcostoeten/dora/pull/351) merged |
@@ -54,16 +54,16 @@ Ranked by user impact against effort. Size: S is under half a day, M is a day or
 | 9 | Connection and table states that mislead | M | [#358](https://github.com/remcostoeten/dora/pull/358) merged |
 | 10 | CI checks that cannot fail | S | [#355](https://github.com/remcostoeten/dora/pull/355) merged |
 | 11 | Contrast, focus tints and dark variants in every theme | M | [#359](https://github.com/remcostoeten/dora/pull/359) and [#360](https://github.com/remcostoeten/dora/pull/360) merged, check visually |
-| 12 | CSV import and seeding in batches, with cancel and correct results | M | [#362](https://github.com/remcostoeten/dora/pull/362) to be rebuilt on master |
+| 12 | CSV import and seeding in batches, with cancel and correct results | M | [#362](https://github.com/remcostoeten/dora/pull/362) merged |
 | 13 | License text and identifiers ([#335](https://github.com/remcostoeten/dora/issues/335)) | S | [#349](https://github.com/remcostoeten/dora/pull/349) merged |
 | 14 | README, website, docs and package texts | M | [#361](https://github.com/remcostoeten/dora/pull/361) merged |
 | 15 | Artificial delays in the browser demo | S | [#353](https://github.com/remcostoeten/dora/pull/353) merged |
 | 16 | Show that cells are editable and that a save worked | M | [#363](https://github.com/remcostoeten/dora/pull/363) merged |
 | 17 | Keyboard access, control names, dialog focus, reduced motion | M | [#364](https://github.com/remcostoeten/dora/pull/364) merged, check dialogs in a build |
-| 18 | Shared components instead of raw controls | L | [#367](https://github.com/remcostoeten/dora/pull/367) to be redone on master |
-| 19 | One type scale and one set of status colors | L | [#368](https://github.com/remcostoeten/dora/pull/368) to be redone on master |
+| 18 | Shared components instead of raw controls | L | [#367](https://github.com/remcostoeten/dora/pull/367) ready, merge after [#368](https://github.com/remcostoeten/dora/pull/368) |
+| 19 | One type scale and one set of status colors | L | [#368](https://github.com/remcostoeten/dora/pull/368) ready, waits for a look at the app |
 | 20 | Smaller startup JavaScript | M | [#365](https://github.com/remcostoeten/dora/pull/365) merged |
-| 21 | Less work per write and a shorter wait on connect | M | [#366](https://github.com/remcostoeten/dora/pull/366) to be scoped down to the write path |
+| 21 | Less work per write and a shorter wait on connect | M | [#366](https://github.com/remcostoeten/dora/pull/366) merged for writes. The connection part needs its own design |
 | 22 | Remove redundant tests, test the untested risks | S | [#369](https://github.com/remcostoeten/dora/pull/369) merged |
 | 23 | Cancel for import, export, dump, connect and provider calls | L | Unfinished, uncommitted in `.cache/worktrees/cancellable-ops` |
 | 24 | DuckDB as an optional download ([#343](https://github.com/remcostoeten/dora/issues/343), [#161](https://github.com/remcostoeten/dora/issues/161)) | L | Needs a decision |
@@ -73,10 +73,14 @@ Pull requests that write data, touch credentials or change Rust also get a secon
 
 ### What is left
 
-1. [#354](https://github.com/remcostoeten/dora/pull/354), the table view: check every write, and undo only what failed.
-2. [#366](https://github.com/remcostoeten/dora/pull/366), less work per write. The connection part is dropped, see 21.
-3. [#362](https://github.com/remcostoeten/dora/pull/362), import and seeding.
-4. [#368](https://github.com/remcostoeten/dora/pull/368) and then [#367](https://github.com/remcostoeten/dora/pull/367), the look and the shared components. They conflict with most of the work above, so they come last.
+1. [#368](https://github.com/remcostoeten/dora/pull/368) and then [#367](https://github.com/remcostoeten/dora/pull/367): one type scale, one set of status colors and shared components. Both are reviewed. They change how the app looks, so Remco decides.
+2. One owner per connection: safe connects at the same time, and cancelling that cannot hit another query. See 21 and 23.
+3. Smaller gaps:
+   - A CSV import cannot fill a primary key, and a line with too many or too few fields only gives a warning.
+   - Seeding fails on a Postgres table with a generated column, because Dora does not recognize that column.
+   - Tables filled by a trigger keep their old row count after a SQL write until the next refresh.
+   - An array cell on Postgres is shown as JSON but only saves as `{a,b}`.
+   - One unreadable Redis or Valkey connection hides all of them.
 
 ## Findings
 
@@ -107,6 +111,8 @@ Left over: an array cell on Postgres is shown as JSON but only saves as `{a,b}`.
 - The stored snapshot is rolled back as a whole array too, so a failed edit can undo a newer successful one.
 - Undo after an edit of the primary key itself still looks for the old key.
 - Undo and redo paint the last action of any table onto the table on screen. Redo of a delete adds the rows again until the reload (`core/undo/use-undo.ts`, `applyUndoOptimistically` in `database-studio.tsx`).
+
+Done in [#354](https://github.com/remcostoeten/dora/pull/354), by primary key instead of position. [#376](https://github.com/remcostoeten/dora/pull/376) does the same for an open editor and the selection, because a reload could move them to another row.
 
 Fix: check the mutation outcome in one place. Roll back by connection, table, primary key, column and revision. This is a step towards Track 5 of the [architecture roadmap](architecture-roadmap.md).
 
@@ -241,7 +247,7 @@ Settings, the onboarding tour, the changelog history, the AI mocks and the Docke
 - `rust/database/services/connection.rs` holds a map guard during network calls.
 - Provider and storage commands do file and encryption work synchronously.
 
-The first version also changed how connections open. Two connects at once could then overwrite each other, or bring back a connection that was closed. That part needs its own design: one owner per connection, and a number per attempt so a late one is ignored.
+Done for writes in [#366](https://github.com/remcostoeten/dora/pull/366). The first version also changed how connections open. Two connects at once could then overwrite each other, or bring back a connection that was closed. That part needs its own design: one owner per connection, and a number per attempt so a late one is ignored.
 
 ### 22. Tests
 
