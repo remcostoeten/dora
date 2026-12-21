@@ -281,7 +281,10 @@ function createConnectionActions(readLatest: () => Latest) {
 		setActiveConnection(connectionId)
 	}
 
-	function handleEditConnection(connectionId: string) {
+	async function handleEditConnection(connectionId: string) {
+		// Without a URL the keyring was locked when the list loaded; it may be open by now.
+		const connection = findConnection(connectionId)
+		if (connection && !connection.url) await readLatest().mutations.refreshConnections()
 		openConnectionDialog(connectionId)
 	}
 

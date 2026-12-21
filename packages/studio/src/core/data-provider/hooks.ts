@@ -165,11 +165,19 @@ export function useConnectionMutations() {
 		}
 	})
 
+	async function refreshConnections() {
+		const res = await adapter.getConnections()
+		if (!res.ok) return
+		queryClient.setQueryData(['connections'], res.data)
+		setConnections(res.data)
+	}
+
 	return {
 		addConnection,
 		updateConnection,
 		removeConnection,
 		connectToDatabase,
+		refreshConnections,
 		disconnectFromDatabase,
 		testConnection
 	}

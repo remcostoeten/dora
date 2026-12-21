@@ -9,7 +9,7 @@ use super::{
 use crate::{database::types::ConnectionInfo, Result};
 
 pub(crate) const UNREADABLE_CONNECTION: &str =
-    "Cannot decrypt this connection. Unlock your keyring and try again, or edit the connection and enter its details again.";
+    "Cannot decrypt this connection. Unlock your keyring and try again. If you can't, enter the connection details again or add the connection again.";
 
 enum Unreadable {
     Fail,
@@ -18,17 +18,12 @@ enum Unreadable {
 }
 
 fn read_connection(row: &Row<'_>, unreadable: &Unreadable) -> Result<Option<ConnectionInfo>> {
-    use super::serialize::{DB_TYPE_DUCKDB, DB_TYPE_LIBSQL, DB_TYPE_SQLITE};
+    use super::serialize::DB_TYPE_LIBSQL;
 
     let raw: String = row.get(2)?;
     let type_id: i32 = row.get(3)?;
     let db_type: String = row.get(4)?;
-    let legacy_path = matches!(type_id, DB_TYPE_SQLITE | DB_TYPE_DUCKDB | DB_TYPE_LIBSQL)
-        && (raw == ":memory:"
-            || raw.starts_with("file:")
-            || raw.contains(['/', '\\'])
-            || std::path::Path::new(&raw).extension().is_some());
-    let data = if legacy_path || (raw.contains("://") && url::Url::parse(&raw).is_ok()) {
+    let data = if !crate::security::looks_encrypted(&raw) {
         raw
     } else {
         match crate::security::decrypt(&raw) {
@@ -366,7 +361,11 @@ mod tests {
         let storage = Storage::new(":memory:".into())?;
         let id = Uuid::new_v4();
         let original = crate::security::encrypt("/data/saved.db")?;
-        for (row_id, data) in [(id, original.as_str()), (Uuid::new_v4(), "/data/legacy.db")] {
+        for (row_id, data) in [
+            (id, original.as_str()),
+            (Uuid::new_v4(), "/data/legacy.db"),
+            (Uuid::new_v4(), "mydb"),
+        ] {
             storage.get_sqlite_connection()?.execute(
                 "INSERT INTO connections (id, name, connection_data, database_type_id, created_at, updated_at)
                  VALUES (?1, 'Saved', ?2, 2, 1, 1)",
@@ -379,12 +378,12 @@ mod tests {
             Err(crate::Error::ConnectionFailed(_))
         ));
         let listed = storage.get_connections()?;
-        assert_eq!(listed.len(), 2);
+        assert_eq!(listed.len(), 3);
         assert!(
             matches!(&listed.iter().find(|row| row.id == id).unwrap().database_type,
             DatabaseInfo::SQLite { db_path } if db_path.is_empty())
         );
-        assert_eq!(storage.readable_connections()?.len(), 1);
+        assert_eq!(storage.readable_connections()?.len(), 2);
         storage.update_connection_color(id, Some(120))?;
         storage.rename_connection(id, "Renamed", None)?;
         storage.update_last_connected(&id)?;

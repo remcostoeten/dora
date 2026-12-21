@@ -338,6 +338,14 @@ describe('dialog store', () => {
 		})
 	})
 
+	it('does not invent an address for a connection whose details are unreadable', () => {
+		const { state } = setup({ original: { ...saved, host: '', url: '' } })
+		state().setUseString(true)
+		expect(state().form.connStr).toBe('')
+		state().setUseString(false)
+		expect(state().form.host).toBe('')
+	})
+
 	it('switches engine and provider when a different URL is typed into the string field', () => {
 		const { state } = setup()
 		state().chooseSource('postgres')
