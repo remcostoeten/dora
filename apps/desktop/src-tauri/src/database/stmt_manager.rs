@@ -831,8 +831,13 @@ async fn wait_for_batch_turn(
 
     exec_storage
         .status
-        .store(QueryStatus::Running as u8, Ordering::Relaxed);
-    true
+        .compare_exchange(
+            QueryStatus::Pending as u8,
+            QueryStatus::Running as u8,
+            Ordering::Relaxed,
+            Ordering::Relaxed,
+        )
+        .is_ok()
 }
 
 #[cfg(test)]
@@ -1346,6 +1351,32 @@ mod tests {
         let later = stmt_manager.fetch_query(ids[0]).unwrap();
         assert_eq!(later.status, QueryStatus::Error);
         assert_eq!(later.error.as_deref(), Some("Query cancelled"));
+    }
+
+    /// A cancel can land before the executor task gets its turn. The statement
+    /// must stay cancelled and must not reach the engine.
+    #[tokio::test]
+    async fn a_statement_cancelled_before_its_turn_never_starts() {
+        let state = super::ExecState {
+            started: std::time::Instant::now(),
+            connection_id: Uuid::new_v4(),
+            status: super::AtomicU8::new(QueryStatus::Pending as u8),
+            error: super::RwLock::new(None),
+            result: super::ExecResult::NoRows,
+            rows_affected: super::RwLock::new(None),
+            sqlite_interrupt_handle: super::RwLock::new(None),
+            pg_cancel: super::RwLock::new(None),
+            event_channel: None,
+            finished: super::watch::channel(false).0,
+        };
+        let (sender, _receiver) = crate::database::types::channel();
+        assert!(state.finish(Err("Query cancelled".to_string())));
+
+        assert!(!super::wait_for_batch_turn(None, &state, &sender).await);
+
+        let info = state.info();
+        assert_eq!(info.status, QueryStatus::Error);
+        assert_eq!(info.error.as_deref(), Some("Query cancelled"));
     }
 
     /// `9e999` is an infinite REAL, which the SQLite row writer cannot encode,
