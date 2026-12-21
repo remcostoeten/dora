@@ -2,6 +2,7 @@ import { useEffect } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { Connection } from '@studio/features/connections/types'
 import type { DatabaseInfo, JsonValue, MutationResult, ResultWrite } from '@studio/lib/bindings'
+import { groupByRow, paintRows, rekeyRows } from '@studio/shared/utils/row-identity'
 import { dataFileSourcesQueryKey } from '@studio/features/database-studio/hooks/use-data-file-sources'
 import {
 	dropTableSnapshot,
@@ -288,11 +289,23 @@ export function useExecuteQuery() {
 	})
 }
 
+const NOTHING_TO_WRITE: MutationResult = { success: true, affected_rows: 0, message: null }
+
+/** The database no longer holds the rows as shown, so a write did not do what it says. */
+export class RowChangedError extends Error {
+	constructor(
+		message = 'This row was changed or is gone. Run the query again to see the current data.'
+	) {
+		super(message)
+		this.name = 'RowChangedError'
+	}
+}
+
 /**
  * @name requireMutationOutcome
- * @description Rejects failed writes and counts that differ from the requested matches.
+ * @description Rejects failed writes and counts that differ from the requested matches. A delete may count fewer rows, because a row that was already gone needs no delete.
  * @example
- * requireMutationOutcome(result, 'delete', keys.length)
+ * requireMutationOutcome(result, 'update', cells.length)
  */
 export function requireMutationOutcome(
 	result: AdapterResult<MutationResult>,
@@ -301,24 +314,41 @@ export function requireMutationOutcome(
 ): MutationResult {
 	if (!result.ok) throw new Error(getAdapterError(result))
 	const outcome = result.data
-	if (!outcome.success)
-		throw new Error(outcome.message?.trim() || 'The database rejected the ' + operation + '.')
-	if (outcome.affected_rows !== expected) {
-		throw new Error(
+	if (!outcome.success) throw new RowChangedError(outcome.message?.trim() || undefined)
+	if (operation !== 'delete' && outcome.affected_rows !== expected) {
+		throw new RowChangedError(
 			`Expected ${expected} row(s) for ${operation}, received ${outcome.affected_rows}.`
 		)
 	}
 	return outcome
 }
 
-/** The database no longer holds the result row as shown, so a write to it changed nothing. */
-export class RowChangedError extends Error {
-	constructor(
-		message = 'This row was changed or is gone. Run the query again to see the current data.'
-	) {
-		super(message)
-		this.name = 'RowChangedError'
-	}
+type SavedCell = { primaryKeyValue: unknown; columnName: string; newValue: unknown }
+
+/** Carries saved cells over to the stored page, so a table the user returns to shows them. */
+function saveCellsToSnapshot(
+	connectionId: string,
+	tableName: string,
+	primaryKeyColumn: string,
+	cells: SavedCell[]
+) {
+	const snapshot = readTableSnapshot(connectionId, tableName)
+	if (!snapshot) return
+	const patches = groupByRow(
+		cells.map((cell) => ({
+			key: cell.primaryKeyValue,
+			column: cell.columnName,
+			value: cell.newValue
+		}))
+	)
+	const nextKeys = new Map(
+		cells
+			.filter((cell) => cell.columnName === primaryKeyColumn)
+			.map((cell) => [cell.primaryKeyValue, cell.newValue])
+	)
+	const painted = paintRows(snapshot.rows, primaryKeyColumn, patches)
+	const rows = rekeyRows(painted, primaryKeyColumn, nextKeys)
+	if (rows !== snapshot.rows) patchTableSnapshotRows(connectionId, tableName, rows)
 }
 
 export function useDataMutation() {
@@ -343,22 +373,8 @@ export function useDataMutation() {
 			)
 			return requireMutationOutcome(res, 'update', 1)
 		},
-		onMutate: function (newEdit) {
-			// Paint the new value into the stored snapshot so a table the user
-			// navigates back to shows the edit rather than the pre-edit row.
-			const snapshot = readTableSnapshot(newEdit.connectionId, newEdit.tableName)
-			if (!snapshot) return
-
-			patchTableSnapshotRows(
-				newEdit.connectionId,
-				newEdit.tableName,
-				snapshot.rows.map(function (row) {
-					if (row[newEdit.primaryKeyColumn] === newEdit.primaryKeyValue) {
-						return { ...row, [newEdit.columnName]: newEdit.newValue }
-					}
-					return row
-				})
-			)
+		onSuccess: (_data, edit) => {
+			saveCellsToSnapshot(edit.connectionId, edit.tableName, edit.primaryKeyColumn, [edit])
 		},
 		onError: (_error, variables) => {
 			dropTableSnapshot(variables.connectionId, variables.tableName)
@@ -372,6 +388,7 @@ export function useDataMutation() {
 			primaryKeyColumn: string
 			primaryKeyValues: unknown[]
 		}) => {
+			if (params.primaryKeyValues.length === 0) return NOTHING_TO_WRITE
 			const res = await adapter.deleteRows(
 				params.connectionId,
 				params.tableName,
@@ -395,8 +412,6 @@ export function useDataMutation() {
 			write: ResultWrite
 		}) => {
 			const res = await adapter.writeResultRow(params.connectionId, params.write)
-			if (res.ok && !res.data.success)
-				throw new RowChangedError(res.data.message ?? undefined)
 			return requireMutationOutcome(res, params.write.edit ? 'update' : 'delete', 1)
 		},
 		onSettled: (_data, _error, variables) => {
@@ -431,7 +446,7 @@ export function useDataMutation() {
 			primaryKeyColumn: string
 			cells: { primaryKeyValue: unknown; columnName: string; newValue: unknown }[]
 		}) => {
-			if (params.cells.length === 0) return null
+			if (params.cells.length === 0) return NOTHING_TO_WRITE
 			const res = await adapter.updateCells(
 				params.connectionId,
 				params.tableName,
@@ -440,25 +455,9 @@ export function useDataMutation() {
 			)
 			return requireMutationOutcome(res, 'update', params.cells.length)
 		},
-		onMutate: function (batch) {
-			const snapshot = readTableSnapshot(batch.connectionId, batch.tableName)
-			if (!snapshot) return
-
-			patchTableSnapshotRows(
-				batch.connectionId,
-				batch.tableName,
-				snapshot.rows.map(function (row) {
-					const matching = batch.cells.filter(function (cell) {
-						return row[batch.primaryKeyColumn] === cell.primaryKeyValue
-					})
-					if (matching.length === 0) return row
-					const patched = { ...row }
-					for (const cell of matching) {
-						patched[cell.columnName] = cell.newValue
-					}
-					return patched
-				})
-			)
+		onSuccess: (_data, batch) => {
+			const { connectionId, tableName, primaryKeyColumn, cells } = batch
+			saveCellsToSnapshot(connectionId, tableName, primaryKeyColumn, cells)
 		},
 		onError: (_error, variables) => {
 			dropTableSnapshot(variables.connectionId, variables.tableName)
@@ -471,7 +470,7 @@ export function useDataMutation() {
 			tableName: string
 			rows: Record<string, unknown>[]
 		}) => {
-			if (params.rows.length === 0) return null
+			if (params.rows.length === 0) return NOTHING_TO_WRITE
 			const res = await adapter.insertRows(
 				params.connectionId,
 				params.tableName,
@@ -493,7 +492,7 @@ export function useDataMutation() {
 			primaryKeyColumn: string
 			primaryKeyValues: unknown[]
 		}) => {
-			if (params.primaryKeyValues.length === 0) return null
+			if (params.primaryKeyValues.length === 0) return NOTHING_TO_WRITE
 			const res = await adapter.duplicateRows(
 				params.connectionId,
 				params.tableName,

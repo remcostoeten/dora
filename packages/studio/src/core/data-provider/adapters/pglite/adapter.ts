@@ -214,12 +214,20 @@ function placeholders(count: number, offset = 0): string {
 	}).join(', ')
 }
 
-function mutation(affected: number, verb: string): AdapterResult<MutationResult> {
+function mutation(
+	affected: number,
+	requested: number,
+	verb: string
+): AdapterResult<MutationResult> {
 	return ok({
-		success: affected > 0,
+		success: affected === requested,
 		affected_rows: affected,
-		message: `${affected} row(s) ${verb}`
+		message: `${affected} of ${requested} row(s) ${verb}`
 	})
+}
+
+function deletion(affected: number): AdapterResult<MutationResult> {
+	return ok({ success: true, affected_rows: affected, message: `${affected} row(s) deleted` })
 }
 
 async function withDatabase<T>(
@@ -500,7 +508,7 @@ export function createPgliteAdapter(): DataAdapter {
 					`UPDATE ${tableRef(tableName)} SET ${quoteIdent(columnName)} = $1 WHERE ${quoteIdent(primaryKeyColumn)} = $2`,
 					[toParam(newValue), toParam(primaryKeyValue)]
 				)
-				return mutation(result.affectedRows ?? 0, 'updated')
+				return mutation(result.affectedRows ?? 0, 1, 'updated')
 			})
 		},
 
@@ -513,17 +521,24 @@ export function createPgliteAdapter(): DataAdapter {
 			const databaseId = resolveDemoDatabaseId(connectionId)
 			if (!databaseId)
 				return base.updateCells(connectionId, tableName, primaryKeyColumn, cells)
+			const keysLast = [
+				...cells.filter((cell) => cell.columnName !== primaryKeyColumn),
+				...cells.filter((cell) => cell.columnName === primaryKeyColumn)
+			]
 			return withDatabase(databaseId, function (db) {
 				return db.transaction(async function (tx) {
-					let affected = 0
-					for (const cell of cells) {
+					for (const cell of keysLast) {
 						const result = await tx.query(
 							`UPDATE ${tableRef(tableName)} SET ${quoteIdent(cell.columnName)} = $1 WHERE ${quoteIdent(primaryKeyColumn)} = $2`,
 							[toParam(cell.newValue), toParam(cell.primaryKeyValue)]
 						)
-						affected += result.affectedRows ?? 0
+						if (result.affectedRows !== 1) {
+							throw new Error(
+								'One of the rows no longer exists, so nothing was saved.'
+							)
+						}
 					}
-					return mutation(affected, 'updated')
+					return mutation(cells.length, cells.length, 'updated')
 				})
 			})
 		},
@@ -533,14 +548,14 @@ export function createPgliteAdapter(): DataAdapter {
 			if (!databaseId) {
 				return base.deleteRows(connectionId, tableName, primaryKeyColumn, primaryKeyValues)
 			}
-			if (primaryKeyValues.length === 0) return mutation(0, 'deleted')
+			if (primaryKeyValues.length === 0) return deletion(0)
 			return withDatabase(databaseId, async function (db) {
 				const result = await db.query(
 					`DELETE FROM ${tableRef(tableName)} WHERE ${quoteIdent(primaryKeyColumn)} IN (${placeholders(primaryKeyValues.length)})`,
 					primaryKeyValues.map(toParam)
 				)
 				schemaChanged(databaseId)
-				return mutation(result.affectedRows ?? 0, 'deleted')
+				return deletion(result.affectedRows ?? 0)
 			})
 		},
 
@@ -563,7 +578,7 @@ export function createPgliteAdapter(): DataAdapter {
 						affected += result.affectedRows ?? 0
 					}
 					schemaChanged(databaseId)
-					return mutation(affected, 'inserted')
+					return mutation(affected, rows.length, 'inserted')
 				})
 			})
 		},
@@ -582,7 +597,7 @@ export function createPgliteAdapter(): DataAdapter {
 					})
 				)
 				schemaChanged(databaseId)
-				return mutation(result.affectedRows ?? 0, 'inserted')
+				return mutation(result.affectedRows ?? 0, 1, 'inserted')
 			})
 		},
 
@@ -596,13 +611,13 @@ export function createPgliteAdapter(): DataAdapter {
 					primaryKeyValues
 				)
 			}
-			if (primaryKeyValues.length === 0) return mutation(0, 'inserted')
+			if (primaryKeyValues.length === 0) return mutation(0, 0, 'inserted')
 			return withDatabase(databaseId, async function (db) {
 				const name = getTableRefParts(tableName).tableName
 				const table = (await liveSchema(databaseId, db)).tables.find(function (candidate) {
 					return candidate.name === name
 				})
-				if (!table) return mutation(0, 'inserted')
+				if (!table) return mutation(0, primaryKeyValues.length, 'inserted')
 				const columns = table.columns
 					.filter(function (column) {
 						return column.name !== primaryKeyColumn
@@ -616,7 +631,7 @@ export function createPgliteAdapter(): DataAdapter {
 					primaryKeyValues.map(toParam)
 				)
 				schemaChanged(databaseId)
-				return mutation(result.affectedRows ?? 0, 'inserted')
+				return mutation(result.affectedRows ?? 0, primaryKeyValues.length, 'inserted')
 			})
 		},
 

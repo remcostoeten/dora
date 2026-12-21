@@ -4,6 +4,8 @@ import { useRecentlyAddedRows } from './use-recently-added-rows'
 import { useDatabaseStudioBulkActions } from './use-database-studio-bulk-actions'
 import { useDatabaseStudioDraftRow } from './use-database-studio-draft-row'
 import { useDatabaseStudioRowActions } from './use-database-studio-row-actions'
+import type { PendingEdit } from '@studio/core/pending-edits'
+import type { MutationResult } from '@studio/lib/bindings'
 import type { FilterDescriptor, TableData } from '../types'
 import type { RequestedCellEdit } from '../utils/cell-changes'
 
@@ -19,6 +21,8 @@ type Args = {
 	tableName: string | null
 	tableRefName: string | null
 	tableData: TableData | null
+	viewSignature: string
+	getEditsForTable: (tableId: string) => PendingEdit[]
 	draftRow: Record<string, unknown> | null
 	draftInsertIndex: number | null
 	addDialogMode: 'add' | 'duplicate' | 'edit'
@@ -27,8 +31,8 @@ type Args = {
 	rowsForActions: Set<number>
 	settingsConfirmBeforeDelete: boolean
 	onCellsEdit: (edits: RequestedCellEdit[]) => Promise<boolean>
-	deleteRows: { mutate: Function }
-	insertRow: { mutateAsync: Function; mutate: Function }
+	deleteRows: { mutateAsync: (payload: Record<string, unknown>) => Promise<MutationResult> }
+	insertRow: { mutateAsync: Function }
 	insertRows: { mutateAsync: Function }
 	duplicateRows: { mutateAsync: Function }
 	onLoadTableData: () => void
@@ -38,6 +42,7 @@ type Args = {
 		rows: Record<string, unknown>[],
 		primaryKeyColumn?: string
 	) => string | null
+	notifyPartialDelete: (deletedCount: number, requestedCount: number) => void
 	setTableData: React.Dispatch<React.SetStateAction<TableData | null>>
 	setSelectedRows: React.Dispatch<React.SetStateAction<Set<number>>>
 	setSelectedCells: React.Dispatch<React.SetStateAction<Set<string>>>
@@ -73,6 +78,8 @@ export function useDatabaseStudioActions(args: Args) {
 		tableName,
 		tableRefName,
 		tableData,
+		viewSignature,
+		getEditsForTable,
 		draftRow,
 		draftInsertIndex,
 		addDialogMode,
@@ -87,6 +94,7 @@ export function useDatabaseStudioActions(args: Args) {
 		duplicateRows,
 		onLoadTableData,
 		trackRowDeletion,
+		notifyPartialDelete,
 		setTableData,
 		setSelectedRows,
 		setSelectedCells,
@@ -159,43 +167,20 @@ export function useDatabaseStudioActions(args: Args) {
 		})?.name
 	)
 
-	const bulkActions = useDatabaseStudioBulkActions({
-		activeConnectionId,
-		tableId,
-		tableName,
-		tableRefName,
-		tableData,
-		selectedRows,
-		rowsForActions,
-		settingsConfirmBeforeDelete,
-		deleteRows,
-		insertRows,
-		duplicateRows,
-		onLoadTableData,
-		trackRowDeletion,
-		setTableData,
-		setSelectedRows,
-		setSelectedCells,
-		setFocusedCell,
-		setShowDeleteConfirmDialog,
-		setFilters,
-		notifyPrimaryKeyNotGenerated,
-		notifyMissingPrimaryKey,
-		notifyActionFailure,
-		onRowsAdded: markRowsAdded
-	})
-
 	const rowActions = useDatabaseStudioRowActions({
 		activeConnectionId,
 		tableId,
 		tableRefName,
 		tableData,
+		viewSignature,
+		getEditsForTable,
 		settingsConfirmBeforeDelete,
 		deleteRows,
 		insertRows,
 		duplicateRows,
 		onLoadTableData,
 		trackRowDeletion,
+		notifyPartialDelete,
 		setTableData,
 		setSelectedRows,
 		setShowDeleteConfirmDialog,
@@ -212,6 +197,22 @@ export function useDatabaseStudioActions(args: Args) {
 		notifyPrimaryKeyNotGenerated,
 		notifyActionFailure,
 		onRowsAdded: markRowsAdded
+	})
+
+	const bulkActions = useDatabaseStudioBulkActions({
+		tableName,
+		tableData,
+		selectedRows,
+		rowsForActions,
+		settingsConfirmBeforeDelete,
+		deleteRowIndexes: rowActions.deleteRowIndexes,
+		duplicateRowIndexes: rowActions.duplicateRowIndexes,
+		setSelectedRows,
+		setSelectedCells,
+		setFocusedCell,
+		setShowDeleteConfirmDialog,
+		setFilters,
+		notifyMissingPrimaryKey
 	})
 
 	const draftRowActions = useDatabaseStudioDraftRow({

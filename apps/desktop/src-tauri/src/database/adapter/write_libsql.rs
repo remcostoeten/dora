@@ -5,8 +5,8 @@ use super::grid_sql;
 use super::read::LibSqlAdapter;
 use super::result_write::{result_outcome, ResultSyntax, ResultWrite};
 use super::write::{
-    duplicate_outcome, duplicate_rows_in_order, insert_rows_concurrently, require_copyable_columns,
-    update_cells_concurrently, WriteAdapter,
+    batch_outcome, delete_outcome, duplicate_outcome, keys_last, require_copyable_columns,
+    require_one_row, update_outcome, write_cell, write_row, WriteAdapter,
 };
 use crate::database::adapter::DatabaseAdapter;
 use crate::database::ident::quote_ansi;
@@ -57,7 +57,11 @@ impl WriteAdapter for LibSqlAdapter {
         cells: Vec<CellUpdate>,
     ) -> Result<MutationResult, Error> {
         self.transaction(|adapter| async move {
-            update_cells_concurrently(&adapter, table, schema, pk_column, cells).await
+            let requested = cells.len();
+            for cell in keys_last(cells, &pk_column) {
+                write_cell(&adapter, &table, schema.as_deref(), &pk_column, cell).await?;
+            }
+            Ok(batch_outcome("Updated", requested, requested))
         })
         .await
     }
@@ -69,7 +73,11 @@ impl WriteAdapter for LibSqlAdapter {
         rows: Vec<serde_json::Map<String, serde_json::Value>>,
     ) -> Result<MutationResult, Error> {
         self.transaction(|adapter| async move {
-            insert_rows_concurrently(&adapter, table, schema, rows).await
+            let requested = rows.len();
+            for row in rows {
+                write_row(&adapter, &table, schema.as_deref(), row).await?;
+            }
+            Ok(batch_outcome("Inserted", requested, requested))
         })
         .await
     }
@@ -82,7 +90,14 @@ impl WriteAdapter for LibSqlAdapter {
         pk_values: Vec<serde_json::Value>,
     ) -> Result<MutationResult, Error> {
         self.transaction(|adapter| async move {
-            duplicate_rows_in_order(&adapter, table, schema, pk_column, pk_values).await
+            let requested = pk_values.len();
+            for pk_value in pk_values {
+                let copied = adapter
+                    .duplicate_row(table.clone(), schema.clone(), pk_column.clone(), pk_value)
+                    .await?;
+                require_one_row(copied)?;
+            }
+            Ok(batch_outcome("Inserted", requested, requested))
         })
         .await
     }
@@ -121,15 +136,7 @@ impl WriteAdapter for LibSqlAdapter {
             .map_err(|e| Error::Any(anyhow!("LibSQL update failed: {}", e)))?
             as usize;
 
-        Ok(MutationResult {
-            success: result > 0,
-            affected_rows: result,
-            message: if result > 0 {
-                Some(format!("Updated {} row(s)", result))
-            } else {
-                Some("No rows were updated".to_string())
-            },
-        })
+        Ok(update_outcome(result))
     }
 
     async fn delete_rows(
@@ -140,11 +147,7 @@ impl WriteAdapter for LibSqlAdapter {
         pk_values: Vec<serde_json::Value>,
     ) -> Result<MutationResult, Error> {
         if pk_values.is_empty() {
-            return Ok(MutationResult {
-                success: true,
-                affected_rows: 0,
-                message: Some("No rows to delete".to_string()),
-            });
+            return Ok(delete_outcome(0));
         }
 
         let query =
@@ -157,11 +160,7 @@ impl WriteAdapter for LibSqlAdapter {
             .map_err(|e| Error::Any(anyhow!("LibSQL delete failed: {}", e)))?
             as usize;
 
-        Ok(MutationResult {
-            success: total_deleted > 0,
-            affected_rows: total_deleted,
-            message: Some(format!("Deleted {} row(s)", total_deleted)),
-        })
+        Ok(delete_outcome(total_deleted))
     }
 
     async fn insert_row(

@@ -26,7 +26,7 @@ describe('useDatabaseStudioRowActions', function () {
 		tableData = createTableData()
 		insertRows = { mutateAsync: vi.fn().mockResolvedValue(undefined) }
 		duplicateRows = { mutateAsync: vi.fn().mockResolvedValue(undefined) }
-		deleteRows = { mutate: vi.fn() }
+		deleteRows = { mutateAsync: vi.fn() }
 		setDraftRow = vi.fn()
 	})
 
@@ -71,7 +71,7 @@ describe('useDatabaseStudioRowActions', function () {
 		expect(setDraftRow).not.toHaveBeenCalled()
 		expect(onRowsAdded).toHaveBeenCalledTimes(1)
 
-		const optimistic = setTableData.mock.calls[0][0] as TableData
+		const optimistic = setTableData.mock.calls[0][0](tableData) as TableData
 		expect(optimistic.rows).toHaveLength(2)
 		expect(optimistic.rows[1]).toEqual({ name: 'Alpha' })
 		expect(optimistic.totalCount).toBe(2)
@@ -143,7 +143,7 @@ describe('useDatabaseStudioRowActions', function () {
 
 		// The grid is updated synchronously, before any insert resolves.
 		expect(setTableData).toHaveBeenCalledTimes(1)
-		const optimistic = setTableData.mock.calls[0][0] as TableData
+		const optimistic = setTableData.mock.calls[0][0](multiRow) as TableData
 		expect(optimistic.rows).toHaveLength(4)
 		expect(optimistic.totalCount).toBe(4)
 		expect(duplicateRows.mutateAsync).toHaveBeenCalledTimes(1)

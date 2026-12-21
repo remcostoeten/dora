@@ -1,14 +1,16 @@
 import { useCallback } from 'react'
+import type { PendingEdit } from '@studio/core/pending-edits'
+import type { MutationResult } from '@studio/lib/bindings'
+import { getDatabaseKey } from '@studio/shared/utils/row-identity'
 import {
-	appendRows,
 	buildDuplicateRow,
 	canDuplicateWithoutInput,
 	createDefaultValues,
-	removeRowsByPrimaryKey,
 	sendRowCopies
 } from '../utils/studio-data'
 import type { TableData } from '../types'
 import { findSinglePrimaryKey } from '../utils/primary-key'
+import { useTableWrites } from './use-table-writes'
 
 type EditingRowState = {
 	primaryKeyColumn: string
@@ -21,8 +23,11 @@ type Args = {
 	tableId: string | null
 	tableRefName: string | null
 	tableData: TableData | null
+	/** Identifies the page, sort and filters on screen. */
+	viewSignature?: string
+	getEditsForTable: (tableId: string) => PendingEdit[]
 	settingsConfirmBeforeDelete: boolean
-	deleteRows: { mutate: Function }
+	deleteRows: { mutateAsync: (payload: Record<string, unknown>) => Promise<MutationResult> }
 	insertRows: { mutateAsync: Function }
 	duplicateRows: { mutateAsync: Function }
 	onLoadTableData: () => void
@@ -32,6 +37,8 @@ type Args = {
 		rows: Record<string, unknown>[],
 		primaryKeyColumn?: string
 	) => string | null
+	/** Tells the user that some of the rows were not deleted. */
+	notifyPartialDelete: (deletedCount: number, requestedCount: number) => void
 	setTableData: React.Dispatch<React.SetStateAction<TableData | null>>
 	setSelectedRows: React.Dispatch<React.SetStateAction<Set<number>>>
 	setShowDeleteConfirmDialog: React.Dispatch<React.SetStateAction<boolean>>
@@ -65,12 +72,15 @@ export function useDatabaseStudioRowActions(args: Args) {
 		tableId,
 		tableRefName,
 		tableData,
+		viewSignature,
+		getEditsForTable,
 		settingsConfirmBeforeDelete,
 		deleteRows,
 		insertRows,
 		duplicateRows,
 		onLoadTableData,
 		trackRowDeletion,
+		notifyPartialDelete,
 		setTableData,
 		setSelectedRows,
 		setShowDeleteConfirmDialog,
@@ -89,60 +99,76 @@ export function useDatabaseStudioRowActions(args: Args) {
 		onRowsAdded
 	} = args
 
-	const deleteRowIndexes = useCallback(
-		function deleteRowIndexes(rowIndexes: number[]) {
-			if (!activeConnectionId || !tableId || !tableData) return
-			const primaryKeyColumn = findSinglePrimaryKey(tableData.columns)
+	const { openTable } = useTableWrites({
+		activeConnectionId,
+		tableRefName,
+		viewSignature,
+		setTableData,
+		loadTableData: onLoadTableData
+	})
+
+	const deleteGridRows = useCallback(
+		async function deleteGridRows(rows: Record<string, unknown>[]) {
+			if (!activeConnectionId || !tableId || !tableRefName || !tableData) return
+			if (rows.length === 0) return
+			const primaryKeyColumn = findSinglePrimaryKey(tableData.columns)?.name
 			if (!primaryKeyColumn) {
 				notifyMissingPrimaryKey('delete rows')
 				return
 			}
 
-			const deletedRows = rowIndexes.map(function (targetRowIndex) {
-				return tableData.rows[targetRowIndex]
-			})
-			const primaryKeyValues = deletedRows.map(function (row) {
-				return row[primaryKeyColumn.name]
-			})
+			const stagedValues = new Map<unknown, Record<string, unknown>>()
+			for (const edit of getEditsForTable(tableId)) {
+				const values = stagedValues.get(edit.primaryKeyValue) ?? {}
+				stagedValues.set(edit.primaryKeyValue, values)
+				values[edit.columnName] = edit.oldValue
+			}
+			const storedRows = rows.map((row) => ({
+				...row,
+				...stagedValues.get(getDatabaseKey(row, primaryKeyColumn))
+			}))
 
-			const snapshot = tableData
-			setTableData(removeRowsByPrimaryKey(tableData, primaryKeyColumn.name, primaryKeyValues))
+			const table = openTable(activeConnectionId, tableRefName)
 			setSelectedRows(new Set())
+			const outcome = await table.deleteRows({
+				primaryKeyColumn,
+				shownRows: tableData.rows,
+				rows,
+				send: (primaryKeyValues) =>
+					deleteRows.mutateAsync({
+						connectionId: activeConnectionId,
+						tableName: tableRefName,
+						primaryKeyColumn,
+						primaryKeyValues
+					})
+			})
 
-			deleteRows.mutate(
-				{
-					connectionId: activeConnectionId,
-					tableName: tableRefName,
-					primaryKeyColumn: primaryKeyColumn.name,
-					primaryKeyValues
-				},
-				{
-					onSuccess: function onDeleteSuccess() {
-						trackRowDeletion(
-							activeConnectionId,
-							tableRefName ?? '',
-							deletedRows,
-							primaryKeyColumn.name
-						)
-						onLoadTableData()
-					},
-					onError: function onDeleteError(error: unknown) {
-						setTableData(snapshot)
-						notifyActionFailure('Failed to delete rows', error)
-					}
-				}
-			)
+			if (outcome.status === 'failed') {
+				notifyActionFailure('Failed to delete rows', outcome.error)
+			}
+			if (outcome.status !== 'saved') return
+			const deletedCount = outcome.result.affected_rows
+			if (deletedCount === rows.length) {
+				trackRowDeletion(
+					activeConnectionId,
+					tableRefName,
+					storedRows.map((row, index) => ({ ...row, ...outcome.confirmed[index] })),
+					primaryKeyColumn
+				)
+			} else {
+				notifyPartialDelete(deletedCount, rows.length)
+			}
+			table.reload()
 		},
 		[
 			activeConnectionId,
 			deleteRows,
+			getEditsForTable,
 			notifyActionFailure,
 			notifyMissingPrimaryKey,
-			onLoadTableData,
-			setPendingSingleDeleteRow,
+			notifyPartialDelete,
+			openTable,
 			setSelectedRows,
-			setShowDeleteConfirmDialog,
-			setTableData,
 			tableData,
 			tableId,
 			tableRefName,
@@ -150,42 +176,51 @@ export function useDatabaseStudioRowActions(args: Args) {
 		]
 	)
 
+	const deleteRowIndexes = useCallback(
+		function deleteRowIndexes(rowIndexes: number[]) {
+			if (!tableData) return
+			const rows = rowIndexes.map((rowIndex) => tableData.rows[rowIndex])
+			void deleteGridRows(rows.filter((row) => row !== undefined))
+		},
+		[deleteGridRows, tableData]
+	)
+
 	const duplicateRowIndexes = useCallback(
-		function duplicateRowIndexes(rowIndexes: number[]) {
-			if (!activeConnectionId || !tableId || !tableData) return
+		async function duplicateRowIndexes(rowIndexes: number[]) {
+			if (!activeConnectionId || !tableId || !tableRefName || !tableData) return
 			if (!canDuplicateWithoutInput(tableData.columns)) {
 				notifyPrimaryKeyNotGenerated('duplicate rows')
 				return
 			}
 
-			const rowsToDuplicate = rowIndexes.map(function (targetRowIndex) {
+			const copies = rowIndexes.map(function (targetRowIndex) {
 				return buildDuplicateRow(tableData.rows[targetRowIndex], tableData.columns)
 			})
-			if (rowsToDuplicate.length === 0) return
+			if (copies.length === 0) return
 
 			// Optimistically show the copies right away (mirrors the delete path);
-			// the reload after the inserts resolve swaps in the authoritative rows
-			// with their server-generated primary keys. Roll back on failure.
-			const snapshot = tableData
+			// the reload afterwards swaps in the authoritative rows with their
+			// server-generated primary keys, or shows what a failed copy left behind.
+			const table = openTable(activeConnectionId, tableRefName)
 			onRowsAdded()
-			setTableData(appendRows(tableData, rowsToDuplicate))
+			table.addRows(copies)
 			setSelectedRows(new Set())
-
-			sendRowCopies({
-				connectionId: activeConnectionId,
-				tableName: tableRefName ?? '',
-				tableData,
-				rowIndexes,
-				duplicateRows,
-				insertRows
-			})
-				.then(function () {
-					onLoadTableData()
-				})
-				.catch(function (error) {
-					setTableData(snapshot)
-					notifyActionFailure('Failed to duplicate rows', error)
-				})
+			try {
+				await table.track(
+					sendRowCopies({
+						connectionId: activeConnectionId,
+						tableName: tableRefName,
+						tableData,
+						rowIndexes,
+						duplicateRows,
+						insertRows
+					})
+				)
+			} catch (error) {
+				table.removeAddedRows(copies)
+				notifyActionFailure('Failed to duplicate rows', error)
+			}
+			table.reload()
 		},
 		[
 			activeConnectionId,
@@ -193,10 +228,9 @@ export function useDatabaseStudioRowActions(args: Args) {
 			insertRows,
 			notifyActionFailure,
 			notifyPrimaryKeyNotGenerated,
-			onLoadTableData,
 			onRowsAdded,
+			openTable,
 			setSelectedRows,
-			setTableData,
 			tableData,
 			tableId,
 			tableRefName
@@ -232,7 +266,7 @@ export function useDatabaseStudioRowActions(args: Args) {
 					setPendingSingleDeleteRow({
 						row,
 						primaryKeyColumn: primaryKeyColumn.name,
-						primaryKeyValue: row[primaryKeyColumn.name]
+						primaryKeyValue: getDatabaseKey(row, primaryKeyColumn.name)
 					})
 					setShowDeleteConfirmDialog(true)
 					return
@@ -251,7 +285,7 @@ export function useDatabaseStudioRowActions(args: Args) {
 				setDuplicateInitialData(row)
 				setEditingRowState({
 					primaryKeyColumn: primaryKeyColumn.name,
-					primaryKeyValue: row[primaryKeyColumn.name],
+					primaryKeyValue: getDatabaseKey(row, primaryKeyColumn.name),
 					originalRow: row
 				})
 				setAddDialogMode('edit')
@@ -259,7 +293,7 @@ export function useDatabaseStudioRowActions(args: Args) {
 				break
 			case 'duplicate': {
 				if (canDuplicateWithoutInput(tableData.columns)) {
-					duplicateRowIndexes(effectiveRowIndexes)
+					void duplicateRowIndexes(effectiveRowIndexes)
 					break
 				}
 
@@ -281,7 +315,9 @@ export function useDatabaseStudioRowActions(args: Args) {
 	}
 
 	return {
+		deleteGridRows,
 		deleteRowIndexes,
+		duplicateRowIndexes,
 		handleRowAction
 	}
 }

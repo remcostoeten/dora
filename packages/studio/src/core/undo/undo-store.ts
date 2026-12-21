@@ -52,6 +52,9 @@ type UndoStore = {
 	timeoutDuration: number
 	addAction: (description: string, mutation: Mutation, options?: AddActionOptions) => string
 	removeAction: (id: string) => void
+	/** Puts back an action whose undo failed, unless its time ran out meanwhile. */
+	restoreAction: (action: UndoableAction) => void
+	restoreRedoAction: (action: UndoableAction) => void
 	addRedoAction: (description: string, mutation: Mutation) => string
 	removeRedoAction: (id: string) => void
 	getLatestRedoAction: () => UndoableAction | undefined
@@ -59,6 +62,11 @@ type UndoStore = {
 	getLatestAction: () => UndoableAction | undefined
 	clearExpired: () => void
 	setTimeoutDuration: (duration: number) => void
+}
+
+function putBack(actions: UndoableAction[], action: UndoableAction): UndoableAction[] {
+	if (action.expiresAt <= Date.now()) return actions
+	return [...actions, action].sort((a, b) => a.timestamp - b.timestamp)
 }
 
 function generateId(): string {
@@ -119,6 +127,14 @@ export const useUndoStore = create<UndoStore>(function (set, get) {
 			}, get().timeoutDuration)
 
 			return id
+		},
+
+		restoreAction: function (action) {
+			set((state) => ({ actions: putBack(state.actions, action) }))
+		},
+
+		restoreRedoAction: function (action) {
+			set((state) => ({ redoActions: putBack(state.redoActions, action) }))
 		},
 
 		removeRedoAction: function (id) {

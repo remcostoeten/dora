@@ -1,3 +1,6 @@
+import { groupByRow, paintRows } from '@studio/shared/utils/row-identity'
+import { areValuesEqual } from '@studio/shared/utils/value-equality'
+
 export type PendingEdit = {
 	primaryKeyColumn: string
 	primaryKeyValue: unknown
@@ -102,25 +105,71 @@ export function revertEdits(state: StagedState, tableId: string, keys: string[])
 	return record(state, tableId, changes)
 }
 
-/**
- * @name dropEdits
- * @description Removes staged edits without leaving an undo step, for edits
- * the database accepted or the user discarded. Pass no keys to drop every
- * edit of the table. The table's undo and redo history goes with them.
- *
- * @example
- * const next = dropEdits(state, 'users', appliedKeys)
- */
-export function dropEdits(state: StagedState, tableId?: string, keys?: string[]): StagedState {
-	if (!tableId) return { pendingEdits: new Map(), undoStack: [], redoStack: [] }
-	const pendingEdits = new Map(state.pendingEdits)
-	const doomed = keys ?? Array.from(pendingEdits.keys()).filter((key) => isTableKey(key, tableId))
-	for (const key of doomed) pendingEdits.delete(key)
+function forgetHistory(
+	state: StagedState,
+	tableId: string,
+	pendingEdits: Map<string, PendingEdit>
+): StagedState {
 	return {
 		pendingEdits,
 		undoStack: state.undoStack.filter((entry) => entry.tableId !== tableId),
 		redoStack: state.redoStack.filter((entry) => entry.tableId !== tableId)
 	}
+}
+
+/**
+ * @name dropEdits
+ * @description Removes staged edits without leaving an undo step, for edits
+ * the user discarded. Pass no table to drop everything. The undo and redo
+ * history of the table goes with them.
+ *
+ * @example
+ * const next = dropEdits(state, 'users')
+ */
+export function dropEdits(state: StagedState, tableId?: string): StagedState {
+	if (!tableId) return { pendingEdits: new Map(), undoStack: [], redoStack: [] }
+	const kept = Array.from(state.pendingEdits).filter(([key]) => !isTableKey(key, tableId))
+	return forgetHistory(state, tableId, new Map(kept))
+}
+
+/**
+ * @name settleEdits
+ * @description Takes the edits the database accepted out of the buffer. An
+ * edit staged over one of them while it was being saved stays, and now counts
+ * from the saved value. When a saved edit changed a primary key, the edits
+ * still staged for that row follow it to the new key.
+ *
+ * @example
+ * const next = settleEdits(state, 'users', appliedEdits)
+ */
+export function settleEdits(
+	state: StagedState,
+	tableId: string,
+	applied: PendingEdit[]
+): StagedState {
+	if (applied.length === 0) return state
+	const pendingEdits = new Map(state.pendingEdits)
+	const nextKeys = new Map<unknown, unknown>()
+	for (const edit of applied) {
+		const key = createEditKey(tableId, edit.primaryKeyValue, edit.columnName)
+		const staged = pendingEdits.get(key)
+		if (staged && areValuesEqual(staged.newValue, edit.newValue)) pendingEdits.delete(key)
+		else if (staged) pendingEdits.set(key, { ...staged, oldValue: edit.newValue })
+		if (edit.columnName === edit.primaryKeyColumn) {
+			nextKeys.set(edit.primaryKeyValue, edit.newValue)
+		}
+	}
+
+	const moved: PendingEdit[] = []
+	for (const [key, edit] of pendingEdits) {
+		if (!isTableKey(key, tableId) || !nextKeys.has(edit.primaryKeyValue)) continue
+		pendingEdits.delete(key)
+		moved.push({ ...edit, primaryKeyValue: nextKeys.get(edit.primaryKeyValue) })
+	}
+	for (const edit of moved) {
+		pendingEdits.set(createEditKey(tableId, edit.primaryKeyValue, edit.columnName), edit)
+	}
+	return forgetHistory(state, tableId, pendingEdits)
 }
 
 function findLastIndex(entries: StagedEntry[], tableId: string): number {
@@ -232,8 +281,9 @@ export function getRevertPatches(edits: PendingEdit[]): StagedCellPatch[] {
 
 /**
  * @name applyStagedPatches
- * @description Paints cell patches onto rows, resolving each row by primary
- * key. Rows that are not on the page are left for the overlay to handle.
+ * @description Paints cell patches onto rows, resolving each row by the key the
+ * database knows it under. Rows that are not on the page are left for the
+ * overlay to handle.
  *
  * @example
  * const rows = applyStagedPatches(tableData.rows, patches)
@@ -243,14 +293,10 @@ export function applyStagedPatches<Row extends Record<string, unknown>>(
 	patches: StagedCellPatch[]
 ): Row[] {
 	if (patches.length === 0) return rows
-	return rows.map((row) => {
-		const matching = patches.filter(
-			(patch) => row[patch.primaryKeyColumn] === patch.primaryKeyValue
-		)
-		if (matching.length === 0) return row
-		const patched: Record<string, unknown> = { ...row }
-		for (const patch of matching) patched[patch.columnName] = patch.value
-		// Safe: `patched` is a copy of `row` with existing columns overwritten.
-		return patched as Row
-	})
+	const cells = patches.map((patch) => ({
+		key: patch.primaryKeyValue,
+		column: patch.columnName,
+		value: patch.value
+	}))
+	return paintRows(rows, patches[0].primaryKeyColumn, groupByRow(cells))
 }

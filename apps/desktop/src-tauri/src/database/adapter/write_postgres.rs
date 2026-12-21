@@ -8,7 +8,7 @@ use tokio_postgres::types::{Format, IsNull, Kind, ToSql, Type};
 
 use super::read::PostgresAdapter;
 use super::result_write::{result_outcome, PostgresRelation, ResultSyntax, ResultWrite};
-use super::write::WriteAdapter;
+use super::write::{batch_outcome, delete_outcome, update_outcome, WriteAdapter};
 use crate::database::adapter::DatabaseAdapter;
 use crate::database::dialect::PgDialect;
 use crate::database::ident::quote_ansi;
@@ -119,7 +119,7 @@ impl WriteAdapter for PostgresAdapter {
         cells: Vec<CellUpdate>,
     ) -> Result<MutationResult, Error> {
         if cells.is_empty() {
-            return Ok(outcome("Updated", 0));
+            return Ok(batch_outcome("Updated", 0, 0));
         }
         let columns = Columns::load(self.client(), &table, schema.as_deref()).await?;
         let pk_type = columns.ty(&pk_column);
@@ -142,20 +142,21 @@ impl WriteAdapter for PostgresAdapter {
         let row_count = edits.len();
         let mut params = Parameters::default();
         let query = build_update(&columns, &pk_column, &edits, &frequencies, &mut params);
-        if cell_count == row_count {
-            return Ok(outcome(
-                "Updated",
-                params.execute(self.client(), &query).await?,
-            ));
-        }
-        let query = format!("{query} RETURNING edits.n::bigint");
-        let stream = self.client().query_typed_raw(&query, params.0).await?;
-        futures_util::pin_mut!(stream);
         let mut affected = 0;
-        while let Some(row) = stream.try_next().await? {
-            affected += row.try_get::<_, i64>(0)? as usize;
+        if cell_count == row_count {
+            affected = params.execute(self.client(), &query).await?;
+        } else {
+            let query = format!("{query} RETURNING edits.n::bigint");
+            let stream = self.client().query_typed_raw(&query, params.0).await?;
+            futures_util::pin_mut!(stream);
+            while let Some(row) = stream.try_next().await? {
+                affected += row.try_get::<_, i64>(0)? as usize;
+            }
         }
-        Ok(outcome("Updated", affected))
+        if affected == 0 {
+            return Ok(update_outcome(0));
+        }
+        Ok(batch_outcome("Updated", affected, cell_count))
     }
 
     async fn insert_rows(
@@ -164,17 +165,17 @@ impl WriteAdapter for PostgresAdapter {
         schema: Option<String>,
         rows: Vec<serde_json::Map<String, serde_json::Value>>,
     ) -> Result<MutationResult, Error> {
-        let rows: Vec<_> = rows.into_iter().filter(|row| !row.is_empty()).collect();
+        if rows.iter().any(serde_json::Map::is_empty) {
+            return Err(Error::InvalidInput("No data to insert".into()));
+        }
         if rows.is_empty() {
-            return Ok(outcome("Inserted", 0));
+            return Ok(batch_outcome("Inserted", 0, 0));
         }
         let columns = Columns::load(self.client(), &table, schema.as_deref()).await?;
         let mut params = Parameters::default();
         let query = build_insert(&columns, &rows, &mut params);
-        Ok(outcome(
-            "Inserted",
-            params.execute(self.client(), &query).await?,
-        ))
+        let inserted = params.execute(self.client(), &query).await?;
+        Ok(batch_outcome("Inserted", inserted, rows.len()))
     }
 
     async fn duplicate_rows(
@@ -185,7 +186,7 @@ impl WriteAdapter for PostgresAdapter {
         pk_values: Vec<serde_json::Value>,
     ) -> Result<MutationResult, Error> {
         if pk_values.is_empty() {
-            return Ok(outcome("Inserted", 0));
+            return Ok(batch_outcome("Inserted", 0, 0));
         }
         let columns = Columns::load(self.client(), &table, schema.as_deref()).await?;
         let qualified = &columns.table;
@@ -232,7 +233,7 @@ impl WriteAdapter for PostgresAdapter {
                 pk_column
             )));
         }
-        Ok(outcome("Inserted", rows))
+        Ok(batch_outcome("Inserted", rows, pk_values.len()))
     }
 
     async fn update_cell(
@@ -244,22 +245,13 @@ impl WriteAdapter for PostgresAdapter {
         column: String,
         new_value: serde_json::Value,
     ) -> Result<MutationResult, Error> {
-        let mut result = self
-            .update_cells(
-                table,
-                schema,
-                pk_column,
-                vec![CellUpdate {
-                    primary_key_value: pk_value,
-                    column_name: column,
-                    new_value,
-                }],
-            )
-            .await?;
-        if !result.success {
-            result.message = Some("No rows were updated".into());
-        }
-        Ok(result)
+        let cell = CellUpdate {
+            primary_key_value: pk_value,
+            column_name: column,
+            new_value,
+        };
+        self.update_cells(table, schema, pk_column, vec![cell])
+            .await
     }
 
     async fn delete_rows(
@@ -270,11 +262,7 @@ impl WriteAdapter for PostgresAdapter {
         pk_values: Vec<serde_json::Value>,
     ) -> Result<MutationResult, Error> {
         if pk_values.is_empty() {
-            return Ok(MutationResult {
-                success: true,
-                affected_rows: 0,
-                message: Some("No rows to delete".to_string()),
-            });
+            return Ok(delete_outcome(0));
         }
 
         check_parameter_count(pk_values.len())?;
@@ -298,11 +286,7 @@ impl WriteAdapter for PostgresAdapter {
 
         let total_deleted = self.client().execute(&query, &params_ref[..]).await? as usize;
 
-        Ok(MutationResult {
-            success: total_deleted > 0,
-            affected_rows: total_deleted,
-            message: Some(format!("Deleted {} row(s)", total_deleted)),
-        })
+        Ok(delete_outcome(total_deleted))
     }
 
     async fn insert_row(
@@ -318,9 +302,7 @@ impl WriteAdapter for PostgresAdapter {
                 message: Some("No data to insert".to_string()),
             });
         }
-        let mut result = self.insert_rows(table, schema, vec![row_data]).await?;
-        result.success = true;
-        Ok(result)
+        self.insert_rows(table, schema, vec![row_data]).await
     }
 
     async fn duplicate_row(
@@ -486,14 +468,6 @@ struct RowEdits {
     values: HashMap<String, Value>,
 }
 
-fn outcome(verb: &str, affected_rows: usize) -> MutationResult {
-    MutationResult {
-        success: affected_rows > 0,
-        affected_rows,
-        message: Some(format!("{verb} {affected_rows} row(s)")),
-    }
-}
-
 fn check_parameter_count(count: usize) -> Result<(), Error> {
     if count > u16::MAX as usize {
         return Err(Error::InvalidInput(
@@ -510,8 +484,9 @@ fn build_update(
     frequencies: &BTreeMap<String, usize>,
     params: &mut Parameters,
 ) -> String {
+    let keys = params.bind(edits.keys().cloned());
     let mut arrays = vec![
-        params.bind(edits.keys().cloned()),
+        keys.clone(),
         params.bind(edits.values().map(|row| Some(row.count.to_string()))),
     ];
     let mut aliases = vec!["pk".to_string(), "n".to_string()];
@@ -542,15 +517,24 @@ fn build_update(
             ));
         }
     }
+    let table = &columns.table;
+    let pk = quote_ansi(pk_column);
+    let pk_type = columns.ty(pk_column);
+    let every_row_exists = if edits.len() > 1 {
+        format!(
+            " AND (SELECT count(*) FROM {table} AS found
+              JOIN unnest({keys}) AS wanted(pk) ON found.{pk} = wanted.pk::{pk_type}) = {}",
+            edits.len()
+        )
+    } else {
+        String::new()
+    };
     format!(
-        "UPDATE {} AS target SET {} FROM unnest({}) AS edits({})
-         WHERE target.{} = edits.pk::{}",
-        columns.table,
+        "UPDATE {table} AS target SET {} FROM unnest({}) AS edits({})
+         WHERE target.{pk} = edits.pk::{pk_type}{every_row_exists}",
         assignments.join(", "),
         arrays.join(", "),
-        aliases.join(", "),
-        quote_ansi(pk_column),
-        columns.ty(pk_column)
+        aliases.join(", ")
     )
 }
 
@@ -827,6 +811,34 @@ mod tests {
                 .map(|row| (row.get(0), row.get(1), row.get(2)))
                 .collect();
             assert_eq!(values, vec![(2, 5, "new".into()), (3, 8, "last".into())]);
+        }
+
+        #[tokio::test]
+        async fn cell_edits_change_nothing_when_one_of_the_rows_is_gone() {
+            let (_db, client) = start_temp_postgres().await;
+            client
+                .batch_execute(
+                    "CREATE TABLE t (id int PRIMARY KEY, qty int);
+                     INSERT INTO t VALUES (1, 0), (2, 0)",
+                )
+                .await
+                .unwrap();
+            let adapter = PostgresAdapter::new(Arc::new(client), false, PgDialect::Postgres);
+            for (ids, saved) in [([1, 9], false), ([1, 2], true)] {
+                let cells = ids
+                    .map(|id| CellUpdate {
+                        primary_key_value: json!(id),
+                        column_name: "qty".into(),
+                        new_value: json!(5),
+                    })
+                    .to_vec();
+                let result = adapter
+                    .update_cells("t".into(), None, "id".into(), cells)
+                    .await
+                    .unwrap();
+                assert_eq!(result.success, saved);
+                assert_eq!(result.affected_rows, if saved { 2 } else { 0 });
+            }
         }
 
         #[tokio::test]

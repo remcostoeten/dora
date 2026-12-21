@@ -1,9 +1,12 @@
+import {
+	queueCellWrites,
+	queueRowDeletes,
+	type CellWriteOutcome,
+	type RowDeleteOutcome,
+	type RowWriteQueue
+} from '@studio/core/data-provider/row-write-queue'
 import type { SqlQueryResult } from '../types'
 import { resultOverlay } from './patch-query-result'
-
-type QueuedEdit = { value: unknown; superseded: boolean }
-type CellQueue = { confirmed: unknown; waiting: QueuedEdit[] }
-type RowQueue = { tail?: Promise<void>; cells: Map<string, CellQueue> }
 
 type ResultRow = {
 	result: SqlQueryResult
@@ -27,38 +30,13 @@ type DeleteRequest = ResultRow & {
 	send: () => Promise<unknown>
 }
 
-export type WriteOutcome =
-	| { status: 'saved' }
-	/** Never sent: a delete of the row, a closed tab or a new query came first. */
-	| { status: 'dropped'; superseded: boolean }
-	| { status: 'failed'; error: unknown; confirmed: unknown; canRetry: boolean }
+const queues = new WeakMap<SqlQueryResult, RowWriteQueue>()
 
-const queues = new WeakMap<SqlQueryResult, Map<number, RowQueue>>()
-
-function openRow({ result, index }: ResultRow) {
+function getQueue(result: SqlQueryResult): RowWriteQueue {
 	const { base } = resultOverlay(result)
-	const rows = queues.get(base) ?? new Map<number, RowQueue>()
-	queues.set(base, rows)
-	const row: RowQueue = rows.get(index) ?? { cells: new Map() }
-	rows.set(index, row)
-
-	function takeTurn() {
-		const previous = row.tail
-		let finish = () => {}
-		const turn = new Promise<void>((resolve) => {
-			finish = resolve
-		})
-		row.tail = turn
-		function release() {
-			finish()
-			if (row.tail !== turn) return
-			rows.delete(index)
-			if (!rows.size) queues.delete(base)
-		}
-		return { previous, release }
-	}
-
-	return { row, takeTurn }
+	const queue: RowWriteQueue = queues.get(base) ?? new Map()
+	queues.set(base, queue)
+	return queue
 }
 
 /**
@@ -68,7 +46,8 @@ function openRow({ result, index }: ResultRow) {
  * if (hasQueuedWrites(tab.result)) return
  */
 export function hasQueuedWrites(result: SqlQueryResult): boolean {
-	return queues.has(resultOverlay(result).base)
+	const queue = queues.get(resultOverlay(result).base)
+	return queue !== undefined && queue.size > 0
 }
 
 /**
@@ -77,52 +56,16 @@ export function hasQueuedWrites(result: SqlQueryResult): boolean {
  * @example
  * const outcome = await writeResultEdit({ result, index, column, previous, value, isCurrent, paint, send })
  */
-export async function writeResultEdit(request: EditRequest): Promise<WriteOutcome> {
-	const { row, takeTurn } = openRow(request)
-	const cell: CellQueue = row.cells.get(request.column) ?? {
-		confirmed: request.previous,
-		waiting: []
-	}
-	row.cells.set(request.column, cell)
-	const edit: QueuedEdit = { value: request.value, superseded: false }
-	cell.waiting.push(edit)
-	const { previous, release } = takeTurn()
-	request.paint(request.value)
-
-	function settle() {
-		cell.waiting = cell.waiting.filter((waiting) => waiting !== edit)
-		const isLast = cell.waiting.length === 0
-		if (isLast) row.cells.delete(request.column)
-		return isLast
-	}
-
-	function revert() {
-		const isLast = settle()
-		if (isLast) request.paint(cell.confirmed)
-		return isLast
-	}
-
-	try {
-		if (previous) await previous
-		if (edit.superseded || !request.isCurrent()) {
-			revert()
-			return { status: 'dropped', superseded: edit.superseded }
-		}
-		await request.send(cell.confirmed)
-		cell.confirmed = request.value
-		settle()
-		return { status: 'saved' }
-	} catch (error) {
-		const isLast = revert()
-		return {
-			status: 'failed',
-			error,
-			confirmed: cell.confirmed,
-			canRetry: isLast && !edit.superseded
-		}
-	} finally {
-		release()
-	}
+export async function writeResultEdit(request: EditRequest): Promise<CellWriteOutcome> {
+	const { result, index, column, previous, value, isCurrent, paint, send } = request
+	const [outcome] = await queueCellWrites({
+		queue: getQueue(result),
+		cells: [{ key: index, column, previous, value }],
+		isCurrent,
+		paint: ([cell]) => paint(cell.value),
+		send: (cells) => Promise.allSettled(cells.map((cell) => send(cell.previous)))
+	})
+	return outcome
 }
 
 /**
@@ -131,25 +74,14 @@ export async function writeResultEdit(request: EditRequest): Promise<WriteOutcom
  * @example
  * const outcome = await writeResultDelete({ result, index, isCurrent, setHidden, send })
  */
-export async function writeResultDelete(request: DeleteRequest): Promise<WriteOutcome> {
-	const { row, takeTurn } = openRow(request)
-	for (const cell of row.cells.values()) {
-		for (const edit of cell.waiting) edit.superseded = true
-	}
-	const { previous, release } = takeTurn()
-	request.setHidden(true)
-	try {
-		if (previous) await previous
-		if (!request.isCurrent()) {
-			request.setHidden(false)
-			return { status: 'dropped', superseded: false }
-		}
-		await request.send()
-		return { status: 'saved' }
-	} catch (error) {
-		request.setHidden(false)
-		return { status: 'failed', error, canRetry: false, confirmed: undefined }
-	} finally {
-		release()
-	}
+export function writeResultDelete(request: DeleteRequest): Promise<RowDeleteOutcome<unknown>> {
+	const { result, index, isCurrent, setHidden, send } = request
+	return queueRowDeletes({
+		queue: getQueue(result),
+		keys: [index],
+		isCurrent,
+		hide: () => setHidden(true),
+		restore: () => setHidden(false),
+		send
+	})
 }

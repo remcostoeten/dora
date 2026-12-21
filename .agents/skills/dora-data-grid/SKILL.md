@@ -80,6 +80,12 @@ be re-addressed by the primary-key column — `primaryKeyColumnName` in
 `data-grid.tsx` is `columns.find(c => c.primaryKey)?.name`, the first declared
 key, and composite keys are not supported by that path.
 
+**A shown key is not always the database key.** While a key edit is staged or on
+its way, the key cell shows the new value and the database still has the old one.
+Read the key with `getDatabaseKey` and change shown rows with `paintRows`
+(`packages/studio/src/shared/utils/row-identity.ts`); a plain
+`row[primaryKeyColumn]` or `{ ...row }` can address another row.
+
 **A table with no primary key renders but cannot be mutated.** It scrolls,
 selects, focuses, sorts and copies exactly like any other. Every data-moving
 callback refuses through `notifyMissingPrimaryKey` instead of guessing, and the

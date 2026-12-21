@@ -21,6 +21,7 @@ describe('useDatabaseStudioEdits', function () {
 	let updateCell: any
 	let updateCells: any
 	let clearEdits: any
+	let settleEdits: any
 	let loadTableData: any
 	let trackCellMutation: any
 	let trackBatchCellMutation: any
@@ -41,12 +42,10 @@ describe('useDatabaseStudioEdits', function () {
 		setTableData = vi.fn(function (updater) {
 			tableData = typeof updater === 'function' ? updater(tableData) : updater
 		})
-		updateCell = {
-			mutate: vi.fn(),
-			mutateAsync: vi.fn().mockResolvedValue(undefined)
-		}
+		updateCell = { mutateAsync: vi.fn().mockResolvedValue(undefined) }
 		updateCells = { mutateAsync: vi.fn().mockResolvedValue(undefined) }
 		clearEdits = vi.fn()
+		settleEdits = vi.fn()
 		loadTableData = vi.fn()
 		trackCellMutation = vi.fn()
 		trackBatchCellMutation = vi.fn()
@@ -68,7 +67,7 @@ describe('useDatabaseStudioEdits', function () {
 				getEditsForTable: () => edits,
 				hasEdits: () => false,
 				addEdit: vi.fn(),
-				removeEdit: vi.fn(),
+				settleEdits,
 				clearEdits,
 				updateCell,
 				updateCells,
@@ -86,7 +85,7 @@ describe('useDatabaseStudioEdits', function () {
 			result.current.handleCellEdit(0, 'name', 'Alpha')
 		})
 
-		expect(updateCell.mutate).not.toHaveBeenCalled()
+		expect(updateCell.mutateAsync).not.toHaveBeenCalled()
 		expect(setTableData).not.toHaveBeenCalled()
 	})
 
@@ -113,7 +112,7 @@ describe('useDatabaseStudioEdits', function () {
 				getEditsForTable: () => edits,
 				hasEdits: () => true,
 				addEdit: vi.fn(),
-				removeEdit: vi.fn(),
+				settleEdits,
 				clearEdits,
 				updateCell,
 				updateCells,
@@ -132,7 +131,7 @@ describe('useDatabaseStudioEdits', function () {
 		})
 
 		expect(updateCell.mutateAsync).toHaveBeenCalledTimes(1)
-		expect(clearEdits).toHaveBeenCalledWith('users')
+		expect(settleEdits).toHaveBeenCalledWith('users', edits)
 		// Dry-edit values are already on screen — the cache is patched, no refetch.
 		expect(loadTableData).not.toHaveBeenCalled()
 	})
@@ -151,7 +150,6 @@ describe('useDatabaseStudioEdits', function () {
 		}
 		tableData.rows[0].name = 'Beta'
 		const revertEdits = vi.fn()
-		const removeEdit = vi.fn()
 		const undoStagedEdit = vi.fn().mockReturnValueOnce(entry).mockReturnValue(null)
 		const redoStagedEdit = vi.fn().mockReturnValueOnce(entry).mockReturnValue(null)
 
@@ -167,7 +165,7 @@ describe('useDatabaseStudioEdits', function () {
 				hasEdits: () => true,
 				addEdit: vi.fn(),
 				addEdits: vi.fn(),
-				removeEdit,
+				settleEdits,
 				revertEdits,
 				clearEdits,
 				undoStagedEdit,
@@ -215,7 +213,6 @@ describe('useDatabaseStudioEdits', function () {
 		pendingEdits.set('users:1:name', nameEdit)
 		tableData.rows[0].name = 'Beta'
 		const revertEdits = vi.fn()
-		const removeEdit = vi.fn()
 		const undoStagedEdit = vi.fn()
 		const redoStagedEdit = vi.fn()
 
@@ -231,7 +228,7 @@ describe('useDatabaseStudioEdits', function () {
 				hasEdits: () => true,
 				addEdit: vi.fn(),
 				addEdits: vi.fn(),
-				removeEdit,
+				settleEdits,
 				revertEdits,
 				clearEdits,
 				undoStagedEdit,
@@ -275,7 +272,7 @@ describe('useDatabaseStudioEdits', function () {
 				getEditsForTable: () => edits,
 				hasEdits: () => false,
 				addEdit: vi.fn(),
-				removeEdit: vi.fn(),
+				settleEdits,
 				clearEdits,
 				updateCell,
 				updateCells,
@@ -322,7 +319,7 @@ describe('useDatabaseStudioEdits', function () {
 				addEdit: vi.fn(),
 				addEdits,
 				revertEdits: vi.fn(),
-				removeEdit: vi.fn(),
+				settleEdits,
 				clearEdits,
 				updateCell,
 				updateCells,
@@ -341,7 +338,7 @@ describe('useDatabaseStudioEdits', function () {
 		})
 
 		expect(updateCells.mutateAsync).not.toHaveBeenCalled()
-		expect(updateCell.mutate).not.toHaveBeenCalled()
+		expect(updateCell.mutateAsync).not.toHaveBeenCalled()
 		expect(addEdits).toHaveBeenCalledWith('users', [
 			{
 				primaryKeyColumn: 'id',
@@ -371,7 +368,7 @@ describe('useDatabaseStudioEdits', function () {
 				getEditsForTable: () => edits,
 				hasEdits: () => false,
 				addEdit: vi.fn(),
-				removeEdit: vi.fn(),
+				settleEdits,
 				clearEdits,
 				updateCell,
 				updateCells,

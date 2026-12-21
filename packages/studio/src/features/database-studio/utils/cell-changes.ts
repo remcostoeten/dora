@@ -1,3 +1,4 @@
+import { getDatabaseKey } from '@studio/shared/utils/row-identity'
 import { areValuesEqual } from '@studio/shared/utils/value-equality'
 import type { TableData } from '../types'
 import { normalizeValueForInsert } from './studio-data'
@@ -46,7 +47,7 @@ export function resolveCellChanges(
 		}
 		changes.set(key, {
 			rowIndex: edit.rowIndex,
-			primaryKeyValue: row[primaryKeyColumn],
+			primaryKeyValue: getDatabaseKey(row, primaryKeyColumn),
 			columnName: edit.columnName,
 			previousValue: row[edit.columnName],
 			requestedValue: edit.value,

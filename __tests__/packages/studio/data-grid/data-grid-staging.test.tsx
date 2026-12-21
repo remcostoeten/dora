@@ -108,7 +108,7 @@ describe('staging edits from the keyboard', function () {
 		expect(getStagedCount()).toBe('2')
 		expect(getCell('0:1')).toHaveTextContent('Zed')
 		expect(getCell('1:1')).toHaveTextContent('Yan')
-		expect(mocks.updateCell.mutate).not.toHaveBeenCalled()
+		expect(mocks.updateCell.mutateAsync).not.toHaveBeenCalled()
 
 		await user.keyboard('{Alt>}{Backspace}{/Alt}')
 		expect(getStagedCount()).toBe('1')

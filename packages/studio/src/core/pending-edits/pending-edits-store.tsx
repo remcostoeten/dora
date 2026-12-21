@@ -5,6 +5,7 @@ import {
 	dropEdits as dropStagedEdits,
 	redoStaged,
 	revertEdits as revertStagedEdits,
+	settleEdits as settleStagedEdits,
 	stageEdits,
 	undoStaged,
 	type PendingEdit,
@@ -20,7 +21,8 @@ type PendingEditsContextValue = {
 	pendingEdits: Map<string, PendingEdit>
 	addEdit: (tableId: string, edit: PendingEdit) => void
 	addEdits: (tableId: string, edits: PendingEdit[]) => void
-	removeEdit: (tableId: string, key: string) => void
+	/** Takes the edits the database accepted out of the buffer. */
+	settleEdits: (tableId: string, applied: PendingEdit[]) => void
 	revertEdits: (tableId: string, keys: string[]) => void
 	clearEdits: (tableId?: string) => void
 	undoStagedEdit: (tableId: string) => StagedEntry | null
@@ -144,10 +146,10 @@ export function usePendingEdits(connectionId = ''): PendingEditsContextValue {
 		[connectionId]
 	)
 
-	const removeEdit = useCallback(
-		(tableId: string, key: string) => {
+	const settleEdits = useCallback(
+		(tableId: string, applied: PendingEdit[]) => {
 			updateConnectionEditState(connectionId, (current) => {
-				return { ...current, ...dropStagedEdits(current, tableId, [key]) }
+				return { ...current, ...settleStagedEdits(current, tableId, applied) }
 			})
 		},
 		[connectionId]
@@ -185,14 +187,15 @@ export function usePendingEdits(connectionId = ''): PendingEditsContextValue {
 	const getEditsForTable = useCallback(
 		(tableId: string): PendingEdit[] => {
 			const edits: PendingEdit[] = []
-			for (const [key, edit] of state.pendingEdits.entries()) {
+			// Read live, so a caller that awaited a save sees what was staged meanwhile.
+			for (const [key, edit] of getConnectionEditState(connectionId).pendingEdits) {
 				if (key.startsWith(tableId + ':')) {
 					edits.push(edit)
 				}
 			}
 			return edits
 		},
-		[state.pendingEdits]
+		[connectionId, state.pendingEdits]
 	)
 
 	const getEditCount = useCallback(
@@ -225,7 +228,7 @@ export function usePendingEdits(connectionId = ''): PendingEditsContextValue {
 			pendingEdits: state.pendingEdits,
 			addEdit,
 			addEdits,
-			removeEdit,
+			settleEdits,
 			revertEdits,
 			clearEdits,
 			undoStagedEdit,
@@ -239,7 +242,7 @@ export function usePendingEdits(connectionId = ''): PendingEditsContextValue {
 			state.pendingEdits,
 			addEdit,
 			addEdits,
-			removeEdit,
+			settleEdits,
 			revertEdits,
 			clearEdits,
 			undoStagedEdit,

@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { invertMutation, pickUndoTarget, useUndoStore } from '@studio/core/undo'
-import type { Mutation } from '@studio/core/undo'
+import { getCellUpdates, paintMutation, pickUndoTarget, useUndoStore } from '@studio/core/undo'
+import type { CellMutation, Mutation } from '@studio/core/undo'
 
-const cellMutation: Mutation = {
+const cellMutation: CellMutation = {
 	type: 'cell',
 	connectionId: 'conn',
 	tableName: 'users',
@@ -20,34 +20,48 @@ describe('pickUndoTarget', function () {
 	})
 })
 
-describe('invertMutation', function () {
-	it('swaps the values of a cell mutation', function () {
-		expect(invertMutation(cellMutation)).toMatchObject({
-			previousValue: 'Grace',
-			newValue: 'Ada'
-		})
+describe('getCellUpdates', function () {
+	it('writes the old value on undo and the new one on redo', function () {
+		expect(getCellUpdates(cellMutation, 'undo')).toEqual([
+			{ primaryKeyValue: 1, columnName: 'name', newValue: 'Ada' }
+		])
+		expect(getCellUpdates(cellMutation, 'redo')).toEqual([
+			{ primaryKeyValue: 1, columnName: 'name', newValue: 'Grace' }
+		])
 	})
 
-	it('swaps the values of every cell in a batch', function () {
-		const inverted = invertMutation({
-			type: 'batch-cell',
+	it('finds a row under the key it has now when the batch changed that key', function () {
+		const batch = {
+			type: 'batch-cell' as const,
 			connectionId: 'conn',
 			tableName: 'users',
 			primaryKeyColumn: 'id',
-			cells: [{ primaryKeyValue: 1, columnName: 'name', previousValue: 'a', newValue: 'b' }]
-		})
-		expect(inverted).toMatchObject({ cells: [{ previousValue: 'b', newValue: 'a' }] })
-	})
-
-	it('returns a row deletion unchanged', function () {
-		const deletion: Mutation = {
-			type: 'row-delete',
-			connectionId: 'conn',
-			tableName: 'users',
-			rows: [{ id: 1 }],
-			primaryKeyColumn: 'id'
+			cells: [
+				{ primaryKeyValue: 1, columnName: 'name', previousValue: 'a', newValue: 'b' },
+				{ primaryKeyValue: 1, columnName: 'id', previousValue: 1, newValue: 5 }
+			]
 		}
-		expect(invertMutation(deletion)).toBe(deletion)
+		expect(getCellUpdates(batch, 'undo')).toEqual([
+			{ primaryKeyValue: 5, columnName: 'name', newValue: 'a' },
+			{ primaryKeyValue: 5, columnName: 'id', newValue: 1 }
+		])
+	})
+})
+
+describe('paintMutation', function () {
+	const deletion: Mutation = {
+		type: 'row-delete',
+		connectionId: 'conn',
+		tableName: 'users',
+		rows: [{ id: 2 }],
+		primaryKeyColumn: 'id'
+	}
+
+	it('brings a deleted row back on undo and takes it away on redo', function () {
+		const shown = { columns: [], rows: [{ id: 1 }], totalCount: 1, executionTime: 0 }
+		const undone = paintMutation(shown, deletion, 'undo')
+		expect(undone).toMatchObject({ rows: [{ id: 1 }, { id: 2 }], totalCount: 2 })
+		expect(paintMutation(undone, deletion, 'redo')).toEqual(shown)
 	})
 })
 
