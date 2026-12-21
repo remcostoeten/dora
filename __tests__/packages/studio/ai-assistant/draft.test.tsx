@@ -24,6 +24,18 @@ async function findMessageBox() {
 	return box
 }
 
+// The demo answer keeps streaming after the panel closes and needs the window of this test file.
+async function waitForAnswer() {
+	await waitFor(
+		() => {
+			const messages = Object.values(useAiAssistantStore.getState().threads).flat()
+			expect(messages).toHaveLength(2)
+			expect(messages.some((message) => message.streaming)).toBe(false)
+		},
+		{ timeout: 4000 }
+	)
+}
+
 describe('AI assistant draft', () => {
 	beforeEach(() => {
 		useAiAssistantStore.setState({ open: true, draft: '', threads: {} })
@@ -50,5 +62,6 @@ describe('AI assistant draft', () => {
 		renderPanel()
 
 		expect(await findMessageBox()).toHaveValue('')
+		await waitForAnswer()
 	})
 })
