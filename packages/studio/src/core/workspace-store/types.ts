@@ -106,6 +106,8 @@ export type ConnectionDialogState = {
 	 * animation still plays on close.
 	 */
 	everOpened: boolean
+	/** Goes up on every open, so a slow save can tell its own dialog from a newer one. */
+	session: number
 	editingConnectionId: string | null
 	droppedPaths: string[] | null
 	dragActive: boolean

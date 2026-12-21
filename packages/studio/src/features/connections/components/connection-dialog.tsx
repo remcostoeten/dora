@@ -11,7 +11,12 @@ import { ConnectionDialogFooter } from './connection-dialog/dialog-footer'
 import { ConnectionDialogHeader } from './connection-dialog/dialog-header'
 import { runConnectionTest } from './connection-dialog/run-connection-test'
 import { SourceStep } from './connection-dialog/source-step'
-import { createDialogStore, type DialogDeps, type DialogStore } from './connection-dialog/store'
+import {
+	createDialogStore,
+	kindOfSource,
+	type DialogDeps,
+	type DialogStore
+} from './connection-dialog/store'
 import { DialogStoreProvider, useDialog } from './connection-dialog/store-context'
 
 const DetailsStep = lazy(function loadDetailsStep() {
@@ -188,6 +193,12 @@ export function ConnectionDialog({
 			const state = store.getState()
 			if (state.step !== 'details') return
 			const mod = event.metaKey || event.ctrlKey
+			const isProviderFlow =
+				state.source !== null && kindOfSource(state.source, state.original) === 'provider'
+			if (isProviderFlow && mod && ['enter', 's'].includes(event.key.toLowerCase())) {
+				event.preventDefault()
+				return
+			}
 
 			if (mod && event.key === 'Enter') {
 				event.preventDefault()
@@ -225,18 +236,18 @@ export function ConnectionDialog({
 		[store]
 	)
 
-	const isSavingProviderRef = useRef(false)
+	const savingProviderStoreRef = useRef<DialogStore | null>(null)
 	const handleProviderComplete = useCallback(
 		async (connection: NewConnection) => {
-			if (isSavingProviderRef.current) return
-			isSavingProviderRef.current = true
+			if (savingProviderStoreRef.current === store) return
+			savingProviderStoreRef.current = store
 			try {
 				await onSave(connection)
 			} finally {
-				isSavingProviderRef.current = false
+				if (savingProviderStoreRef.current === store) savingProviderStoreRef.current = null
 			}
 		},
-		[onSave]
+		[onSave, store]
 	)
 
 	const handleCancel = useCallback(() => onOpenChange(false), [onOpenChange])

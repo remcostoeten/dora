@@ -85,16 +85,23 @@ function createConnectionActions(readLatest: () => Latest) {
 		return resolveDatabaseTypeForPath(path, probeDatabaseFileKind)
 	}
 
+	function closeConnectionDialog(session: number) {
+		if (readWorkspace().uiChrome.connectionDialog.session === session) {
+			setConnectionDialogOpen(false)
+		}
+	}
+
 	async function handleAddConnection(
 		connection: Omit<Connection, 'id' | 'status' | 'createdAt'>
 	) {
+		const { session } = readWorkspace().uiChrome.connectionDialog
 		try {
 			const dbInfo = frontendToBackendDatabaseInfo(connection as Connection)
 			const newConnection = await readLatest().mutations.addConnection.mutateAsync({
 				name: connection.name,
 				databaseType: dbInfo
 			})
-			setConnectionDialogOpen(false)
+			closeConnectionDialog(session)
 			setActiveConnection(newConnection.id)
 			requestAutoSelectFirstTable()
 			toast({
@@ -117,6 +124,7 @@ function createConnectionActions(readLatest: () => Latest) {
 		editingConnectionId: string,
 		connection: Omit<Connection, 'id' | 'status' | 'createdAt'>
 	) {
+		const { session } = readWorkspace().uiChrome.connectionDialog
 		try {
 			const dbInfo = frontendToBackendDatabaseInfo(connection as Connection)
 			await readLatest().mutations.updateConnection.mutateAsync({
@@ -125,7 +133,7 @@ function createConnectionActions(readLatest: () => Latest) {
 				databaseType: dbInfo,
 				clearPassword: connection.clearSavedPassword
 			})
-			setConnectionDialogOpen(false)
+			closeConnectionDialog(session)
 			toast({
 				title: 'Connection Updated',
 				description: `"${connection.name}" has been updated.`,
