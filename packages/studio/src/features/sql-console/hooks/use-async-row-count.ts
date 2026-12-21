@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { useAdapter } from '@studio/core/data-provider/context'
 import { getAdapterError } from '@studio/core/data-provider/types'
+import { ROW_COUNTS_CHANGED_EVENT } from '@studio/core/schema-refresh'
 import { getTableSqlIdentifier } from '@studio/shared/utils/table-ref'
 import type { DatabaseType } from '@studio/features/connections/types'
 
@@ -12,7 +13,7 @@ type AsyncRowCountState = {
 
 /**
  * Fires a background `SELECT COUNT(*)` for a given table and caches the result.
- * Listens for `dora-schema-refresh` events to auto-invalidate.
+ * Counts again after a schema refresh or a write that changed row counts.
  *
  * @param connectionId  Active database connection
  * @param tableName     Source table name (extracted from the query)
@@ -160,10 +161,9 @@ export function useAsyncRowCount(
 		[fetchCount]
 	)
 
-	// Invalidate cache on schema refresh events
 	useEffect(
-		function () {
-			function onSchemaRefresh(event: Event) {
+		function recountAfterChanges() {
+			function recount(event: Event) {
 				const customEvent = event as CustomEvent<{ connectionId?: string }>
 				const targetConnectionId = customEvent.detail?.connectionId
 
@@ -184,9 +184,11 @@ export function useAsyncRowCount(
 				}
 			}
 
-			window.addEventListener('dora-schema-refresh', onSchemaRefresh as EventListener)
+			window.addEventListener('dora-schema-refresh', recount as EventListener)
+			window.addEventListener(ROW_COUNTS_CHANGED_EVENT, recount as EventListener)
 			return function () {
-				window.removeEventListener('dora-schema-refresh', onSchemaRefresh as EventListener)
+				window.removeEventListener('dora-schema-refresh', recount as EventListener)
+				window.removeEventListener(ROW_COUNTS_CHANGED_EVENT, recount as EventListener)
 			}
 		},
 		[connectionId, fetchCount]

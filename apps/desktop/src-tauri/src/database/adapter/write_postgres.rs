@@ -102,6 +102,10 @@ impl PostgresAdapter {
 
 #[async_trait]
 impl WriteAdapter for PostgresAdapter {
+    fn batches_are_atomic(&self) -> bool {
+        true
+    }
+
     async fn write_result(&self, write: ResultWrite) -> Result<MutationResult, Error> {
         let partitioned = write.postgres.as_ref().is_some_and(|t| t.partitioned);
         let only = !partitioned && self.dialect() != PgDialect::CockroachDb;

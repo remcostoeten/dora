@@ -53,6 +53,7 @@ async fn helper_round_trips_batch_query_and_stream() {
         statement: "SELECT a, b FROM t ORDER BY a".to_string(),
         returns_values: true,
         is_read_only: true,
+        effect: Default::default(),
     };
     let exec = tokio::spawn(async move { conn.execute_query(stmt, &tx).await });
 

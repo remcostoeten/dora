@@ -24,6 +24,12 @@ pub trait WriteAdapter: Send + Sync {
     /// decides whether exactly that row is still there; otherwise nothing changes.
     async fn write_result(&self, write: ResultWrite) -> Result<MutationResult, Error>;
 
+    /// Whether a failed batch leaves nothing behind. Adapters that override the
+    /// batch methods below with a transaction return true.
+    fn batches_are_atomic(&self) -> bool {
+        false
+    }
+
     async fn insert_row(
         &self,
         table: String,

@@ -99,7 +99,7 @@ manager, the server keeps working, and nothing cancels it.
 | Browse cache | `tableDataCache` in `packages/studio/src/core/table-cache.ts` | plain `Map`, keyed, never expires |
 | Browse request token | `loadRequestIdRef` in `packages/studio/src/features/database-studio/hooks/use-database-studio-sync.ts` | monotonic per view |
 | Browse painted key | `displayedCacheKeyRef` | same file |
-| Schema | `AppState.schemas` | invalidated by `start_query` on non-read-only SQL |
+| Schema | `AppState.schemas` | patched or dropped when a statement ends |
 
 Persistence: the tab store writes tabs to localStorage under the
 `dora-query-tabs` prefix with `result` and `isExecuting` blanked.
@@ -113,13 +113,32 @@ there or every prefetch misses.
 
 ## Schema invalidation
 
-`start_query` in `apps/desktop/src-tauri/src/database/commands/query.rs` parses
-the submitted SQL and removes the connection's cached schema when any statement
-is not read-only. When parsing fails it falls back to searching the uppercased
-text for `CREATE`, `ALTER`, `DROP`, `TRUNCATE`, `RENAME`, `ATTACH` and `DETACH`,
-preferring an unnecessary invalidation over a stale schema. This happens on the
-command, not in `QueryService`, so a new entry point that submits SQL does not
-get it for free.
+Every parsed statement carries a `StatementEffect`
+(`apps/desktop/src-tauri/src/database/statement_effect.rs`): nothing changed,
+rows changed in these tables, or the schema changed. A statement the parser does
+not know counts as a schema change, preferring an unnecessary refresh over a
+stale schema.
+
+`ExecState::finish` hands the effect to the handler that `lib.rs` sets with
+`on_statement_settled`, before it wakes anyone who waits for the statement. So
+every entry point that submits SQL through `StatementManager` gets it for free.
+`schema_updates.rs` then does the smallest thing that is correct:
+
+- A known number of added or removed rows patches the cached count.
+- An unknown number (`MERGE`, upserts, a joined `DELETE`) makes
+  `RowCountRefresher::recount` count only those tables. Engines it cannot count
+  get a full refresh.
+- A schema change, or a table that is not in the cached schema, drops the cache.
+- A write that failed or was cancelled drops the cache without an event.
+
+The frontend hears about it through the `database-changed` event with `rows`,
+`rowCounts` or `schema`, handled once by `useDatabaseChangeListener`. Do not add
+SQL keyword checks to a view. `notifySchemaChanged` guesses from the text and is
+only for the browser demo and for SQL another process ran.
+
+Grid writes do not pass through `StatementManager`. `MutationService` patches the
+backend count and `patchTableRowCount` the one on screen, both from
+`affected_rows`.
 
 ## Tests that pin the contract
 

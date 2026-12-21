@@ -49,6 +49,10 @@ impl LibSqlAdapter {
 
 #[async_trait]
 impl WriteAdapter for LibSqlAdapter {
+    fn batches_are_atomic(&self) -> bool {
+        true
+    }
+
     async fn update_cells(
         &self,
         table: String,

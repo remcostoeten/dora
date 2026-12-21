@@ -1,7 +1,7 @@
 use std::{
     sync::{
         atomic::{AtomicU8, AtomicUsize, Ordering},
-        Arc, RwLock,
+        Arc, OnceLock, RwLock,
     },
     time::Duration,
 };
@@ -22,6 +22,7 @@ use crate::{
         mysql,
         parser::ParsedStatement,
         postgres, sqlite,
+        statement_effect::StatementEffect,
         types::{
             channel, DatabaseClient, ExecSender, Page, QueryEvent, QueryId, QueryStatus,
             StatementInfo, StatementResult,
@@ -30,6 +31,20 @@ use crate::{
     },
     Error,
 };
+
+const QUERY_CANCELLED_MESSAGE: &str = "Query cancelled";
+
+/// How a statement that reached the database ended.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum StatementOutcome {
+    Completed { changed_rows: usize },
+    Failed,
+    Cancelled,
+}
+
+/// Receives every statement that may have changed something, before anyone who
+/// waits for that statement is woken.
+pub type SettledHandler = Arc<dyn Fn(Uuid, &StatementEffect, StatementOutcome) + Send + Sync>;
 
 /// Logs the outcome of an executor task and makes sure a failure reaches the
 /// statement. A `Cancelled` error here is benign: it means the results
@@ -103,6 +118,8 @@ struct ExecState {
     sqlite_interrupt_handle: RwLock<Option<rusqlite::InterruptHandle>>,
     pg_cancel: RwLock<Option<PgCancel>>,
     event_channel: Option<tauri::ipc::Channel<QueryEvent>>,
+    effect: StatementEffect,
+    settled_handler: Option<SettledHandler>,
     /// Flips to `true` once the statement is `Completed` or `Error`, so a
     /// caller can sleep until then instead of polling the status.
     finished: watch::Sender<bool>,
@@ -129,6 +146,15 @@ impl ExecState {
             return false;
         }
 
+        let reached_database = self.status.load(Ordering::Relaxed) == QueryStatus::Running as u8;
+        let settled = match &outcome {
+            Ok(affected_rows) => StatementOutcome::Completed {
+                changed_rows: self.changed_rows(*affected_rows),
+            },
+            Err(message) if message == QUERY_CANCELLED_MESSAGE => StatementOutcome::Cancelled,
+            Err(_) => StatementOutcome::Failed,
+        };
+
         match outcome {
             Ok(affected_rows) => {
                 *self.rows_affected.write().expect(
@@ -145,9 +171,26 @@ impl ExecState {
         }
         drop(error);
 
+        if let Some(handler) = &self.settled_handler {
+            if reached_database && self.effect != StatementEffect::Unchanged {
+                handler(self.connection_id, &self.effect, settled);
+            }
+        }
+
         crate::database::perf_metrics::record("query_total", self.started, self.connection_id);
         self.finished.send_replace(true);
         true
+    }
+
+    /// Executors report no affected rows for a `RETURNING` statement, but it
+    /// returns one row for each row it changed.
+    fn changed_rows(&self, affected_rows: usize) -> usize {
+        match &self.result {
+            ExecResult::Rows { rows_received, .. } => *rows_received.read().expect(
+                "query rows_received lock poisoned: a query thread panicked while holding it",
+            ),
+            ExecResult::NoRows => affected_rows,
+        }
     }
 
     fn info(&self) -> StatementInfo {
@@ -263,6 +306,7 @@ pub struct StatementManager {
     /// `0` on every submission, so two concurrent submissions both got id `0`
     /// and each overwrote the other's results.
     next_id: AtomicUsize,
+    settled_handler: OnceLock<SettledHandler>,
 }
 
 impl std::fmt::Debug for StatementManager {
@@ -279,6 +323,15 @@ impl StatementManager {
             execution_handles: DashMap::new(),
             listener_handles: DashMap::new(),
             next_id: AtomicUsize::new(0),
+            settled_handler: OnceLock::new(),
+        }
+    }
+
+    /// Sets what runs when a statement that may have changed something ends.
+    /// Only the first handler counts.
+    pub fn on_statement_settled(&self, handler: SettledHandler) {
+        if self.settled_handler.set(handler).is_err() {
+            log::warn!("The settled statement handler was already set");
         }
     }
 
@@ -310,7 +363,7 @@ impl StatementManager {
             };
             // Marked before the engine is signalled: an interrupted executor
             // reports its own error, and that must not replace this one.
-            if !entry.finish(Err("Query cancelled".to_string())) {
+            if !entry.finish(Err(QUERY_CANCELLED_MESSAGE.to_string())) {
                 continue;
             }
 
@@ -324,7 +377,7 @@ impl StatementManager {
             if let Some(channel) = &entry.event_channel {
                 let _ = channel.send(QueryEvent::Error {
                     query_id: *query_id,
-                    message: "Query cancelled".to_string(),
+                    message: QUERY_CANCELLED_MESSAGE.to_string(),
                 });
             }
 
@@ -523,7 +576,7 @@ impl StatementManager {
         id: QueryId,
         connection_id: Uuid,
         client: DatabaseClient,
-        stmt: ParsedStatement,
+        mut stmt: ParsedStatement,
         start_gate: Option<oneshot::Receiver<bool>>,
         finished_gate: Option<oneshot::Sender<bool>>,
         event_channel: Option<tauri::ipc::Channel<QueryEvent>>,
@@ -549,6 +602,8 @@ impl StatementManager {
             sqlite_interrupt_handle: RwLock::new(None),
             pg_cancel: RwLock::new(None),
             event_channel,
+            effect: std::mem::take(&mut stmt.effect),
+            settled_handler: self.settled_handler.get().cloned(),
             finished: watch::channel(false).0,
         };
 
@@ -868,10 +923,14 @@ mod tests {
         time::Duration,
     };
 
-    use crate::database::{stmt_manager::QueryStatus, types::DatabaseClient};
+    use crate::database::{
+        statement_effect::{RowCountEffect, StatementEffect, TableEffect},
+        stmt_manager::QueryStatus,
+        types::DatabaseClient,
+    };
     use uuid::Uuid;
 
-    use super::StatementManager;
+    use super::{StatementManager, StatementOutcome};
 
     async fn wait_for_terminal_status(
         stmt_manager: &StatementManager,
@@ -1218,6 +1277,100 @@ mod tests {
         stmt_manager.cancel_active_queries();
     }
 
+    fn recorded_effects(
+        stmt_manager: &StatementManager,
+    ) -> Arc<Mutex<Vec<(StatementEffect, StatementOutcome)>>> {
+        let settled = Arc::new(Mutex::new(Vec::new()));
+        let recorded = settled.clone();
+        stmt_manager.on_statement_settled(Arc::new(move |_, effect, outcome| {
+            recorded.lock().unwrap().push((effect.clone(), outcome));
+        }));
+        settled
+    }
+
+    fn rows_of(table: &str, rows: RowCountEffect) -> StatementEffect {
+        StatementEffect::Rows(vec![TableEffect {
+            schema: None,
+            table: table.to_string(),
+            rows,
+        }])
+    }
+
+    #[tokio::test]
+    async fn settled_statements_report_what_they_changed() {
+        let stmt_manager = StatementManager::new();
+        let settled = recorded_effects(&stmt_manager);
+
+        let ids = stmt_manager
+            .submit_query(
+                sqlite_client(),
+                "CREATE TABLE items (id INTEGER); \
+                 INSERT INTO items VALUES (1), (2), (3) RETURNING id; \
+                 SELECT * FROM items; \
+                 DELETE FROM items WHERE id > 1; \
+                 INSERT INTO items (missing) VALUES (1); \
+                 DELETE FROM items;",
+            )
+            .unwrap();
+        stmt_manager
+            .wait_for_statement(ids[5], Duration::from_secs(5))
+            .await
+            .unwrap();
+
+        assert_eq!(
+            *settled.lock().unwrap(),
+            [
+                (
+                    StatementEffect::Schema,
+                    StatementOutcome::Completed { changed_rows: 0 }
+                ),
+                (
+                    rows_of("items", RowCountEffect::Added),
+                    StatementOutcome::Completed { changed_rows: 3 }
+                ),
+                (
+                    rows_of("items", RowCountEffect::Removed),
+                    StatementOutcome::Completed { changed_rows: 2 }
+                ),
+                (
+                    rows_of("items", RowCountEffect::Added),
+                    StatementOutcome::Failed
+                ),
+            ]
+        );
+    }
+
+    #[tokio::test]
+    async fn a_cancelled_write_is_reported_as_cancelled() {
+        let stmt_manager = StatementManager::new();
+        let settled = recorded_effects(&stmt_manager);
+        let connection = Arc::new(Mutex::new(rusqlite::Connection::open_in_memory().unwrap()));
+        let client = DatabaseClient::SQLite {
+            connection: connection.clone(),
+        };
+
+        let guard = connection.lock().unwrap();
+        let ids = stmt_manager
+            .submit_query(client, "DELETE FROM items")
+            .unwrap();
+        for _ in 0..50 {
+            if stmt_manager.get_query_status(ids[0]).unwrap() == QueryStatus::Running {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+        stmt_manager.cancel_queries(&ids);
+        drop(guard);
+
+        assert_eq!(
+            *settled.lock().unwrap(),
+            [(
+                rows_of("items", RowCountEffect::Removed),
+                StatementOutcome::Cancelled
+            )]
+        );
+    }
+
     const SLOW_QUERY: &str = "WITH RECURSIVE t(x) AS (SELECT 1 UNION ALL SELECT x + 1 FROM t WHERE x < 100000000) SELECT count(*) FROM t;";
 
     fn sqlite_client() -> DatabaseClient {
@@ -1388,6 +1541,8 @@ mod tests {
             sqlite_interrupt_handle: super::RwLock::new(None),
             pg_cancel: super::RwLock::new(None),
             event_channel: None,
+            effect: StatementEffect::Unchanged,
+            settled_handler: None,
             finished: super::watch::channel(false).0,
         };
         let (sender, _receiver) = crate::database::types::channel();

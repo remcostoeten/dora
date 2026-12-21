@@ -17,6 +17,9 @@
 //! generation before patching, so a stale result is discarded rather than
 //! resurrecting a dropped schema entry.
 //!
+//! [`RowCountRefresher::recount`] counts single tables again after a write whose
+//! effect on the row count is unknown.
+//!
 //! Counted tables are remembered per generation. An empty table counts to
 //! exactly zero, which still matches [`pending_counts`], so without that memory
 //! the emit → frontend refetch → `schedule` cycle would recount forever.
@@ -24,13 +27,13 @@
 use std::collections::HashSet;
 use std::sync::Arc;
 
-use dashmap::DashMap;
+use dashmap::{mapref::entry::Entry, DashMap};
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, EventTarget, Manager};
 use uuid::Uuid;
 
 use crate::database::ident::{qualified_ansi, qualified_mysql};
-use crate::database::types::{Database, DatabaseSchema};
+use crate::database::types::{Database, DatabaseSchema, TableInfo};
 use crate::AppState;
 
 pub const SCHEMA_ROW_COUNTS_EVENT: &str = "schema-row-counts-updated";
@@ -43,7 +46,7 @@ const SQLITE_COUNT_BATCH_SIZE: usize = 25;
 /// Upper bound on one whole count run; a hung remote must not zombie the task.
 const COUNT_RUN_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(180);
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct PendingCount {
     pub schema: String,
     pub table: String,
@@ -64,30 +67,53 @@ pub fn pending_counts(schema: &DatabaseSchema) -> Vec<PendingCount> {
         .collect()
 }
 
-/// Applies positional counts onto a schema, returning the patched copy and
-/// whether any estimate actually changed. `None` counts (unreadable tables)
-/// leave the existing estimate untouched.
+pub struct AppliedCounts {
+    pub schema: DatabaseSchema,
+    pub changed: bool,
+    /// Tables a write changed after the count started, so it is unclear
+    /// whether the count includes that write.
+    pub outdated: Vec<PendingCount>,
+}
+
+/// Applies positional counts onto a schema. `counted_from` is the schema as it
+/// was when the count started. `None` counts (unreadable tables) leave the
+/// existing estimate untouched.
 pub fn apply_counts(
     schema: &DatabaseSchema,
+    counted_from: &DatabaseSchema,
     pending: &[PendingCount],
     counts: &[Option<u64>],
-) -> (DatabaseSchema, bool) {
-    let mut patched = schema.clone();
-    let mut changed = false;
+) -> AppliedCounts {
+    let mut applied = AppliedCounts {
+        schema: schema.clone(),
+        changed: false,
+        outdated: Vec::new(),
+    };
     for (entry, count) in pending.iter().zip(counts) {
         let Some(count) = count else { continue };
-        if let Some(table) = patched
+        let is_entry =
+            |table: &TableInfo| table.name == entry.table && table.schema == entry.schema;
+        let Some(table) = applied
+            .schema
             .tables
             .iter_mut()
-            .find(|table| table.name == entry.table && table.schema == entry.schema)
-        {
-            if table.row_count_estimate != Some(*count) {
-                table.row_count_estimate = Some(*count);
-                changed = true;
-            }
+            .find(|table| is_entry(table))
+        else {
+            continue;
+        };
+        let estimate_at_start = counted_from
+            .tables
+            .iter()
+            .find(|table| is_entry(table))
+            .and_then(|table| table.row_count_estimate);
+        if table.row_count_estimate != estimate_at_start {
+            applied.outdated.push(entry.clone());
+        } else if table.row_count_estimate != Some(*count) {
+            table.row_count_estimate = Some(*count);
+            applied.changed = true;
         }
     }
-    (patched, changed)
+    applied
 }
 
 #[derive(Clone, Serialize)]
@@ -106,11 +132,20 @@ struct CountedTables {
     done: HashSet<(String, String)>,
 }
 
+/// Tables waiting for a recount. At most one worker per connection counts, and
+/// it takes along whatever was queued in the meantime.
+struct RecountQueue {
+    generation: u64,
+    tables: HashSet<PendingCount>,
+    handle: tauri::async_runtime::JoinHandle<()>,
+}
+
 pub struct RowCountRefresher {
     app: AppHandle,
     generations: DashMap<Uuid, u64>,
     tasks: DashMap<Uuid, RunningTask>,
     counted: DashMap<Uuid, CountedTables>,
+    recounts: DashMap<Uuid, RecountQueue>,
 }
 
 impl RowCountRefresher {
@@ -120,6 +155,7 @@ impl RowCountRefresher {
             generations: DashMap::new(),
             tasks: DashMap::new(),
             counted: DashMap::new(),
+            recounts: DashMap::new(),
         }
     }
 
@@ -137,6 +173,51 @@ impl RowCountRefresher {
         if let Some((_, task)) = self.tasks.remove(&connection_id) {
             task.handle.abort();
         }
+        if let Some((_, queue)) = self.recounts.remove(&connection_id) {
+            queue.handle.abort();
+        }
+    }
+
+    /// Counts the given tables again, also when their estimate is known. Use it
+    /// after a write that cannot tell how many rows it added or removed.
+    pub fn recount(&self, connection_id: Uuid, tables: Vec<PendingCount>) {
+        let generation = self.generation(connection_id);
+        match self.recounts.entry(connection_id) {
+            Entry::Occupied(mut queue) if queue.get().generation == generation => {
+                queue.get_mut().tables.extend(tables);
+            }
+            entry => {
+                if let Entry::Occupied(stale) = &entry {
+                    stale.get().handle.abort();
+                }
+                let handle = tauri::async_runtime::spawn(run_recounts(
+                    self.app.clone(),
+                    connection_id,
+                    generation,
+                ));
+                entry.insert(RecountQueue {
+                    generation,
+                    tables: tables.into_iter().collect(),
+                    handle,
+                });
+            }
+        }
+    }
+
+    /// Hands the queued tables to the worker, or removes the empty queue so the
+    /// next recount starts a new worker.
+    fn take_recounts(&self, connection_id: Uuid, generation: u64) -> Option<Vec<PendingCount>> {
+        let Entry::Occupied(mut queue) = self.recounts.entry(connection_id) else {
+            return None;
+        };
+        if queue.get().generation != generation {
+            return None;
+        }
+        if queue.get().tables.is_empty() {
+            queue.remove();
+            return None;
+        }
+        Some(queue.get_mut().tables.drain().collect())
     }
 
     /// Spawns a count run for the given pending tables unless one is already
@@ -218,30 +299,58 @@ async fn run_count_task(
     generation: u64,
     pending: Vec<PendingCount>,
 ) {
-    let outcome =
-        tokio::time::timeout(COUNT_RUN_TIMEOUT, run_counts(&app, connection_id, &pending)).await;
+    count_tables(&app, connection_id, generation, pending).await;
+    if let Some(refresher) = try_refresher(&app) {
+        refresher.finish(connection_id, generation);
+    }
+}
 
-    let counts = match outcome {
-        Ok(Some(counts)) => counts,
-        Ok(None) => {
-            cleanup(&app, connection_id, generation);
-            return;
-        }
-        Err(_) => {
-            log::warn!("Row count refresh timed out for connection {connection_id}");
-            cleanup(&app, connection_id, generation);
-            return;
-        }
-    };
+async fn run_recounts(app: AppHandle, connection_id: Uuid, generation: u64) {
+    loop {
+        let queued = try_refresher(&app)
+            .and_then(|refresher| refresher.take_recounts(connection_id, generation));
+        let Some(tables) = queued else { return };
+        count_tables(&app, connection_id, generation, tables).await;
+    }
+}
 
+/// Counts the tables, patches the cached schema and announces the result. A
+/// table whose estimate changed during the count is counted again.
+async fn count_tables(
+    app: &AppHandle,
+    connection_id: Uuid,
+    generation: u64,
+    pending: Vec<PendingCount>,
+) {
     let Some(state) = app.try_state::<AppState>() else {
         return;
     };
-    let Some(refresher) = try_refresher(&app) else {
+    let cached_schema = || {
+        state
+            .schemas
+            .get(&connection_id)
+            .map(|entry| Arc::clone(entry.value()))
+    };
+    let Some(counted_from) = cached_schema() else {
+        return;
+    };
+
+    let counts =
+        match tokio::time::timeout(COUNT_RUN_TIMEOUT, run_counts(app, connection_id, &pending))
+            .await
+        {
+            Ok(Some(counts)) => counts,
+            Ok(None) => return,
+            Err(_) => {
+                log::warn!("Row count refresh timed out for connection {connection_id}");
+                return;
+            }
+        };
+
+    let Some(refresher) = try_refresher(app) else {
         return;
     };
     if refresher.generation(connection_id) != generation {
-        refresher.finish(connection_id, generation);
         return;
     }
 
@@ -257,20 +366,18 @@ async fn run_count_task(
     );
 
     let mut patched_any = false;
+    let mut outdated = Vec::new();
     state.schemas.alter(&connection_id, |_, old| {
-        let (patched, changed) = apply_counts(&old, &pending, &counts);
-        patched_any = changed;
-        Arc::new(patched)
+        let applied = apply_counts(&old, &counted_from, &pending, &counts);
+        patched_any = applied.changed;
+        outdated = applied.outdated;
+        Arc::new(applied.schema)
     });
 
     if patched_any {
         // Clone the Arc out so the DashMap shard is not held across the
         // blocking SQLite write.
-        let patched_schema = state
-            .schemas
-            .get(&connection_id)
-            .map(|entry| entry.value().clone());
-        if let Some(schema) = patched_schema {
+        if let Some(schema) = cached_schema() {
             crate::database::schema_persistence::persist_schema(
                 &state.storage,
                 connection_id,
@@ -287,12 +394,8 @@ async fn run_count_task(
         }
     }
 
-    refresher.finish(connection_id, generation);
-}
-
-fn cleanup(app: &AppHandle, connection_id: Uuid, generation: u64) {
-    if let Some(refresher) = try_refresher(app) {
-        refresher.finish(connection_id, generation);
+    if !outdated.is_empty() {
+        refresher.recount(connection_id, outdated);
     }
 }
 
@@ -308,6 +411,23 @@ enum CountTarget {
     Sqlite(Arc<std::sync::Mutex<rusqlite::Connection>>),
     LibSql(Arc<crate::database::libsql::LibSqlConnection>),
     D1(Arc<crate::database::d1::D1Http>),
+}
+
+/// @name can_count_tables
+/// @description Tells whether the refresher can count the tables of an engine.
+/// The other engines read their counts during introspection.
+///
+/// @example
+/// if can_count_tables(&connection.database) { /* recount */ }
+pub fn can_count_tables(database: &Database) -> bool {
+    matches!(
+        database,
+        Database::Postgres { .. }
+            | Database::MySQL { .. }
+            | Database::SQLite { .. }
+            | Database::LibSQL { .. }
+            | Database::D1 { .. }
+    )
 }
 
 fn count_target(app: &AppHandle, connection_id: Uuid) -> Option<CountTarget> {
@@ -576,7 +696,6 @@ fn d1_count_script(batch: &[PendingCount]) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::database::types::TableInfo;
 
     #[test]
     fn d1_count_script_uses_one_statement_per_table() {
@@ -644,10 +763,25 @@ mod tests {
                 table: "b".into(),
             },
         ];
-        let (patched, changed) = apply_counts(&schema, &pending, &[Some(7), None]);
-        assert!(changed);
-        assert_eq!(patched.tables[0].row_count_estimate, Some(7));
-        assert_eq!(patched.tables[1].row_count_estimate, Some(0));
+        let applied = apply_counts(&schema, &schema, &pending, &[Some(7), None]);
+        assert!(applied.changed);
+        assert!(applied.outdated.is_empty());
+        assert_eq!(applied.schema.tables[0].row_count_estimate, Some(7));
+        assert_eq!(applied.schema.tables[1].row_count_estimate, Some(0));
+    }
+
+    #[test]
+    fn apply_counts_leaves_a_table_that_changed_during_the_count() {
+        let counted_from = schema_of(vec![table("a", "public", Some(0))]);
+        let schema = schema_of(vec![table("a", "public", Some(1))]);
+        let pending = vec![PendingCount {
+            schema: "public".into(),
+            table: "a".into(),
+        }];
+        let applied = apply_counts(&schema, &counted_from, &pending, &[Some(0)]);
+        assert!(!applied.changed);
+        assert_eq!(applied.outdated, pending);
+        assert_eq!(applied.schema.tables[0].row_count_estimate, Some(1));
     }
 
     #[test]
@@ -657,9 +791,10 @@ mod tests {
             schema: "public".into(),
             table: "dropped".into(),
         }];
-        let (patched, changed) = apply_counts(&schema, &pending, &[Some(9)]);
-        assert!(!changed);
-        assert_eq!(patched.tables[0].row_count_estimate, None);
+        let applied = apply_counts(&schema, &schema, &pending, &[Some(9)]);
+        assert!(!applied.changed);
+        assert!(applied.outdated.is_empty());
+        assert_eq!(applied.schema.tables[0].row_count_estimate, None);
     }
 
     #[test]
@@ -669,8 +804,8 @@ mod tests {
             schema: "public".into(),
             table: "a".into(),
         }];
-        let (_, changed) = apply_counts(&schema, &pending, &[Some(0)]);
-        assert!(!changed);
+        let applied = apply_counts(&schema, &schema, &pending, &[Some(0)]);
+        assert!(!applied.changed);
     }
 
     #[test]

@@ -1,7 +1,8 @@
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { Connection } from '@studio/features/connections/types'
 import type { DatabaseInfo, JsonValue, MutationResult, ResultWrite } from '@studio/lib/bindings'
+import { getTableRefId } from '@studio/shared/utils/table-ref'
 import { groupByRow, paintRows, rekeyRows } from '@studio/shared/utils/row-identity'
 import { dataFileSourcesQueryKey } from '@studio/features/database-studio/hooks/use-data-file-sources'
 import {
@@ -14,30 +15,9 @@ import {
 	setConnectionsLoading
 } from '@studio/core/workspace-store'
 import { useAdapter, useIsTauri } from './context'
+import { applyDatabaseChange, patchTableRowCount, type DatabaseChangedPayload } from './row-counts'
 import { schemaQueryOptions } from './schema-query'
 import { getAdapterError, type AdapterResult, type CellWrite } from './types'
-
-const schemaRefreshTimers = new Map<string, ReturnType<typeof setTimeout>>()
-
-function scheduleSchemaRefresh(connectionId: string) {
-	if (typeof window === 'undefined' || !connectionId) return
-
-	const existingTimer = schemaRefreshTimers.get(connectionId)
-	if (existingTimer) {
-		clearTimeout(existingTimer)
-	}
-
-	const timer = setTimeout(function emitSchemaRefreshEvent() {
-		schemaRefreshTimers.delete(connectionId)
-		window.dispatchEvent(
-			new CustomEvent('dora-schema-refresh', {
-				detail: { connectionId }
-			})
-		)
-	}, 150)
-
-	schemaRefreshTimers.set(connectionId, timer)
-}
 
 export function useConnections() {
 	const adapter = useAdapter()
@@ -223,7 +203,7 @@ export function useSchema(connectionId: string | undefined) {
 			return connectionId ? readSchemaEntry(connectionId)?.fetchedAt : undefined
 		},
 		// Schema freshness is driven explicitly by `dora-schema-refresh` events
-		// (DDL, imports, data mutations), so we don't auto-refetch on focus or
+		// (DDL, imports) and patched row counts, so we don't auto-refetch on focus or
 		// reconnect. Without this, closing a focus-trapping modal like the
 		// connection dialog re-runs connect + getSchema and reloads everything,
 		// even when nothing was edited.
@@ -232,40 +212,27 @@ export function useSchema(connectionId: string | undefined) {
 	})
 }
 
-/**
- * Invalidates the schema query when the backend's background exact-count task
- * patches its cached schema. Mounted exactly once (workspace startup); the
- * refetch this triggers hits the already-patched backend cache, so it is one
- * cheap IPC, not a re-introspection. Deliberately not a `dora-schema-refresh`
- * dispatch — that event's other listeners treat it as "structure changed".
- */
-export function useSchemaRowCountListener() {
+function useBackendEvent<Payload>(name: string, handler: (payload: Payload) => void) {
 	const isTauri = useIsTauri()
-	const queryClient = useQueryClient()
+	const handlerRef = useRef(handler)
+	handlerRef.current = handler
 
 	useEffect(
-		function listenForRowCountUpdates() {
+		function listenForBackendEvent() {
 			if (!isTauri) return
 			let disposed = false
 			let unlisten: (() => void) | undefined
 
 			void import('@tauri-apps/api/event')
-				.then(function ({ listen }) {
-					return listen<{ connectionId: string }>(
-						'schema-row-counts-updated',
-						function (event) {
-							void queryClient.invalidateQueries({
-								queryKey: ['schema', event.payload.connectionId]
-							})
-						}
-					)
-				})
-				.then(function (cleanup) {
+				.then(({ listen }) =>
+					listen<Payload>(name, (event) => handlerRef.current(event.payload))
+				)
+				.then((cleanup) => {
 					if (disposed) cleanup()
 					else unlisten = cleanup
 				})
-				.catch(function (error) {
-					console.warn('Failed to listen for row count updates:', error)
+				.catch((error) => {
+					console.warn(`Failed to listen for ${name}:`, error)
 				})
 
 			return function cleanup() {
@@ -273,8 +240,28 @@ export function useSchemaRowCountListener() {
 				unlisten?.()
 			}
 		},
-		[isTauri, queryClient]
+		[isTauri, name]
 	)
+}
+
+/**
+ * Keeps schemas and row counts current while the backend changes them. Mounted
+ * exactly once (workspace startup).
+ *
+ * `schema-row-counts-updated` means the backend counted tables and patched its
+ * cached schema, so the refetch is one cheap IPC, not a re-introspection.
+ * `database-changed` means a SQL statement finished; only its `schema` change
+ * leads to a `dora-schema-refresh`.
+ */
+export function useDatabaseChangeListener() {
+	const queryClient = useQueryClient()
+
+	useBackendEvent<{ connectionId: string }>('schema-row-counts-updated', ({ connectionId }) => {
+		void queryClient.invalidateQueries({ queryKey: ['schema', connectionId] })
+	})
+	useBackendEvent<DatabaseChangedPayload>('database-changed', (payload) => {
+		applyDatabaseChange(queryClient, payload)
+	})
 }
 
 export function useExecuteQuery() {
@@ -353,6 +340,18 @@ function saveCellsToSnapshot(
 
 export function useDataMutation() {
 	const adapter = useAdapter()
+	const queryClient = useQueryClient()
+
+	function countChangedRows(
+		target: { connectionId: string; tableName: string },
+		result: AdapterResult<MutationResult>,
+		direction: 'added' | 'removed'
+	) {
+		if (!result.ok) return
+		const rows = result.data.affected_rows
+		const delta = direction === 'added' ? rows : -rows
+		patchTableRowCount(queryClient, target.connectionId, target.tableName, delta)
+	}
 
 	const updateCell = useMutation({
 		mutationFn: async (params: {
@@ -395,13 +394,13 @@ export function useDataMutation() {
 				params.primaryKeyColumn,
 				params.primaryKeyValues as JsonValue[]
 			)
+			countChangedRows(params, res, 'removed')
 			return requireMutationOutcome(res, 'delete', params.primaryKeyValues.length)
 		},
 		onSettled: (_data, _error, variables) => {
 			// Row counts and positions moved; drop the snapshot so the next open
 			// refetches rather than painting a page that no longer exists.
 			dropTableSnapshot(variables.connectionId, variables.tableName)
-			scheduleSchemaRefresh(variables.connectionId)
 		}
 	})
 
@@ -411,12 +410,16 @@ export function useDataMutation() {
 			tableName: string
 			write: ResultWrite
 		}) => {
-			const res = await adapter.writeResultRow(params.connectionId, params.write)
-			return requireMutationOutcome(res, params.write.edit ? 'update' : 'delete', 1)
+			const { connectionId, write } = params
+			const res = await adapter.writeResultRow(connectionId, write)
+			if (!write.edit) {
+				const tableName = getTableRefId({ schema: write.schema, name: write.table })
+				countChangedRows({ connectionId, tableName }, res, 'removed')
+			}
+			return requireMutationOutcome(res, write.edit ? 'update' : 'delete', 1)
 		},
 		onSettled: (_data, _error, variables) => {
 			dropTableSnapshot(variables.connectionId, variables.tableName)
-			if (!variables.write.edit) scheduleSchemaRefresh(variables.connectionId)
 		}
 	})
 
@@ -431,11 +434,11 @@ export function useDataMutation() {
 				params.tableName,
 				params.rowData as Record<string, JsonValue>
 			)
+			countChangedRows(params, res, 'added')
 			return requireMutationOutcome(res, 'insert', 1)
 		},
-		onSuccess: function (_data, variables) {
+		onSettled: function (_data, _error, variables) {
 			dropTableSnapshot(variables.connectionId, variables.tableName)
-			scheduleSchemaRefresh(variables.connectionId)
 		}
 	})
 
@@ -476,12 +479,12 @@ export function useDataMutation() {
 				params.tableName,
 				params.rows as Record<string, JsonValue>[]
 			)
+			countChangedRows(params, res, 'added')
 			return requireMutationOutcome(res, 'insert', params.rows.length)
 		},
 		onSettled: function (_data, _error, variables) {
-			// A failed batch can still have inserted rows on engines without a transaction.
+			// A failed batch can still have inserted rows; the backend then counts the table again.
 			dropTableSnapshot(variables.connectionId, variables.tableName)
-			scheduleSchemaRefresh(variables.connectionId)
 		}
 	})
 
@@ -499,11 +502,11 @@ export function useDataMutation() {
 				params.primaryKeyColumn,
 				params.primaryKeyValues as JsonValue[]
 			)
+			countChangedRows(params, res, 'added')
 			return requireMutationOutcome(res, 'duplicate', params.primaryKeyValues.length)
 		},
 		onSettled: function (_data, _error, variables) {
 			dropTableSnapshot(variables.connectionId, variables.tableName)
-			scheduleSchemaRefresh(variables.connectionId)
 		}
 	})
 

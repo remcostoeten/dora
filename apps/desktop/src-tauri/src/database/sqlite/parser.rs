@@ -5,7 +5,9 @@ use sqlparser::{
 
 use crate::database::{
     self,
+    mssql::parser::code_words,
     parser::{ParsedStatement, SqlDialectExt},
+    statement_effect::StatementEffect,
 };
 
 pub fn parse_statements(query: &str) -> anyhow::Result<Vec<ParsedStatement>> {
@@ -28,6 +30,7 @@ fn fallback_parse(query: &str) -> Vec<ParsedStatement> {
         .map(|statement| ParsedStatement {
             returns_values: stmt_returns_values_heuristic(&statement),
             is_read_only: stmt_is_read_only_heuristic(&statement),
+            effect: stmt_effect_heuristic(&statement),
             statement,
         })
         .collect()
@@ -88,6 +91,22 @@ fn stmt_is_read_only_heuristic(stmt: &str) -> bool {
         // Introspection PRAGMAs are read-only; assignments mutate state.
         "PRAGMA" => pragma_sql_returns_values(stmt),
         _ => false,
+    }
+}
+
+fn stmt_effect_heuristic(stmt: &str) -> StatementEffect {
+    let words = code_words(stmt);
+    let writes_rows = words
+        .iter()
+        .any(|word| matches!(word.as_str(), "INSERT" | "UPDATE" | "DELETE" | "REPLACE"));
+    match words.first().map(String::as_str) {
+        None
+        | Some(
+            "SELECT" | "VALUES" | "EXPLAIN" | "PRAGMA" | "ANALYZE" | "VACUUM" | "REINDEX" | "BEGIN"
+            | "COMMIT" | "END" | "SAVEPOINT" | "RELEASE",
+        ) => StatementEffect::Unchanged,
+        Some("WITH") if !writes_rows => StatementEffect::Unchanged,
+        Some(_) => StatementEffect::Schema,
     }
 }
 
