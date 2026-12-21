@@ -10,6 +10,7 @@ import { createStreamBatcher } from '@studio/features/ai-assistant/stream-batch'
 import * as DialogPrimitive from '@radix-ui/react-dialog'
 import { Button } from '@studio/shared/ui/button'
 import { Dialog, DialogOverlay, DialogPortal, DialogTitle } from '@studio/shared/ui/dialog'
+import { Textarea } from '@studio/shared/ui/textarea'
 import { cn } from '@studio/shared/utils/cn'
 
 type Props = {
@@ -301,7 +302,7 @@ export function AiCmdK({ open, onClose, onApplySql, activeConnectionId, isTauri 
 					</div>
 
 					<div className='p-3'>
-						<textarea
+						<Textarea
 							ref={promptRef}
 							value={prompt}
 							onChange={(e) => setPrompt(e.target.value)}
@@ -310,7 +311,7 @@ export function AiCmdK({ open, onClose, onApplySql, activeConnectionId, isTauri 
 							aria-busy={isGenerating}
 							aria-label='Describe the query to generate'
 							placeholder="e.g. users who signed up last week but haven't logged in"
-							className='w-full resize-none rounded-md border border-sidebar-border bg-background px-3 py-2 text-sm transition-colors duration-150 focus-visible:bg-focus read-only:opacity-50'
+							className='resize-none border-sidebar-border read-only:opacity-50'
 							rows={2}
 						/>
 						<div className='mt-1 flex items-center justify-between text-2xs text-muted-foreground'>

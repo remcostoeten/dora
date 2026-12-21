@@ -18,6 +18,7 @@ const buttonVariants = cva(
 					'bg-secondary text-secondary-foreground hover:bg-secondary/80 focus-visible:bg-secondary/60 active:bg-secondary/50',
 				ghost: 'hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:bg-focus focus-visible:text-sidebar-accent-foreground active:bg-focus-strong',
 				link: 'text-primary underline-offset-4 hover:underline focus-visible:bg-focus focus-visible:underline',
+				quiet: 'text-muted-foreground hover:text-foreground focus-visible:bg-focus active:bg-focus-strong',
 				sidebar:
 					'bg-sidebar-accent text-sidebar-foreground hover:bg-sidebar-accent/80 focus-visible:bg-focus-strong justify-start',
 				'sidebar-ghost':
@@ -28,7 +29,9 @@ const buttonVariants = cva(
 				sm: 'h-8 rounded-md px-3 text-xs',
 				lg: 'h-11 rounded-md px-8',
 				icon: 'h-8 w-8',
-				'icon-sm': 'h-7 w-7'
+				'icon-sm': 'h-7 w-7',
+				'icon-xs': 'h-6 w-6 [&_svg]:size-3.5',
+				inline: 'h-auto gap-1 p-0 text-xs font-normal [&_svg]:size-3'
 			}
 		},
 		defaultVariants: {

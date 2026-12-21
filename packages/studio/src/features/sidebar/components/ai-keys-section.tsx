@@ -5,6 +5,7 @@ import { useIsTauri } from '@studio/core/data-provider'
 import { ModelIdInput } from '@studio/features/ai-assistant/components/model-id-input'
 import { commands, type AiApiKeyRecord, type AiModelOption } from '@studio/lib/bindings'
 import { Button } from '@studio/shared/ui/button'
+import { Chip } from '@studio/shared/ui/chip'
 import { Input } from '@studio/shared/ui/input'
 import {
 	Select,
@@ -477,18 +478,14 @@ export function AiKeysSection({ activeProvider: assistantProvider, onKeysChange 
 			<div className='flex flex-wrap gap-1'>
 				{PROVIDERS.map(function (entry) {
 					return (
-						<button
+						<Chip
 							key={entry.id}
-							type='button'
+							tone='primary'
+							selected={provider === entry.id}
 							onClick={function () {
 								setProvider(entry.id)
 							}}
-							className={cn(
-								'rounded border px-2 py-1 text-xs',
-								provider === entry.id
-									? 'border-primary bg-primary/10 text-primary'
-									: 'border-sidebar-border text-muted-foreground hover:bg-sidebar-accent/40'
-							)}
+							className='rounded px-2'
 							title={
 								entry.id === assistantProvider
 									? `${entry.label} is the provider the assistant uses`
@@ -497,7 +494,7 @@ export function AiKeysSection({ activeProvider: assistantProvider, onKeysChange 
 						>
 							{entry.label}
 							{entry.id === assistantProvider ? ' · active' : ''}
-						</button>
+						</Chip>
 					)
 				})}
 			</div>
@@ -513,19 +510,18 @@ export function AiKeysSection({ activeProvider: assistantProvider, onKeysChange 
 					<span className='text-xs uppercase tracking-wide text-muted-foreground'>
 						Test settings
 					</span>
-					<button
+					<Button
 						type='button'
+						variant='quiet'
+						size='inline'
 						disabled={!isTauri || loadingModels}
 						onClick={function () {
 							void loadModels(provider, testModel)
 						}}
-						className='inline-flex items-center gap-1 text-xs text-muted-foreground transition-colors hover:text-foreground disabled:opacity-50'
 					>
-						<RefreshCw
-							className={cn('h-3 w-3', loadingModels ? 'animate-spin' : undefined)}
-						/>
+						<RefreshCw className={loadingModels ? 'animate-spin' : undefined} />
 						Refresh models
-					</button>
+					</Button>
 				</div>
 
 				<label className='block space-y-1'>

@@ -3,6 +3,7 @@ import { CheckSquare, ExternalLink, RefreshCw, Square, Trash2 } from 'lucide-rea
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { commands } from '@studio/lib/bindings'
 import { Button } from '@studio/shared/ui/button'
+import { IconButton } from '@studio/shared/ui/icon-button'
 import { Spinner } from '@studio/shared/ui/spinner'
 
 type BuildCacheEntry = {
@@ -177,34 +178,30 @@ export function BuildCacheSection() {
 					<div className='text-xs text-muted-foreground'>Cargo target data</div>
 				</div>
 				<div className='flex gap-1'>
-					<Button
-						variant='ghost'
-						size='icon'
-						className='h-7 w-7'
+					<IconButton
+						label='Refresh build cache'
+						size='sm'
 						disabled={loading}
 						onClick={function () {
 							void load()
 						}}
-						title='Refresh build cache'
 					>
 						{loading ? (
 							<Spinner className='h-3.5 w-3.5' />
 						) : (
 							<RefreshCw className='h-3.5 w-3.5' />
 						)}
-					</Button>
-					<Button
-						variant='ghost'
-						size='icon'
-						className='h-7 w-7'
+					</IconButton>
+					<IconButton
+						label='Open target folder'
+						size='sm'
 						disabled={!stats?.exists}
 						onClick={function () {
 							void handleOpenTarget()
 						}}
-						title='Open target folder'
 					>
 						<ExternalLink className='h-3.5 w-3.5' />
-					</Button>
+					</IconButton>
 				</div>
 			</div>
 

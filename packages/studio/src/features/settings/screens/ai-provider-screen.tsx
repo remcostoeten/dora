@@ -22,6 +22,7 @@ import {
 import { commands, type AiModelOption, type AiServiceConfig } from '@studio/lib/bindings'
 import { Button } from '@studio/shared/ui/button'
 import { Input } from '@studio/shared/ui/input'
+import { RadioGrid } from '@studio/shared/ui/segmented-control'
 import {
 	Select,
 	SelectContent,
@@ -34,7 +35,6 @@ import {
 import { Spinner } from '@studio/shared/ui/spinner'
 import { cn } from '@studio/shared/utils/cn'
 import {
-	RadioGrid,
 	SettingCard,
 	SettingGroup,
 	SettingRow,

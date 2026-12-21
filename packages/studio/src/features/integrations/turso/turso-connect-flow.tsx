@@ -1,24 +1,33 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
-import {
-	Check,
-	Copy,
-	ExternalLink,
-	LogOut,
-	PlugZap,
-	RefreshCw,
-	Search,
-	Terminal
-} from 'lucide-react'
-import { Spinner } from '@studio/shared/ui/spinner'
-import { openUrl } from '@tauri-apps/plugin-opener'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { Copy, ExternalLink, RefreshCw, Terminal } from 'lucide-react'
+import { useIsTauri } from '@studio/core/data-provider'
+import { DesktopOnlyNotice } from '@studio/core/platform'
 import type { TursoDatabase, TursoOrganization } from '@studio/lib/bindings'
 import { Button } from '@studio/shared/ui/button'
-import { Input } from '@studio/shared/ui/input'
-import { Label } from '@studio/shared/ui/label'
+import { EmptyState } from '@studio/shared/ui/empty-state'
+import {
+	ProjectIllustration,
+	SearchIllustration
+} from '@studio/shared/ui/empty-state-illustrations'
+import { IconButton } from '@studio/shared/ui/icon-button'
 import { toast } from '@studio/shared/ui/notifier'
-import { cn } from '@studio/shared/utils/cn'
+import { OptionRow } from '@studio/shared/ui/option-row'
+import { SearchField } from '@studio/shared/ui/search-field'
+import { Spinner } from '@studio/shared/ui/spinner'
 import { formatBackendError } from '@studio/shared/utils/backend-error'
-import type { Connection } from '../../connections/types'
+import { filterByQuery } from '../_shared/filter-by-query'
+import { openProviderPage } from '../_shared/open-provider-page'
+import {
+	ProviderCard,
+	ProviderConnectedCard,
+	ProviderCreateButton,
+	ProviderList,
+	ProviderTokenForm
+} from '../_shared/provider-connect-layout'
+import type { ProviderFlowProps } from '../_shared/types'
+import { useConnectionBuild } from '../_shared/use-connection-build'
+import { useProviderAuth } from '../_shared/use-provider-auth'
+import { useProviderResource } from '../_shared/use-provider-resource'
 import {
 	buildTursoConnectionUrl,
 	createTursoToken,
@@ -33,23 +42,50 @@ import {
 	saveTursoToken
 } from './turso-api'
 import { useTursoDatabases } from './use-turso-databases'
-import { useIsTauri } from '@studio/core/data-provider'
-import { DesktopOnlyNotice } from '@studio/core/platform'
-import { EmptyState } from '@studio/shared/ui/empty-state'
-import {
-	ProjectIllustration,
-	SearchIllustration
-} from '@studio/shared/ui/empty-state-illustrations'
-
-type Props = {
-	onComplete: (connection: Omit<Connection, 'id' | 'createdAt'>) => void | Promise<void>
-}
 
 const TOKENS_DASHBOARD_URL = 'https://app.turso.tech/settings/tokens'
 const CLI_INSTALL_URL = 'https://docs.turso.tech/cli/installation'
 const CLI_INSTALL_CMD = 'curl -sSfL https://get.tur.so/install.sh | bash'
 
-export function TursoConnectFlow({ onComplete }: Props) {
+const NO_ORGANIZATIONS: TursoOrganization[] = []
+
+type CliStatus = {
+	available: boolean
+	loggedIn: boolean
+}
+
+const CLI_MISSING: CliStatus = { available: false, loggedIn: false }
+
+async function detectTursoCli(): Promise<CliStatus> {
+	const available = await isTursoCliAvailable().catch(() => false)
+	if (!available) return CLI_MISSING
+	return { available, loggedIn: await isTursoCliLoggedIn().catch(() => false) }
+}
+
+function describeAccount(organizations: TursoOrganization[]) {
+	const primary = organizations[0]
+	if (!primary) return null
+	const name = primary.name?.trim() ? primary.name : primary.slug
+	return organizations.length > 1 ? `${name} +${organizations.length - 1}` : name
+}
+
+function databaseKey(database: TursoDatabase) {
+	return `${database.organizationSlug}/${database.name}`
+}
+
+function DividerLabel({ children }: { children: string }) {
+	return (
+		<div className='flex items-center gap-3 py-1'>
+			<span className='h-px flex-1 bg-border/60' />
+			<span className='text-2xs uppercase tracking-[0.18em] text-subtle-foreground'>
+				{children}
+			</span>
+			<span className='h-px flex-1 bg-border/60' />
+		</div>
+	)
+}
+
+export function TursoConnectFlow({ onComplete }: ProviderFlowProps) {
 	const isTauri = useIsTauri()
 
 	if (!isTauri) {
@@ -64,60 +100,44 @@ export function TursoConnectFlow({ onComplete }: Props) {
 	return <TursoConnectFlowInner onComplete={onComplete} />
 }
 
-function TursoConnectFlowInner({ onComplete }: Props) {
-	const [isConnected, setIsConnected] = useState(false)
-	const [account, setAccount] = useState<TursoOrganization[] | null>(null)
-	const [tokenInput, setTokenInput] = useState('')
-	const [isAuthorizing, setIsAuthorizing] = useState(false)
-	const [authError, setAuthError] = useState<string | null>(null)
+function TursoConnectFlowInner({ onComplete }: ProviderFlowProps) {
+	const auth = useProviderAuth({
+		checkConnected: isTursoConnected,
+		saveToken: saveTursoToken,
+		removeCredentials: disconnectTurso
+	})
+	const { isConnected, setError } = auth
+	const { value: organizations } = useProviderResource(
+		isConnected ? getTursoAccount : null,
+		NO_ORGANIZATIONS
+	)
+	const { databases, isLoading, error, refresh } = useTursoDatabases(isConnected)
 	const [query, setQuery] = useState('')
-	const [selected, setSelected] = useState<TursoDatabase | null>(null)
-	const [isBuilding, setIsBuilding] = useState(false)
-	const [cliAvailable, setCliAvailable] = useState(false)
-	const [cliLoggedIn, setCliLoggedIn] = useState(false)
-	const [isMinting, setIsMinting] = useState(false)
+	const [selectedKey, setSelectedKey] = useState<string | null>(null)
+	const [cli, setCli] = useState(CLI_MISSING)
+	const [cliError, setCliError] = useState<string | null>(null)
 	const [isLoggingIn, setIsLoggingIn] = useState(false)
 	const [isInstallingCli, setIsInstallingCli] = useState(false)
 	const [isReprobingCli, setIsReprobingCli] = useState(false)
-	const { databases, isLoading, error, refresh, reset } = useTursoDatabases(isConnected)
+	const probeIdRef = useRef(0)
 
-	// Hydrate from a token stored in a previous session so a returning user lands
-	// straight on the database picker.
-	useEffect(function hydrateConnectionState() {
-		let cancelled = false
-		void isTursoConnected().then(function (connected) {
-			if (!cancelled) setIsConnected(connected)
-		})
-		return function () {
-			cancelled = true
-		}
-	}, [])
+	const selected = databases.find((database) => databaseKey(database) === selectedKey) ?? null
+	const filteredDatabases = filterByQuery(databases, query, (database) => [
+		database.name,
+		database.organizationSlug,
+		database.primaryRegion
+	])
+	const { isBuilding, build, cancelBuild } = useConnectionBuild({
+		target: selected && databaseKey(selected),
+		onComplete,
+		onError: setError
+	})
 
-	// Detect the local Turso CLI so we can offer one-click minting. macOS/Linux
-	// only — on Windows (and when the CLI is genuinely missing) this stays false
-	// and the flow falls back to a manual paste. Re-runnable so install, an
-	// explicit re-check, and regaining focus can all refresh the result.
-	const probeCli = useCallback(async function probeCli() {
-		try {
-			const available = await isTursoCliAvailable()
-			setCliAvailable(available)
-			if (!available) {
-				setCliLoggedIn(false)
-				return { available: false, loggedIn: false }
-			}
-			let loggedIn = false
-			try {
-				loggedIn = await isTursoCliLoggedIn()
-			} catch {
-				loggedIn = false
-			}
-			setCliLoggedIn(loggedIn)
-			return { available: true, loggedIn }
-		} catch {
-			setCliAvailable(false)
-			setCliLoggedIn(false)
-			return { available: false, loggedIn: false }
-		}
+	const probeCli = useCallback(async () => {
+		const probeId = ++probeIdRef.current
+		const status = await detectTursoCli()
+		if (probeId === probeIdRef.current) setCli(status)
+		return status
 	}, [])
 
 	useEffect(
@@ -127,114 +147,39 @@ function TursoConnectFlowInner({ onComplete }: Props) {
 		[probeCli]
 	)
 
-	// Re-probe when the window regains focus. The user often installs or signs in
-	// to the CLI in a terminal alongside Dora; this picks that up without a manual
-	// re-check or restart. Stops once the CLI is both present and authenticated.
+	// The CLI is often installed or signed in from a terminal next to Dora.
 	useEffect(
 		function reprobeOnFocus() {
-			if (cliAvailable && cliLoggedIn) return
+			if (cli.available && cli.loggedIn) return
 			function onFocus() {
 				void probeCli()
 			}
 			window.addEventListener('focus', onFocus)
-			return function () {
-				window.removeEventListener('focus', onFocus)
-			}
+			return () => window.removeEventListener('focus', onFocus)
 		},
-		[cliAvailable, cliLoggedIn, probeCli]
+		[cli, probeCli]
 	)
 
-	// Resolve which account the stored token belongs to, so the user can confirm
-	// they're connected as the right one before picking a database.
-	useEffect(
-		function loadAccount() {
-			if (!isConnected) {
-				setAccount(null)
-				return
-			}
-			let cancelled = false
-			void getTursoAccount()
-				.then(function (organizations) {
-					if (!cancelled) setAccount(organizations)
-				})
-				.catch(function () {
-					if (!cancelled) setAccount(null)
-				})
-			return function () {
-				cancelled = true
-			}
-		},
-		[isConnected]
-	)
-
-	const accountLabel = useMemo(
-		function deriveAccountLabel() {
-			if (!account || account.length === 0) return null
-			const primary = account[0]
-			const name = primary.name?.trim() ? primary.name : primary.slug
-			return account.length > 1 ? `${name} +${account.length - 1}` : name
-		},
-		[account]
-	)
-
-	const filteredDatabases = useMemo(
-		function filterDatabases() {
-			const normalizedQuery = query.trim().toLowerCase()
-			if (!normalizedQuery) return databases
-			return databases.filter(function (database) {
-				return (
-					database.name.toLowerCase().includes(normalizedQuery) ||
-					database.organizationSlug.toLowerCase().includes(normalizedQuery) ||
-					database.primaryRegion.toLowerCase().includes(normalizedQuery)
-				)
-			})
-		},
-		[databases, query]
-	)
-
-	async function handleConnect() {
-		const token = tokenInput.trim()
-		if (!token) return
-		setIsAuthorizing(true)
-		setAuthError(null)
-		try {
-			await saveTursoToken(token)
-			setTokenInput('')
-			setIsConnected(true)
-			await refresh()
-		} catch (error) {
-			setAuthError(formatBackendError(error))
-		} finally {
-			setIsAuthorizing(false)
-		}
+	function clearErrors() {
+		setCliError(null)
+		setError(null)
 	}
 
-	// One-click: drive the local Turso CLI to mint a Platform API token. This can
-	// block while the CLI opens a browser for `turso auth login`, so the button
-	// shows a pending state the whole time.
+	async function handleSubmitToken() {
+		setCliError(null)
+		await auth.submitToken()
+	}
+
 	async function handleMintWithCli() {
-		setIsMinting(true)
-		setAuthError(null)
-		try {
-			await mintTursoToken()
-			setTokenInput('')
-			setIsConnected(true)
-			await refresh()
-		} catch (error) {
-			setAuthError(formatBackendError(error))
-			// A mint can fail because the CLI session expired — re-probe so the UI
-			// flips to the sign-in prompt instead of stranding the user on "mint".
-			void probeCli()
-		} finally {
-			setIsMinting(false)
-		}
+		setCliError(null)
+		const connected = await auth.authorizeInBrowser(mintTursoToken)
+		// An expired CLI session makes minting fail, so the sign-in step has to come back.
+		if (!connected) void probeCli()
 	}
 
-	// Authenticate the Turso CLI from inside Dora (`turso auth login` opens a
-	// browser). On return we re-check so the UI advances from sign-in to mint.
 	async function handleSignIn() {
 		setIsLoggingIn(true)
-		setAuthError(null)
+		clearErrors()
 		try {
 			await loginTursoCli()
 			const { loggedIn } = await probeCli()
@@ -243,8 +188,8 @@ function TursoConnectFlowInner({ onComplete }: Props) {
 					? 'Click "Mint a token with the Turso CLI" to connect.'
 					: 'Try again, or paste a token manually below.'
 			})
-		} catch (error) {
-			setAuthError(formatBackendError(error))
+		} catch (caught) {
+			setCliError(formatBackendError(caught))
 		} finally {
 			setIsLoggingIn(false)
 		}
@@ -252,470 +197,335 @@ function TursoConnectFlowInner({ onComplete }: Props) {
 
 	async function handleInstallCli() {
 		setIsInstallingCli(true)
-		setAuthError(null)
+		clearErrors()
 		try {
 			await installTursoCli()
-			// The freshly-written binary can take a beat to be resolvable, so re-probe
-			// a few times before concluding it isn't there. This is what advances the
-			// UI from "install" to "mint" without a restart.
-			let probe = await probeCli()
-			for (let attempt = 0; attempt < 5 && !probe.available; attempt++) {
-				await new Promise(function (resolve) {
+			// A freshly written binary can take a moment to become resolvable.
+			let status = await probeCli()
+			for (let attempt = 0; attempt < 5 && !status.available; attempt++) {
+				await new Promise((resolve) => {
 					setTimeout(resolve, 600)
 				})
-				probe = await probeCli()
+				status = await probeCli()
 			}
 			toast('Turso CLI installed', {
-				description: !probe.available
+				description: !status.available
 					? 'CLI installed but not detected yet. Click "Re-check" below, or restart Dora.'
-					: probe.loggedIn
+					: status.loggedIn
 						? 'Click "Mint a token with the Turso CLI" to connect.'
 						: 'Next, click "Sign in to Turso" to authenticate.'
 			})
-		} catch (error) {
-			setAuthError(formatBackendError(error))
+		} catch (caught) {
+			setCliError(formatBackendError(caught))
 		} finally {
 			setIsInstallingCli(false)
 		}
 	}
 
-	// Manual escape hatch for an already-installed CLI that wasn't picked up
-	// automatically (e.g. installed on a PATH the app didn't inherit).
 	async function handleRecheckCli() {
 		setIsReprobingCli(true)
-		setAuthError(null)
+		clearErrors()
+		const { available } = await probeCli()
+		setIsReprobingCli(false)
+		if (available) return
+		toast('Turso CLI still not found', {
+			description:
+				"If it's installed, make sure `turso --version` works in your terminal, then try again."
+		})
+	}
+
+	async function handleCopyInstallCommand() {
 		try {
-			const { available } = await probeCli()
-			if (!available) {
-				toast('Turso CLI still not found', {
-					description:
-						"If it's installed, make sure `turso --version` works in your terminal, then try again."
-				})
-			}
-		} finally {
-			setIsReprobingCli(false)
+			await navigator.clipboard.writeText(CLI_INSTALL_CMD)
+		} catch (caught) {
+			toast.error('Could not copy the install command', { description: CLI_INSTALL_CMD })
+			console.error('Failed to copy the Turso CLI install command:', caught)
 		}
 	}
 
 	async function handleDisconnect() {
-		try {
-			await disconnectTurso()
-			setIsConnected(false)
-			setSelected(null)
-			setQuery('')
-			setTokenInput('')
-			reset()
-			toast('Turso disconnected', {
-				description: 'Stored Turso credentials were removed.'
-			})
-		} catch (error) {
-			setAuthError(formatBackendError(error))
-		}
+		cancelBuild()
+		if (!(await auth.disconnect())) return
+		setCliError(null)
+		setSelectedKey(null)
+		setQuery('')
+		toast('Turso disconnected', {
+			description: 'Stored Turso credentials were removed.'
+		})
 	}
 
-	async function handleCreateConnection() {
-		if (!selected) return
-		setIsBuilding(true)
-		setAuthError(null)
-		try {
-			const authToken = await createTursoToken(selected.organizationSlug, selected.name)
-			await onComplete({
-				name: selected.name,
-				type: 'libsql',
-				url: buildTursoConnectionUrl(selected.hostname),
-				authToken,
-				status: 'idle'
-			})
-		} catch (error) {
-			setAuthError(formatBackendError(error))
-		} finally {
-			setIsBuilding(false)
-		}
+	function handleSelect(database: TursoDatabase) {
+		setSelectedKey(databaseKey(database))
+		setError(null)
 	}
 
-	return (
-		<div className='space-y-4 border border-border/60 bg-card/35 p-4 shadow-sm'>
-			<div className='flex items-start justify-between gap-3'>
-				<div>
-					<Label className='text-xs font-medium uppercase tracking-[0.18em] text-muted-foreground'>
-						Turso
-					</Label>
-					{isConnected ? (
-						<p className='mt-1 flex items-center gap-1.5 text-xs text-subtle-foreground'>
-							<Check className='h-3.5 w-3.5 shrink-0 text-success-text' />
-							{accountLabel ? (
-								<span>
-									Connected as{' '}
-									<span className='font-medium text-foreground'>
-										{accountLabel}
-									</span>
-								</span>
-							) : (
-								<span>Connected</span>
-							)}
-						</p>
+	function handleCreateConnection(database: TursoDatabase) {
+		void build(async () => ({
+			name: database.name,
+			type: 'libsql',
+			url: buildTursoConnectionUrl(database.hostname),
+			authToken: await createTursoToken(database.organizationSlug, database.name),
+			status: 'idle'
+		}))
+	}
+
+	function renderCliMint() {
+		const isMinting = auth.isAuthorizingInBrowser
+		return (
+			<>
+				<Button
+					type='button'
+					onClick={() => void handleMintWithCli()}
+					disabled={isMinting}
+					className='w-full gap-2'
+				>
+					{isMinting ? (
+						<Spinner className='h-3.5 w-3.5' />
 					) : (
-						<p className='mt-1 text-xs text-subtle-foreground'>
-							Add an API token to pick a database. Dora mints the auth token for you.
-						</p>
+						<Terminal className='h-3.5 w-3.5' />
 					)}
-				</div>
-				{isConnected ? (
+					{isMinting ? 'Minting via Turso CLI…' : 'Mint a token with the Turso CLI'}
+				</Button>
+				<p className='text-xs text-subtle-foreground'>
+					Dora runs the Turso CLI to mint a token for you, no copy-paste needed.
+				</p>
+			</>
+		)
+	}
+
+	function renderCliSignIn() {
+		return (
+			<>
+				<Button
+					type='button'
+					onClick={() => void handleSignIn()}
+					disabled={isLoggingIn}
+					className='w-full gap-2'
+				>
+					{isLoggingIn ? (
+						<Spinner className='h-3.5 w-3.5' />
+					) : (
+						<Terminal className='h-3.5 w-3.5' />
+					)}
+					{isLoggingIn ? 'Waiting for Turso sign-in…' : 'Sign in to Turso'}
+				</Button>
+				<p className='text-xs text-subtle-foreground'>
+					{isLoggingIn
+						? "A browser window opened to finish sign-in. Come back here once it's done."
+						: "You're not signed in to the Turso CLI. This opens a browser to authenticate, then Dora can mint a token for you."}
+				</p>
+			</>
+		)
+	}
+
+	function renderCliInstall() {
+		return (
+			<>
+				<Button
+					type='button'
+					variant='outline'
+					onClick={() => void openProviderPage('Turso', TOKENS_DASHBOARD_URL)}
+					className='w-full gap-2 border-border/70'
+				>
+					<ExternalLink className='h-3.5 w-3.5' />
+					Create a token in the Turso dashboard
+				</Button>
+				<p className='text-xs text-subtle-foreground'>
+					Opens <span className='font-mono text-2xs'>app.turso.tech/settings/tokens</span>
+					. Create a token there, then paste it below.
+				</p>
+				<div className='space-y-1'>
+					<p className='text-xs text-subtle-foreground'>
+						Or let Dora install the Turso CLI for one-click minting:
+					</p>
 					<Button
 						type='button'
 						variant='outline'
-						onClick={handleDisconnect}
-						className='gap-2 border-border/70'
-						title='Remove this Turso account connection so you can connect a different one'
+						onClick={() => void handleInstallCli()}
+						disabled={isInstallingCli}
+						className='w-full gap-2 border-border/70'
 					>
-						<LogOut className='h-3.5 w-3.5' />
-						Disconnect
+						{isInstallingCli ? (
+							<Spinner className='h-3.5 w-3.5' />
+						) : (
+							<Terminal className='h-3.5 w-3.5' />
+						)}
+						{isInstallingCli ? 'Installing Turso CLI…' : 'Install Turso CLI'}
 					</Button>
+					<div className='flex items-center gap-2 border border-border/60 bg-background/70 px-3 py-2'>
+						<code className='flex-1 truncate font-mono text-2xs text-foreground/80'>
+							{CLI_INSTALL_CMD}
+						</code>
+						<IconButton
+							label='Copy install command'
+							variant='quiet'
+							size='xs'
+							onClick={() => void handleCopyInstallCommand()}
+							className='size-auto shrink-0'
+						>
+							<Copy />
+						</IconButton>
+						<IconButton
+							label='Open install docs'
+							variant='quiet'
+							size='xs'
+							onClick={() => void openProviderPage('the Turso docs', CLI_INSTALL_URL)}
+							className='size-auto shrink-0 [&_svg]:size-3'
+						>
+							<ExternalLink />
+						</IconButton>
+					</div>
+					<div className='flex items-center justify-between gap-2 pt-0.5'>
+						<p className='text-2xs text-subtle-foreground'>
+							Already have the Turso CLI?
+						</p>
+						<Button
+							type='button'
+							variant='quiet'
+							size='inline'
+							onClick={() => void handleRecheckCli()}
+							disabled={isReprobingCli || isInstallingCli}
+							className='shrink-0 gap-1.5'
+						>
+							{isReprobingCli ? <Spinner className='h-3 w-3' /> : <RefreshCw />}
+							Re-check
+						</Button>
+					</div>
+				</div>
+			</>
+		)
+	}
+
+	function renderCli() {
+		if (!cli.available) return renderCliInstall()
+		return cli.loggedIn ? renderCliMint() : renderCliSignIn()
+	}
+
+	if (!isConnected) {
+		return (
+			<ProviderCard
+				title='Turso'
+				description='Add an API token to pick a database. Dora mints the auth token for you.'
+				error={auth.error ?? cliError}
+			>
+				<div className='space-y-2'>
+					<div className='space-y-2'>
+						{renderCli()}
+						<DividerLabel>
+							{cli.available ? 'or paste manually' : 'paste token'}
+						</DividerLabel>
+					</div>
+					<ProviderTokenForm
+						id='turso-token'
+						label='Platform API token'
+						placeholder='Paste your Turso API token'
+						hint='Token is validated then encrypted and stored on this device only.'
+						providerName='Turso'
+						tokensUrl={TOKENS_DASHBOARD_URL}
+						linkLabel='Turso dashboard'
+						value={auth.token}
+						onChange={auth.setToken}
+						onSubmit={handleSubmitToken}
+						isSubmitting={auth.isSubmittingToken}
+					/>
+				</div>
+			</ProviderCard>
+		)
+	}
+
+	function renderEmptyList() {
+		if (isLoading || error || filteredDatabases.length > 0) return null
+		if (databases.length > 0) {
+			return (
+				<EmptyState
+					size='sm'
+					illustration={<SearchIllustration />}
+					title='No matching databases'
+					description='No Turso databases match your search.'
+					actions={[
+						{
+							id: 'clear-turso-search',
+							label: 'Clear search',
+							variant: 'secondary',
+							onClick: () => setQuery('')
+						}
+					]}
+				/>
+			)
+		}
+		return (
+			<EmptyState
+				size='sm'
+				illustration={<ProjectIllustration />}
+				title='No Turso databases found'
+				description='Create a database in your Turso dashboard, then refresh this list.'
+				actions={[
+					{
+						id: 'refresh-turso',
+						label: 'Refresh',
+						icon: <RefreshCw />,
+						variant: 'secondary',
+						onClick: () => void refresh()
+					},
+					{
+						id: 'open-turso-dashboard',
+						label: 'Open Turso dashboard',
+						icon: <ExternalLink />,
+						variant: 'secondary',
+						onClick: () => void openProviderPage('Turso', 'https://app.turso.tech')
+					}
+				]}
+			/>
+		)
+	}
+
+	return (
+		<ProviderConnectedCard
+			title='Turso'
+			accountLabel={describeAccount(organizations)}
+			disconnectHint='Remove this Turso account connection so you can connect a different one'
+			onDisconnect={handleDisconnect}
+			error={auth.error}
+		>
+			<div className='space-y-4'>
+				<SearchField
+					value={query}
+					onChange={(event) => setQuery(event.target.value)}
+					placeholder='Search Turso databases'
+					className='bg-background/70'
+				/>
+
+				<ProviderList
+					className='max-h-44'
+					isLoading={isLoading}
+					loadingLabel='Loading databases'
+					error={error}
+					onRetry={refresh}
+				>
+					{renderEmptyList()}
+					{filteredDatabases.map((database) => (
+						<OptionRow
+							key={databaseKey(database)}
+							label={database.name}
+							description={
+								database.primaryRegion
+									? `${database.organizationSlug} · ${database.primaryRegion}`
+									: database.organizationSlug
+							}
+							selected={databaseKey(database) === selectedKey}
+							onClick={() => handleSelect(database)}
+						/>
+					))}
+				</ProviderList>
+
+				{selected ? (
+					<ProviderCreateButton
+						label='Create Turso Connection'
+						isBuilding={isBuilding}
+						onCreate={() => handleCreateConnection(selected)}
+					/>
 				) : null}
 			</div>
-
-			{authError ? (
-				<p
-					role='alert'
-					className='border border-destructive-border bg-destructive-soft px-3 py-2 text-xs text-destructive-text'
-				>
-					{authError}
-				</p>
-			) : null}
-
-			{!isConnected ? (
-				<div className='space-y-2'>
-					{cliAvailable ? (
-						<div className='space-y-2'>
-							{cliLoggedIn ? (
-								<>
-									<Button
-										type='button'
-										onClick={handleMintWithCli}
-										disabled={isMinting}
-										className='w-full gap-2'
-									>
-										{isMinting ? (
-											<Spinner className='h-3.5 w-3.5' />
-										) : (
-											<Terminal className='h-3.5 w-3.5' />
-										)}
-										{isMinting
-											? 'Minting via Turso CLI…'
-											: 'Mint a token with the Turso CLI'}
-									</Button>
-									<p className='text-xs text-subtle-foreground'>
-										Dora runs the Turso CLI to mint a token for you, no
-										copy-paste needed.
-									</p>
-								</>
-							) : (
-								<>
-									<Button
-										type='button'
-										onClick={handleSignIn}
-										disabled={isLoggingIn}
-										className='w-full gap-2'
-									>
-										{isLoggingIn ? (
-											<Spinner className='h-3.5 w-3.5' />
-										) : (
-											<Terminal className='h-3.5 w-3.5' />
-										)}
-										{isLoggingIn
-											? 'Waiting for Turso sign-in…'
-											: 'Sign in to Turso'}
-									</Button>
-									<p className='text-xs text-subtle-foreground'>
-										{isLoggingIn
-											? "A browser window opened to finish sign-in. Come back here once it's done."
-											: "You're not signed in to the Turso CLI. This opens a browser to authenticate, then Dora can mint a token for you."}
-									</p>
-								</>
-							)}
-							<div className='flex items-center gap-3 py-1'>
-								<span className='h-px flex-1 bg-border/60' />
-								<span className='text-2xs uppercase tracking-[0.18em] text-subtle-foreground'>
-									or paste manually
-								</span>
-								<span className='h-px flex-1 bg-border/60' />
-							</div>
-						</div>
-					) : (
-						<div className='space-y-2'>
-							<Button
-								type='button'
-								variant='outline'
-								onClick={function () {
-									void openUrl(TOKENS_DASHBOARD_URL)
-								}}
-								className='w-full gap-2 border-border/70'
-							>
-								<ExternalLink className='h-3.5 w-3.5' />
-								Create a token in the Turso dashboard
-							</Button>
-							<p className='text-xs text-subtle-foreground'>
-								Opens{' '}
-								<span className='font-mono text-2xs'>
-									app.turso.tech/settings/tokens
-								</span>
-								. Create a token there, then paste it below.
-							</p>
-							<div className='space-y-1'>
-								<p className='text-xs text-subtle-foreground'>
-									Or let Dora install the Turso CLI for one-click minting:
-								</p>
-								<Button
-									type='button'
-									variant='outline'
-									onClick={handleInstallCli}
-									disabled={isInstallingCli}
-									className='w-full gap-2 border-border/70'
-								>
-									{isInstallingCli ? (
-										<Spinner className='h-3.5 w-3.5' />
-									) : (
-										<Terminal className='h-3.5 w-3.5' />
-									)}
-									{isInstallingCli
-										? 'Installing Turso CLI…'
-										: 'Install Turso CLI'}
-								</Button>
-								<div className='flex items-center gap-2 border border-border/60 bg-background/70 px-3 py-2'>
-									<code className='flex-1 truncate font-mono text-2xs text-foreground/80'>
-										{CLI_INSTALL_CMD}
-									</code>
-									<button
-										type='button'
-										onClick={function () {
-											void navigator.clipboard.writeText(CLI_INSTALL_CMD)
-										}}
-										className='shrink-0 text-muted-foreground hover:text-foreground'
-										title='Copy install command'
-										aria-label='Copy install command'
-									>
-										<Copy className='h-3.5 w-3.5' />
-									</button>
-									<button
-										type='button'
-										onClick={function () {
-											void openUrl(CLI_INSTALL_URL)
-										}}
-										className='shrink-0 text-muted-foreground hover:text-foreground'
-										title='Open install docs'
-										aria-label='Open install docs'
-									>
-										<ExternalLink className='h-3 w-3' />
-									</button>
-								</div>
-								<div className='flex items-center justify-between gap-2 pt-0.5'>
-									<p className='text-2xs text-subtle-foreground'>
-										Already have the Turso CLI?
-									</p>
-									<button
-										type='button'
-										onClick={handleRecheckCli}
-										disabled={isReprobingCli || isInstallingCli}
-										className='inline-flex shrink-0 items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground disabled:opacity-60'
-									>
-										{isReprobingCli ? (
-											<Spinner className='h-3 w-3' />
-										) : (
-											<RefreshCw className='h-3 w-3' />
-										)}
-										Re-check
-									</button>
-								</div>
-							</div>
-							<div className='flex items-center gap-3 py-1'>
-								<span className='h-px flex-1 bg-border/60' />
-								<span className='text-2xs uppercase tracking-[0.18em] text-subtle-foreground'>
-									paste token
-								</span>
-								<span className='h-px flex-1 bg-border/60' />
-							</div>
-						</div>
-					)}
-					<div className='flex items-center justify-between'>
-						<Label htmlFor='turso-token' className='text-xs text-muted-foreground'>
-							Platform API token
-						</Label>
-						<button
-							type='button'
-							onClick={function () {
-								void openUrl(TOKENS_DASHBOARD_URL)
-							}}
-							className='inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground'
-						>
-							Turso dashboard
-							<ExternalLink className='h-3 w-3' />
-						</button>
-					</div>
-					<div className='flex gap-2'>
-						<Input
-							id='turso-token'
-							type='password'
-							value={tokenInput}
-							onChange={function (event) {
-								setTokenInput(event.target.value)
-							}}
-							onKeyDown={function (event) {
-								if (event.key === 'Enter') {
-									event.preventDefault()
-									void handleConnect()
-								}
-							}}
-							placeholder='Paste your Turso API token'
-							autoComplete='off'
-							className='h-9 bg-background/70'
-						/>
-						<Button
-							type='button'
-							onClick={handleConnect}
-							disabled={isAuthorizing || !tokenInput.trim()}
-							className='shrink-0 gap-2'
-						>
-							{isAuthorizing ? (
-								<Spinner className='h-3.5 w-3.5' />
-							) : (
-								<PlugZap className='h-3.5 w-3.5' />
-							)}
-							Connect
-						</Button>
-					</div>
-					<p className='text-xs text-subtle-foreground'>
-						Token is validated then encrypted and stored on this device only.
-					</p>
-				</div>
-			) : (
-				<div className='space-y-4'>
-					<div className='relative'>
-						<Search className='pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground' />
-						<Input
-							value={query}
-							onChange={function (event) {
-								setQuery(event.target.value)
-							}}
-							aria-label='Search Turso databases'
-							placeholder='Search Turso databases'
-							className='h-9 bg-background/70 pl-9'
-						/>
-					</div>
-
-					<div className='max-h-44 space-y-2 overflow-y-auto pr-1'>
-						{isLoading ? (
-							<div className='flex items-center gap-2 py-3 text-sm text-muted-foreground'>
-								<Spinner className='h-3.5 w-3.5' />
-								Loading databases
-							</div>
-						) : null}
-						{error ? (
-							<p
-								role='alert'
-								className='border border-destructive-border bg-destructive-soft px-3 py-2 text-xs text-destructive-text'
-							>
-								{error}
-							</p>
-						) : null}
-						{!isLoading && !error && databases.length === 0 ? (
-							<EmptyState
-								size='sm'
-								illustration={<ProjectIllustration />}
-								title='No Turso databases found'
-								description='Create a database in your Turso dashboard, then refresh this list.'
-								actions={[
-									{
-										id: 'refresh-turso',
-										label: 'Refresh',
-										icon: <RefreshCw />,
-										variant: 'secondary',
-										onClick: function () {
-											void refresh()
-										}
-									},
-									{
-										id: 'open-turso-dashboard',
-										label: 'Open Turso dashboard',
-										icon: <ExternalLink />,
-										variant: 'secondary',
-										onClick: function () {
-											void openUrl('https://app.turso.tech')
-										}
-									}
-								]}
-							/>
-						) : !isLoading && !error && filteredDatabases.length === 0 ? (
-							<EmptyState
-								size='sm'
-								illustration={<SearchIllustration />}
-								title='No matching databases'
-								description='No Turso databases match your search.'
-								actions={[
-									{
-										id: 'clear-turso-search',
-										label: 'Clear search',
-										variant: 'secondary',
-										onClick: function () {
-											setQuery('')
-										}
-									}
-								]}
-							/>
-						) : null}
-						{filteredDatabases.map(function (database) {
-							const isSelected =
-								selected?.name === database.name &&
-								selected?.organizationSlug === database.organizationSlug
-							return (
-								<button
-									key={`${database.organizationSlug}/${database.name}`}
-									type='button'
-									onClick={function () {
-										setSelected(database)
-									}}
-									className={cn(
-										'flex w-full items-center gap-3 border px-3 py-2.5 text-left transition-colors',
-										isSelected
-											? 'border-emerald-500/45 bg-emerald-500/10'
-											: 'border-border/60 bg-background/45 hover:border-border hover:bg-card/65'
-									)}
-								>
-									<span className='min-w-0 flex-1'>
-										<span className='block truncate text-sm font-medium text-foreground'>
-											{database.name}
-										</span>
-										<span className='block truncate text-xs text-muted-foreground'>
-											{database.organizationSlug}
-											{database.primaryRegion
-												? ` · ${database.primaryRegion}`
-												: ''}
-										</span>
-									</span>
-									{isSelected ? (
-										<Check className='h-4 w-4 text-emerald-500' />
-									) : null}
-								</button>
-							)
-						})}
-					</div>
-
-					{selected ? (
-						<Button
-							type='button'
-							onClick={handleCreateConnection}
-							disabled={isBuilding}
-							className='self-start gap-2'
-						>
-							{isBuilding ? (
-								<Spinner className='h-3.5 w-3.5' />
-							) : (
-								<PlugZap className='h-3.5 w-3.5' />
-							)}
-							Create Turso Connection
-						</Button>
-					) : null}
-				</div>
-			)}
-		</div>
+		</ProviderConnectedCard>
 	)
 }

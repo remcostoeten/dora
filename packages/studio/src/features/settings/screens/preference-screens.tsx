@@ -5,6 +5,7 @@ import {
 	type GridPageSize,
 	type SettingsState
 } from '@studio/core/settings'
+import { SegmentedControl } from '@studio/shared/ui/segmented-control'
 import {
 	Select,
 	SelectContent,
@@ -13,12 +14,7 @@ import {
 	SelectValue
 } from '@studio/shared/ui/select'
 import { Switch } from '@studio/shared/ui/switch'
-import {
-	SegmentedControl,
-	SettingCard,
-	SettingGroup,
-	SettingRow
-} from '../components/setting-primitives'
+import { SettingCard, SettingGroup, SettingRow } from '../components/setting-primitives'
 import { useAnalyticsSharing } from '../use-analytics-sharing'
 
 export function GeneralScreen() {

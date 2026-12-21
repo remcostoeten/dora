@@ -7,8 +7,7 @@ import {
 	HardDriveDownload,
 	Pencil,
 	Trash2,
-	AlertCircle,
-	Search
+	AlertCircle
 } from 'lucide-react'
 import {
 	memo,
@@ -35,7 +34,7 @@ import {
 	DropdownMenuTrigger
 } from '@studio/shared/ui/dropdown-menu'
 import { cn } from '@studio/shared/utils/cn'
-import { Input } from '@studio/shared/ui/input'
+import { SearchField } from '@studio/shared/ui/search-field'
 import type { Connection, DeleteConnectionOptions } from '../types'
 import { DatabaseTypeIcon } from './database-type-icon'
 import { SourceBadges } from './source-badges'
@@ -684,18 +683,15 @@ export const ConnectionSwitcher = memo(function ConnectionSwitcher({
 								: connections.length}
 						</span>
 					</div>
-					<div className='relative'>
-						<Search className='pointer-events-none absolute left-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-subtle-foreground' />
-						<Input
-							value={searchQuery}
-							onChange={function handleSearchChange(e) {
-								setSearchQuery(e.target.value)
-							}}
-							onKeyDown={keepTypingOutOfMenuTypeahead}
-							placeholder='Search connections...'
-							className='h-7 pl-7 text-xs'
-						/>
-					</div>
+					<SearchField
+						size='sm'
+						value={searchQuery}
+						onChange={function handleSearchChange(e) {
+							setSearchQuery(e.target.value)
+						}}
+						onKeyDown={keepTypingOutOfMenuTypeahead}
+						placeholder='Search connections...'
+					/>
 				</div>
 
 				<ContextMenu modal={false} onOpenChange={handleContextMenuOpenChange}>

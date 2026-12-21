@@ -580,18 +580,20 @@ export function OllamaModelsSection() {
 					</span>
 				) : null}
 				<span className='font-mono text-xs text-subtle-foreground'>{endpoint}</span>
-				<button
+				<Button
 					type='button'
+					variant='quiet'
+					size='inline'
 					disabled={loading || refreshing || starting}
 					onClick={() => {
 						void refresh(true)
 					}}
-					className='ml-auto inline-flex items-center gap-1 text-xs text-muted-foreground transition-colors hover:text-foreground disabled:opacity-50'
+					className='ml-auto'
 					title='Re-check Ollama and installed models'
 				>
-					<RefreshCw className={cn('h-3 w-3', refreshing ? 'animate-spin' : undefined)} />
+					<RefreshCw className={refreshing ? 'animate-spin' : undefined} />
 					Refresh
-				</button>
+				</Button>
 			</div>
 
 			{canInstall ? (

@@ -141,7 +141,7 @@ which one you are building.
 flow's problem.** Every module maps a 401 to a specific sentence naming the fix
 ("reconnect your account", "generate a new key"), and PlanetScale maps 403 to the
 missing token scope by name. Failures reach the user through
-`setAuthError(formatBackendError(error))` inside the flow, not a toast — toasts
+the inline error state of `useProviderAuth` inside the flow, not a toast — toasts
 are for side errands like opening a browser or copying a URL. No flow tests the
 database connection, and none should: `onComplete` hands over a connection and
 the ordinary connect path reports whether it opens.
@@ -155,6 +155,14 @@ response failed to decode.
 first, then the generated `commands.*` call, then unwrap by throwing
 `result.error` when `result.status === 'error'`. Pure URL builders may live
 there; state, retries and React may not.
+
+**Every flow uses the shared parts in `_shared/`.** `useProviderAuth` owns the
+token, the stored session and disconnecting. `useProviderResource` loads one step
+and exposes its own `error` and `refresh`. `useConnectionBuild` mints the
+connection and drops an answer that arrives after the target changed, the account
+was disconnected or the dialog closed. `provider-connect-layout.tsx` has the token
+form, the list, the step error with Retry and the action bar. Do not write these
+again inside a flow.
 
 **A flow renders the shared mock outside Tauri.** The exported component checks
 `useIsTauri()` and returns `MockProviderConnectFlow` with a config from
@@ -231,7 +239,7 @@ today.
 - The flow emits a `Connection` with the right engine, SSL expressed in the URL,
   and a hostname that `PROVIDER_PATTERNS` matches.
 - The flow renders the shared mock outside Tauri and reports errors with
-  `setAuthError(formatBackendError(error))`.
+  the shared inline error components.
 - Decode tests cover the awkward payloads and pass offline.
 - `cargo test` and both typechecks pass.
 

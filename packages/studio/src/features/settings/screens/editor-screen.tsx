@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useSettings, type EditorTabSize, type SettingsState } from '@studio/core/settings'
 import { resolveEffectiveTheme } from '@studio/shared/lib/appearance-store'
+import { SegmentedControl } from '@studio/shared/ui/segmented-control'
 import {
 	Select,
 	SelectContent,
@@ -13,7 +14,6 @@ import { Slider } from '@studio/shared/ui/slider'
 import { Switch } from '@studio/shared/ui/switch'
 import { EditorPreview } from '../components/editor-preview'
 import {
-	SegmentedControl,
 	SettingCard,
 	SettingGroup,
 	SettingRow,

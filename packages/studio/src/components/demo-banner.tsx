@@ -2,6 +2,7 @@ import { X, Download } from 'lucide-react'
 import { useEffect, useState, useCallback } from 'react'
 import { siteConfig } from '@studio/config/site'
 import { isWebDemo } from '@studio/core/env'
+import { IconButton } from '@studio/shared/ui/icon-button'
 
 type Props = {
 	githubUrl?: string
@@ -63,17 +64,14 @@ export function DemoBanner({
 		>
 			<div className='-translate-x-2 flex flex-row-reverse items-center'>
 				<span className='text-sm font-medium'>You're viewing the demo.</span>
-				<button
+				<IconButton
+					label='Close banner'
+					size='xs'
 					onClick={handleClose}
-					className='
-          flex items-center justify-center w-6 h-6 mr-1
-          rounded-full text-subtle-foreground
-          transition-colors hover:text-foreground hover:bg-muted
-        '
-					aria-label='Close banner'
+					className='mr-1 rounded-full text-subtle-foreground hover:bg-muted hover:text-foreground [&_svg]:size-3'
 				>
-					<X className='w-3 h-3' />
-				</button>
+					<X />
+				</IconButton>
 			</div>
 
 			<a
