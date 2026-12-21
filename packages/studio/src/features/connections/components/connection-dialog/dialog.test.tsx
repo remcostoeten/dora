@@ -97,6 +97,26 @@ describe('ConnectionDialog source step', () => {
 		expect(onOpenChange).not.toHaveBeenCalledWith(false)
 	})
 
+	it('saves from a reopened dialog while the previous save is still running', async () => {
+		const onSave = vi.fn(() => new Promise<void>(() => {}))
+		const { rerender } = render(<ConnectionDialog open onOpenChange={vi.fn()} onSave={onSave} />)
+
+		async function finishNeon() {
+			await userEvent.type(await screen.findByRole('combobox'), 'neon')
+			await userEvent.keyboard('{Enter}')
+			await userEvent.click(await screen.findByRole('button', { name: 'Finish Neon' }))
+		}
+
+		await finishNeon()
+		await userEvent.click(screen.getByRole('button', { name: 'Finish Neon' }))
+		expect(onSave).toHaveBeenCalledOnce()
+
+		rerender(<ConnectionDialog open={false} onOpenChange={vi.fn()} onSave={onSave} />)
+		rerender(<ConnectionDialog open onOpenChange={vi.fn()} onSave={onSave} />)
+		await finishNeon()
+		expect(onSave).toHaveBeenCalledTimes(2)
+	})
+
 	it('detects a pasted URL and carries its details into the form', async () => {
 		render(<ConnectionDialog open onOpenChange={vi.fn()} onSave={vi.fn()} />)
 

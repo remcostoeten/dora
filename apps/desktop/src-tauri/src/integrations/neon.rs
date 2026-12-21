@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 use specta::Type;
-use std::sync::Mutex;
+use std::{future::Future, sync::Mutex};
 
 use crate::{security, storage::Storage, Error, Result};
 
@@ -203,8 +203,13 @@ struct RoleResponse {
 }
 
 impl RoleResponse {
-    fn can_login(&self) -> bool {
-        !matches!(self.authentication_method.as_deref(), Some("no_login"))
+    /// A connection string carries a password, so OAuth, OIDC and no-login roles
+    /// can't use one. Older roles report no method and do have a password.
+    fn has_password(&self) -> bool {
+        matches!(
+            self.authentication_method.as_deref(),
+            None | Some("password")
+        )
     }
 }
 
@@ -229,15 +234,27 @@ fn token_generation() -> Result<std::sync::MutexGuard<'static, u64>> {
         .map_err(|_| Error::Any(anyhow::anyhow!("Neon key storage is unavailable.")))
 }
 
-fn finish_validation(
-    current: u64,
-    request: u64,
-    save: impl FnOnce() -> Result<()>,
+/// Bumps the generation so that every validation still in flight is discarded.
+fn supersede_validations() -> Result<std::sync::MutexGuard<'static, u64>> {
+    let mut generation = token_generation()?;
+    *generation += 1;
+    Ok(generation)
+}
+
+/// Stores a key once `validation` accepts it. Returns `false` without storing
+/// when a newer key was submitted or the account was disconnected meanwhile.
+async fn store_if_current(
+    validation: impl Future<Output = Result<()>>,
+    store: impl FnOnce() -> Result<()>,
 ) -> Result<bool> {
-    if current != request {
+    let request = *supersede_validations()?;
+    let validated = validation.await;
+    let current = token_generation()?;
+    if *current != request {
         return Ok(false);
     }
-    save()?;
+    validated?;
+    store()?;
     Ok(true)
 }
 
@@ -269,8 +286,7 @@ pub fn is_connected(storage: &Storage) -> bool {
 }
 
 pub fn disconnect(storage: &Storage) -> Result<()> {
-    let mut generation = token_generation()?;
-    *generation += 1;
+    let _generation = supersede_validations()?;
     storage.delete_setting(TOKEN_SETTING_KEY)
 }
 
@@ -453,17 +469,8 @@ pub async fn save_token(storage: &Storage, token: String) -> Result<bool> {
     if token.is_empty() {
         return Err(Error::Any(anyhow::anyhow!("Neon API key is empty")));
     }
-    let request = {
-        let mut generation = token_generation()?;
-        *generation += 1;
-        *generation
-    };
-    let validation = get_auth_details(&token).await;
-    let current = token_generation()?;
-    finish_validation(*current, request, || {
-        validation?;
-        store_token(storage, &token)
-    })
+    let validation = async { get_auth_details(&token).await.map(|_| ()) };
+    store_if_current(validation, || store_token(storage, &token)).await
 }
 
 /// The Neon account the stored key belongs to (`/users/me`), falling back to
@@ -803,7 +810,7 @@ pub async fn list_branch_roles(
     Ok(parsed
         .roles
         .into_iter()
-        .filter(RoleResponse::can_login)
+        .filter(RoleResponse::has_password)
         .map(|role| NeonRole {
             name: role.name,
             protected: role.protected,
@@ -861,25 +868,47 @@ pub async fn create_connection_uri(
 mod tests {
     use super::*;
 
-    #[test]
-    fn stale_validation_cannot_replace_or_restore_a_key() {
-        let mut stored = None;
-        let mut current = 2;
-        let mut save = |key: &'static str| {
-            stored = Some(key);
-            Ok(())
-        };
-        assert!(finish_validation(current, 2, || save("new")).unwrap());
-        assert!(!finish_validation(current, 1, || save("old")).unwrap());
-        assert_eq!(stored, Some("new"));
-        current += 1;
-        stored = None;
-        assert!(!finish_validation(current, 2, || {
-            stored = Some("new");
-            Ok(())
-        })
-        .unwrap());
-        assert_eq!(stored, None);
+    #[tokio::test]
+    async fn stale_validation_cannot_replace_or_restore_a_key() {
+        let path = std::env::temp_dir().join(format!("dora-neon-{}.sqlite", uuid::Uuid::new_v4()));
+        let storage = Storage::new(path.clone()).expect("storage should initialize");
+        let save = |key: &'static str| storage.set_setting(TOKEN_SETTING_KEY, key);
+        let stored = || storage.get_setting(TOKEN_SETTING_KEY).unwrap();
+
+        let (finish_first, first_done) = tokio::sync::oneshot::channel::<()>();
+        let (first, second) = tokio::join!(
+            store_if_current(
+                async {
+                    first_done.await.unwrap();
+                    Ok(())
+                },
+                || save("first"),
+            ),
+            async {
+                let result = store_if_current(async { Ok(()) }, || save("second")).await;
+                finish_first.send(()).unwrap();
+                result
+            },
+        );
+        assert!(!first.unwrap());
+        assert!(second.unwrap());
+        assert_eq!(stored().as_deref(), Some("second"));
+
+        let late = store_if_current(async { disconnect(&storage) }, || save("late")).await;
+        assert!(!late.unwrap());
+        assert_eq!(stored(), None);
+
+        save("kept").unwrap();
+        let rejected = store_if_current(
+            async { Err(Error::Any(anyhow::anyhow!("rejected"))) },
+            || save("bad"),
+        )
+        .await;
+        assert!(rejected.is_err());
+        assert_eq!(stored().as_deref(), Some("kept"));
+
+        drop(storage);
+        let _ = std::fs::remove_file(path);
     }
 
     #[test]
@@ -1050,11 +1079,13 @@ mod tests {
     }
 
     #[test]
-    fn decodes_roles_and_filters_no_login() {
+    fn decodes_roles_and_keeps_only_password_roles() {
         let parsed: RolesResponse = serde_json::from_str(
             r#"{ "roles": [
                 { "name": "neondb_owner", "protected": false, "authentication_method": "password" },
                 { "name": "cloud_admin", "protected": true },
+                { "name": "sso_user", "protected": false, "authentication_method": "oauth" },
+                { "name": "ci_user", "protected": false, "authentication_method": "oidc" },
                 { "name": "internal_nologin", "protected": true, "authentication_method": "no_login" }
             ] }"#,
         )
@@ -1062,7 +1093,7 @@ mod tests {
         let login_roles: Vec<&str> = parsed
             .roles
             .iter()
-            .filter(|r| r.can_login())
+            .filter(|r| r.has_password())
             .map(|r| r.name.as_str())
             .collect();
         assert_eq!(login_roles, vec!["neondb_owner", "cloud_admin"]);

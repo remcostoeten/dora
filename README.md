@@ -213,7 +213,7 @@ and applies the right engine, dialect, and SSL mode for you.
 | Provider | How you connect |
 |---|---|
 | Supabase | Sign in with OAuth, then pick a project |
-| Neon | Paste an API key, then pick a project and a branch |
+| Neon | Paste an API key, then pick an organization, project, branch, database, and role |
 | Turso | Paste an API token (or mint one with the Turso CLI), then pick a database |
 | PlanetScale | Paste a service token, then pick a branch |
 | Vercel Postgres | Paste a token, then pick a store |

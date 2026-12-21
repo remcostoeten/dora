@@ -104,6 +104,22 @@ describe('NeonConnectFlow', function () {
 		expect(onComplete).not.toHaveBeenCalled()
 	})
 
+	it('keeps the chosen role when the selected database is clicked again', async () => {
+		const user = userEvent.setup()
+		neonApiMocks.listNeonBranchRoles.mockResolvedValueOnce([
+			{ name: 'neondb_owner', protected: false },
+			{ name: 'readonly_user', protected: false }
+		])
+		render(<NeonConnectFlow onComplete={vi.fn()} />)
+		await user.click(await screen.findByRole('button', { name: /my-app/i }))
+		await user.click(await screen.findByRole('button', { name: 'readonly_user' }))
+		await user.click(screen.getByRole('button', { name: 'neondb' }))
+		expect(screen.getByRole('button', { name: 'readonly_user' })).toHaveAttribute(
+			'aria-pressed',
+			'true'
+		)
+	})
+
 	it('keeps personal keys without organizations out of project discovery', async () => {
 		neonApiMocks.listNeonOrganizations.mockResolvedValueOnce({
 			requiresOrgId: true,
@@ -150,7 +166,7 @@ describe('NeonConnectFlow', function () {
 			})
 		})
 		expect(onComplete).toHaveBeenCalledWith({
-			name: 'my-app · preview/pr-42',
+			name: 'my-app · preview/pr-42 (readonly_user)',
 			type: 'postgres',
 			url: 'postgresql://readonly_user:secret@ep-1.neon.tech/preview_db?sslmode=require',
 			poolerMode: false,

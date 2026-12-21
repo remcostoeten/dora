@@ -75,6 +75,23 @@ function StepErrorAlert({
 	)
 }
 
+function StepEmpty({ message, onRetry }: { message: string; onRetry: () => void }) {
+	return (
+		<div className='flex items-center justify-between gap-3 text-xs text-muted-foreground'>
+			<p>{message}</p>
+			<Button
+				type='button'
+				variant='outline'
+				size='sm'
+				onClick={onRetry}
+				className='h-7 shrink-0 border-border/70 px-2 text-xs'
+			>
+				Retry
+			</Button>
+		</div>
+	)
+}
+
 export function NeonConnectFlow({ onComplete }: Props) {
 	const isTauri = useIsTauri()
 
@@ -496,6 +513,7 @@ function NeonConnectFlowInner({ onComplete }: Props) {
 	}
 
 	function handleSelectDatabase(databaseName: string) {
+		if (databaseName === selectedDatabaseName) return
 		buildRequestIdRef.current += 1
 		setIsBuilding(false)
 		setSelectedDatabaseName(databaseName)
@@ -525,7 +543,9 @@ function NeonConnectFlowInner({ onComplete }: Props) {
 			const baseName = selectedProject.name || selectedProject.id
 			const branchSuffix = !chosenBranch.isDefault ? ` · ${chosenBranch.name}` : ''
 			const dbSuffix = databases.length > 1 ? ` / ${selectedDatabase.name}` : ''
-			const name = `${baseName}${branchSuffix}${dbSuffix}`
+			const roleSuffix =
+				chosenRole.name === selectedDatabase.ownerName ? '' : ` (${chosenRole.name})`
+			const name = `${baseName}${branchSuffix}${dbSuffix}${roleSuffix}`
 			await onComplete({
 				name,
 				type: 'postgres',
@@ -542,6 +562,15 @@ function NeonConnectFlowInner({ onComplete }: Props) {
 			}
 		}
 	}
+
+	const targetLabel = [
+		selectedProject?.name,
+		chosenBranch?.name,
+		selectedDatabase?.name,
+		chosenRole?.name
+	]
+		.filter(Boolean)
+		.join(' / ')
 
 	return (
 		<div className='min-h-0 space-y-4 border border-border/60 bg-card/35 p-4 shadow-sm'>
@@ -708,7 +737,7 @@ function NeonConnectFlowInner({ onComplete }: Props) {
 												handleSelectOrganization(org.id)
 											}}
 											className={cn(
-												'inline-flex items-center gap-1.5 border px-2.5 py-1 text-xs transition-colors',
+												'inline-flex items-center gap-1.5 border px-2.5 py-1 text-xs transition-colors focus-visible:bg-focus active:bg-focus-strong',
 												isActive
 													? 'border-emerald-500/45 bg-emerald-500/10 text-foreground'
 													: 'border-border/60 bg-background/45 text-muted-foreground hover:border-border hover:bg-card/65'
@@ -824,7 +853,7 @@ function NeonConnectFlowInner({ onComplete }: Props) {
 												handleSelectProject(project)
 											}}
 											className={cn(
-												'flex w-full items-center gap-3 border px-3 py-2.5 text-left transition-colors',
+												'flex w-full items-center gap-3 border px-3 py-2.5 text-left transition-colors focus-visible:bg-focus active:bg-focus-strong',
 												isSelected
 													? 'border-emerald-500/45 bg-emerald-500/10'
 													: 'border-border/60 bg-background/45 hover:border-border hover:bg-card/65'
@@ -869,9 +898,10 @@ function NeonConnectFlowInner({ onComplete }: Props) {
 							) : branchesLoading ? (
 								<p className='text-xs text-muted-foreground'>Loading branches…</p>
 							) : branches.length === 0 ? (
-								<p className='text-xs text-muted-foreground'>
-									No branches found in this project.
-								</p>
+								<StepEmpty
+									message='No branches found in this project.'
+									onRetry={() => void refreshBranches()}
+								/>
 							) : (
 								<div className='flex flex-wrap gap-2'>
 									{branches.map(function (branch) {
@@ -885,7 +915,7 @@ function NeonConnectFlowInner({ onComplete }: Props) {
 													handleSelectBranch(branch.id)
 												}}
 												className={cn(
-													'inline-flex items-center gap-1.5 border px-2.5 py-1 text-xs transition-colors',
+													'inline-flex items-center gap-1.5 border px-2.5 py-1 text-xs transition-colors focus-visible:bg-focus active:bg-focus-strong',
 													isActive
 														? 'border-emerald-500/45 bg-emerald-500/10 text-foreground'
 														: 'border-border/60 bg-background/45 text-muted-foreground hover:border-border hover:bg-card/65'
@@ -928,9 +958,10 @@ function NeonConnectFlowInner({ onComplete }: Props) {
 										Loading databases…
 									</p>
 								) : databases.length === 0 ? (
-									<p className='text-xs text-muted-foreground'>
-										No databases found on this branch.
-									</p>
+									<StepEmpty
+										message='No databases found on this branch.'
+										onRetry={() => void refreshDatabases()}
+									/>
 								) : (
 									<div className='flex flex-wrap gap-2'>
 										{databases.map(function (db) {
@@ -944,7 +975,7 @@ function NeonConnectFlowInner({ onComplete }: Props) {
 														handleSelectDatabase(db.name)
 													}}
 													className={cn(
-														'inline-flex items-center gap-1.5 border px-2.5 py-1 text-xs transition-colors',
+														'inline-flex items-center gap-1.5 border px-2.5 py-1 text-xs transition-colors focus-visible:bg-focus active:bg-focus-strong',
 														isActive
 															? 'border-emerald-500/45 bg-emerald-500/10 text-foreground'
 															: 'border-border/60 bg-background/45 text-muted-foreground hover:border-border hover:bg-card/65'
@@ -976,9 +1007,10 @@ function NeonConnectFlowInner({ onComplete }: Props) {
 								) : isLoadingRoles ? (
 									<p className='text-xs text-muted-foreground'>Loading roles…</p>
 								) : roles.length === 0 ? (
-									<p className='text-xs text-muted-foreground'>
-										No login roles found on this branch.
-									</p>
+									<StepEmpty
+										message='No roles with a password found on this branch.'
+										onRetry={() => void refreshRoles()}
+									/>
 								) : (
 									<div className='flex flex-wrap gap-2'>
 										{roles.map(function (role) {
@@ -996,7 +1028,7 @@ function NeonConnectFlowInner({ onComplete }: Props) {
 														setAuthError(null)
 													}}
 													className={cn(
-														'inline-flex items-center gap-1.5 border px-2.5 py-1 text-xs transition-colors',
+														'inline-flex items-center gap-1.5 border px-2.5 py-1 text-xs transition-colors focus-visible:bg-focus active:bg-focus-strong',
 														isActive
 															? 'border-emerald-500/45 bg-emerald-500/10 text-foreground'
 															: 'border-border/60 bg-background/45 text-muted-foreground hover:border-border hover:bg-card/65'
@@ -1029,7 +1061,7 @@ function NeonConnectFlowInner({ onComplete }: Props) {
 											setPooled(true)
 										}}
 										className={cn(
-											'border px-3 py-2 text-left transition-colors',
+											'border px-3 py-2 text-left transition-colors focus-visible:bg-focus active:bg-focus-strong',
 											pooled
 												? 'border-emerald-500/45 bg-emerald-500/10 text-foreground'
 												: 'border-border/60 bg-background/45 text-muted-foreground hover:border-border hover:bg-card/65'
@@ -1048,7 +1080,7 @@ function NeonConnectFlowInner({ onComplete }: Props) {
 											setPooled(false)
 										}}
 										className={cn(
-											'border px-3 py-2 text-left transition-colors',
+											'border px-3 py-2 text-left transition-colors focus-visible:bg-focus active:bg-focus-strong',
 											!pooled
 												? 'border-emerald-500/45 bg-emerald-500/10 text-foreground'
 												: 'border-border/60 bg-background/45 text-muted-foreground hover:border-border hover:bg-card/65'
@@ -1067,13 +1099,13 @@ function NeonConnectFlowInner({ onComplete }: Props) {
 					{selectedProject ? (
 						<div
 							data-neon-action-bar
-							className='sticky bottom-0 z-10 -mx-4 -mb-4 border-t border-border/60 bg-card/95 px-4 py-3 shadow-[0_-18px_32px_-28px_hsl(var(--foreground)/0.45)]'
+							className='sticky bottom-0 z-10 -mx-4 -mb-4 flex items-center gap-3 border-t border-border/60 bg-card/95 px-4 py-3 shadow-[0_-18px_32px_-28px_hsl(var(--foreground)/0.45)]'
 						>
 							<Button
 								type='button'
 								onClick={handleCreateConnection}
 								disabled={!canCreate}
-								className='gap-2'
+								className='shrink-0 gap-2'
 							>
 								{isBuilding ? (
 									<Spinner className='h-3.5 w-3.5' />
@@ -1082,6 +1114,12 @@ function NeonConnectFlowInner({ onComplete }: Props) {
 								)}
 								Create Neon Connection
 							</Button>
+							<p
+								title={targetLabel}
+								className='min-w-0 truncate text-xs text-muted-foreground'
+							>
+								{targetLabel}
+							</p>
 						</div>
 					) : null}
 				</div>

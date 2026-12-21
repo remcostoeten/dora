@@ -30,6 +30,7 @@ export const initialUiChromeSlice: UiChromeSlice = {
 	connectionDialog: {
 		open: false,
 		everOpened: false,
+		session: 0,
 		editingConnectionId: null,
 		droppedPaths: null,
 		dragActive: false
@@ -64,6 +65,7 @@ export function reduceUiChrome(state: UiChromeSlice, action: UiChromeAction): Ui
 					...state.connectionDialog,
 					open: true,
 					everOpened: true,
+					session: state.connectionDialog.session + 1,
 					editingConnectionId: action.editingConnectionId ?? null
 				}
 			}
@@ -73,7 +75,12 @@ export function reduceUiChrome(state: UiChromeSlice, action: UiChromeAction): Ui
 			if (action.open) {
 				return {
 					...state,
-					connectionDialog: { ...state.connectionDialog, open: true, everOpened: true }
+					connectionDialog: {
+						...state.connectionDialog,
+						open: true,
+						everOpened: true,
+						session: state.connectionDialog.session + 1
+					}
 				}
 			}
 			// Closing also clears the drop state the dialog was carrying, so the
