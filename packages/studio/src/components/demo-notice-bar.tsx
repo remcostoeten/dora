@@ -1,6 +1,7 @@
 import { FlaskConical, X } from 'lucide-react'
 import { useCallback, useState } from 'react'
 import { useIsTauri } from '@studio/core/data-provider'
+import { IconButton } from '@studio/shared/ui/icon-button'
 
 const DISMISS_KEY = 'dora_demo_notice_dismissed_v2'
 
@@ -34,14 +35,14 @@ export function DemoNoticeBar() {
 				Postgres in your browser, and their edits reset when you reload. Connections and
 				providers are simulated.
 			</span>
-			<button
-				type='button'
+			<IconButton
+				label='Dismiss demo notice'
+				size='xs'
 				onClick={handleClose}
-				className='flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-warning-text transition-colors hover:bg-warning-text/18'
-				aria-label='Dismiss demo notice'
+				className='h-5 w-5 shrink-0 rounded-full text-warning-text hover:bg-warning-text/18 hover:text-warning-text focus-visible:text-warning-text [&_svg]:size-3'
 			>
-				<X className='h-3 w-3' />
-			</button>
+				<X />
+			</IconButton>
 		</div>
 	)
 }

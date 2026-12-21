@@ -1,6 +1,7 @@
 import { X } from 'lucide-react'
 import { openSettingsView } from '@studio/core/workspace-store'
 import { Button } from '@studio/shared/ui/button'
+import { IconButton } from '@studio/shared/ui/icon-button'
 import { ReleaseNotes } from './release-notes'
 import { UpdateDot } from './update-dot'
 import { formatBytes } from './update-policy'
@@ -23,14 +24,14 @@ function CardHeader({ children, onClose }: { children: React.ReactNode; onClose:
 	return (
 		<div className='flex items-center gap-2 text-xs text-muted-foreground'>
 			{children}
-			<button
-				type='button'
-				aria-label='Close'
+			<IconButton
+				label='Close'
+				size='xs'
 				onClick={onClose}
-				className='-my-1 -mr-1 ml-auto grid h-6 w-6 place-items-center rounded-md transition-colors hover:bg-accent hover:text-foreground focus-visible:bg-focus'
+				className='-my-1 -mr-1 ml-auto hover:bg-accent hover:text-foreground'
 			>
-				<X className='h-3.5 w-3.5' />
-			</button>
+				<X />
+			</IconButton>
 		</div>
 	)
 }

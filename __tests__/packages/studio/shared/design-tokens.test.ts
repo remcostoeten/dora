@@ -70,28 +70,11 @@ const PALETTE_ALLOW_LIST: PaletteUse[] = [
 	},
 	{
 		file: 'features/integrations/_shared/mock-connect-flow.tsx',
-		reason: 'provider brand and selection',
-		uses: 13
+		reason: 'provider brand',
+		uses: 4
 	},
-	{
-		file: 'features/integrations/cloudflare/cloudflare-connect-flow.tsx',
-		reason: 'selection',
-		uses: 3
-	},
-	{ file: 'features/integrations/neon/neon-connect-flow.tsx', reason: 'selection', uses: 15 },
-	{
-		file: 'features/integrations/planetscale/planetscale-connect-flow.tsx',
-		reason: 'selection',
-		uses: 3
-	},
-	{
-		file: 'features/integrations/supabase/supabase-connect-flow.tsx',
-		reason: 'selection',
-		uses: 5
-	},
-	{ file: 'features/integrations/turso/turso-connect-flow.tsx', reason: 'selection', uses: 3 },
-	{ file: 'features/integrations/vercel/vercel-connect-flow.tsx', reason: 'selection', uses: 3 },
-	{ file: 'features/integrations/xata/xata-connect-flow.tsx', reason: 'selection', uses: 3 }
+	{ file: 'shared/ui/option-row.tsx', reason: 'selection', uses: 1 },
+	{ file: 'shared/ui/selection.ts', reason: 'provider brand and selection', uses: 8 }
 ]
 
 const FEATURE_STYLES = [

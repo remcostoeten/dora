@@ -1,5 +1,6 @@
 import { memo, useCallback, useRef, useState, type ReactNode } from 'react'
 import { AlertCircle, Check, Eye, EyeOff, Info } from 'lucide-react'
+import { Textarea } from '@studio/shared/ui/textarea'
 import { cn } from '@studio/shared/utils/cn'
 import { effectiveName } from './store'
 import { useDialog, useDialogStore, useFocusRequest } from './store-context'
@@ -82,7 +83,7 @@ export const TextField = memo(function TextField({
 			</label>
 			<div className='flex'>
 				{multiline ? (
-					<textarea
+					<Textarea
 						{...common}
 						ref={setElement}
 						rows={3}

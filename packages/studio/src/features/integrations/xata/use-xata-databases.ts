@@ -1,40 +1,13 @@
-import { useCallback, useEffect, useState } from 'react'
 import type { XataDatabase } from '@studio/lib/bindings'
-import { formatBackendError } from '@studio/shared/utils/backend-error'
+import { useProviderResource } from '../_shared/use-provider-resource'
 import { listXataDatabases } from './xata-api'
 
+const NO_DATABASES: XataDatabase[] = []
+
 export function useXataDatabases(enabled: boolean) {
-	const [databases, setDatabases] = useState<XataDatabase[]>([])
-	const [isLoading, setIsLoading] = useState(false)
-	const [error, setError] = useState<string | null>(null)
-
-	const refresh = useCallback(
-		async function refresh() {
-			if (!enabled) return
-			setIsLoading(true)
-			setError(null)
-			try {
-				setDatabases(await listXataDatabases())
-			} catch (error) {
-				setError(formatBackendError(error))
-			} finally {
-				setIsLoading(false)
-			}
-		},
-		[enabled]
+	const { value: databases, ...request } = useProviderResource(
+		enabled ? listXataDatabases : null,
+		NO_DATABASES
 	)
-
-	useEffect(
-		function loadDatabases() {
-			void refresh()
-		},
-		[refresh]
-	)
-
-	const reset = useCallback(function reset() {
-		setDatabases([])
-		setError(null)
-	}, [])
-
-	return { databases, isLoading, error, refresh, reset }
+	return { databases, ...request }
 }

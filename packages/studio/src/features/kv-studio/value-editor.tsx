@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Braces, ChevronDown, ChevronUp, Plus, Save, Trash2 } from 'lucide-react'
 import { Button } from '@studio/shared/ui/button'
 import { Input } from '@studio/shared/ui/input'
+import { Textarea } from '@studio/shared/ui/textarea'
 import { cn } from '@studio/shared/utils/cn'
 import { prettyString } from './kv-utils'
 import type { KvValue, KvZSetValue } from './types'
@@ -39,9 +40,6 @@ function toValue(draft: Draft): KvValue | null {
 		members: draft.members.map((item) => ({ ...item, score: Number(item.score) }))
 	}
 }
-
-const textAreaClass =
-	'min-h-44 w-full resize-none rounded-md border border-input bg-background/40 p-3 font-mono text-xs leading-5 outline-none focus-visible:ring-1 focus-visible:ring-ring'
 
 export function ValueEditor({ value, isSaving, onSave, onLoadMore }: Props) {
 	const [draft, setDraft] = useState<Draft>(() => toDraft(value))
@@ -147,9 +145,9 @@ export function ValueEditor({ value, isSaving, onSave, onLoadMore }: Props) {
 							<Braces /> {showPretty ? 'Edit raw' : 'Pretty JSON'}
 						</Button>
 					</div>
-					<textarea
+					<Textarea
 						aria-label='String value'
-						className={textAreaClass}
+						className='min-h-44 resize-none bg-background/40 p-3 font-mono text-xs leading-5'
 						readOnly={showPretty}
 						value={showPretty ? (formatted ?? draft.value) : draft.value}
 						onChange={(event) => setDraft({ ...draft, value: event.target.value })}

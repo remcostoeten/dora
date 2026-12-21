@@ -1,13 +1,4 @@
-import {
-	Search,
-	ChevronRight,
-	FolderPlus,
-	FilePlus,
-	FileCode,
-	Folder,
-	Edit2,
-	Trash2
-} from 'lucide-react'
+import { ChevronRight, FolderPlus, FilePlus, FileCode, Folder, Edit2, Trash2 } from 'lucide-react'
 import { useState, useCallback, useMemo, useRef, useEffect } from 'react'
 import { Button } from '@studio/shared/ui/button'
 import {
@@ -19,6 +10,7 @@ import {
 } from '@studio/shared/ui/context-menu'
 import { Input } from '@studio/shared/ui/input'
 import { ScrollArea } from '@studio/shared/ui/scroll-area'
+import { SearchField } from '@studio/shared/ui/search-field'
 import { cn } from '@studio/shared/utils/cn'
 import { SqlSnippet } from '../types'
 import { EmptyState } from '@studio/shared/ui/empty-state'
@@ -316,17 +308,15 @@ export function UnifiedSidebar({
 				</div>
 			</div>
 			<div className='p-2 border-b border-sidebar-border shrink-0'>
-				<div className='relative'>
-					<Search className='absolute left-2 top-1/2 h-3 w-3 -translate-y-1/2 text-subtle-foreground' />
-					<Input
-						placeholder='Search snippets...'
-						className='h-7 bg-transparent border-sidebar-border/60 text-xs pl-7'
-						value={snippetSearch}
-						onChange={function (e) {
-							setSnippetSearch(e.target.value)
-						}}
-					/>
-				</div>
+				<SearchField
+					size='sm'
+					placeholder='Search snippets...'
+					className='bg-transparent border-sidebar-border/60'
+					value={snippetSearch}
+					onChange={function (e) {
+						setSnippetSearch(e.target.value)
+					}}
+				/>
 			</div>
 			<ScrollArea className='flex-1'>
 				<div className='py-2'>

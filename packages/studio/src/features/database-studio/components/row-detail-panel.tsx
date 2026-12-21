@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef } from 'react'
 import { usePresence } from '@studio/shared/hooks/use-presence'
+import { IconButton } from '@studio/shared/ui/icon-button'
 import type { ColumnDefinition } from '../types'
 
 type Props = {
@@ -50,12 +51,11 @@ export function RowDetailPanel({ open, onClose, row, columns, tableName }: Props
 				<h2 id={titleId} className='text-sm font-semibold text-foreground'>
 					Row Details
 				</h2>
-				<button
+				<IconButton
 					ref={closeRef}
-					type='button'
-					aria-label='Close row details'
+					label='Close row details'
 					onClick={onClose}
-					className='h-8 w-8 flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-sidebar-accent focus-visible:bg-focus outline-none rounded-md transition-colors'
+					className='text-muted-foreground hover:text-foreground'
 				>
 					<svg
 						aria-hidden='true'
@@ -68,7 +68,7 @@ export function RowDetailPanel({ open, onClose, row, columns, tableName }: Props
 						<line x1='18' y1='6' x2='6' y2='18' />
 						<line x1='6' y1='6' x2='18' y2='18' />
 					</svg>
-				</button>
+				</IconButton>
 			</div>
 
 			<div className='flex-1 overflow-y-auto p-4'>

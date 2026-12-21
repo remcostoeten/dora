@@ -1,6 +1,7 @@
 import { Spinner } from '@studio/shared/ui/spinner'
 import { useState, useEffect } from 'react'
 import { Button } from '@studio/shared/ui/button'
+import { Textarea } from '@studio/shared/ui/textarea'
 import type { ColumnDefinition } from '../types'
 import { hasLineBreak, keepLineBreaks } from './data-grid/use-cell-editing'
 import { StudioDialog } from './studio-dialog'
@@ -187,10 +188,10 @@ export function AddRecordDialog({
 								</label>
 								<div className='col-span-2'>
 									{hasLineBreak(toFieldText(initialData?.[col.name])) ? (
-										<textarea
+										<Textarea
 											{...fieldProps}
 											onKeyDown={handleTextAreaKeyDown}
-											className='block w-full h-28 resize-none px-3 py-2 rounded-md border border-sidebar-border bg-sidebar text-sm text-foreground placeholder:text-muted-foreground transition-colors duration-150 focus-visible:bg-focus disabled:opacity-60'
+											className='block h-28 resize-none border-sidebar-border bg-sidebar text-foreground disabled:opacity-60'
 										/>
 									) : (
 										<input

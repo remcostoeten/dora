@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useAdapter, useIsTauri } from '@studio/core/data-provider'
 import type { DatabaseSchema } from '@studio/lib/bindings'
 import { Button } from '@studio/shared/ui/button'
+import { Textarea } from '@studio/shared/ui/textarea'
 import { cn } from '@studio/shared/utils/cn'
 import { noop } from '@studio/shared/utils/noop'
 import { getTableRefId } from '@studio/shared/utils/table-ref'
@@ -366,7 +367,7 @@ export function AiAssistantPanel({
 						</div>
 					)}
 					<div className='relative rounded-lg border border-sidebar-border bg-background shadow-xs transition-[border-color,box-shadow] duration-150 ease-[var(--ease-out)] focus-within:border-primary/50 focus-within:ring-1 focus-within:ring-primary/15'>
-						<textarea
+						<Textarea
 							ref={inputRef}
 							value={input}
 							onChange={function (e) {
@@ -379,7 +380,7 @@ export function AiAssistantPanel({
 							aria-label='Message the AI assistant'
 							placeholder='Ask about your schema or query…'
 							rows={2}
-							className='max-h-32 min-h-16 w-full resize-none border-0 bg-transparent px-3 py-2.5 pr-11 text-sm leading-relaxed outline-none disabled:opacity-50 read-only:opacity-50'
+							className='max-h-32 min-h-16 resize-none border-0 bg-transparent py-2.5 pr-11 leading-relaxed read-only:opacity-50 focus-visible:bg-transparent'
 						/>
 						<div className='absolute bottom-1.5 right-1.5'>
 							{isStreaming ? (

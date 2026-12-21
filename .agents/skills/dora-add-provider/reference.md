@@ -61,8 +61,8 @@ All under `packages/studio/src/`:
 | Path | What |
 | --- | --- |
 | `features/integrations/<name>/<name>-api.ts` | One exported function per command. `assertTauriRuntime()`, `commands.*`, throw `result.error` on `result.status === 'error'`. Pure URL builders live here too (`buildSupabaseConnectionUrl`). |
-| `features/integrations/<name>/use-<resource>.ts` | Optional fetch hook; most providers have one (`use-neon-databases.ts`, `use-planetscale-databases.ts`). |
-| `features/integrations/<name>/<name>-connect-flow.tsx` | Exported component checks `useIsTauri()` and returns `MockProviderConnectFlow` or the inner component. `Props` is `{ onComplete: (connection: Omit<Connection, 'id' \| 'createdAt'>) => void }`. |
+| `features/integrations/<name>/use-<resource>.ts` | Optional fetch hook around `useProviderResource`; most providers have one (`use-neon-projects.ts`, `use-planetscale-databases.ts`). |
+| `features/integrations/<name>/<name>-connect-flow.tsx` | Exported component checks `useIsTauri()` and returns `MockProviderConnectFlow` or the inner component. The props are `ProviderFlowProps` from `_shared/types.ts`. |
 | `features/integrations/_shared/mock-provider-data.ts` | A `MockProviderConfig` with label, accent, blurb, `connectLabel`, `itemNoun`, three fake projects and a `buildConnection`. |
 | `features/connections/components/connection-dialog/database-type-selector.tsx` | `ProviderKey` member, a `TYPE_THEME` entry (total record), a `<NAME>_TILE`, a `show<Name>` prop, and the `tiles.push` line. |
 | `features/connections/components/connection-dialog.tsx` | The `selectedIntegration` union member, the `<name>Selected` const, the `show<Name>={!initialValues}` prop, and a branch in the flow chain that calls `onSave(connection)` then `onOpenChange(false)`. |

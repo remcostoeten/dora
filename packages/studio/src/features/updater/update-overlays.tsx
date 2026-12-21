@@ -1,6 +1,7 @@
 import { X } from 'lucide-react'
 import { useEffect } from 'react'
 import { Button } from '@studio/shared/ui/button'
+import { IconButton } from '@studio/shared/ui/icon-button'
 import { Spinner } from '@studio/shared/ui/spinner'
 import { openSettingsView } from '@studio/core/workspace-store'
 import { ReleaseNotes } from './release-notes'
@@ -57,14 +58,14 @@ function WhatsNewCard() {
 				<span>
 					Updated to <span className='font-mono'>{whatsNew.version}</span>
 				</span>
-				<button
-					type='button'
-					aria-label='Dismiss'
+				<IconButton
+					label='Dismiss'
+					size='xs'
 					onClick={dismiss}
-					className='-my-1 -mr-1 ml-auto grid h-6 w-6 place-items-center rounded-md transition-colors hover:bg-accent hover:text-foreground focus-visible:bg-focus'
+					className='-my-1 -mr-1 ml-auto hover:bg-accent hover:text-foreground'
 				>
-					<X className='h-3.5 w-3.5' />
-				</button>
+					<X />
+				</IconButton>
 			</div>
 			<div className='mt-2 text-base font-semibold leading-snug'>What changed</div>
 			<div className='mt-3'>

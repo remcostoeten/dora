@@ -13,6 +13,7 @@ import {
 import { loadFontPair } from '@studio/shared/lib/font-loader'
 import { ZOOM_LIMITS } from '@studio/shared/lib/ui-zoom'
 import { Button } from '@studio/shared/ui/button'
+import { RadioGrid, SegmentedControl } from '@studio/shared/ui/segmented-control'
 import {
 	Select,
 	SelectContent,
@@ -23,13 +24,7 @@ import {
 import { Slider } from '@studio/shared/ui/slider'
 import { Switch } from '@studio/shared/ui/switch'
 import { cn } from '@studio/shared/utils/cn'
-import {
-	RadioGrid,
-	SegmentedControl,
-	SettingCard,
-	SettingGroup,
-	SettingRow
-} from '../components/setting-primitives'
+import { SettingCard, SettingGroup, SettingRow } from '../components/setting-primitives'
 import { useAppearanceSettings } from '../use-appearance'
 
 type Hsl = [number, number, number]

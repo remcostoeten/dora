@@ -1,5 +1,5 @@
 import { ChevronDown } from 'lucide-react'
-import { createContext, useContext, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { createContext, useContext, useState, type ReactNode } from 'react'
 import { cn } from '@studio/shared/utils/cn'
 
 type SettingsFilter = {
@@ -197,94 +197,6 @@ export function Kbd({ children }: { children: ReactNode }) {
 		<kbd className='inline-flex h-[18px] min-w-[18px] items-center justify-center rounded bg-secondary px-1.5 font-mono text-2xs font-medium leading-none text-muted-foreground'>
 			{children}
 		</kbd>
-	)
-}
-
-type SegmentedProps<Value extends string> = {
-	value: Value
-	options: { value: Value; label: string }[]
-	onChange: (value: Value) => void
-	label: string
-}
-
-export function SegmentedControl<Value extends string>({
-	value,
-	options,
-	onChange,
-	label
-}: SegmentedProps<Value>) {
-	return (
-		<RadioGrid label={label} className='settings-segmented'>
-			{options.map((option) => {
-				const checked = option.value === value
-				return (
-					<button
-						key={option.value}
-						type='button'
-						role='radio'
-						aria-checked={checked}
-						tabIndex={checked ? 0 : -1}
-						onClick={() => onChange(option.value)}
-					>
-						{option.label}
-					</button>
-				)
-			})}
-		</RadioGrid>
-	)
-}
-
-type RadioGridProps = {
-	label: string
-	className?: string
-	children: ReactNode
-}
-
-function columnsOf(items: HTMLElement[]) {
-	const top = items[0].offsetTop
-	const count = items.findIndex((item) => item.offsetTop !== top)
-	return count === -1 ? items.length : Math.max(1, count)
-}
-
-function targetIndex(key: string, index: number, count: number, columns: number) {
-	switch (key) {
-		case 'ArrowRight':
-			return index + 1
-		case 'ArrowLeft':
-			return index - 1
-		case 'ArrowDown':
-			return columns > 1 ? index + columns : index + 1
-		case 'ArrowUp':
-			return columns > 1 ? index - columns : index - 1
-		case 'Home':
-			return 0
-		case 'End':
-			return count - 1
-		default:
-			return null
-	}
-}
-
-export function RadioGrid({ label, className, children }: RadioGridProps) {
-	function handleKeyDown(event: KeyboardEvent<HTMLDivElement>) {
-		if (event.altKey || event.ctrlKey || event.metaKey) return
-		const items = Array.from(
-			event.currentTarget.querySelectorAll<HTMLElement>('[role="radio"]:not([disabled])')
-		)
-		const index = items.indexOf(document.activeElement as HTMLElement)
-		if (index < 0 || items.length === 0) return
-		const next = targetIndex(event.key, index, items.length, columnsOf(items))
-		if (next === null) return
-		event.preventDefault()
-		const target = items[Math.max(0, Math.min(items.length - 1, next))]
-		target.focus()
-		target.click()
-	}
-
-	return (
-		<div role='radiogroup' aria-label={label} onKeyDown={handleKeyDown} className={className}>
-			{children}
-		</div>
 	)
 }
 
