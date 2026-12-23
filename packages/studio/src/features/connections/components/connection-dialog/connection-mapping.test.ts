@@ -5,10 +5,13 @@ import {
 	buildConnectionStringFromForm,
 	connectionToForm,
 	formToConnection,
-	paramsLostInFields,
+	fieldsFromUrl,
+	keptParams,
+	urlFromFields,
 	serverParams,
 	suggestName
 } from './connection-mapping'
+import { detect } from './detect'
 import { blankForm, type FormState } from './model'
 
 function form(overrides: Partial<FormState>): FormState {
@@ -41,7 +44,7 @@ describe('formToConnection', () => {
 		const connection = formToConnection(
 			'postgres',
 			' shop ',
-			form({ host: ' db ', port: '', ssl: true }),
+			form({ host: ' db ', port: '', sslMode: 'require' }),
 			null
 		)
 		expect(connection).toMatchObject({
@@ -115,7 +118,7 @@ describe('formToConnection', () => {
 		const connection = formToConnection(
 			'postgres',
 			'a',
-			form({ host: 'h', user: 'u', database: 'd', ssl: true }),
+			form({ host: 'h', user: 'u', database: 'd', sslMode: 'require' }),
 			null
 		)
 		const info = frontendToBackendDatabaseInfo({ ...connection, id: 'x', createdAt: 0 })
@@ -131,7 +134,7 @@ describe('connectionToForm', () => {
 			port: '5433',
 			user: 'app',
 			database: 'shop',
-			ssl: true,
+			sslMode: 'require',
 			pooler: true,
 			useString: false,
 			sshOn: true,
@@ -143,8 +146,13 @@ describe('connectionToForm', () => {
 	})
 
 	it('opens url connections in string mode', () => {
-		const loaded = connectionToForm({ ...saved, host: undefined, url: 'postgres://u:p@h/db' })
-		expect(loaded).toMatchObject({ useString: true, connStr: 'postgres://u:p@h/db' })
+		const url = 'postgres://u:p@h/db?sslmode=verify-full'
+		const loaded = connectionToForm({ ...saved, host: undefined, url })
+		expect(loaded).toMatchObject({
+			useString: true,
+			connStr: url,
+			sslMode: 'verify-full'
+		})
 	})
 })
 
@@ -160,20 +168,44 @@ describe('serverParams and connection strings', () => {
 	it('renders ssl and pooler into the string', () => {
 		const url = buildConnectionStringFromForm(
 			'postgres',
-			form({ host: 'h', user: 'u', database: 'd', ssl: true, pooler: true })
+			form({ host: 'h', user: 'u', database: 'd', sslMode: 'require', pooler: true })
 		)
 		expect(url).toContain('sslmode=require')
 		expect(url).toContain('simple_query=true')
 	})
 })
 
-describe('paramsLostInFields', () => {
-	it('names what the fields cannot hold and nothing for a plain URL', () => {
-		expect(
-			paramsLostInFields('postgres', 'postgres://u@h/db?sslmode=verify-full&options=x')
-		).toEqual(['sslmode=verify-full', 'options'])
-		expect(paramsLostInFields('postgres', 'postgres://u@h/db?sslmode=require')).toEqual([])
-		expect(paramsLostInFields('postgres', 'postgres://u@h/db?simple_query=true')).toEqual([])
+describe('urlFromFields', () => {
+	function filledFrom(url: string, patch: Partial<FormState> = {}) {
+		const found = detect(url)
+		if (found?.kind !== 'url') throw new Error('not a URL')
+		return form({ connStr: url, ...fieldsFromUrl(found), pooler: found.pooler, ...patch })
+	}
+
+	it('keeps the options of the URL when a field changes', () => {
+		const url = 'postgres://u:p@h/db?sslmode=verify-ca&channel_binding=require'
+		expect(urlFromFields('postgres', filledFrom(url))).toBe(url)
+		expect(urlFromFields('postgres', filledFrom(url, { host: 'other' }))).toBe(
+			'postgresql://u:p@other:5432/db?sslmode=verify-ca&channel_binding=require'
+		)
+		expect(urlFromFields('postgres', filledFrom(url, { sslMode: 'disable' }))).toBe(
+			'postgres://u:p@h/db?channel_binding=require&sslmode=disable'
+		)
+	})
+
+	it('ignores a URL of another engine', () => {
+		expect(urlFromFields('mysql', filledFrom('postgres://u:p@h/db?options=x'))).not.toContain(
+			'options'
+		)
+	})
+
+	it('names the options the fields do not show', () => {
+		const url = 'postgres://u:p@h/db?sslmode=verify-ca&options=x'
+		expect(keptParams('postgres', filledFrom(url))).toEqual(['sslmode=verify-ca', 'options'])
+		expect(keptParams('postgres', filledFrom('postgres://u:p@h/db?sslmode=require'))).toEqual(
+			[]
+		)
+		expect(keptParams('postgres', form({ host: 'h' }))).toEqual([])
 	})
 })
 

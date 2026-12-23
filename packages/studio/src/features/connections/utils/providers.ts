@@ -1,4 +1,4 @@
-import { DatabaseType } from '../types'
+import type { DatabaseType, SslMode } from '../types'
 
 /**
  * Provider metadata including defaults and URL patterns
@@ -297,6 +297,25 @@ export type ConnectionParams = {
 	password?: string
 	database?: string
 	ssl?: boolean
+	sslMode?: SslMode
+}
+
+/**
+ * @name sslParam
+ * @description The query parameter that asks for a TLS mode, or an empty string
+ * when the engine already behaves that way without one. MySQL and MariaDB only
+ * know on and off.
+ *
+ * @example
+ * sslParam('postgres', { sslMode: 'verify-full' }) // "sslmode=verify-full"
+ */
+export function sslParam(
+	type: DatabaseType,
+	{ ssl, sslMode = ssl ? 'require' : undefined }: { ssl?: boolean; sslMode?: SslMode }
+): string {
+	if (!sslMode || sslMode === 'prefer') return ''
+	if (type !== 'mysql' && type !== 'mariadb') return `sslmode=${sslMode}`
+	return sslMode === 'disable' ? '' : 'sslmode=require'
 }
 
 /**
@@ -337,12 +356,8 @@ export function buildConnectionString(params: ConnectionParams): string {
 		return params.ssl ? `${url}?trustServerCertificate=true` : url
 	}
 
-	// Add SSL parameter if enabled
-	if (params.ssl && config.supportsSSL) {
-		url += '?sslmode=require'
-	}
-
-	return url
+	const sslQuery = config.supportsSSL ? sslParam(params.type, params) : ''
+	return sslQuery ? `${url}?${sslQuery}` : url
 }
 
 /**

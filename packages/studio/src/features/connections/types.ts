@@ -12,6 +12,8 @@ export type DatabaseType =
 
 export type SshAuthMethod = 'password' | 'keyfile'
 
+export type SslMode = 'disable' | 'prefer' | 'require' | 'verify-full'
+
 export type SshTunnelConfig = {
 	enabled: boolean
 	host: string
@@ -37,6 +39,8 @@ export type Connection = {
 	password?: string
 	database?: string
 	ssl?: boolean
+	/** The exact TLS mode. Falls back to `ssl` when absent. */
+	sslMode?: SslMode
 	poolerMode?: boolean
 	url?: string
 	authToken?: string

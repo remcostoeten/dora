@@ -1,6 +1,11 @@
 import type { Connection as FrontendConnection } from '@studio/features/connections/types'
 import { ConnectionInfo as BackendConnection, DatabaseInfo } from '@studio/lib/bindings'
-import { buildConnectionString, hasPostgresPoolerMode, setPostgresPoolerMode } from './providers'
+import {
+	buildConnectionString,
+	hasPostgresPoolerMode,
+	setPostgresPoolerMode,
+	sslParam
+} from './providers'
 
 function backendToFrontendSshConfig(
 	sshConfig: {
@@ -204,12 +209,12 @@ export function frontendToBackendDatabaseInfo(conn: FrontendConnection): Databas
 			const database =
 				conn.database ||
 				(conn.type === 'cockroach' ? 'defaultdb' : isMySqlLike ? 'mysql' : 'postgres')
-			const ssl = conn.ssl ? '?sslmode=require' : ''
+			const ssl = sslParam(conn.type, conn)
 			const protocol = isMySqlLike ? 'mysql' : 'postgresql'
 			const encodedUser = encodeURIComponent(user)
 			const encodedPassword = password ? `:${encodeURIComponent(password)}` : ''
 			const encodedDatabase = encodeURIComponent(database)
-			connectionString = `${protocol}://${encodedUser}${encodedPassword}@${host}:${port}/${encodedDatabase}${ssl}`
+			connectionString = `${protocol}://${encodedUser}${encodedPassword}@${host}:${port}/${encodedDatabase}${ssl ? `?${ssl}` : ''}`
 		}
 		if (
 			conn.poolerMode !== undefined &&

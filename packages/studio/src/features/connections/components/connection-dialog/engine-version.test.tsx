@@ -2,9 +2,13 @@ import { render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { commands } from '@studio/lib/bindings'
 import { readEngineVersion, runConnectionTest } from './run-connection-test'
+import { ConnectionDialogFooter } from './dialog-footer'
 import { createDialogStore, type DialogDeps } from './store'
 import { DialogStoreProvider } from './store-context'
-import { TestPanel } from './test-panel'
+
+vi.mock('@studio/core/data-provider', () => ({
+	useIsTauri: () => true
+}))
 
 vi.mock('@studio/lib/bindings', () => ({
 	commands: {
@@ -32,7 +36,7 @@ describe('engine version after a connection test', () => {
 		const store = storeWith('SQLite 3.45.1')
 		render(
 			<DialogStoreProvider value={store}>
-				<TestPanel />
+				<ConnectionDialogFooter onCancel={vi.fn()} />
 			</DialogStoreProvider>
 		)
 
@@ -45,7 +49,7 @@ describe('engine version after a connection test', () => {
 		const store = storeWith(null)
 		render(
 			<DialogStoreProvider value={store}>
-				<TestPanel />
+				<ConnectionDialogFooter onCancel={vi.fn()} />
 			</DialogStoreProvider>
 		)
 

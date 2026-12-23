@@ -1,6 +1,6 @@
 import { render as baseRender, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Connection } from '../../types'
 import { TooltipProvider } from '@studio/shared/ui/tooltip'
 import { ConnectionDialog } from '../connection-dialog'
@@ -34,6 +34,12 @@ vi.mock('@studio/features/integrations/neon/neon-connect-flow', () => ({
 	)
 }))
 
+const SEARCH_LABEL = /search sources/i
+
+function getSearch() {
+	return screen.getByRole('combobox', { name: SEARCH_LABEL })
+}
+
 const saved: Connection = {
 	id: 'c1',
 	name: 'shop-prod',
@@ -46,19 +52,23 @@ const saved: Connection = {
 
 async function openPostgres(onSave = vi.fn()) {
 	render(<ConnectionDialog open onOpenChange={vi.fn()} onSave={onSave} />)
-	await userEvent.click(await screen.findByRole('option', { name: /PostgreSQL/ }))
 	await screen.findByLabelText('Host')
 	return onSave
 }
 
-describe('ConnectionDialog source step', () => {
+describe('ConnectionDialog sources', () => {
 	it('lists the sources in groups and filters them as you type', async () => {
 		render(<ConnectionDialog open onOpenChange={vi.fn()} onSave={vi.fn()} />)
 
-		expect(screen.getByText('Database servers')).toBeInTheDocument()
-		expect(screen.getByText('Cloud accounts')).toBeInTheDocument()
+		expect(screen.getByText('Databases')).toBeInTheDocument()
+		expect(screen.getByText('Cloud providers')).toBeInTheDocument()
+		expect(screen.getByRole('option', { name: 'PostgreSQL' })).toHaveAttribute(
+			'aria-selected',
+			'true'
+		)
+		expect(getSearch()).toHaveFocus()
 
-		await userEvent.type(screen.getByRole('combobox'), 'neon')
+		await userEvent.type(getSearch(), 'neon')
 		await waitFor(() => expect(screen.getAllByRole('option')).toHaveLength(1))
 		expect(screen.getByRole('option', { name: /Neon/ })).toBeInTheDocument()
 	})
@@ -81,7 +91,7 @@ describe('ConnectionDialog source step', () => {
 		const onSave = vi.fn(() => new Promise<void>(() => {}))
 		render(<ConnectionDialog open onOpenChange={onOpenChange} onSave={onSave} />)
 
-		await userEvent.type(screen.getByRole('combobox'), 'neon')
+		await userEvent.type(getSearch(), 'neon')
 		await userEvent.keyboard('{Enter}')
 
 		expect(await screen.findByText('Neon flow')).toBeInTheDocument()
@@ -99,10 +109,15 @@ describe('ConnectionDialog source step', () => {
 
 	it('saves from a reopened dialog while the previous save is still running', async () => {
 		const onSave = vi.fn(() => new Promise<void>(() => {}))
-		const { rerender } = render(<ConnectionDialog open onOpenChange={vi.fn()} onSave={onSave} />)
+		const { rerender } = render(
+			<ConnectionDialog open onOpenChange={vi.fn()} onSave={onSave} />
+		)
 
 		async function finishNeon() {
-			await userEvent.type(await screen.findByRole('combobox'), 'neon')
+			await userEvent.type(
+				await screen.findByRole('combobox', { name: SEARCH_LABEL }),
+				'neon'
+			)
 			await userEvent.keyboard('{Enter}')
 			await userEvent.click(await screen.findByRole('button', { name: 'Finish Neon' }))
 		}
@@ -120,15 +135,14 @@ describe('ConnectionDialog source step', () => {
 	it('detects a pasted URL and carries its details into the form', async () => {
 		render(<ConnectionDialog open onOpenChange={vi.fn()} onSave={vi.fn()} />)
 
-		await userEvent.click(screen.getByRole('combobox'))
+		await userEvent.click(getSearch())
 		await userEvent.paste(
 			'postgres://app:secret@ep-1.us-east-2.aws.neon.tech/shop?sslmode=require'
 		)
 
-		expect(await screen.findByText('PostgreSQL on Neon')).toBeInTheDocument()
-		await userEvent.keyboard('{Enter}')
-
-		expect(await screen.findByLabelText('Host')).toHaveValue('ep-1.us-east-2.aws.neon.tech')
+		expect(await screen.findByText('via Neon')).toBeInTheDocument()
+		expect(screen.getByLabelText('Host')).toHaveValue('ep-1.us-east-2.aws.neon.tech')
+		expect(screen.getByLabelText('SSL mode')).toHaveTextContent('Require')
 		expect(screen.getByLabelText('Connection name')).toHaveValue('shop (Neon)')
 		expect(
 			screen.queryByRole('group', { name: /save without a passing test/i })
@@ -138,32 +152,110 @@ describe('ConnectionDialog source step', () => {
 		)
 	})
 
-	it('reads a pasted env file into the search field', async () => {
+	it('offers a typed URL and applies it with Enter', async () => {
 		render(<ConnectionDialog open onOpenChange={vi.fn()} onSave={vi.fn()} />)
 
-		await userEvent.click(screen.getByRole('combobox'))
+		await userEvent.type(getSearch(), 'mysql://app@db.acme.io/shop')
+		expect(
+			await screen.findByRole('button', { name: /MySQL.*db\.acme\.io/ })
+		).toBeInTheDocument()
+		await userEvent.keyboard('{Enter}')
+
+		expect(await screen.findByLabelText('Host')).toHaveValue('db.acme.io')
+		expect(screen.getByRole('heading', { name: 'MySQL' })).toBeInTheDocument()
+	})
+
+	it('fills the form from a pasted env file', async () => {
+		render(<ConnectionDialog open onOpenChange={vi.fn()} onSave={vi.fn()} />)
+
+		await userEvent.click(getSearch())
 		await userEvent.paste(
 			"SITE_URL=https://example.com\nDATABASE_URL='postgres://app:pw@db.internal:5432/shop'\n"
 		)
 
-		await waitFor(() =>
-			expect(screen.getByRole('combobox')).toHaveValue(
-				'postgres://app:pw@db.internal:5432/shop'
-			)
-		)
+		await waitFor(() => expect(screen.getByLabelText('Host')).toHaveValue('db.internal'))
+		expect(screen.getByLabelText('Database')).toHaveValue('shop')
 	})
 
 	it('explains a URL it cannot read', async () => {
 		render(<ConnectionDialog open onOpenChange={vi.fn()} onSave={vi.fn()} />)
 
-		await userEvent.click(screen.getByRole('combobox'))
+		await userEvent.click(getSearch())
 		await userEvent.paste('foo://bar')
 
 		expect(await screen.findByRole('alert')).toHaveTextContent(/can.t read foo:\/\//i)
 	})
 })
 
-describe('ConnectionDialog details step', () => {
+const testConnection = vi.hoisted(() => vi.fn())
+vi.mock('./run-connection-test', () => ({ runConnectionTest: testConnection }))
+
+describe('ConnectionDialog keyboard', () => {
+	beforeEach(() => {
+		testConnection.mockReset().mockResolvedValue({ kind: 'ok' })
+	})
+
+	it('pastes while a button has focus, tests with Enter and connects with Enter', async () => {
+		const onSave = await openPostgres()
+		const cancel = screen.getByRole('button', { name: 'Cancel' })
+		cancel.focus()
+		await userEvent.keyboard('{Control>}v{/Control}')
+		expect(cancel).not.toHaveFocus()
+		await userEvent.paste(`PORT=3000\nDATABASE_URL="mysql://root:pw@db.acme.io/shop"`)
+
+		expect(await screen.findByRole('heading', { name: 'MySQL' })).toBeInTheDocument()
+		expect(screen.getByLabelText('Host')).toHaveValue('db.acme.io')
+		const test = screen.getByRole('button', { name: /test connection/i })
+		await waitFor(() => expect(test).toHaveFocus())
+
+		await userEvent.keyboard('{Enter}')
+		expect(testConnection).toHaveBeenCalledOnce()
+		expect(onSave).not.toHaveBeenCalled()
+		await waitFor(() =>
+			expect(screen.getByRole('button', { name: /save and connect/i })).toHaveFocus()
+		)
+		await userEvent.keyboard('{Enter}')
+		expect(onSave).toHaveBeenCalledOnce()
+	})
+
+	it('tests and connects with Enter from a field', async () => {
+		const onSave = await openPostgres()
+		await userEvent.click(screen.getByLabelText('Host'))
+		await userEvent.keyboard('{Enter}')
+		await screen.findByText(/^Connected in/)
+		expect(onSave).not.toHaveBeenCalled()
+		await userEvent.keyboard('{Enter}')
+		expect(onSave).toHaveBeenCalledOnce()
+	})
+
+	it('connects without a test with Ctrl+Shift+Enter', async () => {
+		const onSave = await openPostgres()
+		await userEvent.keyboard('{Control>}{Shift>}{Enter}{/Shift}{/Control}')
+		expect(testConnection).not.toHaveBeenCalled()
+		expect(onSave).toHaveBeenCalledOnce()
+	})
+
+	it('says so and gives the focus back when the clipboard holds no database', async () => {
+		await openPostgres()
+		const cancel = screen.getByRole('button', { name: 'Cancel' })
+		cancel.focus()
+		await userEvent.keyboard('{Control>}v{/Control}')
+		await userEvent.paste('hello there')
+		expect(await screen.findByRole('alert')).toHaveTextContent('There is no database URL')
+		await waitFor(() => expect(cancel).toHaveFocus())
+	})
+
+	it('leaves ordinary text pasted into a field alone', async () => {
+		await openPostgres()
+		await userEvent.click(screen.getByLabelText('Password'))
+		await userEvent.keyboard('{Control>}v{/Control}')
+		await userEvent.paste('p@ss=word;1')
+		expect(screen.getByLabelText('Password')).toHaveValue('p@ss=word;1')
+		expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+	})
+})
+
+describe('ConnectionDialog details', () => {
 	it('fills the form from a URL pasted while a field has focus', async () => {
 		await openPostgres()
 
@@ -178,7 +270,7 @@ describe('ConnectionDialog details step', () => {
 		await openPostgres()
 
 		await userEvent.clear(screen.getByLabelText('Host'))
-		await userEvent.click(screen.getByRole('button', { name: /save connection/i }))
+		await userEvent.click(screen.getByRole('button', { name: /save and connect/i }))
 
 		expect(await screen.findByRole('alert')).toHaveTextContent(
 			'Fix 2 fields before saving: Host, Name.'
@@ -197,7 +289,7 @@ describe('ConnectionDialog details step', () => {
 		)
 		await openPostgres(onSave)
 
-		await userEvent.click(screen.getByRole('button', { name: /save connection/i }))
+		await userEvent.click(screen.getByRole('button', { name: /save and connect/i }))
 		const confirm = await screen.findByRole('group', { name: /save without a passing test/i })
 		expect(onSave).not.toHaveBeenCalled()
 
@@ -209,7 +301,7 @@ describe('ConnectionDialog details step', () => {
 
 		resolveSave()
 		await waitFor(() =>
-			expect(screen.getByRole('button', { name: /save connection/i })).toBeEnabled()
+			expect(screen.getByRole('button', { name: /save and connect/i })).toBeEnabled()
 		)
 	})
 
@@ -218,31 +310,32 @@ describe('ConnectionDialog details step', () => {
 		await userEvent.click(await screen.findByRole('option', { name: /^MySQL\b/ }))
 		await screen.findByLabelText('Host')
 
-		await userEvent.click(screen.getByRole('button', { name: /ssh tunnel/i }))
+		await userEvent.click(screen.getByRole('switch', { name: 'SSH tunnel' }))
 
 		expect(screen.getByLabelText('SSH host')).toBeInTheDocument()
-		expect(screen.getByLabelText('Username')).toBeInTheDocument()
+		expect(screen.getByLabelText('SSH username')).toBeInTheDocument()
 	})
 
-	it('switches between fields and a connection string', async () => {
+	it('switches between fields and a connection URL', async () => {
 		await openPostgres()
 
-		await userEvent.click(screen.getByRole('tab', { name: 'Connection string' }))
-		const connectionString = await screen.findByLabelText('Connection string')
+		await userEvent.click(screen.getByRole('radio', { name: 'URL' }))
+		const connectionString = await screen.findByLabelText('Connection URL')
 		if (!(connectionString instanceof HTMLTextAreaElement))
 			throw new Error('expected a textarea')
 		expect(connectionString.value).toContain('localhost')
 
-		await userEvent.click(screen.getByRole('tab', { name: 'Fields' }))
+		await userEvent.click(screen.getByRole('radio', { name: 'Fields' }))
 		expect(await screen.findByLabelText('Host')).toHaveValue('localhost')
 	})
 
-	it('goes back to the source list with Alt+ArrowLeft', async () => {
+	it('focuses the source search with Alt+ArrowLeft', async () => {
 		await openPostgres()
+		await userEvent.click(screen.getByLabelText('Host'))
 
 		await userEvent.keyboard('{Alt>}{ArrowLeft}{/Alt}')
 
-		expect(await screen.findByRole('combobox')).toBeInTheDocument()
+		await waitFor(() => expect(getSearch()).toHaveFocus())
 	})
 })
 
@@ -254,7 +347,7 @@ describe('ConnectionDialog edit mode', () => {
 		)
 
 		expect(await screen.findByText('Edit connection')).toBeInTheDocument()
-		expect(screen.queryByRole('combobox')).not.toBeInTheDocument()
+		expect(screen.queryByRole('combobox', { name: SEARCH_LABEL })).not.toBeInTheDocument()
 		expect(await screen.findByLabelText('Host')).toHaveValue('db.acme.internal')
 
 		await userEvent.clear(screen.getByLabelText('Connection name'))

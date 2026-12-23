@@ -7,11 +7,10 @@ import {
 	Xata as XataIcon
 } from '@studio/components/provider.icons'
 import { DATABASE_META } from '../database-icons'
-import type { DatabaseType } from '../../types'
 import type { SupportEngine } from '../../support-levels'
+import { EngineMark, type MarkedEngine } from './engine-mark'
 import type { IntegrationKey, SourceId, SourceKind } from './model'
 import { ProviderMotionIcon } from './provider-motion/provider-motion-icon'
-import type { ProviderIconName } from './provider-motion/registry'
 
 export type GroupId = 'server' | 'local' | 'cloud'
 
@@ -23,16 +22,15 @@ export type Source = {
 	blurb: string
 	group: GroupId
 	kind: SourceKind | 'files'
-	accent: string | null
 	haystack: string
 	icon: React.ReactNode
 	support: SupportEngine
 }
 
-export const GROUPS: readonly { id: GroupId; label: string; hint: string }[] = [
-	{ id: 'server', label: 'Database servers', hint: 'Host and credentials, or a URL' },
-	{ id: 'local', label: 'Files on this machine', hint: 'Opened in place, never copied' },
-	{ id: 'cloud', label: 'Cloud accounts', hint: 'Sign in, then pick a database' }
+export const GROUPS: readonly { id: GroupId; label: string }[] = [
+	{ id: 'server', label: 'Databases' },
+	{ id: 'local', label: 'Local files' },
+	{ id: 'cloud', label: 'Cloud providers' }
 ]
 
 const INTEGRATIONS: readonly IntegrationKey[] = [
@@ -46,13 +44,12 @@ const INTEGRATIONS: readonly IntegrationKey[] = [
 	'posthog'
 ]
 
-const ICON_CLASS = 'h-[17px] w-[17px]'
+const ICON_CLASS = 'size-[18px]'
 
 function engine(
-	id: DatabaseType & ProviderIconName,
+	id: MarkedEngine | 'cockroach' | 'libsql',
 	group: GroupId,
 	kind: SourceKind,
-	accent: string,
 	keywords: string
 ): Source {
 	const meta = DATABASE_META[id]
@@ -62,9 +59,13 @@ function engine(
 		blurb: meta.description,
 		group,
 		kind,
-		accent,
 		haystack: `${meta.name} ${meta.description} ${keywords}`.toLowerCase(),
-		icon: <ProviderMotionIcon name={id} className={ICON_CLASS} />,
+		icon:
+			id === 'cockroach' || id === 'libsql' ? (
+				<ProviderMotionIcon name={id} className={ICON_CLASS} />
+			) : (
+				<EngineMark engine={id} className={ICON_CLASS} />
+			),
 		support: id
 	}
 }
@@ -74,7 +75,6 @@ function provider(
 	support: SupportEngine,
 	name: string,
 	blurb: string,
-	accent: string | null,
 	keywords: string,
 	icon: React.ReactNode
 ): Source {
@@ -84,7 +84,6 @@ function provider(
 		blurb,
 		group: 'cloud',
 		kind: 'provider',
-		accent,
 		haystack: `${name} ${blurb} ${keywords}`.toLowerCase(),
 		icon,
 		support
@@ -92,22 +91,21 @@ function provider(
 }
 
 export const SOURCES: readonly Source[] = [
-	engine('postgres', 'server', 'server', '207 72% 58%', 'pg psql timescale'),
-	engine('mysql', 'server', 'server', '193 55% 52%', 'tidb'),
-	engine('cockroach', 'server', 'server', '32 58% 54%', 'crdb'),
-	engine('mariadb', 'server', 'server', '158 42% 50%', 'maria'),
-	engine('mssql', 'server', 'server', '354 70% 58%', 'sql server mssql tsql azure'),
-	engine('libsql', 'server', 'libsql', '169 62% 45%', 'sqld turso edge'),
-	engine('sqlite', 'local', 'file', '218 28% 58%', 'db file local'),
-	engine('duckdb', 'local', 'file', '48 72% 52%', 'analytics olap'),
+	engine('postgres', 'server', 'server', 'pg psql timescale'),
+	engine('mysql', 'server', 'server', 'tidb'),
+	engine('cockroach', 'server', 'server', 'crdb'),
+	engine('mariadb', 'server', 'server', 'maria'),
+	engine('mssql', 'server', 'server', 'sql server mssql tsql azure'),
+	engine('libsql', 'server', 'libsql', 'sqld turso edge'),
+	engine('sqlite', 'local', 'file', 'db file local'),
+	engine('duckdb', 'local', 'file', 'analytics olap'),
 	{
 		id: 'files',
-		name: 'Files',
+		name: 'Data files',
 		blurb: 'CSV, Parquet, JSON, read-only',
 		group: 'local',
 		kind: 'files',
-		accent: '38 80% 55%',
-		haystack: 'files csv, parquet, json, read-only ndjson spreadsheet',
+		haystack: 'data files csv, parquet, json, read-only ndjson spreadsheet',
 		icon: <ProviderMotionIcon name='files' className={ICON_CLASS} />,
 		support: 'data-files'
 	},
@@ -116,7 +114,6 @@ export const SOURCES: readonly Source[] = [
 		'postgres',
 		'Supabase',
 		'Connect your account, pick a project',
-		'153 60% 45%',
 		'postgres',
 		<SupabaseIcon className={ICON_CLASS} />
 	),
@@ -125,7 +122,6 @@ export const SOURCES: readonly Source[] = [
 		'postgres',
 		'Neon',
 		'Add a key, pick a database',
-		'149 74% 52%',
 		'postgres serverless',
 		<NeonIcon className={ICON_CLASS} />
 	),
@@ -134,7 +130,6 @@ export const SOURCES: readonly Source[] = [
 		'libsql',
 		'Turso',
 		'Add a token, pick a database',
-		'173 68% 42%',
 		'libsql sqlite edge',
 		<TursoIcon className={ICON_CLASS} />
 	),
@@ -143,7 +138,6 @@ export const SOURCES: readonly Source[] = [
 		'mysql',
 		'PlanetScale',
 		'Add a token, pick a branch',
-		null,
 		'mysql vitess',
 		<PlanetscaleIcon className={ICON_CLASS} />
 	),
@@ -152,7 +146,6 @@ export const SOURCES: readonly Source[] = [
 		'postgres',
 		'Vercel Postgres',
 		'Add a token, pick a store',
-		null,
 		'postgres',
 		<VercelIcon className={ICON_CLASS} />
 	),
@@ -161,7 +154,6 @@ export const SOURCES: readonly Source[] = [
 		'postgres',
 		'Xata',
 		'Add a key, pick a database',
-		'265 84% 64%',
 		'postgres',
 		<XataIcon className={ICON_CLASS} />
 	),
@@ -170,7 +162,6 @@ export const SOURCES: readonly Source[] = [
 		'd1',
 		'Cloudflare D1',
 		'Add a token, pick a database',
-		'28 90% 55%',
 		'sqlite workers d1',
 		<ProviderMotionIcon name='cloudflare' className={ICON_CLASS} />
 	),
@@ -179,7 +170,6 @@ export const SOURCES: readonly Source[] = [
 		'posthog',
 		'PostHog',
 		'Add an API key, query with HogQL',
-		'20 90% 55%',
 		'analytics hogql events',
 		<ProviderMotionIcon name='posthog' className={ICON_CLASS} />
 	)
@@ -193,7 +183,6 @@ const MANAGED_SOURCE: Source = {
 	blurb: 'Created from a provider account',
 	group: 'cloud',
 	kind: 'managed',
-	accent: null,
 	haystack: '',
 	icon: <ProviderMotionIcon name='d1' className={ICON_CLASS} />,
 	support: 'd1'

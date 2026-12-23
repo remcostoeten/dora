@@ -2,8 +2,8 @@ import { memo } from 'react'
 import { Info } from 'lucide-react'
 import { commands } from '@studio/lib/bindings'
 import { toast } from '@studio/shared/ui/notifier'
+import { BrowseButton } from './browse-button'
 import { TextField, Note } from './fields'
-import { BrowseButton } from './ssh-section'
 import { useDialog, useDialogStore } from './store-context'
 
 export const FileForm = memo(function FileForm() {
@@ -25,10 +25,10 @@ export const FileForm = memo(function FileForm() {
 	}
 
 	return (
-		<div className='grid gap-3'>
+		<>
 			<TextField
 				name='path'
-				label='Database file'
+				label='File path'
 				mono
 				placeholder={isDuckDb ? '~/data/warehouse.duckdb' : '~/dev/acme-shop/prisma/dev.db'}
 				help='Opened in place, never copied. You can also drop the file on this dialog.'
@@ -40,13 +40,13 @@ export const FileForm = memo(function FileForm() {
 					DuckDB holds a lock on the file while Dora has it open.
 				</p>
 			) : null}
-		</div>
+		</>
 	)
 })
 
 export const LibsqlForm = memo(function LibsqlForm() {
 	return (
-		<div className='grid gap-4'>
+		<>
 			<TextField
 				name='url'
 				label='Database URL'
@@ -61,7 +61,7 @@ export const LibsqlForm = memo(function LibsqlForm() {
 				placeholder='eyJhbGciOiJFZERTQSIs…'
 				help='Create one with turso db tokens create <db>. Leave empty for a local sqld server.'
 			/>
-		</div>
+		</>
 	)
 })
 

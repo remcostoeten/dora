@@ -1,13 +1,15 @@
-import type { Connection, SshTunnelConfig } from '../../types'
+import type { Connection, SshTunnelConfig, SslMode } from '../../types'
 import {
 	PROVIDER_CONFIGS,
 	buildConnectionString,
-	sanitizeConnectionUrl
+	sanitizeConnectionUrl,
+	sslParam
 } from '../../utils/providers'
-import { detect, type UrlDetection } from './detect'
+import { detect, withTlsParam, type UrlDetection } from './detect'
 import {
 	blankForm,
 	isServerEngine,
+	nearestSslMode,
 	type FormState,
 	type ServerEngine,
 	type SourceId
@@ -21,7 +23,8 @@ type ServerParams = {
 	user: string
 	password: string
 	database: string
-	ssl: boolean
+	sslMode: SslMode
+	trustCertificate: boolean
 }
 
 const LOCAL_HOST = /^(localhost|127\.0\.0\.1)$/
@@ -43,6 +46,21 @@ function sshConfigFrom(form: FormState): SshTunnelConfig {
 		privateKeyPath: keyfile ? form.sshKeyPath.trim() : undefined,
 		hostKeyFingerprint: trimmedOrUndefined(form.sshFingerprint)
 	}
+}
+
+type TlsFields = Pick<FormState, 'sslMode' | 'trustCertificate'>
+
+function tlsFromUrl(found: UrlDetection): TlsFields {
+	return {
+		sslMode: found.sslMode,
+		trustCertificate: found.engine === 'mssql' && found.ssl
+	}
+}
+
+function tlsOf(source: ServerEngine, tls: TlsFields): Pick<Connection, 'ssl' | 'sslMode'> {
+	if (source === 'mssql') return { ssl: tls.trustCertificate }
+	const isRequired = tls.sslMode === 'require' || tls.sslMode === 'verify-full'
+	return { ssl: isRequired, sslMode: tls.sslMode }
 }
 
 /**
@@ -67,7 +85,7 @@ export function serverParams(source: ServerEngine, form: FormState): ServerParam
 				user: found.user || defaults.defaultUser,
 				password: found.password,
 				database: found.database || defaults.defaultDatabase,
-				ssl: found.ssl
+				...tlsFromUrl(found)
 			}
 		}
 		return {
@@ -76,7 +94,8 @@ export function serverParams(source: ServerEngine, form: FormState): ServerParam
 			user: defaults.defaultUser,
 			password: '',
 			database: defaults.defaultDatabase,
-			ssl: form.ssl
+			sslMode: nearestSslMode(source, form.sslMode),
+			trustCertificate: form.trustCertificate
 		}
 	}
 
@@ -86,7 +105,8 @@ export function serverParams(source: ServerEngine, form: FormState): ServerParam
 		user: form.user.trim() || defaults.defaultUser,
 		password: form.password,
 		database: form.database.trim() || defaults.defaultDatabase,
-		ssl: form.ssl
+		sslMode: nearestSslMode(source, form.sslMode),
+		trustCertificate: form.trustCertificate
 	}
 }
 
@@ -107,7 +127,7 @@ export function buildConnectionStringFromForm(source: ServerEngine, form: FormSt
 		user: params.user,
 		password: params.password || undefined,
 		database: params.database,
-		ssl: params.ssl
+		...tlsOf(source, params)
 	})
 	if (source === 'postgres' && form.pooler && !url.includes('simple_query=')) {
 		return url + (url.includes('?') ? '&' : '?') + 'simple_query=true'
@@ -130,28 +150,92 @@ export function fieldsFromUrl(found: UrlDetection): Partial<FormState> {
 		user: found.user,
 		password: found.password,
 		database: found.database,
-		ssl: found.ssl
+		...tlsFromUrl(found)
 	}
 }
 
 /**
- * @name paramsLostInFields
- * @description Names the URL parameters that disappear or change when a
- * connection string is saved through the separate form fields.
+ * @name tlsParamOf
+ * @description The query parameter that carries the TLS setting of a server
+ * form, or an empty string when the engine's default applies.
  *
  * @example
- * paramsLostInFields('postgres', 'postgres://u@db/shop?sslmode=verify-full')
- * // ["sslmode=verify-full"]
+ * tlsParamOf('mssql', { ...form, trustCertificate: true }) // "trustServerCertificate=true"
  */
-export function paramsLostInFields(source: ServerEngine, connStr: string): string[] {
+export function tlsParamOf(source: ServerEngine, form: TlsFields): string {
+	if (source !== 'mssql') return sslParam(source, { sslMode: form.sslMode })
+	return form.trustCertificate ? 'trustServerCertificate=true' : ''
+}
+
+/**
+ * @name withPoolerParam
+ * @description Adds or removes the pooler flag of a Postgres connection URL.
+ *
+ * @example
+ * withPoolerParam('postgres://u@db/shop', true) // "postgres://u@db/shop?simple_query=true"
+ */
+export function withPoolerParam(url: string, enabled: boolean): string {
+	if (enabled) return url + (url.includes('?') ? '&' : '?') + 'simple_query=true'
+	return url.replace(/([?&])simple_query=true&?/, '$1').replace(/[?&]$/, '')
+}
+
+/**
+ * @name urlFromFields
+ * @description Writes the separate fields back to a connection URL. Options of
+ * the URL the fields were filled from stay in place, because the fields have no
+ * room for them.
+ *
+ * @example
+ * urlFromFields('postgres', { ...form, host: 'db.acme.io' })
+ */
+export function urlFromFields(source: ServerEngine, form: FormState): string {
+	const built = buildConnectionStringFromForm(source, { ...form, useString: false })
+	const found = detect(form.connStr)
+	const scheme = PROVIDER_CONFIGS[source].protocols[0]
+	if (found?.kind !== 'url' || PROVIDER_CONFIGS[found.engine].protocols[0] !== scheme) {
+		return built
+	}
+
+	const { host, port, user, password, database } = found
+	const isUnchanged = Object.entries({ host, port, user, password, database }).every(
+		([key, value]) => form[key as keyof FormState] === value
+	)
+	const query = found.raw.split('?')[1]
+	let url = isUnchanged ? found.raw : built.split('?')[0] + (query ? `?${query}` : '')
+
+	const tls = tlsFromUrl(found)
+	if (tls.sslMode !== form.sslMode || tls.trustCertificate !== form.trustCertificate) {
+		url = withTlsParam(url, tlsParamOf(source, form))
+	}
+	const isPoolerChanged = source === 'postgres' && found.pooler !== form.pooler
+	return isPoolerChanged ? withPoolerParam(url, form.pooler) : url
+}
+
+/**
+ * @name keptParams
+ * @description Names the URL options that are saved with the separate fields
+ * although no field shows them.
+ *
+ * @example
+ * keptParams('postgres', form) // ["channel_binding"]
+ */
+export function keptParams(source: ServerEngine, form: FormState): string[] {
+	if (!form.connStr) return []
+	try {
+		const shown = new URL(buildConnectionStringFromForm(source, { ...form, useString: false }))
+			.searchParams
+		const kept = [...new URL(urlFromFields(source, form)).searchParams]
+			.filter(([key, value]) => !shown.getAll(key).includes(value))
+			.map(([key, value]) => (key === 'sslmode' ? `${key}=${value}` : key))
+		return [...new Set(kept)]
+	} catch {
+		return []
+	}
+}
+
+function savedUrl(connStr: string): string {
 	const found = detect(connStr)
-	if (found?.kind !== 'url') return []
-	const form = { ...blankForm(), ...fieldsFromUrl(found), pooler: found.pooler }
-	const rebuilt = new URL(buildConnectionStringFromForm(source, form)).searchParams
-	const lost = [...new URL(found.raw).searchParams]
-		.filter(([key, value]) => !rebuilt.getAll(key).includes(value))
-		.map(([key, value]) => (key === 'sslmode' ? `${key}=${value}` : key))
-	return [...new Set(lost)]
+	return found?.kind === 'url' && !found.typo ? found.raw : sanitizeConnectionUrl(connStr)
 }
 
 /**
@@ -206,7 +290,10 @@ export function formToConnection(
 			clearSavedPassword: original ? form.clearSavedPassword : undefined
 		}
 		if (form.useString) {
-			return { ...common, url: sanitizeConnectionUrl(form.connStr) }
+			return { ...common, url: savedUrl(form.connStr) }
+		}
+		if (keptParams(source, form).length > 0) {
+			return { ...common, url: urlFromFields(source, form) }
 		}
 		const port = Number.parseInt(form.port, 10)
 		return {
@@ -216,7 +303,7 @@ export function formToConnection(
 			user: trimmedOrUndefined(form.user),
 			password: form.password === '' ? undefined : form.password,
 			database: trimmedOrUndefined(form.database),
-			ssl: form.ssl
+			...tlsOf(source, serverParams(source, form))
 		}
 	}
 
@@ -265,6 +352,8 @@ export function connectionToForm(connection: Connection): FormState {
 		if (connection.url) {
 			form.useString = true
 			form.connStr = connection.url
+			const found = detect(connection.url)
+			if (found?.kind === 'url') Object.assign(form, tlsFromUrl(found))
 			return form
 		}
 		form.host = connection.host ?? ''
@@ -272,7 +361,8 @@ export function connectionToForm(connection: Connection): FormState {
 		form.user = connection.user ?? ''
 		form.password = connection.password ?? ''
 		form.database = connection.database ?? ''
-		form.ssl = !!connection.ssl
+		form.sslMode = connection.sslMode ?? (connection.ssl ? 'require' : 'prefer')
+		form.trustCertificate = connection.type === 'mssql' && !!connection.ssl
 		return form
 	}
 

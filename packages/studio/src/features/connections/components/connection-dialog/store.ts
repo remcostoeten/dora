@@ -6,24 +6,24 @@ import {
 	connectionToForm,
 	fieldsFromUrl,
 	formToConnection,
-	paramsLostInFields,
 	suggestName,
+	tlsParamOf,
+	urlFromFields,
+	withPoolerParam,
 	type NewConnection
 } from './connection-mapping'
-import { detect, type Detection, type UrlDetection } from './detect'
+import { detect, withTlsParam, type Detection, type UrlDetection } from './detect'
 import {
 	SSH_ERROR_KEYS,
 	blankForm,
 	isServerEngine,
 	type ErrorKey,
 	type Errors,
-	type FilledFrom,
 	type FormKey,
 	type FormState,
 	type ServerEngine,
 	type SourceId,
 	type SourceKind,
-	type Step,
 	type TestPhase
 } from './model'
 import { isIntegration } from './sources'
@@ -46,10 +46,8 @@ export type FocusRequest = { target: FocusTarget; nonce: number }
 
 export type DialogState = {
 	original: Connection | null
-	step: Step
-	source: SourceId | null
+	source: SourceId
 	via: string | null
-	filledFrom: FilledFrom | null
 	query: string
 	form: FormState
 	name: string
@@ -62,20 +60,25 @@ export type DialogState = {
 	confirmSave: boolean
 	saving: boolean
 	sslWhy: string
+	railOpen: boolean
 	focusRequest: FocusRequest | null
 }
 
 export type DialogActions = {
 	setQuery: (query: string) => void
 	chooseSource: (id: SourceId) => void
-	applyDetection: (detection: Detection, from: FilledFrom) => boolean
+	applyDetection: (detection: Detection) => boolean
 	applyDatabaseFile: (engine: 'sqlite' | 'duckdb', path: string) => void
-	back: () => void
+	focusSearch: () => void
+	setRailOpen: (railOpen: boolean) => void
 	setField: <Key extends FormKey>(key: Key, value: FormState[Key]) => void
 	setName: (name: string) => void
 	setUseString: (useString: boolean) => void
 	switchToFlyProxy: () => void
+	showAlert: (alert: string) => void
 	runTest: () => Promise<boolean>
+	advance: () => Promise<void>
+	connectNow: () => Promise<void>
 	save: () => Promise<void>
 	saveAnyway: () => Promise<void>
 	testAndSave: () => Promise<void>
@@ -109,6 +112,10 @@ const FOCUS_ORDER: readonly ErrorKey[] = [
 ]
 
 const FORM_KEYS_BY_MODE: readonly FormKey[] = ['host', 'port', 'connStr', 'password']
+
+const FIRST_SOURCE = 'postgres'
+
+type Draft = Pick<DialogState, 'form' | 'via' | 'sslWhy'>
 
 let focusNonce = 0
 
@@ -144,7 +151,7 @@ export function kindOfSource(source: SourceId, original: Connection | null): Sou
  * const name = effectiveName(store.getState())
  */
 export function effectiveName(state: DialogState): string {
-	if (state.nameTouched || !state.source) return state.name
+	if (state.nameTouched) return state.name
 	return suggestName(state.source, state.form, state.via)
 }
 
@@ -179,15 +186,21 @@ function carriedSsh(form: FormState): Partial<FormState> {
 	}
 }
 
+function formForSwitch(from: SourceId, to: SourceId, form: FormState): FormState {
+	if (!isServerEngine(to)) return blankForm()
+	if (!isServerEngine(from)) return { ...blankForm(), host: 'localhost' }
+	const isOldPort = form.port === String(PROVIDER_CONFIGS[from].defaultPort)
+	const carried = { ...form, port: isOldPort ? '' : form.port }
+	return carried.useString ? { ...carried, connStr: connectionStringFor(to, carried) } : carried
+}
+
 function initialState(original: Connection | null): DialogState {
 	const base: DialogState = {
 		original,
-		step: 'source',
-		source: null,
+		source: FIRST_SOURCE,
 		via: null,
-		filledFrom: null,
 		query: '',
-		form: blankForm(),
+		form: { ...blankForm(), host: 'localhost' },
 		name: '',
 		nameTouched: false,
 		errors: {},
@@ -198,12 +211,12 @@ function initialState(original: Connection | null): DialogState {
 		confirmSave: false,
 		saving: false,
 		sslWhy: '',
-		focusRequest: null
+		railOpen: false,
+		focusRequest: focusRequest('omni')
 	}
 	if (!original) return base
 	return {
 		...base,
-		step: 'details',
 		source: original.type,
 		form: connectionToForm(original),
 		name: original.name,
@@ -228,6 +241,20 @@ function savableUrl(found: UrlDetection): string {
 	return providerRequiresTls ? `${url}${url.includes('?') ? '&' : '?'}sslmode=require` : url
 }
 
+/**
+ * @name canReplaceDetails
+ * @description Whether pasted details fit a saved connection. A saved
+ * connection keeps its engine, so only a URL or file of that engine does.
+ *
+ * @example
+ * canReplaceDetails(savedPostgres, detect('mysql://app@db/shop')) // false
+ */
+export function canReplaceDetails(original: Connection, found: Detection): boolean {
+	if (kindOfSource(original.type, original) === 'managed') return false
+	if (found.kind !== 'url' && found.kind !== 'partial' && found.kind !== 'file') return false
+	return isSameFamily(original.type, found.engine)
+}
+
 function libsqlUrlOf(found: UrlDetection): string {
 	const [base, query = ''] = withScheme(found.raw, 'libsql').split('?')
 	const params = query.split('&').filter((param) => param && !param.startsWith('authToken='))
@@ -241,16 +268,9 @@ function connectionStringFor(source: ServerEngine, form: FormState): string {
 	return withScheme(found.raw, schemeOf(source))
 }
 
-function connectionStringFromFields(source: ServerEngine, form: FormState): string {
-	const found = detect(form.connStr)
-	const isUnchanged =
-		found?.kind === 'url' &&
-		schemeOf(found.engine) === schemeOf(source) &&
-		Object.entries(fieldsFromUrl(found)).every(([key, value]) => form[key as FormKey] === value)
-	if (!isUnchanged) return buildConnectionStringFromForm(source, form)
-	return found.pooler === form.pooler
-		? form.connStr
-		: togglePoolerInUrl(form.connStr, form.pooler)
+function withTlsFromForm(source: ServerEngine, form: FormState): FormState {
+	if (!form.useString || detect(form.connStr)?.kind !== 'url') return form
+	return { ...form, connStr: withTlsParam(form.connStr, tlsParamOf(source, form)) }
 }
 
 function localProxyUrl(source: ServerEngine, form: FormState): string {
@@ -264,9 +284,20 @@ function localProxyUrl(source: ServerEngine, form: FormState): string {
 	return url.toString()
 }
 
-function togglePoolerInUrl(url: string, enabled: boolean): string {
-	if (enabled) return url + (url.includes('?') ? '&' : '?') + 'simple_query=true'
-	return url.replace(/([?&])simple_query=true&?/, '$1').replace(/[?&]$/, '')
+function isSameFamily(a: DatabaseType, b: DatabaseType): boolean {
+	return schemeOf(a) === schemeOf(b)
+}
+
+/**
+ * @name isTestedOrUnchanged
+ * @description Whether saving needs no test first: the details passed one, or
+ * nothing about them changed since the connection was saved.
+ *
+ * @example
+ * if (isTestedOrUnchanged(store.getState())) await store.getState().save()
+ */
+export function isTestedOrUnchanged(state: DialogState): boolean {
+	return !state.detailsDirty || (state.test.name === 'success' && !state.testStale)
 }
 
 /**
@@ -281,6 +312,7 @@ function togglePoolerInUrl(url: string, enabled: boolean): string {
  */
 export function createDialogStore({ original, deps }: Params): DialogStore {
 	let runId = 0
+	const drafts = new Map<SourceId, Draft>()
 
 	return createStore<DialogState & DialogActions>()((set, get) => {
 		function staleAfterEdit(): Partial<DialogState> {
@@ -300,6 +332,19 @@ export function createDialogStore({ original, deps }: Params): DialogStore {
 			return { errors: {}, alert: null }
 		}
 
+		function untested(): Partial<DialogState> {
+			runId += 1
+			return {
+				query: '',
+				railOpen: false,
+				test: { name: 'idle' },
+				testStale: false,
+				detailsDirty: true,
+				confirmSave: false,
+				...clearErrors()
+			}
+		}
+
 		function showErrors(errors: Errors, scope: ValidationScope) {
 			const first = firstInvalid(errors)
 			set({
@@ -312,13 +357,11 @@ export function createDialogStore({ original, deps }: Params): DialogStore {
 
 		function draft(): NewConnection | null {
 			const state = get()
-			if (!state.source) return null
 			return formToConnection(state.source, effectiveName(state), state.form, state.original)
 		}
 
 		function currentErrors(scope: ValidationScope): Errors {
 			const state = get()
-			if (!state.source) return {}
 			return validateDetails(state.source, state.form, effectiveName(state), scope)
 		}
 
@@ -343,59 +386,47 @@ export function createDialogStore({ original, deps }: Params): DialogStore {
 
 			requestFocus: (target) => set({ focusRequest: focusRequest(target) }),
 
+			focusSearch: () => set({ railOpen: true, focusRequest: focusRequest('omni') }),
+
+			setRailOpen: (railOpen) => set({ railOpen }),
+
 			chooseSource: (id) => {
 				const state = get()
 				const previous = state.source
-				let form = state.form
-				let via = state.via
-				let filledFrom = state.filledFrom
-				let sslWhy = state.sslWhy
-
-				if (previous !== id) {
-					const wasServer = previous !== null && isServerEngine(previous)
-					if (isServerEngine(id) && wasServer) {
-						const oldPort = String(
-							PROVIDER_CONFIGS[previous as DatabaseType].defaultPort
-						)
-						form = { ...form, port: form.port === oldPort ? '' : form.port }
-					} else if (isServerEngine(id)) {
-						form = { ...blankForm(), ...carriedSsh(form), host: 'localhost' }
-					} else {
-						form = blankForm()
-					}
-					via = null
-					filledFrom = null
-					sslWhy = ''
+				if (previous === id) {
+					const focus = firstFieldOf(id, state.form.useString)
+					set({
+						query: '',
+						railOpen: false,
+						focusRequest: focus ? focusRequest(focus) : null
+					})
+					return
 				}
 
-				const focus = firstFieldOf(id, form.useString)
+				const { form, via, sslWhy } = state
+				drafts.set(previous, { form, via, sslWhy })
+				const draft = drafts.get(id) ?? {
+					form: formForSwitch(previous, id, form),
+					via: null,
+					sslWhy: ''
+				}
+				const focus = firstFieldOf(id, draft.form.useString)
 				set({
+					...draft,
+					...untested(),
 					source: id,
-					via,
-					filledFrom,
-					sslWhy,
-					form:
-						isServerEngine(id) && form.useString
-							? { ...form, connStr: connectionStringFor(id, form) }
-							: form,
-					query: '',
-					step: 'details',
-					test: { name: 'idle' },
-					testStale: false,
-					detailsDirty: true,
-					confirmSave: false,
-					...clearErrors(),
 					focusRequest: focus ? focusRequest(focus) : null
 				})
 			},
 
-			applyDetection: (detection, from) => {
+			applyDetection: (detection) => {
 				const state = get()
+				if (state.original && !canReplaceDetails(state.original, detection)) return false
 				let source: SourceId
 				let form: FormState = blankForm()
 				let via: string | null = null
 				let sslWhy = ''
-				let focus: FocusTarget | null = 'test-btn'
+				let focus: FocusTarget = deps.current.isTauri() ? 'test-btn' : 'save-btn'
 
 				if (detection.kind === 'file') {
 					source = detection.engine
@@ -405,77 +436,63 @@ export function createDialogStore({ original, deps }: Params): DialogStore {
 					form.url = libsqlUrlOf(detection)
 					form.token = detection.token
 					via = detection.provider
-					focus = detection.token ? 'test-btn' : 'token'
+					if (!detection.token) focus = 'token'
 				} else if (
 					(detection.kind === 'url' || detection.kind === 'partial') &&
 					isServerEngine(detection.engine)
 				) {
-					source = detection.engine
-					form = { ...blankForm(), ...carriedSsh(state.form) }
+					source =
+						state.original && isServerEngine(state.source)
+							? state.source
+							: detection.engine
+					const { useString } = state.form
+					form = { ...blankForm(), ...carriedSsh(state.form), useString }
 					if (detection.kind === 'url') {
-						const connStr = savableUrl(detection)
-						const useString =
-							(state.step === 'details' && state.form.useString) ||
-							paramsLostInFields(detection.engine, connStr).length > 0
 						form = {
 							...form,
 							...fieldsFromUrl(detection),
 							pooler: detection.pooler && detection.engine === 'postgres',
-							useString,
-							connStr
+							connStr: savableUrl(detection)
 						}
 						via = detection.provider
 						sslWhy = detection.sslWhy
 						if (!detection.password) focus = useString ? 'connStr' : 'password'
 					} else {
 						form.port = String(PROVIDER_CONFIGS[detection.engine].defaultPort)
-						focus = 'host'
+						if (useString) form.connStr = detection.raw
+						focus = useString ? 'connStr' : 'host'
 					}
 				} else {
 					return false
 				}
 
+				if (source !== state.source) {
+					drafts.set(state.source, {
+						form: state.form,
+						via: state.via,
+						sslWhy: state.sslWhy
+					})
+				}
 				const keepsName = state.nameTouched && state.name.trim() !== ''
 				set({
+					...untested(),
 					source,
 					form,
 					via,
 					sslWhy,
-					filledFrom: from,
-					query: '',
 					nameTouched: keepsName,
 					name: keepsName ? state.name : '',
-					step: 'details',
-					test: { name: 'idle' },
-					testStale: false,
-					detailsDirty: true,
-					confirmSave: false,
-					...clearErrors(),
-					focusRequest: focus ? focusRequest(focus) : null
+					focusRequest: focusRequest(focus)
 				})
 				return true
 			},
 
 			applyDatabaseFile: (engine, path) => {
-				get().applyDetection({ kind: 'file', engine, path }, 'drop')
-			},
-
-			back: () => {
-				const state = get()
-				if (state.original || state.step !== 'details') return
-				runId += 1
-				set({
-					step: 'source',
-					query: '',
-					confirmSave: false,
-					test: state.test.name === 'testing' ? { name: 'idle' } : state.test,
-					focusRequest: focusRequest('omni')
-				})
+				get().applyDetection({ kind: 'file', engine, path })
 			},
 
 			setField: (key, value) => {
 				const state = get()
-				if (!state.source) return
 				let form: FormState = { ...state.form, [key]: value }
 				const patch: Partial<DialogState> = { ...staleAfterEdit() }
 				let errors = withoutKey(state.errors, key)
@@ -495,18 +512,13 @@ export function createDialogStore({ original, deps }: Params): DialogStore {
 					}
 				}
 
-				if (key === 'ssl') {
+				if (key === 'sslMode' || key === 'trustCertificate') {
 					patch.sslWhy = ''
-					if (form.useString && isServerEngine(state.source)) {
-						form = {
-							...form,
-							connStr: buildConnectionStringFromForm(state.source, form)
-						}
-					}
+					if (isServerEngine(state.source)) form = withTlsFromForm(state.source, form)
 				}
 
 				if (key === 'pooler' && form.useString && detect(form.connStr)?.kind === 'url') {
-					form = { ...form, connStr: togglePoolerInUrl(form.connStr, value === true) }
+					form = { ...form, connStr: withPoolerParam(form.connStr, value === true) }
 				}
 
 				patch.errors = errors
@@ -530,20 +542,13 @@ export function createDialogStore({ original, deps }: Params): DialogStore {
 
 			setUseString: (useString) => {
 				const state = get()
-				if (
-					!state.source ||
-					!isServerEngine(state.source) ||
-					useString === state.form.useString
-				)
-					return
+				if (!isServerEngine(state.source) || useString === state.form.useString) return
 				let form = state.form
 				if (useString) {
 					form = {
 						...form,
 						useString,
-						connStr: form.host.trim()
-							? connectionStringFromFields(state.source, form)
-							: ''
+						connStr: form.host.trim() ? urlFromFields(state.source, form) : ''
 					}
 				} else {
 					const found = detect(form.connStr)
@@ -565,8 +570,13 @@ export function createDialogStore({ original, deps }: Params): DialogStore {
 
 			switchToFlyProxy: () => {
 				const state = get()
-				if (!state.source || !isServerEngine(state.source)) return
-				let form: FormState = { ...state.form, host: 'localhost', port: '5432', ssl: false }
+				if (!isServerEngine(state.source)) return
+				let form: FormState = {
+					...state.form,
+					host: 'localhost',
+					port: '5432',
+					sslMode: 'prefer'
+				}
 				if (form.useString) form = { ...form, connStr: localProxyUrl(state.source, form) }
 				set({
 					form,
@@ -578,9 +588,23 @@ export function createDialogStore({ original, deps }: Params): DialogStore {
 				})
 			},
 
+			showAlert: (alert) => set({ alert }),
+
+			advance: async () => {
+				const state = get()
+				if (state.saving || state.test.name === 'testing') return
+				if (isTestedOrUnchanged(state) || !deps.current.isTauri()) await state.save()
+				else await state.runTest()
+			},
+
+			connectNow: async () => {
+				const errors = currentErrors('save')
+				if (Object.keys(errors).length > 0) showErrors(errors, 'save')
+				else await get().saveAnyway()
+			},
+
 			runTest: async () => {
 				const state = get()
-				if (!state.source) return false
 				if (!deps.current.isTauri()) {
 					set({ test: { name: 'desktop-only' }, testStale: false })
 					return false
@@ -623,14 +647,13 @@ export function createDialogStore({ original, deps }: Params): DialogStore {
 
 			save: async () => {
 				const state = get()
-				if (state.saving || state.step !== 'details' || !state.source) return
+				if (state.saving) return
 				const errors = currentErrors('save')
 				if (Object.keys(errors).length > 0) {
 					showErrors(errors, 'save')
 					return
 				}
-				const verified = state.test.name === 'success' && !state.testStale
-				if (state.detailsDirty && !verified) {
+				if (!isTestedOrUnchanged(state)) {
 					set({ confirmSave: true, focusRequest: focusRequest('confirm-primary') })
 					return
 				}

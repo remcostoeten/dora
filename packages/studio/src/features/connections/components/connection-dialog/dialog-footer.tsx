@@ -1,197 +1,212 @@
-import { memo, useRef } from 'react'
-import { ArrowLeft, Upload } from 'lucide-react'
+import { memo, useEffect, useRef } from 'react'
+import { Check, Zap } from 'lucide-react'
 import { useIsTauri } from '@studio/core/data-provider'
+import { formatShortcut, useEffectiveShortcuts, type ShortcutName } from '@studio/core/shortcuts'
 import { Button } from '@studio/shared/ui/button'
 import { Spinner } from '@studio/shared/ui/spinner'
 import { cn } from '@studio/shared/utils/cn'
-import { kindOfSource } from './store'
-import { MOD_KEY } from './shortcuts'
+import { Kbd } from './kbd'
+import { isTestedOrUnchanged, kindOfSource } from './store'
 import { useDialog, useDialogStore, useFocusRequest } from './store-context'
 
 type Props = {
 	onCancel: () => void
 }
 
+const ACTION_CLASS = 'h-9 rounded-lg px-3.5'
+
+const SECONDARY_CLASS = cn(
+	ACTION_CLASS,
+	'border border-border bg-secondary/60 hover:bg-secondary focus-visible:bg-focus'
+)
+
+const STATUS_CLASS =
+	'flex min-w-0 items-center gap-[7px] text-xs text-muted-foreground @max-2xl:order-last @max-2xl:w-full'
+
+function useComboLabel(name: ShortcutName): string {
+	const { combo } = useEffectiveShortcuts()[name]
+	return formatShortcut(typeof combo === 'string' ? combo : combo[0])
+}
+
 export const ConnectionDialogFooter = memo(function ConnectionDialogFooter({ onCancel }: Props) {
-	const step = useDialog((state) => state.step)
+	const kind = useDialog((state) => kindOfSource(state.source, state.original))
+	const isConfirming = useDialog((state) => state.confirmSave)
 
 	return (
-		<footer className='flex min-h-[62px] items-center gap-2 border-t border-border/70 py-3 pl-6 pr-4'>
-			{step === 'source' ? (
-				<SourceFooter onCancel={onCancel} />
+		<footer className='flex min-h-(--cd-foot) flex-none items-center gap-2.5 border-t border-border bg-card px-[22px] @max-2xl:flex-wrap @max-2xl:px-3 @max-2xl:py-2.5'>
+			{isConfirming ? (
+				<ConfirmActions />
 			) : (
-				<DetailsFooter onCancel={onCancel} />
+				<>
+					{kind === 'provider' ? null : <TestButton />}
+					{kind === 'provider' ? null : <StatusCaption />}
+					<Button
+						type='button'
+						variant='ghost'
+						className={cn(ACTION_CLASS, 'ml-auto')}
+						onClick={onCancel}
+					>
+						Cancel
+					</Button>
+					{kind === 'provider' ? null : <SaveButton />}
+				</>
 			)}
 		</footer>
 	)
 })
 
-function SourceFooter({ onCancel }: Props) {
-	return (
-		<>
-			<span className='flex min-w-0 flex-1 items-center gap-1.5 text-xs text-muted-foreground'>
-				<Upload className='h-3.5 w-3.5 flex-none' />
-				Drop a database or data file anywhere on this dialog.
-			</span>
-			<Button type='button' variant='outline' className='rounded-none' onClick={onCancel}>
-				Cancel
-			</Button>
-		</>
-	)
-}
-
-function DetailsFooter({ onCancel }: Props) {
+const TestButton = memo(function TestButton() {
 	const store = useDialogStore()
-	const isEdit = useDialog((state) => state.original !== null)
-	const providerFlow = useDialog((state) =>
-		state.source ? kindOfSource(state.source, state.original) === 'provider' : false
-	)
+	const canTest = useIsTauri()
+	const isTesting = useDialog((state) => state.test.name === 'testing')
+	const isNext = useDialog((state) => !isTestedOrUnchanged(state)) && canTest && !isTesting
+	const hasPassed = useDialog((state) => state.test.name === 'success' && !state.testStale)
+	const nextCombo = useComboLabel('connectionNextStep')
+	const testCombo = useComboLabel('connectionTest')
+	const ref = useRef<HTMLButtonElement>(null)
+	useFocusRequest('test-btn', ref)
+
+	useEffect(() => {
+		if (hasPassed && document.activeElement === ref.current) {
+			store.getState().requestFocus('save-btn')
+		}
+	}, [hasPassed, store])
 
 	return (
-		<>
-			<div className='flex min-w-0 flex-1 items-center gap-3'>
-				{isEdit ? null : (
-					<Button
-						type='button'
-						variant='ghost'
-						title='Alt+←'
-						className='gap-1.5 rounded-none px-3 text-foreground/80'
-						onClick={() => store.getState().back()}
-					>
-						<ArrowLeft className='h-3.5 w-3.5' />
-						Sources
-					</Button>
-				)}
-				{providerFlow ? null : <StatusCaption />}
-			</div>
-			{providerFlow ? (
-				<Button type='button' variant='outline' className='rounded-none' onClick={onCancel}>
-					Cancel
-				</Button>
-			) : (
-				<SaveActions onCancel={onCancel} />
-			)}
-		</>
+		<Button
+			ref={ref}
+			type='button'
+			variant='secondary'
+			aria-disabled={isTesting}
+			title={`Test connection (${testCombo})`}
+			className={cn(SECONDARY_CLASS, isTesting && 'opacity-60')}
+			onClick={() => {
+				if (!isTesting) void store.getState().runTest()
+			}}
+		>
+			<Zap />
+			Test connection
+			{isNext ? <Kbd className='ml-1 @max-2xl:hidden'>{nextCombo}</Kbd> : null}
+		</Button>
 	)
-}
+})
 
 const StatusCaption = memo(function StatusCaption() {
 	const test = useDialog((state) => state.test)
 	const stale = useDialog((state) => state.testStale)
-	const isTauri = useIsTauri()
+	const canTest = useIsTauri()
 
-	let dot = 'bg-muted-foreground/60'
 	let text = 'Not tested'
-	let tone = 'text-muted-foreground'
-
+	let tone = ''
 	if (test.name === 'testing') {
-		return (
-			<span className='inline-flex items-center gap-2 text-xs text-muted-foreground'>
-				<Spinner className='h-3 w-3' />
-				Testing…
-			</span>
-		)
-	}
-	if (stale) {
+		text = 'Testing…'
+	} else if (stale) {
 		text = 'Changed since last test'
 	} else if (test.name === 'success') {
-		dot = 'bg-success-text'
-		text = `Tested · ${test.ms} ms`
+		text = `Connected in ${test.ms} ms${test.engine ? ` · ${test.engine}` : ''}`
 		tone = 'text-success-text'
 	} else if (test.name === 'error') {
-		dot = 'bg-destructive-text'
-		text = 'Last test failed'
+		text = "Couldn't connect"
 		tone = 'text-destructive-text'
-	} else if (test.name === 'desktop-only' || !isTauri) {
-		dot = 'bg-info-text'
+	} else if (test.name === 'desktop-only' || !canTest) {
 		text = 'Testing needs the desktop app'
 	}
+	const hasPassed = test.name === 'success' && !stale
 
 	return (
-		<span className={cn('inline-flex items-center gap-2 whitespace-nowrap text-xs', tone)}>
-			<span className={cn('h-[7px] w-[7px] flex-none', dot)} />
-			{text}
+		<span role='status' className={cn(STATUS_CLASS, tone)}>
+			{test.name === 'testing' ? (
+				<Spinner className='h-3 w-3 flex-none' />
+			) : hasPassed ? (
+				<Check aria-hidden='true' className='h-[15px] w-[15px] flex-none' />
+			) : (
+				<span
+					aria-hidden='true'
+					className='h-1.5 w-1.5 flex-none rounded-full bg-current opacity-75'
+				/>
+			)}
+			<span className='truncate'>{text}</span>
 		</span>
 	)
 })
 
-const SaveActions = memo(function SaveActions({ onCancel }: Props) {
+const SaveButton = memo(function SaveButton() {
 	const store = useDialogStore()
-	const confirm = useDialog((state) => state.confirmSave)
 	const saving = useDialog((state) => state.saving)
 	const isEdit = useDialog((state) => state.original !== null)
-	const isTauri = useIsTauri()
-	const test = useDialog((state) => state.test)
-	const stale = useDialog((state) => state.testStale)
-	const saveRef = useRef<HTMLButtonElement>(null)
-	const primaryRef = useRef<HTMLButtonElement>(null)
-	useFocusRequest('save-btn', saveRef)
-	useFocusRequest('confirm-primary', primaryRef)
-
-	if (confirm) {
-		const text = !isTauri
-			? 'Testing needs the desktop app.'
-			: stale
-				? 'Changed since the last test.'
-				: test.name === 'error'
-					? 'The last test failed.'
-					: "This connection hasn't been tested."
-		return (
-			<div
-				role='group'
-				aria-label='Save without a passing test?'
-				className='flex animate-in items-center gap-2 duration-150 fade-in-0 motion-reduce:animate-none'
-			>
-				<span className='mr-1 whitespace-nowrap text-xs text-foreground/85'>{text}</span>
-				<Button
-					ref={isTauri ? undefined : primaryRef}
-					type='button'
-					variant='outline'
-					className='rounded-none'
-					onClick={() => void store.getState().saveAnyway()}
-				>
-					{isTauri ? 'Save anyway' : 'Save untested'}
-				</Button>
-				{isTauri ? (
-					<Button
-						ref={primaryRef}
-						type='button'
-						className='rounded-none'
-						onClick={() => void store.getState().testAndSave()}
-					>
-						Test and save
-					</Button>
-				) : null}
-			</div>
-		)
-	}
+	const isNext = useDialog(isTestedOrUnchanged)
+	const combo = useComboLabel(isNext ? 'connectionNextStep' : 'connectionConnect')
+	const ref = useRef<HTMLButtonElement>(null)
+	useFocusRequest('save-btn', ref)
 
 	return (
-		<>
-			<Button type='button' variant='outline' className='rounded-none' onClick={onCancel}>
-				Cancel
+		<Button
+			ref={ref}
+			type='button'
+			disabled={saving}
+			className={cn(ACTION_CLASS, 'gap-3')}
+			onClick={() => void store.getState().save()}
+		>
+			{saving ? (
+				<>
+					<Spinner className='h-3.5 w-3.5' />
+					Saving…
+				</>
+			) : (
+				<>
+					{isEdit ? 'Save changes' : 'Save and connect'}
+					<kbd className='rounded-sm border border-primary-foreground/25 px-1 font-mono text-2xs text-primary-foreground/65 @max-2xl:hidden'>
+						{combo}
+					</kbd>
+				</>
+			)}
+		</Button>
+	)
+})
+
+const ConfirmActions = memo(function ConfirmActions() {
+	const store = useDialogStore()
+	const canTest = useIsTauri()
+	const primaryRef = useRef<HTMLButtonElement>(null)
+	useFocusRequest('confirm-primary', primaryRef)
+
+	return (
+		<div
+			role='group'
+			aria-label='Save without a passing test?'
+			className='flex min-w-0 flex-1 items-center gap-2.5 @max-2xl:flex-wrap'
+		>
+			{canTest ? (
+				<Button
+					type='button'
+					variant='secondary'
+					className={SECONDARY_CLASS}
+					onClick={() => void store.getState().saveAnyway()}
+				>
+					Save anyway
+				</Button>
+			) : null}
+			<span className={STATUS_CLASS}>
+				{canTest ? 'Save without a passing test?' : 'Testing needs the desktop app'}
+			</span>
+			<Button
+				type='button'
+				variant='ghost'
+				className={cn(ACTION_CLASS, 'ml-auto')}
+				onClick={() => store.getState().cancelConfirm()}
+			>
+				Back
 			</Button>
 			<Button
-				ref={saveRef}
+				ref={primaryRef}
 				type='button'
-				disabled={saving}
-				className='gap-2 rounded-none'
-				onClick={() => void store.getState().save()}
+				className={ACTION_CLASS}
+				onClick={() =>
+					void (canTest ? store.getState().testAndSave() : store.getState().saveAnyway())
+				}
 			>
-				{saving ? (
-					<>
-						<Spinner className='h-3.5 w-3.5' />
-						Saving…
-					</>
-				) : (
-					<>
-						{isEdit ? 'Save changes' : 'Save connection'}
-						<kbd className='border border-primary-foreground/25 px-1 font-mono text-2xs text-primary-foreground/65'>
-							{MOD_KEY}S
-						</kbd>
-					</>
-				)}
+				{canTest ? 'Test and save' : 'Save untested'}
 			</Button>
-		</>
+		</div>
 	)
 })

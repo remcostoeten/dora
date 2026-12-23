@@ -64,11 +64,6 @@ const PALETTE_ALLOW_LIST: PaletteUse[] = [
 		uses: 8
 	},
 	{
-		file: 'features/connections/components/connection-dialog/fields.tsx',
-		reason: 'switch that is on',
-		uses: 1
-	},
-	{
 		file: 'features/integrations/_shared/mock-connect-flow.tsx',
 		reason: 'provider brand',
 		uses: 4

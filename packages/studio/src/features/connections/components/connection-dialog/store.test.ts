@@ -43,19 +43,22 @@ function foundUrl(text: string) {
 }
 
 describe('dialog store', () => {
-	it('starts on the source step, or on details when editing', () => {
-		expect(setup().state()).toMatchObject({ step: 'source', source: null })
-		expect(setup({ original: saved }).state()).toMatchObject({
-			step: 'details',
+	it('starts on PostgreSQL with the search focused, or on the saved engine when editing', () => {
+		expect(setup().state()).toMatchObject({
 			source: 'postgres',
+			form: { host: 'localhost' },
+			focusRequest: { target: 'omni' }
+		})
+		expect(setup({ original: { ...saved, type: 'mysql' } }).state()).toMatchObject({
+			source: 'mysql',
 			nameTouched: true
 		})
 	})
 
-	it('moves to details with localhost prefilled for a server engine', () => {
+	it('prefills localhost for a server engine and focuses its first field', () => {
 		const { state } = setup()
-		state().chooseSource('postgres')
-		expect(state()).toMatchObject({ step: 'details', source: 'postgres' })
+		state().chooseSource('mysql')
+		expect(state().source).toBe('mysql')
 		expect(state().form.host).toBe('localhost')
 		expect(state().focusRequest?.target).toBe('host')
 	})
@@ -63,21 +66,18 @@ describe('dialog store', () => {
 	it('fills the form from a pasted URL and asks for the missing password', () => {
 		const { state } = setup()
 		const applied = state().applyDetection(
-			foundUrl('postgres://app@ep-1.us-east-2.aws.neon.tech/shop?sslmode=require'),
-			'url'
+			foundUrl('postgres://app@ep-1.us-east-2.aws.neon.tech/shop?sslmode=require')
 		)
 		expect(applied).toBe(true)
 		expect(state()).toMatchObject({
-			step: 'details',
 			source: 'postgres',
-			via: 'Neon',
-			filledFrom: 'url'
+			via: 'Neon'
 		})
 		expect(state().form).toMatchObject({
 			host: 'ep-1.us-east-2.aws.neon.tech',
 			user: 'app',
 			database: 'shop',
-			ssl: true
+			sslMode: 'require'
 		})
 		expect(state().focusRequest?.target).toBe('password')
 		expect(effectiveName(state())).toBe('shop (Neon)')
@@ -85,7 +85,7 @@ describe('dialog store', () => {
 
 	it('focuses the token after a libSQL URL without one', () => {
 		const { state } = setup()
-		state().applyDetection(foundUrl('libsql://shop-edge.turso.io'), 'url')
+		state().applyDetection(foundUrl('libsql://shop-edge.turso.io'))
 		expect(state()).toMatchObject({
 			source: 'libsql',
 			form: expect.objectContaining({ url: 'libsql://shop-edge.turso.io' })
@@ -95,7 +95,7 @@ describe('dialog store', () => {
 
 	it('keeps the port and extra parameters of a libSQL URL but not its token', () => {
 		const { state } = setup()
-		state().applyDetection(foundUrl('libsql://127.0.0.1:8081/?tls=0&authToken=secret'), 'url')
+		state().applyDetection(foundUrl('libsql://127.0.0.1:8081/?tls=0&authToken=secret'))
 		expect(state().form).toMatchObject({
 			url: 'libsql://127.0.0.1:8081?tls=0',
 			token: 'secret'
@@ -106,8 +106,8 @@ describe('dialog store', () => {
 		const url =
 			'postgres://app:pw@db.acme.io/shop?sslmode=verify-full&options=-c%20search_path%3Dapp'
 		const { state, onSave } = setup()
-		state().applyDetection(foundUrl(url), 'url')
-		expect(state().form.useString).toBe(true)
+		state().applyDetection(foundUrl(url))
+		expect(state().form).toMatchObject({ useString: false, host: 'db.acme.io' })
 		await state().saveAnyway()
 		const saved = onSave.mock.calls[0][0]
 		expect(frontendToBackendDatabaseInfo({ ...saved, id: 'x', createdAt: 0 })).toMatchObject({
@@ -117,12 +117,12 @@ describe('dialog store', () => {
 
 	it.each([
 		'mysql://u:p@db.acme.io/shop?require_ssl=true',
-		'postgres://u:p@db.acme.io/shop?sslmode=disable',
+		'postgres://u:p@db.acme.io/shop?sslmode=verify-ca',
 		'sqlserver://sa:pw@db.acme.io/shop?encrypt=false',
 		'postgresql://u:p@db.acme.io:26257/shop?sslmode=require&simple_query=true'
 	])('keeps %s as a connection string', async (url) => {
 		const { state, onSave } = setup()
-		state().applyDetection(foundUrl(url), 'url')
+		state().applyDetection(foundUrl(url))
 		await state().saveAnyway()
 		const saved = onSave.mock.calls[0][0]
 		expect(
@@ -132,12 +132,9 @@ describe('dialog store', () => {
 
 	it('still requires TLS for a provider that needs it when the URL does not say so', () => {
 		const { state } = setup()
-		state().applyDetection(
-			foundUrl('mysql://u:p@aws.connect.psdb.cloud/shop?charset=utf8mb4'),
-			'url'
-		)
+		state().applyDetection(foundUrl('mysql://u:p@aws.connect.psdb.cloud/shop?charset=utf8mb4'))
 		expect(state().form).toMatchObject({
-			useString: true,
+			sslMode: 'require',
 			connStr: 'mysql://u:p@aws.connect.psdb.cloud/shop?charset=utf8mb4&sslmode=require'
 		})
 	})
@@ -145,8 +142,8 @@ describe('dialog store', () => {
 	it('keeps the parameters when the same engine is picked again or Fields is only visited', () => {
 		const url = 'postgres://app:pw@db.acme.io/shop?sslmode=verify-full&application_name=dora'
 		const { state } = setup()
-		state().applyDetection(foundUrl(url), 'url')
-		state().back()
+		state().applyDetection(foundUrl(url))
+		state().focusSearch()
 		state().chooseSource('postgres')
 		expect(state().form.connStr).toBe(url)
 		state().setUseString(false)
@@ -157,36 +154,142 @@ describe('dialog store', () => {
 	it('points a pasted Fly.io URL at the local proxy without dropping its parameters', () => {
 		const { state } = setup()
 		state().applyDetection(
-			foundUrl('postgres://u:p@acme-db.fly.dev/shop?sslmode=verify-full&application_name=x'),
-			'url'
+			foundUrl('postgres://u:p@acme-db.fly.dev/shop?sslmode=verify-full&application_name=x')
 		)
 		state().switchToFlyProxy()
-		expect(state().form.connStr).toBe('postgres://u:p@localhost:5432/shop?application_name=x')
+		expect(state().form).toMatchObject({ host: 'localhost', port: '5432' })
+		state().setUseString(true)
+		expect(state().form.connStr).toBe('postgresql://u:p@localhost:5432/shop?application_name=x')
 	})
 
 	it('keeps a typed name when a URL is pasted over the details', () => {
 		const { state } = setup()
 		state().chooseSource('postgres')
 		state().setName('Production')
-		state().applyDetection(foundUrl('postgres://u:p@db.acme.io/shop'), 'url')
+		state().applyDetection(foundUrl('postgres://u:p@db.acme.io/shop'))
 		expect(effectiveName(state())).toBe('Production')
+	})
+
+	it('fills the URL or the fields, whichever is switched on', () => {
+		const url = 'postgres://app:pw@db.acme.io/shop'
+		const { state } = setup()
+		state().applyDetection(foundUrl(url))
+		expect(state().form).toMatchObject({ useString: false, host: 'db.acme.io', user: 'app' })
+		state().setUseString(true)
+		state().applyDetection(foundUrl('mysql://root:pw@db.acme.io/orders'))
+		expect(state()).toMatchObject({
+			source: 'mysql',
+			form: { useString: true, connStr: 'mysql://root:pw@db.acme.io/orders' }
+		})
+	})
+
+	it('replaces the details of a saved connection only with the same engine', () => {
+		const { state } = setup({ original: saved })
+		expect(state().applyDetection(foundUrl('mysql://root:pw@db.acme.io/orders'))).toBe(false)
+		expect(state().form.host).toBe('db')
+		expect(state().applyDetection(foundUrl('postgres://u:pw@db.acme.io/orders'))).toBe(true)
+		expect(state()).toMatchObject({ source: 'postgres', name: 'shop', detailsDirty: true })
+		expect(state().form).toMatchObject({ host: 'db.acme.io', database: 'orders' })
+	})
+
+	it('tests on the first step and connects on the next one', async () => {
+		const { state, onSave, testConnection } = setup()
+		state().applyDetection(foundUrl('postgres://u:pw@db.acme.io/shop'))
+		await state().advance()
+		expect(testConnection).toHaveBeenCalledOnce()
+		expect(onSave).not.toHaveBeenCalled()
+		await state().advance()
+		expect(testConnection).toHaveBeenCalledOnce()
+		expect(onSave).toHaveBeenCalledOnce()
+	})
+
+	it('stays on the test step after a failed test or a later edit', async () => {
+		const failing = setup({ outcome: { kind: 'failed', message: 'no' } })
+		await failing.state().advance()
+		await failing.state().advance()
+		expect(failing.testConnection).toHaveBeenCalledTimes(2)
+		expect(failing.onSave).not.toHaveBeenCalled()
+
+		const edited = setup()
+		await edited.state().advance()
+		edited.state().setField('host', 'other')
+		await edited.state().advance()
+		expect(edited.testConnection).toHaveBeenCalledTimes(2)
+		expect(edited.onSave).not.toHaveBeenCalled()
+	})
+
+	it('connects without a test, but not with missing details', async () => {
+		const { state, onSave, testConnection } = setup()
+		state().setField('host', '')
+		await state().connectNow()
+		expect(state().errors.host).toBe('Host is required.')
+		expect(onSave).not.toHaveBeenCalled()
+		state().setField('host', 'db.acme.io')
+		await state().connectNow()
+		expect(onSave).toHaveBeenCalledOnce()
+		expect(testConnection).not.toHaveBeenCalled()
 	})
 
 	it('refuses detections it cannot apply', () => {
 		const { state } = setup()
-		expect(state().applyDetection({ kind: 'datafile', path: './a.csv' }, 'url')).toBe(false)
-		expect(state().step).toBe('source')
+		expect(state().applyDetection({ kind: 'datafile', path: './a.csv' })).toBe(false)
+		expect(state().form).toMatchObject({ host: 'localhost', path: '' })
 	})
 
-	it('goes back to the source step but not while editing', () => {
-		const create = setup()
-		create.state().chooseSource('mysql')
-		create.state().back()
-		expect(create.state().step).toBe('source')
+	it('keeps what was typed for a source while another one is open', () => {
+		const { state } = setup()
+		state().setField('host', 'db.acme.io')
+		state().setField('password', 'secret')
+		state().chooseSource('neon')
+		state().chooseSource('sqlite')
+		state().setField('path', '/tmp/app.db')
+		state().chooseSource('postgres')
+		expect(state().form).toMatchObject({ host: 'db.acme.io', password: 'secret', path: '' })
+		state().chooseSource('sqlite')
+		expect(state().form.path).toBe('/tmp/app.db')
+	})
 
-		const edit = setup({ original: saved })
-		edit.state().back()
-		expect(edit.state().step).toBe('details')
+	it('drops the result of a test that was running when another source was chosen', async () => {
+		const { state } = setup()
+		const running = state().runTest()
+		state().chooseSource('mysql')
+		expect(await running).toBe(false)
+		expect(state().test.name).toBe('idle')
+	})
+
+	it.each(['disable', 'verify-full'] as const)(
+		'saves sslmode=%s from the fields and keeps it when switching to the URL',
+		async (sslMode) => {
+			const { state, onSave } = setup()
+			state().setField('host', 'db.acme.io')
+			state().setField('sslMode', sslMode)
+			await state().saveAnyway()
+			const draft = onSave.mock.calls[0][0]
+			expect(
+				JSON.stringify(frontendToBackendDatabaseInfo({ ...draft, id: 'x', createdAt: 0 }))
+			).toContain(`sslmode=${sslMode}`)
+
+			state().setUseString(true)
+			expect(state().form.connStr).toContain(`sslmode=${sslMode}`)
+		}
+	)
+
+	it('changes only the TLS setting of a connection URL', () => {
+		const { state } = setup()
+		state().setUseString(true)
+		state().setField(
+			'connStr',
+			'postgres://u:p@db.acme.io/shop?ssl=true&options=-c%20search_path%3Dapp'
+		)
+		expect(state().form.sslMode).toBe('require')
+		state().setField('sslMode', 'verify-full')
+		expect(state().form.connStr).toBe(
+			'postgres://u:p@db.acme.io/shop?options=-c%20search_path%3Dapp&sslmode=verify-full'
+		)
+		state().setField('sslMode', 'prefer')
+		expect(state().form.connStr).toBe(
+			'postgres://u:p@db.acme.io/shop?options=-c%20search_path%3Dapp'
+		)
 	})
 
 	it('shows every error and asks to focus the first one when saving an empty form', async () => {
@@ -359,7 +462,11 @@ describe('dialog store', () => {
 		state().chooseSource('postgres')
 		state().setField('host', 'acme-db.fly.dev')
 		state().switchToFlyProxy()
-		expect(state().form).toMatchObject({ host: 'localhost', port: '5432', ssl: false })
+		expect(state().form).toMatchObject({
+			host: 'localhost',
+			port: '5432',
+			sslMode: 'prefer'
+		})
 		expect(state().via).toBe('fly proxy')
 	})
 

@@ -1,115 +1,56 @@
 import { memo } from 'react'
-import { Check, Plug } from 'lucide-react'
+import { ChevronDown, Plug } from 'lucide-react'
+import { Button } from '@studio/shared/ui/button'
 import { DialogDescription, DialogTitle } from '@studio/shared/ui/dialog'
-import { cn } from '@studio/shared/utils/cn'
-import { SupportBadge } from '../support-badge'
-import { getSource } from './sources'
-import { SourceMark } from './source-mark'
+import { Kbd } from './kbd'
+import { RAIL_ID } from './source-rail'
 import { useDialog, useDialogStore } from './store-context'
 
-const STEPS = [
-	{ id: 'source', label: 'Source' },
-	{ id: 'details', label: 'Details' }
-] as const
+export const SOURCES_TOGGLE_ID = 'cd-sources-toggle'
 
 export const ConnectionDialogHeader = memo(function ConnectionDialogHeader() {
-	const original = useDialog((state) => state.original)
-
-	if (original) {
-		return (
-			<header className='flex items-center gap-4 border-b border-border/70 py-4 pl-6 pr-14'>
-				<div className='flex min-w-0 items-center gap-3'>
-					<Plug className='h-[18px] w-[18px] flex-none text-muted-foreground' />
-					<div className='min-w-0'>
-						<DialogTitle className='text-base font-semibold tracking-tight'>
-							Edit connection
-						</DialogTitle>
-						<DialogDescription className='mt-px truncate text-xs text-muted-foreground'>
-							{original.name}
-						</DialogDescription>
-					</div>
-				</div>
-				<span className='ml-auto inline-flex h-6 items-center gap-1.5 border border-border/70 pl-0.5 pr-2 text-xs'>
-					<SourceMark id={original.type} size='sm' />
-					{getSource(original.type).name}
-					<SupportBadge engine={getSource(original.type).support} className='ml-0.5' />
-				</span>
-			</header>
-		)
-	}
+	const isEdit = useDialog((state) => state.original !== null)
 
 	return (
-		<header className='flex min-h-[68px] items-center gap-4 border-b border-border/70 py-4 pl-6 pr-14'>
-			<div className='flex min-w-0 items-center gap-3'>
-				<Plug className='h-[18px] w-[18px] flex-none text-muted-foreground' />
-				<div className='min-w-0'>
-					<DialogTitle className='text-base font-semibold tracking-tight'>
-						New connection
-					</DialogTitle>
-					<DialogDescription className='mt-px text-xs text-muted-foreground'>
-						Paste a URL, drop a file, or pick what you connect to.
-					</DialogDescription>
-				</div>
-			</div>
-			<Steps />
+		<header className='flex h-(--cd-title) flex-none items-center gap-[11px] border-b border-border bg-card pl-[22px] pr-12 @max-2xl:pl-4'>
+			<Plug
+				aria-hidden='true'
+				className='h-[19px] w-[19px] flex-none text-foreground/85 @max-2xl:hidden'
+			/>
+			<DialogTitle className='text-base font-semibold tracking-tight'>
+				{isEdit ? 'Edit connection' : 'New connection'}
+			</DialogTitle>
+			<DialogDescription className='sr-only'>
+				{isEdit
+					? 'Change the details of this saved connection.'
+					: 'Choose a source and enter its details, or paste a connection URL.'}
+			</DialogDescription>
+			{isEdit ? null : <SourcesToggle />}
+			<Kbd className='ml-auto font-sans @max-2xl:hidden'>Esc</Kbd>
 		</header>
 	)
 })
 
-const Steps = memo(function Steps() {
+function SourcesToggle() {
 	const store = useDialogStore()
-	const step = useDialog((state) => state.step)
-	const current = STEPS.findIndex((item) => item.id === step)
+	const isOpen = useDialog((state) => state.railOpen)
 
 	return (
-		<ol className='ml-auto flex gap-0.5' aria-label='Progress'>
-			{STEPS.map((item, index) => {
-				const done = index < current
-				const body = (
-					<>
-						<span
-							className={cn(
-								'grid h-4 w-4 place-items-center border border-border/70 font-mono text-2xs font-medium',
-								index === current &&
-									'border-foreground bg-foreground text-background',
-								done && 'border-success-border text-success-text'
-							)}
-						>
-							{done ? <Check className='h-[11px] w-[11px]' /> : index + 1}
-						</span>
-						<span className='max-sm:hidden'>{item.label}</span>
-					</>
-				)
-				const base = cn(
-					'flex h-7 items-center gap-[7px] px-2.5 text-xs text-muted-foreground',
-					index === current && 'bg-accent text-foreground',
-					done && 'text-foreground/85'
-				)
-				return (
-					<li key={item.id}>
-						{done ? (
-							<button
-								type='button'
-								title='Back to sources (Alt+←)'
-								onClick={() => store.getState().back()}
-								className={cn(
-									base,
-									'transition-colors duration-150 hover:bg-focus hover:text-foreground focus-visible:bg-focus-strong'
-								)}
-							>
-								{body}
-							</button>
-						) : (
-							<span
-								aria-current={index === current ? 'step' : undefined}
-								className={base}
-							>
-								{body}
-							</span>
-						)}
-					</li>
-				)
-			})}
-		</ol>
+		<Button
+			id={SOURCES_TOGGLE_ID}
+			type='button'
+			variant='secondary'
+			size='sm'
+			aria-expanded={isOpen}
+			aria-controls={RAIL_ID}
+			onClick={() => {
+				if (isOpen) store.getState().setRailOpen(false)
+				else store.getState().focusSearch()
+			}}
+			className='hidden h-7 gap-1.5 px-2 @max-2xl:inline-flex'
+		>
+			Sources
+			<ChevronDown className='size-3.5' />
+		</Button>
 	)
-})
+}

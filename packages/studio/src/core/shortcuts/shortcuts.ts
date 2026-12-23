@@ -26,7 +26,7 @@ import { formatShortcut, getModifierSymbols } from '@remcostoeten/use-shortcut/f
 export type ShortcutDefinition = {
 	combo: string | string[]
 	description: string
-	scope?: 'global' | 'data-grid' | 'sql-console' | 'editor'
+	scope?: 'global' | 'data-grid' | 'sql-console' | 'editor' | 'connection-dialog'
 	context?: 'header'
 }
 
@@ -135,6 +135,28 @@ export const APP_SHORTCUTS = {
 	gotoRailItem7: { combo: 'shift+7', description: 'Go to icon rail item 7', scope: 'global' },
 	gotoRailItem8: { combo: 'shift+8', description: 'Go to icon rail item 8', scope: 'global' },
 	gotoRailItem9: { combo: 'shift+9', description: 'Go to icon rail item 9', scope: 'global' },
+
+	// ── Connection dialog ────────────────────────────────────────────────────
+	connectionPaste: {
+		combo: 'mod+v',
+		description: 'Fill in the connection from the clipboard',
+		scope: 'connection-dialog'
+	},
+	connectionNextStep: {
+		combo: 'enter',
+		description: 'Test the connection, then connect',
+		scope: 'connection-dialog'
+	},
+	connectionTest: {
+		combo: 'mod+enter',
+		description: 'Test the connection',
+		scope: 'connection-dialog'
+	},
+	connectionConnect: {
+		combo: 'mod+shift+enter',
+		description: 'Connect without testing',
+		scope: 'connection-dialog'
+	},
 
 	// ── SQL Console ──────────────────────────────────────────────────────────
 	runQuery: {
@@ -541,6 +563,12 @@ export const SHORTCUT_CATEGORIES: Record<string, ShortcutName[]> = {
 		'gotoRailItem9'
 	],
 	View: ['zoomIn', 'zoomOut', 'zoomReset', 'toggleFullscreen'],
+	'Connection Dialog': [
+		'connectionPaste',
+		'connectionNextStep',
+		'connectionTest',
+		'connectionConnect'
+	],
 	'SQL Console': [
 		'runQuery',
 		'runSelection',

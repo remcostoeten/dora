@@ -1,4 +1,4 @@
-import type { DatabaseType, SshAuthMethod } from '../../types'
+import type { DatabaseType, SshAuthMethod, SslMode } from '../../types'
 
 export type IntegrationKey =
 	| 'supabase'
@@ -16,17 +16,14 @@ export type SourceId = DatabaseType | IntegrationKey
 
 export type SourceKind = 'server' | 'file' | 'libsql' | 'provider' | 'managed'
 
-export type Step = 'source' | 'details'
-
-export type FilledFrom = 'url' | 'drop'
-
 export type FormState = {
 	host: string
 	port: string
 	user: string
 	password: string
 	database: string
-	ssl: boolean
+	sslMode: SslMode
+	trustCertificate: boolean
 	pooler: boolean
 	useString: boolean
 	connStr: string
@@ -65,6 +62,14 @@ export const SERVER_ENGINES: readonly ServerEngine[] = [
 	'mssql'
 ]
 
+export const SSL_MODES: Record<ServerEngine, readonly SslMode[]> = {
+	postgres: ['disable', 'prefer', 'require', 'verify-full'],
+	cockroach: ['disable', 'prefer', 'require', 'verify-full'],
+	mysql: ['disable', 'require'],
+	mariadb: ['disable', 'require'],
+	mssql: []
+}
+
 export const SSH_ERROR_KEYS: readonly FormKey[] = [
 	'sshHost',
 	'sshUser',
@@ -75,20 +80,21 @@ export const SSH_ERROR_KEYS: readonly FormKey[] = [
 export const FIELD_LABELS: Record<ErrorKey, string> = {
 	host: 'Host',
 	port: 'Port',
-	user: 'User',
+	user: 'Username',
 	password: 'Password',
 	database: 'Database',
-	ssl: 'SSL',
+	sslMode: 'SSL mode',
+	trustCertificate: 'Server certificate',
 	pooler: 'Pooler mode',
 	useString: 'Connection mode',
-	connStr: 'Connection string',
-	path: 'Database file',
+	connStr: 'Connection URL',
+	path: 'File path',
 	url: 'Database URL',
 	token: 'Auth token',
 	sshOn: 'SSH tunnel',
 	sshHost: 'SSH host',
 	sshPort: 'SSH port',
-	sshUser: 'SSH user',
+	sshUser: 'SSH username',
 	sshAuth: 'SSH authentication',
 	sshPassword: 'SSH password',
 	sshKeyPath: 'Private key',
@@ -102,6 +108,19 @@ export function isServerEngine(type: SourceId): type is ServerEngine {
 	return (SERVER_ENGINES as readonly string[]).includes(type)
 }
 
+/**
+ * @name nearestSslMode
+ * @description Translates a TLS mode to the closest one the engine offers, so
+ * a mode survives a switch between engines without weakening it.
+ *
+ * @example
+ * nearestSslMode('mysql', 'verify-full') // "require"
+ */
+export function nearestSslMode(engine: ServerEngine, mode: SslMode): SslMode {
+	if (engine !== 'mysql' && engine !== 'mariadb') return mode
+	return mode === 'require' || mode === 'verify-full' ? 'require' : 'disable'
+}
+
 export function blankForm(): FormState {
 	return {
 		host: '',
@@ -109,7 +128,8 @@ export function blankForm(): FormState {
 		user: '',
 		password: '',
 		database: '',
-		ssl: false,
+		sslMode: 'prefer',
+		trustCertificate: false,
 		pooler: false,
 		useString: false,
 		connStr: '',

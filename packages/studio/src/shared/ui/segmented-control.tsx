@@ -3,7 +3,7 @@ import { cn } from '@studio/shared/utils/cn'
 
 type SegmentedProps<Value extends string> = {
 	value: Value
-	options: { value: Value; label: string }[]
+	options: readonly { value: Value; label: string; icon?: ReactNode }[]
 	onChange: (value: Value) => void
 	label: string
 }
@@ -30,12 +30,13 @@ export function SegmentedControl<Value extends string>({
 						tabIndex={checked ? 0 : -1}
 						onClick={() => onChange(option.value)}
 						className={cn(
-							'h-6 whitespace-nowrap rounded-[5px] px-2.5 text-xs font-medium transition-[background-color,scale] duration-(--focus-duration) ease-(--ease-out) focus-visible:bg-focus-strong focus-visible:text-foreground active:scale-[0.96] motion-reduce:transition-none motion-reduce:active:scale-100',
+							'inline-flex h-6 items-center gap-1.5 whitespace-nowrap rounded-[5px] px-2.5 text-xs font-medium transition-[background-color,scale] duration-(--focus-duration) ease-(--ease-out) focus-visible:bg-focus-strong focus-visible:text-foreground active:scale-[0.96] motion-reduce:transition-none motion-reduce:active:scale-100',
 							checked
 								? 'bg-secondary text-foreground'
 								: 'text-muted-foreground hover:bg-foreground/[0.06] hover:text-secondary-foreground'
 						)}
 					>
+						{option.icon}
 						{option.label}
 					</button>
 				)

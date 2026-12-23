@@ -1,5 +1,6 @@
 import { memo, useCallback, useRef, useState, type ReactNode } from 'react'
 import { AlertCircle, Check, Eye, EyeOff, Info } from 'lucide-react'
+import { IconButton } from '@studio/shared/ui/icon-button'
 import { Textarea } from '@studio/shared/ui/textarea'
 import { cn } from '@studio/shared/utils/cn'
 import { effectiveName } from './store'
@@ -7,13 +8,18 @@ import { useDialog, useDialogStore, useFocusRequest } from './store-context'
 import type { FormKey, FormState } from './model'
 import { suggestName } from './connection-mapping'
 
-type StringKey = { [Key in FormKey]: FormState[Key] extends string ? Key : never }[FormKey]
-type BooleanKey = { [Key in FormKey]: FormState[Key] extends boolean ? Key : never }[FormKey]
+type StringKey = Exclude<
+	{ [Key in FormKey]: FormState[Key] extends string ? Key : never }[FormKey],
+	'sslMode' | 'sshAuth'
+>
+export type BooleanKey = {
+	[Key in FormKey]: FormState[Key] extends boolean ? Key : never
+}[FormKey]
 
 export const FIELD_CLASS =
-	'h-9 w-full min-w-0 border border-border/70 bg-foreground/[0.03] px-2.5 text-sm outline-none transition-colors duration-150 placeholder:text-subtle-foreground hover:bg-foreground/[0.055] focus:bg-focus aria-[invalid=true]:border-destructive-border aria-[invalid=true]:bg-destructive-soft'
+	'h-[var(--cd-field)] w-full min-w-0 rounded-lg border border-border bg-background px-[11px] text-sm outline-none transition-colors duration-150 placeholder:text-subtle-foreground hover:bg-secondary/60 focus-visible:bg-accent aria-[invalid=true]:border-destructive-border aria-[invalid=true]:bg-destructive-soft'
 
-export const MICRO_CLASS = 'text-xs uppercase tracking-[0.18em] text-muted-foreground'
+export const LABEL_CLASS = 'mb-1.5 flex items-center gap-2 text-xs font-medium text-foreground/85'
 
 export function fieldId(name: string): string {
 	return `cd-${name}`
@@ -65,31 +71,28 @@ export const TextField = memo(function TextField({
 		spellCheck: false,
 		'aria-invalid': error ? true : undefined,
 		'aria-describedby': `${id}-msg`,
-		className: cn(FIELD_CLASS, mono && 'font-mono'),
+		className: cn(FIELD_CLASS, mono && 'font-mono text-xs', secret && 'pr-11'),
 		onChange: (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
 			store.getState().setField(name, event.target.value)
 	}
 
 	return (
 		<div className={cn('min-w-0', className)}>
-			<label
-				htmlFor={id}
-				className='mb-1.5 flex items-center gap-2 text-xs font-medium text-foreground/80'
-			>
+			<label htmlFor={id} className={LABEL_CLASS}>
 				{label}
 				{optional ? (
 					<span className='font-normal text-muted-foreground'>Optional</span>
 				) : null}
 			</label>
-			<div className='flex'>
+			<div className='relative flex gap-2'>
 				{multiline ? (
 					<Textarea
 						{...common}
 						ref={setElement}
-						rows={3}
+						rows={2}
 						className={cn(
 							common.className,
-							'h-auto min-h-[78px] resize-y py-2 leading-relaxed break-all'
+							'field-sizing-content h-auto min-h-[var(--cd-field)] max-h-[105px] resize-none py-[7px] leading-5 break-all'
 						)}
 					/>
 				) : (
@@ -101,18 +104,14 @@ export const TextField = memo(function TextField({
 					/>
 				)}
 				{secret ? (
-					<button
-						type='button'
-						aria-label={`${revealed ? 'Hide' : 'Show'} ${label.toLowerCase()}`}
+					<IconButton
+						size='sm'
+						label={`${revealed ? 'Hide' : 'Show'} ${label.toLowerCase()}`}
 						onClick={() => setRevealed((shown) => !shown)}
-						className='grid w-9 flex-none place-items-center border border-l-0 border-border/70 bg-foreground/[0.03] text-muted-foreground transition-colors duration-150 hover:bg-focus hover:text-foreground focus-visible:bg-focus-strong'
+						className='absolute right-1 top-1/2 -translate-y-1/2 text-muted-foreground active:scale-100'
 					>
-						{revealed ? (
-							<EyeOff className='h-[15px] w-[15px]' />
-						) : (
-							<Eye className='h-[15px] w-[15px]' />
-						)}
-					</button>
+						{revealed ? <EyeOff /> : <Eye />}
+					</IconButton>
 				) : null}
 				{suffix}
 			</div>
@@ -143,11 +142,7 @@ function FieldMessage({ id, error, help }: MessageProps) {
 	)
 }
 
-type NameProps = {
-	help: string
-}
-
-export const NameField = memo(function NameField({ help }: NameProps) {
+export const NameField = memo(function NameField() {
 	const store = useDialogStore()
 	const value = useDialog(effectiveName)
 	const placeholder = useDialog((state) =>
@@ -159,10 +154,7 @@ export const NameField = memo(function NameField({ help }: NameProps) {
 
 	return (
 		<div>
-			<label
-				htmlFor={fieldId('name')}
-				className='mb-1.5 block text-xs font-medium text-foreground/80'
-			>
+			<label htmlFor={fieldId('name')} className={LABEL_CLASS}>
 				Connection name
 			</label>
 			<input
@@ -177,102 +169,10 @@ export const NameField = memo(function NameField({ help }: NameProps) {
 				onChange={(event) => store.getState().setName(event.target.value)}
 				className={FIELD_CLASS}
 			/>
-			<FieldMessage id={`${fieldId('name')}-msg`} error={error} help={help} />
+			<FieldMessage id={`${fieldId('name')}-msg`} error={error} help={null} />
 		</div>
 	)
 })
-
-type CheckProps = {
-	name: BooleanKey
-	title: string
-	hint?: string
-}
-
-export const CheckRow = memo(function CheckRow({ name, title, hint }: CheckProps) {
-	const store = useDialogStore()
-	const checked = useDialog((state) => state.form[name])
-
-	return (
-		<label className='-mx-2.5 flex cursor-pointer items-start gap-2.5 px-2.5 py-2 transition-colors duration-150 hover:bg-focus has-[:focus-visible]:bg-focus-strong'>
-			<input
-				type='checkbox'
-				checked={checked}
-				onChange={(event) => store.getState().setField(name, event.target.checked)}
-				className='peer sr-only'
-			/>
-			<span className='mt-0.5 grid h-4 w-4 flex-none place-items-center border border-foreground/35 text-transparent transition-colors duration-150 peer-checked:border-foreground peer-checked:bg-foreground peer-checked:text-background'>
-				<Check className='h-3 w-3' />
-			</span>
-			<span className='text-sm'>
-				{title}
-				{hint ? (
-					<small className='block text-xs text-muted-foreground'>{hint}</small>
-				) : null}
-			</span>
-		</label>
-	)
-})
-
-type SwitchProps = {
-	name: BooleanKey
-	title: string
-	why?: string
-}
-
-export const SwitchRow = memo(function SwitchRow({ name, title, why }: SwitchProps) {
-	const store = useDialogStore()
-	const checked = useDialog((state) => state.form[name])
-
-	return (
-		<label className='flex h-9 cursor-pointer items-center gap-2.5 border border-border/70 bg-foreground/[0.03] px-2.5 transition-colors duration-150 hover:bg-foreground/[0.055] has-[:focus-visible]:bg-focus-strong'>
-			<input
-				type='checkbox'
-				checked={checked}
-				onChange={(event) => store.getState().setField(name, event.target.checked)}
-				className='peer sr-only'
-			/>
-			<span className='relative h-4 w-7 flex-none bg-foreground/[0.18] transition-colors duration-150 after:absolute after:left-0.5 after:top-0.5 after:h-3 after:w-3 after:bg-card after:transition-transform after:duration-150 peer-checked:bg-emerald-500 peer-checked:after:translate-x-3' />
-			<span className='flex-1 text-sm'>{title}</span>
-			{why ? (
-				<span className='min-w-0 truncate text-2xs text-muted-foreground'>{why}</span>
-			) : null}
-		</label>
-	)
-})
-
-type SegmentedProps<Value extends string> = {
-	label: string
-	value: Value
-	items: readonly { value: Value; label: string }[]
-	onChange: (value: Value) => void
-}
-
-export function Segmented<Value extends string>({
-	label,
-	value,
-	items,
-	onChange
-}: SegmentedProps<Value>) {
-	return (
-		<div role='tablist' aria-label={label} className='inline-flex border border-border/70'>
-			{items.map((item, index) => (
-				<button
-					key={item.value}
-					type='button'
-					role='tab'
-					aria-selected={item.value === value}
-					onClick={() => onChange(item.value)}
-					className={cn(
-						'h-7 px-3 text-xs text-muted-foreground transition-colors duration-150 hover:bg-focus hover:text-foreground focus-visible:bg-focus-strong aria-selected:bg-foreground/[0.11] aria-selected:font-medium aria-selected:text-foreground',
-						index > 0 && 'border-l border-border/70'
-					)}
-				>
-					{item.label}
-				</button>
-			))}
-		</div>
-	)
-}
 
 type NoteProps = {
 	tone: 'info' | 'error' | 'ok'
@@ -292,7 +192,7 @@ export function Note({ tone, children, className }: NoteProps) {
 		<div
 			role={tone === 'error' ? 'alert' : undefined}
 			className={cn(
-				'flex items-start gap-2.5 border px-3 py-2.5 text-xs leading-relaxed',
+				'flex items-start gap-2.5 rounded-lg border px-3 py-2.5 text-xs leading-relaxed',
 				NOTE_TONE[tone],
 				className
 			)}
