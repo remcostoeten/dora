@@ -1,5 +1,6 @@
 import { useToast } from '@studio/shared/ui/use-toast'
 import { noop } from '@studio/shared/utils/noop'
+import { isNeonConnectionId } from '@studio/core/data-provider/adapters/neon/connections'
 import { useAdapter, useDataMutation, useConnections, useSchema } from '@studio/core/data-provider'
 import { useConnectionPhase } from '@studio/core/data-provider/connection-phase'
 import { getAdapterError } from '@studio/core/data-provider/types'
@@ -223,7 +224,10 @@ export function DatabaseStudio({
 	const canAttachFiles = sourceCaps ? isUiActionVisible('attach-file', sourceCaps) : false
 	const canExportFile =
 		(sourceCaps ? isUiActionVisible('export-data', sourceCaps) : true) && !privacyMaskData
-	const showLiveMonitor = sourceCaps ? isUiActionVisible('live-monitor', sourceCaps) : false
+	const showLiveMonitor =
+		sourceCaps && !isNeonConnectionId(activeConnectionId ?? '')
+			? isUiActionVisible('live-monitor', sourceCaps)
+			: false
 	const canBackup = sourceCaps?.canDump ?? false
 	const canRestore = sourceCaps?.canRunSql && !sourceCaps.isReadonly
 	const existingTableNames = useMemo(

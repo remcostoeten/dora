@@ -6,7 +6,6 @@ import { BrowserRouter, Routes, Route } from 'react-router-dom'
 import { CrashReportDialog } from '@studio/components/crash-report-dialog'
 import { CredentialStorageNotice } from '@studio/components/credential-storage-notice'
 import { DemoBanner } from '@studio/components/demo-banner'
-import { DemoNoticeBar } from '@studio/components/demo-notice-bar'
 import { StorageQuotaNotice } from '@studio/components/storage-quota-notice'
 import { Toaster } from '@studio/shared/ui/notifier'
 import { useSettings } from '@studio/core/settings'
@@ -64,7 +63,6 @@ export function StudioApp({ forceMock = false, analyticsConfig, basename }: Prop
 			<QueryClientProvider client={queryClient}>
 				<AppProviders forceMock={forceMock} analyticsConfig={analyticsConfig}>
 					<div className='absolute inset-0 flex flex-col'>
-						<DemoNoticeBar />
 						<DemoBanner />
 						<CredentialStorageNotice />
 						<div className='flex-1 overflow-hidden'>

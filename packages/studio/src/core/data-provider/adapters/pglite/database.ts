@@ -3,8 +3,6 @@ import type { TableInfo } from '@studio/lib/bindings'
 import { MOCK_SCHEMAS, MOCK_TABLE_DATA } from '../../mock-data'
 import { buildSeedPlan } from './seed'
 
-export const PG_DEMO_CONNECTION_IDS = ['demo-ecommerce-001', 'demo-analytics-003', 'demo-hr-004']
-
 const INT8 = 20
 const DATE = 1082
 const TIME = 1083
@@ -20,7 +18,7 @@ function parseInt8(value: string): number | string {
 	return Number.isSafeInteger(parsed) ? parsed : value
 }
 
-const PARSERS = {
+export const PARSERS: Record<number, (value: string) => number | string> = {
 	[INT8]: parseInt8,
 	[DATE]: keepText,
 	[TIME]: keepText,

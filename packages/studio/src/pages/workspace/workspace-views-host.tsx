@@ -31,6 +31,7 @@ import { WorkspaceView, WorkspaceViews } from '@studio/core/workspace-views'
 import { useStableHandlers } from '@studio/features/database-studio/hooks/use-stable-handlers'
 import { isDataFileSessionConnection } from '@studio/features/connections/source-caps'
 import type { Connection } from '@studio/features/connections/types'
+import { ConnectionNotice, ConnectionNoticeChip } from '@studio/features/connection-notice'
 import { ConnectionTabBar } from '@studio/features/connection-tab-bar'
 import { KvLoadingShell } from '@studio/features/kv-studio/kv-loading-shell'
 import { TabBar } from '@studio/features/tab-bar'
@@ -236,6 +237,7 @@ const DatabaseStudioHost = memo(function DatabaseStudioHost({ actions }: ViewPro
 		<div className='flex flex-col flex-1 min-h-0'>
 			<WorkspaceConnectionTabBar actions={actions} />
 			<WorkspaceTabBar />
+			<ConnectionNotice connectionId={activeConnectionId} />
 			<ErrorBoundary feature='Database Studio'>
 				<DatabaseStudio
 					tableId={activeTab?.tableId ?? ''}
@@ -271,6 +273,7 @@ const SqlConsoleHost = memo(function SqlConsoleHost({ actions }: ViewProps) {
 	return (
 		<div className='flex flex-col flex-1 min-h-0'>
 			<WorkspaceConnectionTabBar actions={actions} />
+			<ConnectionNotice connectionId={activeConnectionId} />
 			<ErrorBoundary feature='SQL Console'>
 				<SqlConsole
 					activeConnectionId={activeConnectionId}
@@ -487,6 +490,15 @@ const WorkspaceTabBar = memo(function WorkspaceTabBar() {
 	)
 })
 
+function ConnectionBarControls({ connectionId }: { connectionId: string }) {
+	return (
+		<>
+			<ConnectionNoticeChip connectionId={connectionId} />
+			<WindowControls />
+		</>
+	)
+}
+
 const WorkspaceConnectionTabBar = memo(function WorkspaceConnectionTabBar({ actions }: ViewProps) {
 	const connections = useConnectionList()
 	const openConnectionIds = useOpenConnectionIds()
@@ -519,7 +531,7 @@ const WorkspaceConnectionTabBar = memo(function WorkspaceConnectionTabBar({ acti
 			onCloseConnectionsToLeft={actions.handleCloseConnectionsToLeft}
 			onCloseConnectionsToRight={actions.handleCloseConnectionsToRight}
 			onAddConnection={actions.handleOpenNewConnection}
-			rightSlot={<WindowControls />}
+			rightSlot={<ConnectionBarControls connectionId={activeConnectionId} />}
 		/>
 	)
 })

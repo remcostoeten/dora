@@ -26,14 +26,10 @@ import type {
 	QueryResult
 } from '../../types'
 import { buildMockAdapter, withCallCounter } from '../mock'
-import {
-	type DemoDatabase,
-	PG_DEMO_CONNECTION_IDS,
-	demoRows,
-	demoTables,
-	isDemoDatabaseReady,
-	openDemoDatabase
-} from './database'
+import { isNeonConnectionId, neonConnections } from '../neon/connections'
+import type { PostgresDatabase } from '../postgres-database'
+import { PG_DEMO_CONNECTION_IDS } from './connection-ids'
+import { demoRows, demoTables, isDemoDatabaseReady, openDemoDatabase } from './database'
 import { readLiveSchema } from './introspect'
 import { quoteIdent } from './seed'
 
@@ -59,14 +55,25 @@ const TYPE_NAMES: Record<number, string> = {
 }
 
 let nextQueryId = 1
+
+/**
+ * @name allocateQueryId
+ * @description Hands out query ids that are unique across every browser adapter, so a cancel never hits another adapter's query.
+ * @example
+ * const queryId = allocateQueryId()
+ */
+export function allocateQueryId(): number {
+	return nextQueryId++
+}
+
 const pendingQueries = new Map<number, string>()
 const cancelledQueries = new Set<number>()
 const liveSchemas = new Map<string, Promise<DatabaseSchema>>()
 
-function liveSchema(databaseId: string, db: DemoDatabase): Promise<DatabaseSchema> {
+function liveSchema(databaseId: string, db: PostgresDatabase): Promise<DatabaseSchema> {
 	let schema = liveSchemas.get(databaseId)
 	if (!schema) {
-		schema = readLiveSchema(db)
+		schema = readLiveSchema(db, isNeonConnectionId(databaseId) ? 'estimate' : 'exact')
 		schema.catch(function () {
 			liveSchemas.delete(databaseId)
 		})
@@ -75,7 +82,13 @@ function liveSchema(databaseId: string, db: DemoDatabase): Promise<DatabaseSchem
 	return schema
 }
 
-function schemaChanged(databaseId: string) {
+/**
+ * @name schemaChanged
+ * @description Drops the cached schema of a database, so the next read introspects it again.
+ * @example
+ * schemaChanged(connectionId)
+ */
+export function schemaChanged(databaseId: string) {
 	liveSchemas.delete(databaseId)
 }
 
@@ -92,12 +105,13 @@ function errorMessage(error: unknown): string {
 }
 
 /**
- * @name resolveDemoDatabaseId
- * @description Maps a connection to the Postgres demo database that serves it, or null when the mock adapter keeps it (the SQLite blog demo). Connections the demo does not know borrow the e-commerce database, as the mock adapter does.
+ * @name resolveDatabaseId
+ * @description Maps a connection to the Postgres database that serves it: itself for a Neon connection, a demo database otherwise, or null when the mock adapter keeps it (the SQLite blog demo). Connections the demo does not know borrow the e-commerce database, as the mock adapter does.
  * @example
- * resolveDemoDatabaseId('demo-hr-004')
+ * resolveDatabaseId('demo-hr-004')
  */
-export function resolveDemoDatabaseId(connectionId: string): string | null {
+export function resolveDatabaseId(connectionId: string): string | null {
+	if (isNeonConnectionId(connectionId)) return connectionId
 	const schemaId = MOCK_SCHEMAS[connectionId] ? connectionId : 'demo-ecommerce-001'
 	return PG_DEMO_CONNECTION_IDS.includes(schemaId) ? schemaId : null
 }
@@ -197,7 +211,13 @@ export function snapshotPage(
 	}
 }
 
-function lastResultWithFields(results: Results[]): Results | undefined {
+/**
+ * @name lastResultWithFields
+ * @description Picks the result to show for a script with several statements: the last one that returned columns, else the last one.
+ * @example
+ * const shown = lastResultWithFields(results)
+ */
+export function lastResultWithFields(results: Results[]): Results | undefined {
 	for (let index = results.length - 1; index >= 0; index--) {
 		if (results[index].fields.length > 0) return results[index]
 	}
@@ -230,19 +250,37 @@ function deletion(affected: number): AdapterResult<MutationResult> {
 	return ok({ success: true, affected_rows: affected, message: `${affected} row(s) deleted` })
 }
 
+function isDatabaseReady(databaseId: string): boolean {
+	return isNeonConnectionId(databaseId) || isDemoDatabaseReady(databaseId)
+}
+
+async function openDatabase(databaseId: string): Promise<PostgresDatabase> {
+	if (!isNeonConnectionId(databaseId)) return openDemoDatabase(databaseId)
+	const connection = neonConnections.get(databaseId)
+	if (!connection) throw new Error('This Neon connection is closed. Add it again.')
+	return connection.db
+}
+
+function tableIn(schema: DatabaseSchema, tableName: string): TableInfo | undefined {
+	const { schemaName, tableName: name } = getTableRefParts(tableName)
+	return schema.tables.find(
+		(table) => table.name === name && table.schema === (schemaName ?? 'public')
+	)
+}
+
 async function withDatabase<T>(
 	databaseId: string,
-	run: (db: DemoDatabase) => Promise<AdapterResult<T>>
+	run: (db: PostgresDatabase) => Promise<AdapterResult<T>>
 ): Promise<AdapterResult<T>> {
 	try {
-		return await run(await openDemoDatabase(databaseId))
+		return await run(await openDatabase(databaseId))
 	} catch (error) {
 		return err(errorMessage(error))
 	}
 }
 
 async function fetchFromDatabase(
-	db: DemoDatabase,
+	db: PostgresDatabase,
 	databaseId: string,
 	tableName: string,
 	page: number,
@@ -258,16 +296,15 @@ async function fetchFromDatabase(
 	const orderSql = sort
 		? ` ORDER BY ${quoteIdent(sort.column)} ${sort.direction === 'desc' ? 'DESC' : 'ASC'}`
 		: ''
-	const rows = await db.query<Row>(
-		`SELECT * FROM ${tableRef(tableName)}${whereSql}${orderSql} LIMIT ${pageSize} OFFSET ${page * pageSize}`
-	)
-	const count = await db.query<{ count: number }>(
-		`SELECT count(*)::int AS count FROM ${tableRef(tableName)}${whereSql}`
-	)
-	const name = getTableRefParts(tableName).tableName
-	const table = (await liveSchema(databaseId, db)).tables.find(function (candidate) {
-		return candidate.name === name
-	})
+	const [rows, count] = await Promise.all([
+		db.query<Row>(
+			`SELECT * FROM ${tableRef(tableName)}${whereSql}${orderSql} LIMIT ${pageSize} OFFSET ${page * pageSize}`
+		),
+		db.query<{ count: number }>(
+			`SELECT count(*) AS count FROM ${tableRef(tableName)}${whereSql}`
+		)
+	])
+	const table = tableIn(await liveSchema(databaseId, db), tableName)
 	return ok({
 		columns: columnsOf(table ?? findTable(databaseId, tableName), rows.rows),
 		rows: rows.rows,
@@ -276,7 +313,13 @@ async function fetchFromDatabase(
 	})
 }
 
-function toQueryResult(result: Results | undefined, startedAt: number): QueryResult {
+/**
+ * @name toQueryResult
+ * @description Turns a raw Postgres result into the paged result the SQL console renders.
+ * @example
+ * const result = toQueryResult(shown, startedAt)
+ */
+export function toQueryResult(result: Results | undefined, startedAt: number): QueryResult {
 	const fields = result?.fields ?? []
 	const rows = (result?.rows ?? []) as Row[]
 	const columns = fields.map(function (field) {
@@ -349,7 +392,7 @@ export function createPgliteAdapter(): DataAdapter {
 			conjunction,
 			filterGroup
 		) {
-			const databaseId = resolveDemoDatabaseId(connectionId)
+			const databaseId = resolveDatabaseId(connectionId)
 			if (!databaseId) {
 				return base.fetchTableData(
 					connectionId,
@@ -363,7 +406,7 @@ export function createPgliteAdapter(): DataAdapter {
 				)
 			}
 			const filtered = Boolean(filterGroup?.conditions.length || filters?.length)
-			if (!isDemoDatabaseReady(databaseId) && !filtered) {
+			if (!isDatabaseReady(databaseId) && !filtered) {
 				return ok(snapshotPage(databaseId, tableName, page, pageSize, sort))
 			}
 			return withDatabase(databaseId, function (db) {
@@ -382,7 +425,7 @@ export function createPgliteAdapter(): DataAdapter {
 		},
 
 		async resolvePostgresRelation(connectionId, tableOid, identifier, key) {
-			const databaseId = resolveDemoDatabaseId(connectionId)
+			const databaseId = resolveDatabaseId(connectionId)
 			if (!databaseId)
 				return base.resolvePostgresRelation(connectionId, tableOid, identifier, key)
 			return withDatabase(databaseId, async (db) => {
@@ -402,7 +445,7 @@ export function createPgliteAdapter(): DataAdapter {
 		},
 
 		async writeResultRow(connectionId, write) {
-			const databaseId = resolveDemoDatabaseId(connectionId)
+			const databaseId = resolveDatabaseId(connectionId)
 			if (!databaseId) return base.writeResultRow(connectionId, write)
 			const { edit } = write
 			const table = (write.schema ? [write.schema, write.table] : [write.table])
@@ -436,8 +479,8 @@ export function createPgliteAdapter(): DataAdapter {
 		},
 
 		async getSchema(connectionId) {
-			const databaseId = resolveDemoDatabaseId(connectionId)
-			if (!databaseId || !isDemoDatabaseReady(databaseId)) return base.getSchema(connectionId)
+			const databaseId = resolveDatabaseId(connectionId)
+			if (!databaseId || !isDatabaseReady(databaseId)) return base.getSchema(connectionId)
 			return withDatabase(databaseId, async function (db) {
 				return ok(await liveSchema(databaseId, db))
 			})
@@ -448,9 +491,9 @@ export function createPgliteAdapter(): DataAdapter {
 			query: string,
 			options?: ExecuteQueryOptions
 		): Promise<AdapterResult<QueryResult>> {
-			const databaseId = resolveDemoDatabaseId(connectionId)
+			const databaseId = resolveDatabaseId(connectionId)
 			if (!databaseId) return base.executeQuery(connectionId, query, options)
-			const queryId = nextQueryId++
+			const queryId = allocateQueryId()
 			pendingQueries.set(queryId, connectionId)
 			options?.onStarted?.([queryId])
 			try {
@@ -492,7 +535,7 @@ export function createPgliteAdapter(): DataAdapter {
 			columnName,
 			newValue
 		) {
-			const databaseId = resolveDemoDatabaseId(connectionId)
+			const databaseId = resolveDatabaseId(connectionId)
 			if (!databaseId) {
 				return base.updateCell(
 					connectionId,
@@ -518,7 +561,7 @@ export function createPgliteAdapter(): DataAdapter {
 			primaryKeyColumn: string,
 			cells: CellWrite[]
 		) {
-			const databaseId = resolveDemoDatabaseId(connectionId)
+			const databaseId = resolveDatabaseId(connectionId)
 			if (!databaseId)
 				return base.updateCells(connectionId, tableName, primaryKeyColumn, cells)
 			const keysLast = [
@@ -544,7 +587,7 @@ export function createPgliteAdapter(): DataAdapter {
 		},
 
 		async deleteRows(connectionId, tableName, primaryKeyColumn, primaryKeyValues) {
-			const databaseId = resolveDemoDatabaseId(connectionId)
+			const databaseId = resolveDatabaseId(connectionId)
 			if (!databaseId) {
 				return base.deleteRows(connectionId, tableName, primaryKeyColumn, primaryKeyValues)
 			}
@@ -560,7 +603,7 @@ export function createPgliteAdapter(): DataAdapter {
 		},
 
 		async insertRows(connectionId, tableName, rows) {
-			const databaseId = resolveDemoDatabaseId(connectionId)
+			const databaseId = resolveDatabaseId(connectionId)
 			if (!databaseId) return base.insertRows(connectionId, tableName, rows)
 			return withDatabase(databaseId, async function (db) {
 				let isCommitting = false
@@ -590,7 +633,7 @@ export function createPgliteAdapter(): DataAdapter {
 		},
 
 		async insertRow(connectionId, tableName, rowData) {
-			const databaseId = resolveDemoDatabaseId(connectionId)
+			const databaseId = resolveDatabaseId(connectionId)
 			if (!databaseId) return base.insertRow(connectionId, tableName, rowData)
 			const columns = Object.keys(rowData)
 			return withDatabase(databaseId, async function (db) {
@@ -608,7 +651,7 @@ export function createPgliteAdapter(): DataAdapter {
 		},
 
 		async duplicateRows(connectionId, tableName, primaryKeyColumn, primaryKeyValues) {
-			const databaseId = resolveDemoDatabaseId(connectionId)
+			const databaseId = resolveDatabaseId(connectionId)
 			if (!databaseId) {
 				return base.duplicateRows(
 					connectionId,
@@ -619,10 +662,7 @@ export function createPgliteAdapter(): DataAdapter {
 			}
 			if (primaryKeyValues.length === 0) return mutation(0, 0, 'inserted')
 			return withDatabase(databaseId, async function (db) {
-				const name = getTableRefParts(tableName).tableName
-				const table = (await liveSchema(databaseId, db)).tables.find(function (candidate) {
-					return candidate.name === name
-				})
+				const table = tableIn(await liveSchema(databaseId, db), tableName)
 				if (!table) return mutation(0, primaryKeyValues.length, 'inserted')
 				const columns = table.columns
 					.filter(function (column) {
@@ -642,7 +682,7 @@ export function createPgliteAdapter(): DataAdapter {
 		},
 
 		async executeBatch(connectionId, statements) {
-			const databaseId = resolveDemoDatabaseId(connectionId)
+			const databaseId = resolveDatabaseId(connectionId)
 			if (!databaseId) return base.executeBatch(connectionId, statements)
 			return withDatabase(databaseId, async function (db) {
 				await db.transaction(async function (tx) {
@@ -654,17 +694,18 @@ export function createPgliteAdapter(): DataAdapter {
 		},
 
 		async dropTable(connectionId, tableName) {
-			const databaseId = resolveDemoDatabaseId(connectionId)
+			const databaseId = resolveDatabaseId(connectionId)
 			if (!databaseId) return base.dropTable(connectionId, tableName)
 			return withDatabase(databaseId, async function (db) {
-				await db.exec(`DROP TABLE ${tableRef(tableName)} CASCADE`)
+				const cascade = isNeonConnectionId(databaseId) ? '' : ' CASCADE'
+				await db.exec(`DROP TABLE ${tableRef(tableName)}${cascade}`)
 				schemaChanged(databaseId)
 				return ok(undefined)
 			})
 		},
 
 		async dropColumn(connectionId, tableName, columnName) {
-			const databaseId = resolveDemoDatabaseId(connectionId)
+			const databaseId = resolveDatabaseId(connectionId)
 			if (!databaseId) return base.dropColumn(connectionId, tableName, columnName)
 			return withDatabase(databaseId, async function (db) {
 				await db.exec(

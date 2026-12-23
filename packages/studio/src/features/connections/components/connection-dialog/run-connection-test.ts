@@ -1,5 +1,6 @@
 import { commands, type DatabaseInfo } from '@studio/lib/bindings'
-import { isDesktopOnlyError } from '@studio/core/platform/runtime'
+import { neonUrlOf } from '@studio/core/data-provider/adapters/neon/neon-url'
+import { isDesktopOnlyError, isTauriRuntime } from '@studio/core/platform/runtime'
 import { formatBackendError } from '@studio/shared/utils/backend-error'
 import type { Connection } from '../../types'
 import { frontendToBackendDatabaseInfo } from '../../utils/mapping'
@@ -42,6 +43,13 @@ export async function runConnectionTest(
 			id: editingId ?? '',
 			createdAt: 0
 		} satisfies Connection)
+		const neonUrl = isTauriRuntime() ? null : neonUrlOf(info)
+		if (neonUrl) {
+			const { testNeonConnection } =
+				await import('@studio/core/data-provider/adapters/neon/database')
+			await testNeonConnection(neonUrl)
+			return { kind: 'ok' }
+		}
 		const result = await commands.testConnection(info, editingId)
 		if (result.status === 'ok' && result.data) {
 			return { kind: 'ok', engine: await readEngineVersion(info) }

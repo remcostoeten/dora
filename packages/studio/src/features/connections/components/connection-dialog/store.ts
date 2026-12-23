@@ -1,3 +1,4 @@
+import { isNeonHost } from '@studio/core/data-provider/adapters/neon/neon-url'
 import { createStore, type StoreApi } from 'zustand/vanilla'
 import type { Connection, DatabaseType } from '../../types'
 import { PROVIDER_CONFIGS, sanitizeConnectionUrl } from '../../utils/providers'
@@ -301,6 +302,19 @@ export function isTestedOrUnchanged(state: DialogState): boolean {
 }
 
 /**
+ * @name isBrowserReachable
+ * @description Whether the web version can open the drafted connection itself. Only Neon accepts Postgres traffic from a browser.
+ * @example
+ * const canTest = useDialog(isBrowserReachable)
+ */
+export function isBrowserReachable({
+	source,
+	form
+}: Pick<DialogState, 'source' | 'form'>): boolean {
+	return source === 'postgres' && !form.sshOn && isNeonHost(form.host)
+}
+
+/**
  * @name createDialogStore
  * @description Creates the state container for one opening of the connection
  * dialog. Components read it through narrow selectors, so typing in one field
@@ -315,6 +329,10 @@ export function createDialogStore({ original, deps }: Params): DialogStore {
 	const drafts = new Map<SourceId, Draft>()
 
 	return createStore<DialogState & DialogActions>()((set, get) => {
+		function canTest(state: Pick<DialogState, 'source' | 'form'>): boolean {
+			return deps.current.isTauri() || isBrowserReachable(state)
+		}
+
 		function staleAfterEdit(): Partial<DialogState> {
 			const state = get()
 			const patch: Partial<DialogState> = { detailsDirty: true }
@@ -426,7 +444,7 @@ export function createDialogStore({ original, deps }: Params): DialogStore {
 				let form: FormState = blankForm()
 				let via: string | null = null
 				let sslWhy = ''
-				let focus: FocusTarget = deps.current.isTauri() ? 'test-btn' : 'save-btn'
+				let focus: FocusTarget | null = null
 
 				if (detection.kind === 'file') {
 					source = detection.engine
@@ -482,7 +500,9 @@ export function createDialogStore({ original, deps }: Params): DialogStore {
 					sslWhy,
 					nameTouched: keepsName,
 					name: keepsName ? state.name : '',
-					focusRequest: focusRequest(focus)
+					focusRequest: focusRequest(
+						focus ?? (canTest({ source, form }) ? 'test-btn' : 'save-btn')
+					)
 				})
 				return true
 			},
@@ -593,7 +613,7 @@ export function createDialogStore({ original, deps }: Params): DialogStore {
 			advance: async () => {
 				const state = get()
 				if (state.saving || state.test.name === 'testing') return
-				if (isTestedOrUnchanged(state) || !deps.current.isTauri()) await state.save()
+				if (isTestedOrUnchanged(state) || !canTest(state)) await state.save()
 				else await state.runTest()
 			},
 
@@ -605,7 +625,7 @@ export function createDialogStore({ original, deps }: Params): DialogStore {
 
 			runTest: async () => {
 				const state = get()
-				if (!deps.current.isTauri()) {
+				if (!canTest(state)) {
 					set({ test: { name: 'desktop-only' }, testStale: false })
 					return false
 				}

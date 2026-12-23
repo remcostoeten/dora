@@ -380,6 +380,19 @@ describe('dialog store', () => {
 		expect(testConnection).not.toHaveBeenCalled()
 	})
 
+	it('tests a Neon database outside the app, but not through an SSH tunnel', async () => {
+		const { state, testConnection } = setup({ tauri: false })
+		state().chooseSource('postgres')
+		state().setField('useString', true)
+		state().setField('connStr', 'postgres://app:pw@ep-1.eu-central-1.aws.neon.tech/shop')
+		await state().advance()
+		expect(testConnection).toHaveBeenCalledTimes(1)
+		expect(state().test.name).toBe('success')
+		state().setField('sshOn', true)
+		expect(await state().runTest()).toBe(false)
+		expect(testConnection).toHaveBeenCalledTimes(1)
+	})
+
 	it('ignores the result of a test that a later edit cancelled', async () => {
 		let release: (outcome: TestOutcome) => void = () => {}
 		const onSave = vi.fn()

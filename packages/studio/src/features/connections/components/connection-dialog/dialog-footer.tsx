@@ -6,7 +6,7 @@ import { Button } from '@studio/shared/ui/button'
 import { Spinner } from '@studio/shared/ui/spinner'
 import { cn } from '@studio/shared/utils/cn'
 import { Kbd } from './kbd'
-import { isTestedOrUnchanged, kindOfSource } from './store'
+import { isBrowserReachable, isTestedOrUnchanged, kindOfSource } from './store'
 import { useDialog, useDialogStore, useFocusRequest } from './store-context'
 
 type Props = {
@@ -26,6 +26,11 @@ const STATUS_CLASS =
 function useComboLabel(name: ShortcutName): string {
 	const { combo } = useEffectiveShortcuts()[name]
 	return formatShortcut(typeof combo === 'string' ? combo : combo[0])
+}
+
+function useCanTest(): boolean {
+	const isReachable = useDialog(isBrowserReachable)
+	return useIsTauri() || isReachable
 }
 
 export const ConnectionDialogFooter = memo(function ConnectionDialogFooter({ onCancel }: Props) {
@@ -57,7 +62,7 @@ export const ConnectionDialogFooter = memo(function ConnectionDialogFooter({ onC
 
 const TestButton = memo(function TestButton() {
 	const store = useDialogStore()
-	const canTest = useIsTauri()
+	const canTest = useCanTest()
 	const isTesting = useDialog((state) => state.test.name === 'testing')
 	const isNext = useDialog((state) => !isTestedOrUnchanged(state)) && canTest && !isTesting
 	const hasPassed = useDialog((state) => state.test.name === 'success' && !state.testStale)
@@ -94,7 +99,7 @@ const TestButton = memo(function TestButton() {
 const StatusCaption = memo(function StatusCaption() {
 	const test = useDialog((state) => state.test)
 	const stale = useDialog((state) => state.testStale)
-	const canTest = useIsTauri()
+	const canTest = useCanTest()
 
 	let text = 'Not tested'
 	let tone = ''
@@ -166,7 +171,7 @@ const SaveButton = memo(function SaveButton() {
 
 const ConfirmActions = memo(function ConfirmActions() {
 	const store = useDialogStore()
-	const canTest = useIsTauri()
+	const canTest = useCanTest()
 	const primaryRef = useRef<HTMLButtonElement>(null)
 	useFocusRequest('confirm-primary', primaryRef)
 
