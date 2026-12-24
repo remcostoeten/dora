@@ -1,4 +1,7 @@
-import { isNeonConnectionId } from '@studio/core/data-provider/adapters/neon/connections'
+import {
+	isNeonConnectionId,
+	neonConnections
+} from '@studio/core/data-provider/adapters/neon/connections'
 import { PG_DEMO_CONNECTION_IDS } from '@studio/core/data-provider/demo-connection-ids'
 
 export type NoticeMode = 'live' | 'demo' | 'sample'
@@ -20,7 +23,7 @@ export const NOTICE_COPY: Record<NoticeMode, NoticeCopy> = {
 		title: 'Edits change your real database',
 		source: 'Your browser connects directly to Neon, with no Dora server in between.',
 		lifetime:
-			'Your URL and password live only in this tab’s memory. Reloading clears both and disconnects you.'
+			'Your URL and password are saved encrypted in this browser only. Delete the connection to remove them.'
 	},
 	demo: {
 		tag: 'DEMO',
@@ -47,4 +50,17 @@ export const NOTICE_COPY: Record<NoticeMode, NoticeCopy> = {
 export function noticeModeOf(connectionId: string): NoticeMode {
 	if (isNeonConnectionId(connectionId)) return 'live'
 	return PG_DEMO_CONNECTION_IDS.includes(connectionId) ? 'demo' : 'sample'
+}
+
+/**
+ * @name noticeLifetimeOf
+ * @description Says how long the connection or its edits last, and warns when the browser blocked saving the user's own connection.
+ * @example
+ * noticeLifetimeOf('demo-hr-004')
+ */
+export function noticeLifetimeOf(connectionId: string): string {
+	if (neonConnections.get(connectionId)?.isSaved === false) {
+		return 'This browser blocks storage, so your URL and password are gone after a reload.'
+	}
+	return NOTICE_COPY[noticeModeOf(connectionId)].lifetime
 }

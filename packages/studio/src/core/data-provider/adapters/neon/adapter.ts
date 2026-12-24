@@ -1,4 +1,4 @@
-import type { DatabaseInfo } from '@studio/lib/bindings'
+import type { ConnectionInfo, DatabaseInfo } from '@studio/lib/bindings'
 import { backendToFrontendConnection } from '@studio/features/connections/utils/mapping'
 import type { AdapterResult, DataAdapter } from '../../types'
 import {
@@ -7,12 +7,17 @@ import {
 	schemaChanged,
 	toQueryResult
 } from '../pglite/adapter'
+import { PG_DEMO_CONNECTION_IDS } from '../../demo-connection-ids'
+import { MOCK_CONNECTIONS } from '../../mock-data'
+import { createConnectionVault, type ConnectionVault } from './connection-vault'
 import { createNeonConnectionId, neonConnections } from './connections'
 import { createNeonDatabase } from './database'
 import { neonUrlOf } from './neon-url'
 
 const SLOW_QUERY_MS = 30_000
 const CANCELLED = 'Query cancelled'
+const NEEDS_DESKTOP =
+	'The web version can only open Neon databases. Use the desktop app for this one.'
 
 type RunningQuery = {
 	connectionId: string
@@ -32,14 +37,59 @@ function messageOf(error: unknown): string {
 	return error instanceof Error ? error.message : String(error)
 }
 
+function isDemo({ id }: { id: string }): boolean {
+	return PG_DEMO_CONNECTION_IDS.includes(id)
+}
+
+function serverOf(info: DatabaseInfo): string | null {
+	if (!('Postgres' in info) || info.Postgres.ssh_config) return null
+	try {
+		const { username, password, host, pathname } = new URL(info.Postgres.connection_string)
+		return [username, password, host, pathname].join(' ')
+	} catch {
+		return null
+	}
+}
+
 /**
  * @name createNeonAdapter
- * @description Adds real Neon connections to the browser adapter. They live in memory only: their URL never reaches localStorage or a Dora server, and a reload forgets them. Table reads and edits fall through to the shared Postgres code in the base adapter.
+ * @description Adds the user's own Neon databases to the browser adapter and lists only databases that really run: the PGlite demos and Neon. Neon connections are kept encrypted in this browser and never reach a Dora server. Anything else is refused, so its password is never stored. Table reads and edits fall through to the shared Postgres code in the base adapter.
  * @example
  * const adapter = createNeonAdapter(createPgliteAdapter())
  */
-export function createNeonAdapter(base: DataAdapter): DataAdapter {
+export function createNeonAdapter(
+	base: DataAdapter,
+	vault: ConnectionVault = createConnectionVault()
+): DataAdapter {
 	const running = new Map<number, RunningQuery>()
+	let restored: Promise<void> | null = null
+
+	async function readVault() {
+		try {
+			for (const info of await vault.load()) {
+				const url = neonUrlOf(info.database_type)
+				if (!url || neonConnections.has(info.id)) continue
+				neonConnections.set(info.id, { info, db: createNeonDatabase(url), isSaved: true })
+			}
+		} catch (error) {
+			console.warn('Saved connections could not be read:', messageOf(error))
+		}
+	}
+
+	function restore(): Promise<void> {
+		restored ??= readVault()
+		return restored
+	}
+
+	async function trySave(info: ConnectionInfo): Promise<boolean> {
+		try {
+			await vault.save(info)
+			return true
+		} catch (error) {
+			console.warn('This browser could not save the connection:', messageOf(error))
+			return false
+		}
+	}
 
 	function frontendConnections() {
 		return [...neonConnections.values()].map(({ info }) => backendToFrontendConnection(info))
@@ -62,22 +112,24 @@ export function createNeonAdapter(base: DataAdapter): DataAdapter {
 		...base,
 
 		async bootstrap() {
-			const result = await base.bootstrap()
+			const [result] = await Promise.all([base.bootstrap(), restore()])
 			if (!result.ok) return result
 			return ok({
 				...result.data,
-				connections: [...result.data.connections, ...frontendConnections()]
+				connections: [...result.data.connections.filter(isDemo), ...frontendConnections()]
 			})
 		},
 
 		async getConnections() {
-			const result = await base.getConnections()
-			return result.ok ? ok([...result.data, ...frontendConnections()]) : result
+			const [result] = await Promise.all([base.getConnections(), restore()])
+			return result.ok
+				? ok([...result.data.filter(isDemo), ...frontendConnections()])
+				: result
 		},
 
 		async addConnection(name: string, databaseType: DatabaseInfo) {
 			const url = neonUrlOf(databaseType)
-			if (!url) return base.addConnection(name, databaseType)
+			if (!url) return err(NEEDS_DESKTOP)
 			const now = Date.now()
 			const info = {
 				id: createNeonConnectionId(),
@@ -92,7 +144,8 @@ export function createNeonAdapter(base: DataAdapter): DataAdapter {
 				color: null,
 				sort_order: null
 			}
-			neonConnections.set(info.id, { info, db: createNeonDatabase(url) })
+			const isSaved = await trySave(info)
+			neonConnections.set(info.id, { info, db: createNeonDatabase(url), isSaved })
 			return ok(backendToFrontendConnection(info))
 		},
 
@@ -101,9 +154,13 @@ export function createNeonAdapter(base: DataAdapter): DataAdapter {
 			const connection = neonConnections.get(id)
 			if (!connection) {
 				if (url) return err('Add the Neon database as a new connection instead.')
-				return base.updateConnection(id, name, databaseType, clearPassword)
+				const demo = MOCK_CONNECTIONS.find((entry) => entry.id === id)
+				if (!demo || serverOf(demo.database_type) !== serverOf(databaseType)) {
+					return err(NEEDS_DESKTOP)
+				}
+				return base.updateConnection(id, name, demo.database_type, clearPassword)
 			}
-			if (!url) return err('In the browser this connection can only point at Neon.')
+			if (!url) return err(NEEDS_DESKTOP)
 			const info = {
 				...connection.info,
 				name,
@@ -111,13 +168,23 @@ export function createNeonAdapter(base: DataAdapter): DataAdapter {
 				connected: false,
 				updated_at: Date.now()
 			}
+			const isSaved = await trySave(info)
+			if (connection.isSaved && !isSaved) {
+				return err('This browser could not save the change.')
+			}
 			await forget(id)
-			neonConnections.set(id, { info, db: createNeonDatabase(url) })
+			neonConnections.set(id, { info, db: createNeonDatabase(url), isSaved })
 			return ok(backendToFrontendConnection(info))
 		},
 
 		async removeConnection(id) {
-			if (!neonConnections.has(id)) return base.removeConnection(id)
+			const connection = neonConnections.get(id)
+			if (!connection) return base.removeConnection(id)
+			try {
+				if (connection.isSaved) await vault.remove(id)
+			} catch (error) {
+				return err(messageOf(error))
+			}
 			await forget(id)
 			return ok(undefined)
 		},

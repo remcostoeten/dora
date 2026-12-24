@@ -393,6 +393,23 @@ describe('dialog store', () => {
 		expect(testConnection).toHaveBeenCalledTimes(1)
 	})
 
+	it('refuses to save what the web version cannot open, but allows a rename', async () => {
+		const { state, onSave } = setup({ tauri: false })
+		state().chooseSource('postgres')
+		state().setField('host', 'db.acme.io')
+		for (const attempt of [state().advance, state().save, state().connectNow]) {
+			await attempt()
+			expect(state().alert).toMatch(/only open Neon/)
+			expect(state().confirmSave).toBe(false)
+		}
+		expect(onSave).not.toHaveBeenCalled()
+
+		const rename = setup({ tauri: false, original: saved })
+		rename.state().setName('renamed')
+		await rename.state().save()
+		expect(rename.onSave).toHaveBeenCalledOnce()
+	})
+
 	it('ignores the result of a test that a later edit cancelled', async () => {
 		let release: (outcome: TestOutcome) => void = () => {}
 		const onSave = vi.fn()

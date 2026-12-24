@@ -97,15 +97,24 @@ export default function PrivacyView() {
                 </Section>
 
                 <Section title="Data you enter in the demo">
-                    <p className="border border-line bg-background/30 px-4 py-3 text-foreground">
-                        Do not enter a real connection string in the browser
-                        demo. The demo stores every connection you add
-                        unencrypted in that browser, including the password.
+                    <p>
+                        The demo databases run inside your browser. Changes you
+                        make to them are gone after a reload. Queries you save
+                        stay in that browser.
                     </p>
                     <p>
-                        The demo works with sample data and does not connect to
-                        your database. Changes you make are stored in your
-                        browser. Some parts of the demo can load files from
+                        You can also open your own Neon database. Your browser
+                        then connects directly to Neon, and Dora's servers never
+                        receive the connection string or your data. The
+                        connection string, including the password, is saved
+                        encrypted in that browser so it still works after a
+                        reload. Delete the connection to remove it. Anyone who
+                        can use the same browser profile can open the
+                        connection, so do not save one on a shared computer.
+                    </p>
+                    <p>
+                        The web version refuses other databases and does not
+                        save their details. Some parts of it can load files from
                         other services, which then see your IP address: jsDelivr
                         for the code editor and Google Fonts when you choose
                         another font.

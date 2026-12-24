@@ -613,7 +613,7 @@ async function dismissOverlays(page) {
 async function openConnectionSwitcher(page) {
     const trigger = page
         .getByRole('button', {
-            name: /demo e-commerce|demo blog|analytics platform|hr system|select database/i
+            name: /demo e-commerce|analytics platform|hr system|select database/i
         })
         .first()
     await trigger.click({ timeout: 8000 }).catch(function () {})
@@ -641,7 +641,6 @@ async function performConnectionTour(page) {
 
     const connections = [
         'demo-ecommerce-001',
-        'demo-blog-002',
         'demo-analytics-003',
         'demo-hr-004'
     ]

@@ -315,6 +315,16 @@ export function isBrowserReachable({
 }
 
 /**
+ * @name isDesktopOnlyDraft
+ * @description Whether the web version must refuse to save the draft, because it could never open that database. Renaming a saved connection is still allowed.
+ * @example
+ * const isBlocked = !isTauri && isDesktopOnlyDraft(state)
+ */
+export function isDesktopOnlyDraft(state: DialogState): boolean {
+	return !isBrowserReachable(state) && (state.original === null || state.detailsDirty)
+}
+
+/**
  * @name createDialogStore
  * @description Creates the state container for one opening of the connection
  * dialog. Components read it through narrow selectors, so typing in one field
@@ -331,6 +341,17 @@ export function createDialogStore({ original, deps }: Params): DialogStore {
 	return createStore<DialogState & DialogActions>()((set, get) => {
 		function canTest(state: Pick<DialogState, 'source' | 'form'>): boolean {
 			return deps.current.isTauri() || isBrowserReachable(state)
+		}
+
+		function refuseDesktopOnly(): boolean {
+			if (deps.current.isTauri() || !isDesktopOnlyDraft(get())) return false
+			set({
+				test: { name: 'desktop-only' },
+				testStale: false,
+				confirmSave: false,
+				alert: 'The web version can only open Neon databases. Use the desktop app for this one.'
+			})
+			return true
 		}
 
 		function staleAfterEdit(): Partial<DialogState> {
@@ -500,9 +521,7 @@ export function createDialogStore({ original, deps }: Params): DialogStore {
 					sslWhy,
 					nameTouched: keepsName,
 					name: keepsName ? state.name : '',
-					focusRequest: focusRequest(
-						focus ?? (canTest({ source, form }) ? 'test-btn' : 'save-btn')
-					)
+					focusRequest: focusRequest(focus ?? 'test-btn')
 				})
 				return true
 			},
@@ -618,6 +637,7 @@ export function createDialogStore({ original, deps }: Params): DialogStore {
 			},
 
 			connectNow: async () => {
+				if (refuseDesktopOnly()) return
 				const errors = currentErrors('save')
 				if (Object.keys(errors).length > 0) showErrors(errors, 'save')
 				else await get().saveAnyway()
@@ -667,7 +687,7 @@ export function createDialogStore({ original, deps }: Params): DialogStore {
 
 			save: async () => {
 				const state = get()
-				if (state.saving) return
+				if (state.saving || refuseDesktopOnly()) return
 				const errors = currentErrors('save')
 				if (Object.keys(errors).length > 0) {
 					showErrors(errors, 'save')
@@ -681,6 +701,7 @@ export function createDialogStore({ original, deps }: Params): DialogStore {
 			},
 
 			saveAnyway: async () => {
+				if (refuseDesktopOnly()) return
 				const connection = draft()
 				if (!connection || get().saving) return
 				set({ confirmSave: false, saving: true, focusRequest: focusRequest('save-btn') })

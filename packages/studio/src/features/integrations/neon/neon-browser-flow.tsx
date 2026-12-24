@@ -56,7 +56,7 @@ export function NeonBrowserFlow({ onComplete }: ProviderFlowProps) {
 				id={NEON_URL_FIELD_ID}
 				label='Connection string'
 				placeholder='postgresql://...neon.tech/neondb'
-				hint='Your browser connects directly to Neon. The connection string stays in this tab and is gone after a reload.'
+				hint='Your browser connects directly to Neon. The connection string is saved encrypted in this browser only.'
 				providerName='Neon'
 				tokensUrl={CONSOLE_URL}
 				linkLabel='Open Neon console'

@@ -99,19 +99,7 @@ function loadFromStorage(): InMemoryStore | null {
 		if (!data) return null
 
 		const parsed = JSON.parse(data)
-		const normalized = normalizeStoredStore(parsed)
-
-		// If the stored payload exists but is unusable (e.g. all tables empty),
-		// keep a backup for debugging and start fresh.
-		if (!normalized) {
-			try {
-				localStorage.setItem(`${STORAGE_KEY}_backup_${Date.now()}`, data)
-				localStorage.removeItem(STORAGE_KEY)
-			} catch {}
-			return null
-		}
-
-		return normalized
+		return normalizeStoredStore(parsed)
 	} catch {
 		return null
 	}
@@ -126,10 +114,35 @@ function saveToStorage() {
 	} catch {}
 }
 
+/**
+ * @name forgetStoredCredentials
+ * @description Keeps only the demo connections, with their own details. Older versions stored every connection a visitor added in plain text, password included.
+ * @example
+ * store.connections = forgetStoredCredentials(saved.connections)
+ */
+export function forgetStoredCredentials(connections: ConnectionInfo[]): ConnectionInfo[] {
+	return connections.flatMap((connection) => {
+		const demo = MOCK_CONNECTIONS.find(({ id }) => id === connection.id)
+		return demo ? [{ ...connection, database_type: demo.database_type }] : []
+	})
+}
+
+function removeStoredBackups() {
+	if (typeof localStorage === 'undefined') return
+	try {
+		for (const key of Object.keys(localStorage)) {
+			if (key.startsWith(`${STORAGE_KEY}_backup_`)) localStorage.removeItem(key)
+		}
+	} catch (error) {
+		console.warn('Old demo backups could not be removed:', error)
+	}
+}
+
 function initializeStore() {
+	removeStoredBackups()
 	const saved = loadFromStorage()
 	if (saved) {
-		store = saved
+		store = { ...saved, connections: forgetStoredCredentials(saved.connections) }
 
 		// Merge in any newly added mock tables (e.g., after an update).
 		Object.keys(MOCK_TABLE_DATA).forEach(function (key) {

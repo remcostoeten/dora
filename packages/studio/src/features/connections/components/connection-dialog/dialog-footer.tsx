@@ -6,7 +6,7 @@ import { Button } from '@studio/shared/ui/button'
 import { Spinner } from '@studio/shared/ui/spinner'
 import { cn } from '@studio/shared/utils/cn'
 import { Kbd } from './kbd'
-import { isBrowserReachable, isTestedOrUnchanged, kindOfSource } from './store'
+import { isBrowserReachable, isDesktopOnlyDraft, isTestedOrUnchanged, kindOfSource } from './store'
 import { useDialog, useDialogStore, useFocusRequest } from './store-context'
 
 type Props = {
@@ -114,7 +114,7 @@ const StatusCaption = memo(function StatusCaption() {
 		text = "Couldn't connect"
 		tone = 'text-destructive-text'
 	} else if (test.name === 'desktop-only' || !canTest) {
-		text = 'Testing needs the desktop app'
+		text = 'The browser only opens Neon'
 	}
 	const hasPassed = test.name === 'success' && !stale
 
@@ -138,6 +138,8 @@ const StatusCaption = memo(function StatusCaption() {
 const SaveButton = memo(function SaveButton() {
 	const store = useDialogStore()
 	const saving = useDialog((state) => state.saving)
+	const isDesktopOnly = useDialog(isDesktopOnlyDraft)
+	const isBlocked = !useIsTauri() && isDesktopOnly
 	const isEdit = useDialog((state) => state.original !== null)
 	const isNext = useDialog(isTestedOrUnchanged)
 	const combo = useComboLabel(isNext ? 'connectionNextStep' : 'connectionConnect')
@@ -148,7 +150,7 @@ const SaveButton = memo(function SaveButton() {
 		<Button
 			ref={ref}
 			type='button'
-			disabled={saving}
+			disabled={saving || isBlocked}
 			className={cn(ACTION_CLASS, 'gap-3')}
 			onClick={() => void store.getState().save()}
 		>
@@ -171,7 +173,6 @@ const SaveButton = memo(function SaveButton() {
 
 const ConfirmActions = memo(function ConfirmActions() {
 	const store = useDialogStore()
-	const canTest = useCanTest()
 	const primaryRef = useRef<HTMLButtonElement>(null)
 	useFocusRequest('confirm-primary', primaryRef)
 
@@ -181,19 +182,15 @@ const ConfirmActions = memo(function ConfirmActions() {
 			aria-label='Save without a passing test?'
 			className='flex min-w-0 flex-1 items-center gap-2.5 @max-2xl:flex-wrap'
 		>
-			{canTest ? (
-				<Button
-					type='button'
-					variant='secondary'
-					className={SECONDARY_CLASS}
-					onClick={() => void store.getState().saveAnyway()}
-				>
-					Save anyway
-				</Button>
-			) : null}
-			<span className={STATUS_CLASS}>
-				{canTest ? 'Save without a passing test?' : 'Testing needs the desktop app'}
-			</span>
+			<Button
+				type='button'
+				variant='secondary'
+				className={SECONDARY_CLASS}
+				onClick={() => void store.getState().saveAnyway()}
+			>
+				Save anyway
+			</Button>
+			<span className={STATUS_CLASS}>Save without a passing test?</span>
 			<Button
 				type='button'
 				variant='ghost'
@@ -206,11 +203,9 @@ const ConfirmActions = memo(function ConfirmActions() {
 				ref={primaryRef}
 				type='button'
 				className={ACTION_CLASS}
-				onClick={() =>
-					void (canTest ? store.getState().testAndSave() : store.getState().saveAnyway())
-				}
+				onClick={() => void store.getState().testAndSave()}
 			>
-				{canTest ? 'Test and save' : 'Save untested'}
+				Test and save
 			</Button>
 		</div>
 	)

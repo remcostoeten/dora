@@ -4,6 +4,8 @@ import type { NeonDatabase } from './database'
 export type NeonConnection = {
 	info: ConnectionInfo
 	db: NeonDatabase
+	/** False when the browser blocks storage, so a reload forgets the connection. */
+	isSaved: boolean
 }
 
 export const neonConnections = new Map<string, NeonConnection>()

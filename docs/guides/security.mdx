@@ -19,6 +19,15 @@ provider keys below. Redis and Valkey connections are stored the same way.
 	access to an exported string can use it.
 </Callout>
 
+### In the web version
+
+The [web version](https://doradb.app/app) opens Neon databases only. Your
+browser connects directly to Neon, so no Dora server receives your connection
+string or data. Saved connections stay in that browser, encrypted with
+**AES-256-GCM** and a key the browser does not let any script read out. Anyone
+who can use the same browser profile can open them, so do not save a connection
+on a shared computer. Delete the connection to remove it.
+
 ## AI provider keys
 
 API keys for the [AI assistant](/docs/guides/ai-assistant) are encrypted at rest

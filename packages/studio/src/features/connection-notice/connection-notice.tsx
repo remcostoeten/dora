@@ -3,7 +3,7 @@ import { useId, type KeyboardEvent } from 'react'
 import { useIsTauri } from '@studio/core/data-provider'
 import { Button } from '@studio/shared/ui/button'
 import { NoticeArt } from './notice-art'
-import { NOTICE_COPY, noticeModeOf, type NoticeMode } from './notice-mode'
+import { NOTICE_COPY, noticeLifetimeOf, noticeModeOf, type NoticeMode } from './notice-mode'
 import { setNoticeFolded, takeNoticeFocus, useNoticeStore } from './notice-store'
 
 type Props = {
@@ -71,7 +71,7 @@ export function ConnectionNotice({ connectionId }: Props) {
 				</div>
 				<div className='col-span-3 row-start-2 px-3.5 pb-3 text-xs leading-[18px] text-[var(--notice-copy)] @min-[560px]:col-span-1 @min-[560px]:col-start-2 @min-[560px]:self-start @min-[560px]:px-0 @min-[560px]:pt-1.5 @min-[560px]:pb-4'>
 					<p className='inline @min-[740px]:block'>{copy.source}</p>{' '}
-					<p className='inline @min-[740px]:block'>{copy.lifetime}</p>
+					<p className='inline @min-[740px]:block'>{noticeLifetimeOf(connectionId)}</p>
 				</div>
 				<Button
 					ref={takeNoticeFocus}
