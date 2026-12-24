@@ -28,7 +28,7 @@ import type {
 import { buildMockAdapter, withCallCounter } from '../mock'
 import { isNeonConnectionId, neonConnections } from '../neon/connections'
 import type { PostgresDatabase } from '../postgres-database'
-import { PG_DEMO_CONNECTION_IDS } from './connection-ids'
+import { PG_DEMO_CONNECTION_IDS } from '../../demo-connection-ids'
 import { demoRows, demoTables, isDemoDatabaseReady, openDemoDatabase } from './database'
 import { readLiveSchema } from './introspect'
 import { quoteIdent } from './seed'

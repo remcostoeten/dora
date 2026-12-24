@@ -3,6 +3,7 @@ import { FileSpreadsheet } from 'lucide-react'
 import { useIsTauri } from '@studio/core/data-provider'
 import { Dialog, DialogContent } from '@studio/shared/ui/dialog'
 import { toast } from '@studio/shared/ui/notifier'
+import { NEON_URL_FIELD_ID } from '@studio/features/integrations/neon/neon-url-field'
 import { cn } from '@studio/shared/utils/cn'
 import type { Connection, DatabaseType } from '../types'
 import { classifyDroppedPaths } from '../utils/data-files'
@@ -164,6 +165,7 @@ export function ConnectionDialog({
 				const target = event.target
 				const text = event.clipboardData?.getData('text') ?? ''
 				const isCaught = target instanceof HTMLElement && target.id === 'cd-paste'
+				if (target instanceof HTMLElement && target.id === NEON_URL_FIELD_ID) return
 				const isSearch = target instanceof HTMLElement && target.id === 'cd-omni'
 
 				if (!isCaught && isTextField(target)) {

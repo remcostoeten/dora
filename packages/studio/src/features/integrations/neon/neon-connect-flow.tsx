@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Building2, Database, GitBranch, User, type LucideIcon } from 'lucide-react'
 import { useIsTauri } from '@studio/core/data-provider'
-import { DesktopOnlyNotice } from '@studio/core/platform'
 import type { NeonAccount, NeonProject } from '@studio/lib/bindings'
 import { Chip } from '@studio/shared/ui/chip'
 import { toast } from '@studio/shared/ui/notifier'
@@ -33,6 +32,7 @@ import {
 	isNeonConnected,
 	saveNeonToken
 } from './neon-api'
+import { NeonBrowserFlow } from './neon-browser-flow'
 import { useNeonBranchResources } from './use-neon-branch-resources'
 import { useNeonBranches } from './use-neon-branches'
 import { useNeonOrganizations } from './use-neon-organizations'
@@ -103,16 +103,11 @@ function ChipNote({ children }: { children: string }) {
 export function NeonConnectFlow({ onComplete }: ProviderFlowProps) {
 	const isTauri = useIsTauri()
 
-	if (!isTauri) {
-		return (
-			<DesktopOnlyNotice
-				title='Neon lives in the desktop app'
-				description='Encrypted key storage and database discovery need the native app. Download Dora to connect your Neon databases.'
-			/>
-		)
-	}
-
-	return <NeonConnectFlowInner onComplete={onComplete} />
+	return isTauri ? (
+		<NeonConnectFlowInner onComplete={onComplete} />
+	) : (
+		<NeonBrowserFlow onComplete={onComplete} />
+	)
 }
 
 function NeonConnectFlowInner({ onComplete }: ProviderFlowProps) {

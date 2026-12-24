@@ -43,12 +43,14 @@ export async function runConnectionTest(
 			id: editingId ?? '',
 			createdAt: 0
 		} satisfies Connection)
-		const neonUrl = isTauriRuntime() ? null : neonUrlOf(info)
-		if (neonUrl) {
-			const { testNeonConnection } =
-				await import('@studio/core/data-provider/adapters/neon/database')
-			await testNeonConnection(neonUrl)
-			return { kind: 'ok' }
+		if (typeof __DORA_INCLUDE_DEMO__ === 'undefined' || __DORA_INCLUDE_DEMO__) {
+			const neonUrl = isTauriRuntime() ? null : neonUrlOf(info)
+			if (neonUrl) {
+				const { testNeonConnection } =
+					await import('@studio/core/data-provider/adapters/neon/database')
+				await testNeonConnection(neonUrl)
+				return { kind: 'ok' }
+			}
 		}
 		const result = await commands.testConnection(info, editingId)
 		if (result.status === 'ok' && result.data) {

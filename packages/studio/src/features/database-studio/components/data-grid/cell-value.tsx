@@ -105,9 +105,17 @@ type ColumnRenderHints = {
 	isTokenLike: boolean
 	isDate: boolean
 	isJsonType: boolean
+	isNumericType: boolean
 }
 
+const NUMERIC_TYPE =
+	/^(?:(?:tiny|small|medium|big)?(?:int|serial)|integer|u?int\d+|serial\d+|decimal|numeric|number|real|float|double)(?![a-z])(?!.*\[\])/i
+
 const columnRenderHints = new WeakMap<ColumnDefinition, ColumnRenderHints>()
+
+function isNumericText(value: unknown): boolean {
+	return typeof value === 'string' && value.trim() !== '' && Number.isFinite(Number(value))
+}
 
 function getColumnRenderHints(column: ColumnDefinition): ColumnRenderHints {
 	const cached = columnRenderHints.get(column)
@@ -129,7 +137,8 @@ function getColumnRenderHints(column: ColumnDefinition): ColumnRenderHints {
 			lowerName === 'timestamp' ||
 			Boolean(column.type?.includes('timestamp')) ||
 			Boolean(column.type?.includes('date')),
-		isJsonType: Boolean(column.type?.toLowerCase().includes('json'))
+		isJsonType: Boolean(column.type?.toLowerCase().includes('json')),
+		isNumericType: NUMERIC_TYPE.test(column.type ?? '')
 	}
 	columnRenderHints.set(column, hints)
 	return hints
@@ -193,8 +202,8 @@ export function formatCellValue(
 		)
 	}
 
-	if (typeof value === 'number') {
-		return <div className='text-right font-mono text-primary w-full'>{value}</div>
+	if (typeof value === 'number' || (hints.isNumericType && isNumericText(value))) {
+		return <div className='text-right font-mono text-primary w-full'>{String(value)}</div>
 	}
 
 	if (typeof value === 'object') {

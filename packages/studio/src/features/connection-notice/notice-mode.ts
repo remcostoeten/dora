@@ -1,5 +1,5 @@
 import { isNeonConnectionId } from '@studio/core/data-provider/adapters/neon/connections'
-import { PG_DEMO_CONNECTION_IDS } from '@studio/core/data-provider/adapters/pglite/connection-ids'
+import { PG_DEMO_CONNECTION_IDS } from '@studio/core/data-provider/demo-connection-ids'
 
 export type NoticeMode = 'live' | 'demo' | 'sample'
 
