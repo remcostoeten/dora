@@ -147,6 +147,12 @@ lto = true
 opt-level = 3
 strip = true
 
+[profile.quick]
+inherits = "release"
+lto = false
+codegen-units = 16
+incremental = true
+
 [target.'cfg(not(windows))'.dev-dependencies]
 # pgtemp uses Unix signals and libc calls, so it does not compile on Windows.
 pgtemp = "0.6.0"

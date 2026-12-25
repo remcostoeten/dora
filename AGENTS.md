@@ -15,6 +15,10 @@ Open work is tracked in GitHub issues, listed by label in `docs/roadmap.md`. Upd
 - Always label a PR before merging — the label drives GitHub's auto-generated release notes (`.github/release.yml`). Unlabelled PRs fall into "Other Changes". Valid labels: `feat`, `fix`, `perf`, `refactor`, `deps`, `ci`, `docs`. One label per PR, the one that best describes user-visible impact.
 - Keep `README.md` professional: no decorative emojis, text labels (Done/WIP) instead of status icons.
 
+## Rust builds
+
+When you need an optimized binary only to check behavior or smoothness, build with `cargo build --profile quick` in `apps/desktop/src-tauri`. Keep `--release` for releases, installs and performance measurements.
+
 ## TypeScript conventions
 
 - When a component or function has a single props/args type that is not exported, name it `type Props` (or inline it) instead of `ComponentNameProps`.
