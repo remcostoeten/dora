@@ -70,12 +70,6 @@ jobs:
                   workspaces: apps/desktop/src-tauri
                   save-if: ${{ github.ref == 'refs/heads/master' }}
 
-            # build.rs writes this placeholder mid-build, so cargo treats it as changed on the next
-            # command and compiles the crate again. Creating it first avoids that.
-            - name: Create the sidecar placeholder
-              working-directory: apps/desktop/src-tauri
-              run: mkdir -p binaries && touch binaries/duckdb_helper-x86_64-unknown-linux-gnu
-
             - name: Check default Rust configuration
               working-directory: apps/desktop/src-tauri
               run: cargo check
