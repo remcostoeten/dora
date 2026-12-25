@@ -85,8 +85,32 @@ jobs:
             - name: Verify generated bindings
               run: git diff --exit-code -- packages/studio/src/lib/bindings.ts
 
+    changes:
+        name: Detect native changes
+        runs-on: ubuntu-latest
+        outputs:
+            native: ${{ steps.diff.outputs.native }}
+        steps:
+            - name: Checkout
+              uses: actions/checkout@0c366fd6a839edf440554fa01a7085ccba70ac98
+              with:
+                  fetch-depth: 0
+
+            - name: Look for changes under src-tauri
+              id: diff
+              env:
+                  BASE: ${{ github.event.pull_request.base.sha }}
+              run: |
+                  if [ -n "$BASE" ] && git diff --quiet "$BASE...HEAD" -- apps/desktop/src-tauri .github/workflows/ci.yml; then
+                      echo "native=false" >> "$GITHUB_OUTPUT"
+                  else
+                      echo "native=true" >> "$GITHUB_OUTPUT"
+                  fi
+
     test-typescript-cross-platform:
         name: TypeScript Tests (${{ matrix.os }}${{ matrix.shard && format(', {0}', matrix.shard) || '' }})
+        needs: changes
+        if: needs.changes.outputs.native == 'true'
         runs-on: ${{ matrix.os }}
         timeout-minutes: 30
         strategy:
@@ -124,6 +148,8 @@ jobs:
 
     test-cross-platform:
         name: Rust Tests (${{ matrix.os }})
+        needs: changes
+        if: needs.changes.outputs.native == 'true'
         runs-on: ${{ matrix.os }}
         timeout-minutes: 90
         strategy:
