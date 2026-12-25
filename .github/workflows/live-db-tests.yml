@@ -54,6 +54,7 @@ jobs:
               uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
               with:
                   workspaces: apps/desktop/src-tauri
+                  save-if: ${{ github.ref == 'refs/heads/master' }}
 
             - name: Build live adapter tests
               working-directory: apps/desktop/src-tauri
