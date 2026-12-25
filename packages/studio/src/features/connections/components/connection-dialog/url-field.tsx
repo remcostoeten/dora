@@ -35,6 +35,10 @@ export const UrlField = memo(function UrlField({ name, label, placeholder }: Pro
 	useFocusRequest(name, ref)
 	const id = fieldId(name)
 
+	function change(text: string) {
+		store.getState().setField(name, name === 'url' ? text.replace(/[\r\n]+/g, '') : text)
+	}
+
 	return (
 		<div className='min-w-0'>
 			<label htmlFor={id} className={LABEL_CLASS}>
@@ -51,7 +55,7 @@ export const UrlField = memo(function UrlField({ name, label, placeholder }: Pro
 					spellCheck={false}
 					aria-invalid={error ? true : undefined}
 					aria-describedby={`${id}-msg`}
-					onChange={(event) => store.getState().setField(name, event.target.value)}
+					onChange={(event) => change(event.target.value)}
 					className={cn(
 						FIELD_CLASS,
 						URL_TEXT,

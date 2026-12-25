@@ -47,7 +47,7 @@ export function useFocusRequest(
 		const element = ref.current
 		if (!request || !element) return
 		element.focus()
-		if (element instanceof HTMLInputElement) element.select()
+		if (!(element instanceof HTMLButtonElement)) element.select()
 		store.setState({ focusRequest: null })
 	}, [request, ref, store])
 }

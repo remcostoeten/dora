@@ -21,6 +21,17 @@ describe('tokenizeUrl', () => {
 	})
 
 	it.each([
+		['postgres://app:p/a@db.io/shop', 'p/a', 'db.io'],
+		['postgres://app:p?a#b@db.io/shop', 'p?a#b', 'db.io'],
+		['postgres://app:pw@db.io/shop?email=a@b.io', 'pw', 'db.io'],
+		['postgres://db.io:5432/shop?email=a@b.io', undefined, 'db.io']
+	])('finds the password and host in %j', (raw, password, host) => {
+		const tokens = tokenizeUrl(raw)
+		expect(tokens.find((token) => token.kind === 'password')?.text).toBe(password)
+		expect(tokens.find((token) => token.kind === 'host')?.text).toBe(host)
+	})
+
+	it.each([
 		'',
 		'post',
 		'postgres:/',

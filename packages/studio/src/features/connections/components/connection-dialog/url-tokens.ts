@@ -12,9 +12,9 @@ export type UrlTokenKind =
 
 export type UrlToken = { kind: UrlTokenKind; text: string }
 
-// Splits scheme, credentials, host, port, path, query and fragment; every part after the scheme may be missing.
+// Splits scheme, credentials, host, port, path, query and fragment; every part after the scheme may be missing. A password may hold / ? # when no @ comes before them, as in detect.ts.
 const URL_PARTS =
-	/^(\s*[a-z][a-z0-9+.-]*)(:\/\/)(?:([^:@/?#]*)(?:(:)([^/?#]*))?(@))?(\[[^\]]*\]?|[^:/?#]*)(?:(:)([^/?#]*))?(?:(\/)([^?#]*))?(?:(\?)([^#]*))?(#.*)?$/is
+	/^(\s*[a-z][a-z0-9+.-]*)(:\/\/)(?:([^:@/?#]*)(?:(:)([^/?#]*(?=@)|(?:[^?&]|[?&](?![\w-]+=))*(?=@[^@]*$)))?(@))?(\[[^\]]*\]?|[^:/?#]*)(?:(:)([^/?#]*))?(?:(\/)([^?#]*))?(?:(\?)([^#]*))?(#.*)?$/is
 
 /**
  * @name tokenizeUrl
