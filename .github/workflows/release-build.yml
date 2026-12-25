@@ -282,7 +282,7 @@ jobs:
                   retention-days: 1
                   path: |
                       ./apps/desktop/src-tauri/target/${{ matrix.target }}/release/dora
-                      ./apps/desktop/src-tauri/target/${{ matrix.target }}/release/duckdb_helper
+                      ./apps/desktop/src-tauri/binaries/duckdb_helper-${{ matrix.target }}
 
     # A warm run bundles too, with a throwaway updater key, so a broken bundle
     # shows up before a tag does.
@@ -300,7 +300,7 @@ jobs:
               working-directory: ./apps/desktop
 
             - name: download binaries
-              uses: actions/download-artifact@v4
+              uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
               with:
                   pattern: macos-binaries-*
                   path: macos-binaries
@@ -312,10 +312,15 @@ jobs:
                   SRC=apps/desktop/src-tauri
                   OUT="$SRC/target/universal-apple-darwin/release"
                   mkdir -p "$OUT" "$SRC/binaries"
+                  arm=macos-binaries/macos-binaries-aarch64-apple-darwin
+                  intel=macos-binaries/macos-binaries-x86_64-apple-darwin
+                  lipo -create -output "$OUT/dora" \
+                    "$arm/target/aarch64-apple-darwin/release/dora" \
+                    "$intel/target/x86_64-apple-darwin/release/dora"
+                  lipo -create -output "$OUT/duckdb_helper" \
+                    "$arm/binaries/duckdb_helper-aarch64-apple-darwin" \
+                    "$intel/binaries/duckdb_helper-x86_64-apple-darwin"
                   for name in dora duckdb_helper; do
-                    lipo -create -output "$OUT/$name" \
-                      "macos-binaries/macos-binaries-aarch64-apple-darwin/$name" \
-                      "macos-binaries/macos-binaries-x86_64-apple-darwin/$name"
                     chmod +x "$OUT/$name"
                     lipo "$OUT/$name" -verify_arch arm64 x86_64
                   done
