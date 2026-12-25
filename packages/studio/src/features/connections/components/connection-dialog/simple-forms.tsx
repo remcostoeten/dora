@@ -5,6 +5,7 @@ import { toast } from '@studio/shared/ui/notifier'
 import { BrowseButton } from './browse-button'
 import { TextField, Note } from './fields'
 import { useDialog, useDialogStore } from './store-context'
+import { UrlField } from './url-field'
 
 export const FileForm = memo(function FileForm() {
 	const store = useDialogStore()
@@ -47,12 +48,7 @@ export const FileForm = memo(function FileForm() {
 export const LibsqlForm = memo(function LibsqlForm() {
 	return (
 		<>
-			<TextField
-				name='url'
-				label='Database URL'
-				mono
-				placeholder='libsql://your-db-org.turso.io'
-			/>
+			<UrlField name='url' label='Database URL' placeholder='libsql://your-db-org.turso.io' />
 			<TextField
 				name='token'
 				label='Auth token'
