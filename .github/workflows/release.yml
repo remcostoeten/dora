@@ -450,7 +450,7 @@ jobs:
                   VERSION="${{ github.ref_name }}"
 
                   mkdir -p /tmp/release-assets
-                  gh run download "${{ github.run_id }}" -D /tmp/release-assets
+                  gh run download "${{ github.run_id }}" -D /tmp/release-assets -p 'release-*'
 
                   mapfile -t ASSETS < <(find /tmp/release-assets -type f | sort)
                   if [ "${#ASSETS[@]}" -lt 11 ]; then
@@ -614,14 +614,25 @@ jobs:
             submit_update: true
         secrets: inherit
 
-    publish-snap:
-        needs: publish-release
-        if: ${{ !cancelled() && needs.publish-release.result == 'success' }}
+    # The snap compiles from the tagged source and needs nothing from the
+    # published release, so it builds beside the platform builds.
+    build-snap:
+        needs: preflight
         permissions:
-            contents: write
+            contents: read
         uses: ./.github/workflows/snap.yml
         with:
             tag: ${{ github.ref_name }}
+
+    publish-snap:
+        needs: [publish-release, build-snap]
+        if: ${{ !cancelled() && needs.publish-release.result == 'success' && needs.build-snap.result == 'success' }}
+        permissions:
+            contents: read
+        uses: ./.github/workflows/snap.yml
+        with:
+            tag: ${{ github.ref_name }}
+            build: false
             publish: true
             release_channel: stable
         secrets: inherit
