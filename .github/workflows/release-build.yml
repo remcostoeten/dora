@@ -1,0 +1,342 @@
+name: Release build
+
+# Builds the desktop release for every platform. release.yml calls it on a tag
+# and uploads the installers as run artifacts. release-cache.yml calls it on
+# master with `warm` set, which compiles without signing or bundling and saves
+# the Rust caches that tag builds restore.
+on:
+    workflow_call:
+        inputs:
+            warm:
+                description: Only compile and save the Rust caches.
+                required: false
+                type: boolean
+                default: false
+
+permissions:
+    contents: read
+
+env:
+    FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: 'true'
+
+jobs:
+    # aarch64 is best effort: when it fails the release still ships x86_64, and
+    # every channel only lists the architectures that made it onto the release.
+    release-linux:
+        strategy:
+            fail-fast: false
+            matrix:
+                include:
+                    - arch: x86_64
+                      runner: ubuntu-latest
+                      checksums: checksums-linux.txt
+                      optional: false
+                    - arch: aarch64
+                      runner: ubuntu-24.04-arm
+                      checksums: checksums-linux-aarch64.txt
+                      optional: true
+        runs-on: ${{ matrix.runner }}
+        continue-on-error: ${{ matrix.optional }}
+        steps:
+            - uses: actions/checkout@0c366fd6a839edf440554fa01a7085ccba70ac98
+
+            - name: setup bun
+              uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+
+            - name: install rust stable
+              uses: dtolnay/rust-toolchain@stable
+
+            - name: cache rust build
+              uses: Swatinem/rust-cache@v2
+              with:
+                  workspaces: apps/desktop/src-tauri
+                  shared-key: release-linux-${{ matrix.arch }}
+                  save-if: ${{ inputs.warm && github.ref == 'refs/heads/master' }}
+
+            - name: install dependencies (ubuntu)
+              run: |
+                  sudo apt-get update
+                  sudo apt-get install -y \
+                    libgtk-3-dev \
+                    libwebkit2gtk-4.1-dev \
+                    libayatana-appindicator3-dev \
+                    librsvg2-dev \
+                    libssl-dev \
+                    libsoup-3.0-dev \
+                    libjavascriptcoregtk-4.1-dev \
+                    patchelf \
+                    xdg-utils
+
+            - name: install frontend dependencies
+              run: bun install --frozen-lockfile
+              working-directory: ./apps/desktop
+
+            - name: warm the rust cache
+              if: inputs.warm
+              run: bun run tauri build --no-bundle
+              working-directory: ./apps/desktop
+
+            - uses: tauri-apps/tauri-action@v0
+              if: ${{ !inputs.warm }}
+              env:
+                  GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+                  TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+                  TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+              with:
+                  projectPath: ./apps/desktop
+
+            - name: Build lightweight linux tarball
+              if: ${{ !inputs.warm }}
+              run: |
+                  set -euo pipefail
+                  VERSION="${GITHUB_REF_NAME#v}"
+                  STAGE="/tmp/dora-${{ matrix.arch }}-unknown-linux-gnu"
+                  rm -rf "$STAGE"
+                  mkdir -p "$STAGE/icons"
+
+                  # Extract the dora binary from the .deb produced by tauri-action.
+                  # The .deb binary is a real `tauri build` output with the Vite dist
+                  # embedded into the Tauri context. A bare `cargo build --release`
+                  # against this manifest produces a binary that falls back to devUrl
+                  # (http://localhost:1420), which is what broke the AUR tarball.
+                  DEB="$(find apps/desktop/src-tauri/target/release/bundle/deb -maxdepth 2 -name '*.deb' | head -1)"
+                  if [[ -z "${DEB}" ]]; then
+                    echo "Could not locate Tauri-built .deb for the linux tarball" >&2
+                    exit 1
+                  fi
+                  echo "Extracting dora binary from ${DEB}"
+                  DEB_EXTRACT="$(mktemp -d)"
+                  dpkg-deb -x "${DEB}" "${DEB_EXTRACT}"
+                  DEB_BIN="$(find "${DEB_EXTRACT}" -type f -name dora -path '*/bin/*' | head -1)"
+                  if [[ -z "${DEB_BIN}" ]]; then
+                    echo "Could not find dora binary inside ${DEB}" >&2
+                    exit 1
+                  fi
+
+                  # The DuckDB engine runs out of process: without the `duckdb_helper`
+                  # sidecar next to the binary, every DuckDB and data-file connection
+                  # fails with "Could not connect to this database".
+                  DEB_HELPER="$(find "${DEB_EXTRACT}" -type f -name duckdb_helper -path '*/bin/*' | head -1)"
+                  if [[ -z "${DEB_HELPER}" ]]; then
+                    echo "Could not find duckdb_helper sidecar inside ${DEB}" >&2
+                    exit 1
+                  fi
+
+                  install -Dm755 "${DEB_BIN}" "$STAGE/dora"
+                  install -Dm755 "${DEB_HELPER}" "$STAGE/duckdb_helper"
+                  install -Dm644 packaging/linux/dora.desktop "$STAGE/dora.desktop"
+                  install -Dm644 apps/desktop/src-tauri/icons/32x32.png "$STAGE/icons/32x32.png"
+                  install -Dm644 apps/desktop/src-tauri/icons/128x128.png "$STAGE/icons/128x128.png"
+
+                  TAR="dora-${{ matrix.arch }}-unknown-linux-gnu.tar.gz"
+                  tar -C /tmp -czf "$TAR" "dora-${{ matrix.arch }}-unknown-linux-gnu"
+                  echo "Created $TAR for version $VERSION"
+
+            - name: generate linux checksums
+              if: ${{ !inputs.warm }}
+              run: bun ../../tools/scripts/generate-checksums.ts --input-dir=src-tauri/target/release/bundle --output=src-tauri/target/release/bundle/${{ matrix.checksums }} --extensions=.AppImage,.deb,.rpm
+              working-directory: ./apps/desktop
+
+            - name: upload linux assets
+              if: ${{ !inputs.warm }}
+              uses: actions/upload-artifact@v4
+              with:
+                  name: release-linux-${{ matrix.arch }}-assets
+                  if-no-files-found: error
+                  path: |
+                      dora-${{ matrix.arch }}-unknown-linux-gnu.tar.gz
+                      ./apps/desktop/src-tauri/target/release/bundle/deb/*.deb
+                      ./apps/desktop/src-tauri/target/release/bundle/rpm/*.rpm
+                      ./apps/desktop/src-tauri/target/release/bundle/appimage/*.AppImage
+                      ./apps/desktop/src-tauri/target/release/bundle/appimage/*.AppImage.sig
+                      ./apps/desktop/src-tauri/target/release/bundle/${{ matrix.checksums }}
+
+    release-windows:
+        strategy:
+            fail-fast: false
+            matrix:
+                include:
+                    - arch: x64
+                      runner: windows-2022
+                      checksums: checksums-windows.txt
+                      optional: false
+                    - arch: arm64
+                      runner: windows-11-arm
+                      checksums: checksums-windows-arm64.txt
+                      optional: true
+        runs-on: ${{ matrix.runner }}
+        continue-on-error: ${{ matrix.optional }}
+        steps:
+            - uses: actions/checkout@0c366fd6a839edf440554fa01a7085ccba70ac98
+
+            - name: setup bun
+              uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+
+            - name: install rust stable
+              uses: dtolnay/rust-toolchain@stable
+
+            - name: cache rust build
+              uses: Swatinem/rust-cache@v2
+              with:
+                  workspaces: apps/desktop/src-tauri
+                  shared-key: release-windows-${{ matrix.arch }}
+                  save-if: ${{ inputs.warm && github.ref == 'refs/heads/master' }}
+
+            # ring's C build cannot find the ARM64 MSVC headers unless the developer environment is loaded.
+            - name: load the MSVC arm64 environment
+              if: matrix.arch == 'arm64'
+              uses: ilammy/msvc-dev-cmd@0b201ec74fa43914dc39ae48a89fd1d8cb592756 # v1.13.0
+              with:
+                  arch: arm64
+
+            # The VS 2026 STL still defines _SECURE_SCL but dropped stdext::checked_array_iterator,
+            # which DuckDB's bundled fmt uses whenever _SECURE_SCL is defined.
+            - name: hide _SECURE_SCL from DuckDB's bundled fmt
+              if: matrix.arch == 'arm64'
+              shell: pwsh
+              run: |
+                  $Shim = Join-Path $env:RUNNER_TEMP 'no-secure-scl.h'
+                  Set-Content -Path $Shim -Value "#pragma once`n#include <yvals.h>`n#undef _SECURE_SCL"
+                  echo "CXXFLAGS_aarch64_pc_windows_msvc=/FI$Shim" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+
+            - name: install frontend dependencies
+              run: bun install --frozen-lockfile
+              working-directory: ./apps/desktop
+              # The checkout is on D:, and Bun copies instead of hardlinking from its default cache on C:.
+              env:
+                  BUN_INSTALL_CACHE_DIR: D:\bun-cache
+
+            - name: warm the rust cache
+              if: inputs.warm
+              run: bun run tauri build --no-bundle
+              working-directory: ./apps/desktop
+
+            - uses: tauri-apps/tauri-action@v0
+              if: ${{ !inputs.warm }}
+              env:
+                  TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+                  TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+              with:
+                  projectPath: ./apps/desktop
+
+            - name: generate windows checksums
+              if: ${{ !inputs.warm }}
+              run: bun ../../tools/scripts/generate-checksums.ts --input-dir=src-tauri/target/release/bundle --output=src-tauri/target/release/bundle/${{ matrix.checksums }} --extensions=.exe
+              working-directory: ./apps/desktop
+
+            - name: upload windows assets
+              if: ${{ !inputs.warm }}
+              uses: actions/upload-artifact@v4
+              with:
+                  name: release-windows-${{ matrix.arch }}-assets
+                  if-no-files-found: error
+                  path: |
+                      ./apps/desktop/src-tauri/target/release/bundle/nsis/*.exe
+                      ./apps/desktop/src-tauri/target/release/bundle/nsis/*.exe.sig
+                      ./apps/desktop/src-tauri/target/release/bundle/${{ matrix.checksums }}
+
+    release-macos:
+        runs-on: macos-latest
+        steps:
+            - uses: actions/checkout@0c366fd6a839edf440554fa01a7085ccba70ac98
+
+            - name: setup bun
+              uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+
+            - name: install rust stable
+              uses: dtolnay/rust-toolchain@stable
+              with:
+                  targets: aarch64-apple-darwin,x86_64-apple-darwin
+
+            - name: cache rust build
+              uses: Swatinem/rust-cache@v2
+              with:
+                  workspaces: apps/desktop/src-tauri
+                  shared-key: release-macos
+                  save-if: ${{ inputs.warm && github.ref == 'refs/heads/master' }}
+
+            - name: install frontend dependencies
+              run: bun install --frozen-lockfile
+              working-directory: ./apps/desktop
+
+            - name: warm the rust cache
+              if: inputs.warm
+              run: bun run tauri build --no-bundle --target universal-apple-darwin
+              working-directory: ./apps/desktop
+
+            - name: stage Apple signing and notarization credentials
+              if: ${{ !inputs.warm }}
+              shell: bash
+              env:
+                  APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+                  APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+                  APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+                  APPLE_ID: ${{ secrets.APPLE_ID }}
+                  APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
+                  APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+              run: |
+                  set -euo pipefail
+                  if [ -z "$APPLE_CERTIFICATE" ]; then
+                    echo "::warning::APPLE_CERTIFICATE is not set; the macOS bundle will ship unsigned and Gatekeeper will block it on first launch"
+                    exit 0
+                  fi
+                  for name in APPLE_CERTIFICATE APPLE_CERTIFICATE_PASSWORD APPLE_SIGNING_IDENTITY APPLE_ID APPLE_PASSWORD APPLE_TEAM_ID; do
+                    if [ -z "${!name}" ]; then
+                      echo "$name must be set alongside APPLE_CERTIFICATE" >&2
+                      exit 1
+                    fi
+                    {
+                      echo "$name<<DORA_SECRET_EOF"
+                      echo "${!name}"
+                      echo "DORA_SECRET_EOF"
+                    } >> "$GITHUB_ENV"
+                  done
+                  echo "MACOS_SIGNING=1" >> "$GITHUB_ENV"
+
+            - uses: tauri-apps/tauri-action@v0
+              if: ${{ !inputs.warm }}
+              env:
+                  TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+                  TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+              with:
+                  projectPath: ./apps/desktop
+                  args: --target universal-apple-darwin
+
+            - name: verify macOS signature and notarization
+              if: env.MACOS_SIGNING == '1'
+              shell: bash
+              run: |
+                  set -euo pipefail
+                  APP="$(find ./apps/desktop/src-tauri/target/universal-apple-darwin/release/bundle/macos -maxdepth 1 -name '*.app' | head -1)"
+                  if [ -z "$APP" ]; then
+                    echo "No .app bundle found to verify" >&2
+                    exit 1
+                  fi
+                  codesign --verify --deep --strict --verbose=2 "$APP"
+                  spctl --assess --type execute --verbose=2 "$APP"
+                  xcrun stapler validate "$APP"
+
+            - name: verify macOS updater artifacts exist
+              if: ${{ !inputs.warm }}
+              shell: bash
+              run: |
+                  set -euo pipefail
+                  BUNDLE=./apps/desktop/src-tauri/target/universal-apple-darwin/release/bundle
+                  for pattern in "$BUNDLE/dmg"/*.dmg "$BUNDLE/macos"/*.app.tar.gz "$BUNDLE/macos"/*.app.tar.gz.sig; do
+                    if ! compgen -G "$pattern" >/dev/null; then
+                      echo "Missing macOS release artifact matching $pattern" >&2
+                      find "$BUNDLE" -maxdepth 2 -mindepth 1 >&2 || true
+                      exit 1
+                    fi
+                  done
+
+            - name: upload macOS assets
+              if: ${{ !inputs.warm }}
+              uses: actions/upload-artifact@v4
+              with:
+                  name: release-macos-assets
+                  if-no-files-found: error
+                  path: |
+                      ./apps/desktop/src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg
+                      ./apps/desktop/src-tauri/target/universal-apple-darwin/release/bundle/macos/*.app.tar.gz
+                      ./apps/desktop/src-tauri/target/universal-apple-darwin/release/bundle/macos/*.app.tar.gz.sig
