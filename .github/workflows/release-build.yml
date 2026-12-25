@@ -51,7 +51,7 @@ jobs:
               with:
                   workspaces: apps/desktop/src-tauri
                   shared-key: release-linux-${{ matrix.arch }}
-                  save-if: ${{ inputs.warm }}
+                  save-if: ${{ inputs.warm && github.ref == 'refs/heads/master' }}
 
             - name: install dependencies (ubuntu)
               run: |
@@ -180,7 +180,7 @@ jobs:
               with:
                   workspaces: apps/desktop/src-tauri
                   shared-key: release-windows-${{ matrix.arch }}
-                  save-if: ${{ inputs.warm }}
+                  save-if: ${{ inputs.warm && github.ref == 'refs/heads/master' }}
 
             # ring's C build cannot find the ARM64 MSVC headers unless the developer environment is loaded.
             - name: load the MSVC arm64 environment
@@ -253,7 +253,7 @@ jobs:
               with:
                   workspaces: apps/desktop/src-tauri
                   shared-key: release-macos
-                  save-if: ${{ inputs.warm }}
+                  save-if: ${{ inputs.warm && github.ref == 'refs/heads/master' }}
 
             - name: install frontend dependencies
               run: bun install --frozen-lockfile
