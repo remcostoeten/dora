@@ -1,4 +1,6 @@
-import { randomDate } from './utils'
+import { createSampleValues } from './utils'
+
+const { randomDate } = createSampleValues('products')
 
 type Product = [name: string, category: string, price: string, stock: number]
 

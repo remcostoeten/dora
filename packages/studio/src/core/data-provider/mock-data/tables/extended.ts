@@ -1,4 +1,6 @@
-import { money, randomFrom, randomDate, randomInt, randomFloat } from './utils'
+import { createSampleValues, money } from './utils'
+
+const { random, randomFrom, randomDate, randomInt, randomFloat } = createSampleValues('extended')
 
 const EMPLOYEE_NAMES = [
 	'Alice Johnson',
@@ -119,7 +121,7 @@ function generateTransactions(): Record<string, unknown>[] {
 }
 
 function generateId(): string {
-	return Math.random().toString(36).substring(2, 15)
+	return random().toString(36).substring(2, 15)
 }
 
 const ANALYTICS_COUNT = 5000
@@ -146,7 +148,7 @@ function generatePageViews(): Record<string, unknown>[] {
 		views.push({
 			id: i + 1,
 			session_id: `sess_${generateId()}`,
-			user_id: Math.random() > 0.3 ? randomInt(1, 100) : null,
+			user_id: random() > 0.3 ? randomInt(1, 100) : null,
 			page_path: randomFrom(PAGES),
 			referrer: randomFrom(REFERRERS),
 			browser: randomFrom(BROWSERS),
@@ -154,7 +156,7 @@ function generatePageViews(): Record<string, unknown>[] {
 			country: randomFrom(COUNTRIES),
 			duration_seconds: randomInt(5, 600),
 			scroll_depth: randomInt(0, 100),
-			is_bounce: Math.random() > 0.7,
+			is_bounce: random() > 0.7,
 			timestamp: randomDate(90)
 		})
 	}
@@ -290,10 +292,10 @@ function generateSupportTickets(): Record<string, unknown>[] {
 			priority: randomFrom(TICKET_PRIORITIES),
 			status: randomFrom(TICKET_STATUSES),
 			category: randomFrom(TICKET_CATEGORIES),
-			assigned_to: Math.random() > 0.2 ? randomInt(1, 10) : null,
-			first_response_at: Math.random() > 0.3 ? randomDate(170) : null,
-			resolved_at: Math.random() > 0.5 ? randomDate(160) : null,
-			satisfaction_rating: Math.random() > 0.6 ? randomInt(1, 5) : null,
+			assigned_to: random() > 0.2 ? randomInt(1, 10) : null,
+			first_response_at: random() > 0.3 ? randomDate(170) : null,
+			resolved_at: random() > 0.5 ? randomDate(160) : null,
+			satisfaction_rating: random() > 0.6 ? randomInt(1, 5) : null,
 			created_at: createdAt,
 			updated_at: randomDate(30)
 		})
@@ -351,7 +353,7 @@ function generateEmailCampaigns(): Record<string, unknown>[] {
 			unsubscribe_count: randomInt(10, 200),
 			bounce_count: sent - delivered,
 			scheduled_at: randomDate(90),
-			sent_at: Math.random() > 0.3 ? randomDate(80) : null,
+			sent_at: random() > 0.3 ? randomDate(80) : null,
 			created_at: randomDate(120),
 			updated_at: randomDate(10)
 		})
@@ -377,9 +379,7 @@ function generateApiLogs(): Record<string, unknown>[] {
 	const logs: Record<string, unknown>[] = []
 	for (let i = 0; i < API_LOGS_COUNT; i++) {
 		const statusCode =
-			Math.random() > 0.1
-				? randomFrom([200, 201, 204])
-				: randomFrom([400, 401, 403, 404, 500])
+			random() > 0.1 ? randomFrom([200, 201, 204]) : randomFrom([400, 401, 403, 404, 500])
 		logs.push({
 			id: i + 1,
 			request_id: `req_${generateId()}`,
@@ -389,8 +389,8 @@ function generateApiLogs(): Record<string, unknown>[] {
 			response_time_ms: randomInt(10, 2000),
 			request_body_size: randomInt(0, 10000),
 			response_body_size: randomInt(100, 50000),
-			user_id: Math.random() > 0.2 ? randomInt(1, 100) : null,
-			api_key_id: Math.random() > 0.5 ? randomInt(1, 20) : null,
+			user_id: random() > 0.2 ? randomInt(1, 100) : null,
+			api_key_id: random() > 0.5 ? randomInt(1, 20) : null,
 			ip_address: `${randomInt(1, 255)}.${randomInt(1, 255)}.${randomInt(1, 255)}.${randomInt(1, 255)}`,
 			user_agent: randomFrom([
 				'axios/1.6.0',
@@ -435,8 +435,8 @@ function generateSubscriptions(): Record<string, unknown>[] {
 			status: plan === 'Free' ? 'active' : randomFrom(SUBSCRIPTION_STATUSES),
 			current_period_start: randomDate(30),
 			current_period_end: randomDate(-30),
-			trial_end: Math.random() > 0.7 ? randomDate(-14) : null,
-			cancelled_at: Math.random() > 0.8 ? randomDate(60) : null,
+			trial_end: random() > 0.7 ? randomDate(-14) : null,
+			cancelled_at: random() > 0.8 ? randomDate(60) : null,
 			stripe_subscription_id: plan !== 'Free' ? `sub_stripe_${generateId()}` : null,
 			created_at: createdAt,
 			updated_at: randomDate(7)

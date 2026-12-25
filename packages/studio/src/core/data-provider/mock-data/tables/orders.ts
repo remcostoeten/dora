@@ -1,6 +1,8 @@
 import { CUSTOMERS } from './customers'
 import { PRODUCTS } from './products'
-import { money, randomDate, randomFrom } from './utils'
+import { createSampleValues, money } from './utils'
+
+const { random, randomFrom, randomDate } = createSampleValues('orders')
 
 const ORDER_STATUSES = ['pending', 'processing', 'shipped', 'delivered', 'cancelled']
 const ADDRESSES = [
@@ -27,7 +29,7 @@ function generateOrders(count: number): { orders: Order[]; items: OrderItem[] } 
 	for (let id = 1; id <= count; id++) {
 		const customer = randomFrom(CUSTOMERS)
 		const usedProducts = new Set<unknown>()
-		const lineCount = 1 + Math.floor(Math.random() * 4)
+		const lineCount = 1 + Math.floor(random() * 4)
 		let totalCents = 0
 
 		while (usedProducts.size < lineCount) {
@@ -35,7 +37,7 @@ function generateOrders(count: number): { orders: Order[]; items: OrderItem[] } 
 			if (usedProducts.has(product.id)) continue
 			usedProducts.add(product.id)
 
-			const quantity = 1 + Math.floor(Math.random() * 3)
+			const quantity = 1 + Math.floor(random() * 3)
 			const unitPrice = product.price as string
 			totalCents += Math.round(Number(unitPrice) * 100) * quantity
 			items.push({

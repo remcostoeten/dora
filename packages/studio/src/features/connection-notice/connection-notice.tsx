@@ -1,6 +1,12 @@
 import { ChevronDown, ChevronUp, Circle, RotateCcw, Scan } from 'lucide-react'
-import { useId, type KeyboardEvent } from 'react'
+import { useId, useState, type KeyboardEvent } from 'react'
 import { useIsTauri } from '@studio/core/data-provider'
+import {
+	demoChangeOf,
+	requestDemoReset,
+	useDemoState
+} from '@studio/core/data-provider/adapters/pglite/demo-state'
+import { dropTableSnapshotsForConnection } from '@studio/core/workspace-store'
 import { Button } from '@studio/shared/ui/button'
 import { NoticeArt } from './notice-art'
 import { NOTICE_COPY, noticeLifetimeOf, noticeModeOf, type NoticeMode } from './notice-mode'
@@ -28,9 +34,37 @@ function ModeIcon({ mode }: { mode: NoticeMode }) {
 	return <Scan className='size-3 stroke-[2.5]' />
 }
 
+function ResetDemoButton({ connectionId }: Props) {
+	const [isConfirming, setIsConfirming] = useState(false)
+
+	function handleClick() {
+		if (!isConfirming) {
+			setIsConfirming(true)
+			return
+		}
+		requestDemoReset(connectionId)
+		dropTableSnapshotsForConnection(connectionId)
+		window.location.reload()
+	}
+
+	return (
+		<Button
+			type='button'
+			variant='ghost'
+			onClick={handleClick}
+			onBlur={() => setIsConfirming(false)}
+			className='h-[18px] px-1 text-xs text-[var(--notice-text)] hover:bg-[color-mix(in_srgb,var(--notice-accent)_18%,transparent)] hover:text-[var(--notice-text)] focus-visible:bg-[var(--notice-accent)] focus-visible:text-[var(--notice-ink)]'
+		>
+			{isConfirming ? 'Discard my changes?' : 'Reset demo'}
+		</Button>
+	)
+}
+
 export function ConnectionNotice({ connectionId }: Props) {
 	const notice = useNotice(connectionId)
 	const titleId = useId()
+	const isUnsaved = useDemoState((state) => Boolean(state.unsaved[connectionId]))
+	const isChanged = useDemoState(() => demoChangeOf(connectionId) === 'changed')
 	if (!notice || notice.isFolded) return null
 
 	const { mode } = notice
@@ -71,7 +105,12 @@ export function ConnectionNotice({ connectionId }: Props) {
 				</div>
 				<div className='col-span-3 row-start-2 px-3.5 pb-3 text-xs leading-[18px] text-[var(--notice-copy)] @min-[560px]:col-span-1 @min-[560px]:col-start-2 @min-[560px]:self-start @min-[560px]:px-0 @min-[560px]:pt-1.5 @min-[560px]:pb-4'>
 					<p className='inline @min-[740px]:block'>{copy.source}</p>{' '}
-					<p className='inline @min-[740px]:block'>{noticeLifetimeOf(connectionId)}</p>
+					<p className='inline @min-[740px]:block'>
+						{noticeLifetimeOf(connectionId)}{' '}
+						{mode === 'demo' && isChanged && !isUnsaved && (
+							<ResetDemoButton key={connectionId} connectionId={connectionId} />
+						)}
+					</p>
 				</div>
 				<Button
 					ref={takeNoticeFocus}

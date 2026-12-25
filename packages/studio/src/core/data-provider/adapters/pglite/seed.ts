@@ -2,11 +2,6 @@ import type { TableInfo } from '@studio/lib/bindings'
 
 type Row = Record<string, unknown>
 
-export type SeedPlan = {
-	script: string
-	foreignKeys: string[]
-}
-
 /**
  * @name quoteIdent
  * @description Quotes a Postgres identifier.
@@ -90,24 +85,37 @@ function syncSequences(table: TableInfo): string[] {
 		})
 }
 
+function skipOnError(statement: string): string {
+	return `DO $seed$ BEGIN ${statement} EXCEPTION WHEN others THEN NULL; END $seed$;`
+}
+
 function foreignKeys(table: TableInfo): string[] {
 	return table.columns.flatMap(function (column) {
 		if (!column.foreign_key) return []
 		const target = column.foreign_key
 		return [
-			`ALTER TABLE ${quoteIdent(table.name)} ADD FOREIGN KEY (${quoteIdent(column.name)}) REFERENCES ${quoteIdent(target.referenced_table)} (${quoteIdent(target.referenced_column)});`
+			skipOnError(
+				`ALTER TABLE ${quoteIdent(table.name)} ADD FOREIGN KEY (${quoteIdent(column.name)}) REFERENCES ${quoteIdent(target.referenced_table)} (${quoteIdent(target.referenced_column)});`
+			)
 		]
 	})
 }
 
+const EMPTY_DATABASE = `DO $seed$ DECLARE name text; BEGIN
+	FOR name IN SELECT nspname FROM pg_namespace WHERE nspname !~ '^pg_' AND nspname <> 'information_schema' LOOP
+		EXECUTE format('DROP SCHEMA %I CASCADE', name);
+	END LOOP;
+END $seed$;
+CREATE SCHEMA public;`
+
 /**
- * @name buildSeedPlan
- * @description Turns the demo schema and fixture rows into the SQL that creates and fills an in-browser Postgres database.
+ * @name buildSeedScript
+ * @description Turns the demo schema and fixture rows into the SQL that replaces everything in an in-browser Postgres database with them.
  * @example
- * const plan = buildSeedPlan(schema.tables, (table) => MOCK_TABLE_DATA[`demo-ecommerce-001:${table}`] ?? [])
+ * const script = buildSeedScript(schema.tables, (table) => MOCK_TABLE_DATA[`demo-ecommerce-001:${table}`] ?? [])
  */
-export function buildSeedPlan(tables: TableInfo[], rowsFor: (table: string) => Row[]): SeedPlan {
-	const statements: string[] = []
+export function buildSeedScript(tables: TableInfo[], rowsFor: (table: string) => Row[]): string {
+	const statements = [EMPTY_DATABASE]
 	for (const table of tables) {
 		statements.push(createTable(table))
 		statements.push(...createIndexes(table))
@@ -115,5 +123,5 @@ export function buildSeedPlan(tables: TableInfo[], rowsFor: (table: string) => R
 		if (insert) statements.push(insert)
 		statements.push(...syncSequences(table))
 	}
-	return { script: statements.join('\n'), foreignKeys: tables.flatMap(foreignKeys) }
+	return [...statements, ...tables.flatMap(foreignKeys)].join('\n')
 }

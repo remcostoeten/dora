@@ -1,3 +1,7 @@
+import { createSampleValues } from './utils'
+
+const { random, randomFrom, randomDate } = createSampleValues('customers')
+
 const FIRST_NAMES = [
 	'Emma',
 	'Liam',
@@ -63,15 +67,6 @@ const LOCATIONS: Array<[city: string, country: string]> = [
 	['Copenhagen', 'Denmark']
 ]
 
-function randomFrom<T>(arr: T[]): T {
-	return arr[Math.floor(Math.random() * arr.length)]
-}
-
-function randomDate(daysAgo: number): string {
-	const date = new Date(Date.now() - Math.random() * daysAgo * 86400000)
-	return date.toISOString()
-}
-
 function generateCustomers(count: number): Record<string, unknown>[] {
 	const customers: Record<string, unknown>[] = []
 
@@ -86,11 +81,11 @@ function generateCustomers(count: number): Record<string, unknown>[] {
 			email: `${firstName}.${lastName}${i}@example.com`.toLowerCase(),
 			phone:
 				'+1-' +
-				Math.floor(100 + Math.random() * 900) +
+				Math.floor(100 + random() * 900) +
 				'-' +
-				Math.floor(100 + Math.random() * 900) +
+				Math.floor(100 + random() * 900) +
 				'-' +
-				Math.floor(1000 + Math.random() * 9000),
+				Math.floor(1000 + random() * 9000),
 			city,
 			country,
 			created_at: randomDate(365)

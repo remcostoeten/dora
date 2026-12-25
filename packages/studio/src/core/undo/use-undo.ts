@@ -29,6 +29,14 @@ type UndoOptions = {
 // would bloat the store. The delete still happens; it is just not undoable.
 const MAX_UNDOABLE_DELETE_ROWS = 200
 
+const toastIds = new Map<string, string>()
+
+function dismissToast(actionId: string) {
+	const toastId = toastIds.get(actionId)
+	if (toastId) toast.dismiss(toastId)
+	toastIds.delete(actionId)
+}
+
 let lastRun: Promise<unknown> = Promise.resolve()
 
 /** Runs undo and redo one at a time, so a quick second press works on the next action. */
@@ -127,6 +135,7 @@ export function useUndo(options: UndoOptions = {}) {
 	const undoAction = useCallback(
 		async function (action: UndoableAction): Promise<boolean> {
 			removeAction(action.id)
+			dismissToast(action.id)
 			const failure = await run(action.mutation, 'undo', () => performUndo(action.mutation))
 			if (failure !== null) {
 				restoreAction(action)
@@ -147,6 +156,25 @@ export function useUndo(options: UndoOptions = {}) {
 			})
 		},
 		[undoAction]
+	)
+
+	const offerUndo = useCallback(
+		function (actionId: string, description: string) {
+			const { id } = toast.success(description, {
+				description: `Press Ctrl+Z within ${timeoutDuration / 1000}s to undo`,
+				action: {
+					label: 'Undo',
+					kbd: 'Ctrl+Z',
+					onClick: function () {
+						void undoFromToast(actionId)
+					}
+				},
+				duration: timeoutDuration
+			})
+			toastIds.set(actionId, id)
+			setTimeout(() => toastIds.delete(actionId), timeoutDuration)
+		},
+		[undoFromToast, timeoutDuration]
 	)
 
 	const undoLatest = useCallback(
@@ -254,21 +282,11 @@ export function useUndo(options: UndoOptions = {}) {
 			const description = `Set ${columnName} to ${valueDesc}`
 			const actionId = addAction(description, mutation)
 
-			toast.success(description, {
-				description: `Press Ctrl+Z within ${timeoutDuration / 1000}s to undo`,
-				action: {
-					label: 'Undo',
-					kbd: 'Ctrl+Z',
-					onClick: function () {
-						void undoFromToast(actionId)
-					}
-				},
-				duration: timeoutDuration
-			})
+			offerUndo(actionId, description)
 
 			return actionId
 		},
-		[addAction, undoFromToast, timeoutDuration]
+		[addAction, offerUndo]
 	)
 
 	const trackBatchCellMutation = useCallback(
@@ -294,21 +312,11 @@ export function useUndo(options: UndoOptions = {}) {
 			const description = describeBatchCellMutation(cells)
 			const actionId = addAction(description, mutation)
 
-			toast.success(description, {
-				description: `Press Ctrl+Z within ${timeoutDuration / 1000}s to undo`,
-				action: {
-					label: 'Undo',
-					kbd: 'Ctrl+Z',
-					onClick: function () {
-						void undoFromToast(actionId)
-					}
-				},
-				duration: timeoutDuration
-			})
+			offerUndo(actionId, description)
 
 			return actionId
 		},
-		[addAction, undoFromToast, timeoutDuration]
+		[addAction, offerUndo]
 	)
 
 	const trackRowDeletion = useCallback(
@@ -337,21 +345,11 @@ export function useUndo(options: UndoOptions = {}) {
 
 			const actionId = addAction(description, mutation)
 
-			toast.success(description, {
-				description: `Press Ctrl+Z within ${timeoutDuration / 1000}s to undo`,
-				action: {
-					label: 'Undo',
-					kbd: 'Ctrl+Z',
-					onClick: function () {
-						void undoFromToast(actionId)
-					}
-				},
-				duration: timeoutDuration
-			})
+			offerUndo(actionId, description)
 
 			return actionId
 		},
-		[addAction, undoFromToast, timeoutDuration]
+		[addAction, offerUndo]
 	)
 
 	return {

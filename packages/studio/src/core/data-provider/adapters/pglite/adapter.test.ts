@@ -1,4 +1,6 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+import { MOCK_TABLE_DATA } from '../../mock-data'
+import { PG_DEMO_CONNECTION_IDS } from '../../demo-connection-ids'
 import { PRODUCTS } from '../../mock-data/tables/products'
 import { CUSTOMERS } from '../../mock-data/tables/customers'
 import type { QueryResult } from '../../types'
@@ -8,7 +10,14 @@ import {
 	getTableSqlIdentifier
 } from '@studio/shared/utils/table-ref'
 import { createPgliteAdapter, pgTimestamp } from './adapter'
-import { isDemoDatabaseReady, openDemoDatabase } from './database'
+import {
+	demoRows,
+	demoTables,
+	isDemoDatabaseReady,
+	openDemoDatabase,
+	prepareDemoDatabase
+} from './database'
+import { demoChangeOf, requestDemoReset, useDemoState } from './demo-state'
 
 const SHOP = 'demo-ecommerce-001'
 const adapter = createPgliteAdapter()
@@ -209,6 +218,65 @@ describe('PGlite demo adapter', { timeout: 30_000 }, () => {
 		})
 
 		expect(await pending).toEqual({ ok: false, error: 'Query cancelled' })
+	})
+
+	it('keeps an edited row in its place', async () => {
+		await adapter.updateCell(SHOP, 'customers', 'id', 2, 'name', 'test')
+
+		const page = await adapter.fetchTableData(SHOP, 'customers', 0, 50)
+		expect(page.ok && page.data.rows.map((row) => row.id)).toEqual(
+			CUSTOMERS.map((customer) => customer.id)
+		)
+		expect(page.ok && page.data.rows[1].name).toBe('test')
+	})
+
+	it('knows whether SQL changed the demo', async () => {
+		const id = 'demo-analytics-003'
+		await query('SELECT 1', id)
+		useDemoState.setState({ unsaved: {} })
+		expect(demoChangeOf(id)).toBeUndefined()
+
+		await query('WITH made AS (SELECT 1) SELECT * FROM made; CREATE TABLE notes (id int)', id)
+		expect(demoChangeOf(id)).toBe('changed')
+	})
+
+	it('generates the same sample rows on every load', async () => {
+		vi.resetModules()
+		const again = await import('../../mock-data')
+
+		expect(again.MOCK_TABLE_DATA).not.toBe(MOCK_TABLE_DATA)
+		for (const id of PG_DEMO_CONNECTION_IDS) {
+			for (const { name } of demoTables(id)) {
+				expect(again.MOCK_TABLE_DATA[`${id}:${name}`]).toEqual(demoRows(id, name))
+			}
+		}
+	})
+
+	it('keeps changes when a demo opens again, until it is reset', async () => {
+		const id = 'demo-hr-004'
+		const db = await openDemoDatabase(id)
+		await prepareDemoDatabase(id, db)
+		useDemoState.setState({ unsaved: {} })
+		const readTables = async () => {
+			const { rows } = await db.query<{ name: string }>(
+				"SELECT tablename AS name FROM pg_tables WHERE schemaname NOT IN ('pg_catalog', 'information_schema') ORDER BY 1"
+			)
+			return rows.map((row) => row.name)
+		}
+		const original = await readTables()
+		await query(
+			'CREATE SCHEMA mine; CREATE TABLE mine.notes (id int); DROP TABLE employees CASCADE',
+			id
+		)
+		const changed = await readTables()
+
+		await prepareDemoDatabase(id, db)
+		expect(await readTables()).toEqual(changed)
+
+		requestDemoReset(id)
+		await prepareDemoDatabase(id, db)
+		expect(await readTables()).toEqual(original)
+		expect(demoChangeOf(id)).toBeUndefined()
 	})
 
 	it('prints snapshot timestamps the way Postgres does', () => {

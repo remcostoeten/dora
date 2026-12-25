@@ -99,8 +99,8 @@ export default function PrivacyView() {
                 <Section title="Data you enter in the demo">
                     <p>
                         The demo databases run inside your browser. Changes you
-                        make to them are gone after a reload. Queries you save
-                        stay in that browser.
+                        make to them stay in that browser until you reset the
+                        demo or clear its site data. So do queries you save.
                     </p>
                     <p>
                         You can also open your own Neon database. Your browser
