@@ -408,6 +408,10 @@ jobs:
                       exit 1
                     fi
                   done
+                  # Without the sidecar every DuckDB and data-file connection fails.
+                  for name in dora duckdb_helper; do
+                    lipo "$BUNDLE/macos/Dora.app/Contents/MacOS/$name" -verify_arch arm64 x86_64
+                  done
 
             - name: upload macOS assets
               if: ${{ !inputs.warm }}
