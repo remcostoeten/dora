@@ -140,6 +140,12 @@ mimalloc = { version = "0.1", default-features = false }
 [target.'cfg(target_os = "linux")'.dependencies]
 webkit2gtk = "2.0"
 
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false
+
 [profile.release]
 panic = "abort"
 codegen-units = 1
