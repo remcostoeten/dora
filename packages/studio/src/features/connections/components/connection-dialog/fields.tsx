@@ -1,7 +1,6 @@
-import { memo, useCallback, useRef, useState, type ReactNode } from 'react'
+import { memo, useRef, useState, type ReactNode } from 'react'
 import { AlertCircle, Check, Eye, EyeOff, Info } from 'lucide-react'
 import { IconButton } from '@studio/shared/ui/icon-button'
-import { Textarea } from '@studio/shared/ui/textarea'
 import { cn } from '@studio/shared/utils/cn'
 import { effectiveName } from './store'
 import { useDialog, useDialogStore, useFocusRequest } from './store-context'
@@ -32,7 +31,6 @@ type TextProps = {
 	help?: ReactNode
 	mono?: boolean
 	secret?: boolean
-	multiline?: boolean
 	placeholder?: string
 	inputMode?: 'numeric'
 	suffix?: ReactNode
@@ -46,7 +44,6 @@ export const TextField = memo(function TextField({
 	help,
 	mono,
 	secret,
-	multiline,
 	placeholder,
 	inputMode,
 	suffix,
@@ -56,11 +53,8 @@ export const TextField = memo(function TextField({
 	const value = useDialog((state) => state.form[name])
 	const error = useDialog((state) => state.errors[name])
 	const [revealed, setRevealed] = useState(false)
-	const elementRef = useRef<HTMLInputElement | HTMLTextAreaElement | null>(null)
-	const setElement = useCallback((element: HTMLInputElement | HTMLTextAreaElement | null) => {
-		elementRef.current = element
-	}, [])
-	useFocusRequest(name, elementRef)
+	const ref = useRef<HTMLInputElement>(null)
+	useFocusRequest(name, ref)
 
 	const id = fieldId(name)
 	const common = {
@@ -72,7 +66,7 @@ export const TextField = memo(function TextField({
 		'aria-invalid': error ? true : undefined,
 		'aria-describedby': `${id}-msg`,
 		className: cn(FIELD_CLASS, mono && 'font-mono text-xs', secret && 'pr-11'),
-		onChange: (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
+		onChange: (event: React.ChangeEvent<HTMLInputElement>) =>
 			store.getState().setField(name, event.target.value)
 	}
 
@@ -85,24 +79,12 @@ export const TextField = memo(function TextField({
 				) : null}
 			</label>
 			<div className='relative flex gap-2'>
-				{multiline ? (
-					<Textarea
-						{...common}
-						ref={setElement}
-						rows={2}
-						className={cn(
-							common.className,
-							'field-sizing-content h-auto min-h-[var(--cd-field)] max-h-[105px] resize-none py-[7px] leading-5 break-all'
-						)}
-					/>
-				) : (
-					<input
-						{...common}
-						ref={setElement}
-						type={secret && !revealed ? 'password' : 'text'}
-						inputMode={inputMode}
-					/>
-				)}
+				<input
+					{...common}
+					ref={ref}
+					type={secret && !revealed ? 'password' : 'text'}
+					inputMode={inputMode}
+				/>
 				{secret ? (
 					<IconButton
 						size='sm'
@@ -126,7 +108,7 @@ type MessageProps = {
 	help: ReactNode
 }
 
-function FieldMessage({ id, error, help }: MessageProps) {
+export function FieldMessage({ id, error, help }: MessageProps) {
 	if (error) {
 		return (
 			<p id={id} className='mt-1.5 flex items-center gap-1.5 text-xs text-destructive-text'>

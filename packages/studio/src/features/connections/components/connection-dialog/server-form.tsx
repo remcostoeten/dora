@@ -7,6 +7,7 @@ import { detect } from './detect'
 import { Note, TextField } from './fields'
 import { isServerEngine, type ServerEngine } from './model'
 import { useDialog, useDialogStore } from './store-context'
+import { UrlField } from './url-field'
 
 const FLY_HOST = /fly\.dev|flympg/i
 
@@ -77,11 +78,9 @@ function UrlMode({ source }: Props) {
 
 	return (
 		<div>
-			<TextField
+			<UrlField
 				name='connStr'
 				label='Connection URL'
-				mono
-				multiline
 				placeholder={`${protocols[0]}://user:password@host:${defaultPort}/${defaultDatabase}`}
 			/>
 			<UrlReading />
