@@ -2,10 +2,7 @@ import {
 	isNeonConnectionId,
 	neonConnections
 } from '@studio/core/data-provider/adapters/neon/connections'
-import {
-	useDemoState,
-	type UnsavedReason
-} from '@studio/core/data-provider/adapters/pglite/demo-state'
+import { useDemoState, type UnsavedReason } from '@studio/core/data-provider/demo-state'
 import { PG_DEMO_CONNECTION_IDS } from '@studio/core/data-provider/demo-connection-ids'
 
 export type NoticeMode = 'live' | 'demo' | 'sample'

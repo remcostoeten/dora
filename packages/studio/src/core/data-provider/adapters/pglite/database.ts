@@ -3,7 +3,7 @@ import type { TableInfo } from '@studio/lib/bindings'
 import { MOCK_SCHEMAS, MOCK_TABLE_DATA } from '../../mock-data'
 import type { PostgresQueryable } from '../postgres-database'
 import { claimDemo } from './demo-claim'
-import { clearDemoChange, demoChangeOf, markDemoUnsaved } from './demo-state'
+import { clearDemoChange, demoChangeOf, markDemoUnsaved } from '../../demo-state'
 import { buildSeedScript, quoteIdent } from './seed'
 
 const INT8 = 20

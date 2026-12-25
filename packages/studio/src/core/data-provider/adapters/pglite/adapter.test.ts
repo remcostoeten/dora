@@ -17,7 +17,7 @@ import {
 	openDemoDatabase,
 	prepareDemoDatabase
 } from './database'
-import { demoChangeOf, requestDemoReset, useDemoState } from './demo-state'
+import { demoChangeOf, requestDemoReset, useDemoState } from '../../demo-state'
 
 const SHOP = 'demo-ecommerce-001'
 const adapter = createPgliteAdapter()

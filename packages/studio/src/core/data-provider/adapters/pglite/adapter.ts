@@ -36,7 +36,7 @@ import {
 	nextTransactionId,
 	openDemoDatabase
 } from './database'
-import { demoChangeOf, markDemoChanged } from './demo-state'
+import { demoChangeOf, markDemoChanged } from '../../demo-state'
 import { readLiveSchema } from './introspect'
 import { quoteIdent } from './seed'
 

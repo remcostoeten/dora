@@ -1,11 +1,7 @@
 import { ChevronDown, ChevronUp, Circle, RotateCcw, Scan } from 'lucide-react'
 import { useId, useState, type KeyboardEvent } from 'react'
 import { useIsTauri } from '@studio/core/data-provider'
-import {
-	demoChangeOf,
-	requestDemoReset,
-	useDemoState
-} from '@studio/core/data-provider/adapters/pglite/demo-state'
+import { demoChangeOf, requestDemoReset, useDemoState } from '@studio/core/data-provider/demo-state'
 import { dropTableSnapshotsForConnection } from '@studio/core/workspace-store'
 import { Button } from '@studio/shared/ui/button'
 import { NoticeArt } from './notice-art'
