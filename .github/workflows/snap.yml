@@ -7,6 +7,11 @@ on:
                 description: Existing GitHub release tag like v0.26.6. Leave empty for artifact-only builds.
                 required: false
                 type: string
+            build:
+                description: Build the snap. Turn off only to publish one built earlier in the same run.
+                required: false
+                type: boolean
+                default: true
             publish:
                 description: Publish the built snap to the Snap Store.
                 required: false
@@ -28,6 +33,11 @@ on:
                 description: Existing GitHub release tag like v0.26.6. Leave empty for artifact-only builds.
                 required: false
                 type: string
+            build:
+                description: Build the snap. Turn off to publish one built earlier in the same run.
+                required: false
+                type: boolean
+                default: true
             publish:
                 description: Publish the built snap to the Snap Store.
                 required: false
@@ -41,8 +51,14 @@ on:
                 type: string
                 default: stable
 
+    pull_request:
+        paths:
+            - packaging/snap/**
+            - scripts/snapcraft.sh
+            - .github/workflows/snap.yml
+
 permissions:
-    contents: write
+    contents: read
 
 env:
     FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: 'true'
@@ -52,9 +68,8 @@ jobs:
         # This snap targets `base: core22`, so destructive-mode builds must stay on
         # an Ubuntu 22.04 host. Building on newer runners leaks newer glibc symbols
         # into the Rust binary, which then fails at runtime inside the core22 snap.
+        if: ${{ github.event_name == 'pull_request' || inputs.build }}
         runs-on: ubuntu-22.04
-        env:
-            SNAPCRAFT_STORE_CREDENTIALS: ${{ secrets.SNAPCRAFT_STORE_CREDENTIALS }}
         steps:
             - uses: actions/checkout@0c366fd6a839edf440554fa01a7085ccba70ac98
 
@@ -69,11 +84,7 @@ jobs:
                     VERSION="${TAG#v}"
                   fi
 
-                  CHANNEL="${{ inputs.release_channel }}"
-
-                  echo "tag=$TAG" >> "$GITHUB_OUTPUT"
                   echo "version=$VERSION" >> "$GITHUB_OUTPUT"
-                  echo "channel=$CHANNEL" >> "$GITHUB_OUTPUT"
                   echo "DORA_RELEASE_VERSION=$VERSION" >> "$GITHUB_ENV"
 
             - name: Install Snapcraft
@@ -106,9 +117,35 @@ jobs:
                   name: dora-snap-${{ steps.meta.outputs.version }}
                   path: ${{ steps.build.outputs.snap }}
 
+    publish:
+        needs: snap
+        if: ${{ !cancelled() && inputs.publish && needs.snap.result != 'failure' }}
+        runs-on: ubuntu-22.04
+        env:
+            SNAPCRAFT_STORE_CREDENTIALS: ${{ secrets.SNAPCRAFT_STORE_CREDENTIALS }}
+        steps:
+            - name: Download snap artifact
+              uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+              with:
+                  pattern: dora-snap-*
+                  merge-multiple: true
+
+            - name: Resolve snap file
+              id: file
+              shell: bash
+              run: |
+                  set -euo pipefail
+                  shopt -s nullglob
+                  snaps=(*.snap)
+                  if (( ${#snaps[@]} != 1 )); then
+                    echo "Expected one snap, found ${#snaps[@]}" >&2
+                    exit 1
+                  fi
+                  echo "snap=${snaps[0]}" >> "$GITHUB_OUTPUT"
+
             - name: Publish snap to Snap Store
-              if: ${{ env.SNAPCRAFT_STORE_CREDENTIALS != '' && inputs.publish }}
+              if: ${{ env.SNAPCRAFT_STORE_CREDENTIALS != '' }}
               uses: snapcore/action-publish@v1 # no Node 22 version available yet
               with:
-                  snap: ${{ steps.build.outputs.snap }}
-                  release: ${{ steps.meta.outputs.channel }}
+                  snap: ${{ steps.file.outputs.snap }}
+                  release: ${{ inputs.release_channel }}
