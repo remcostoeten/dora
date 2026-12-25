@@ -263,7 +263,7 @@ jobs:
               with:
                   workspaces: apps/desktop/src-tauri
                   shared-key: release-macos-${{ matrix.target }}
-                  save-if: true
+                  save-if: ${{ inputs.warm && github.ref == 'refs/heads/master' }}
 
             - name: install frontend dependencies
               run: bun install --frozen-lockfile
