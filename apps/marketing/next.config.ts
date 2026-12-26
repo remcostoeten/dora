@@ -1,3 +1,4 @@
+import { execSync } from 'node:child_process'
 import type { NextConfig } from 'next'
 import { createMDX } from 'fumadocs-mdx/next'
 import path from 'node:path'
@@ -43,7 +44,19 @@ const tauriStubAliasesWebpack = Object.fromEntries(
     ])
 )
 
+function releaseName() {
+    try {
+        return execSync('git rev-parse --short=7 HEAD').toString().trim()
+    } catch {
+        return ''
+    }
+}
+
 const nextConfig: NextConfig = {
+    env: {
+        NEXT_PUBLIC_SPOAR_RELEASE:
+            process.env.NEXT_PUBLIC_SPOAR_RELEASE || releaseName()
+    },
     reactStrictMode: true,
     poweredByHeader: false,
     typedRoutes: true,
