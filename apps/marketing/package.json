@@ -31,7 +31,7 @@
         "@react-three/drei": "^10.7.7",
         "@react-three/fiber": "^9.6.1",
         "@remcostoeten/use-shortcut": "^2.5.1",
-        "@spoar/sdk": "^2.0.0-next.2",
+        "@spoar/sdk": "^2.6.2",
         "@types/mdx": "^2.0.14",
         "@vinext/cloudflare": "^1.1.1",
         "clsx": "^2.1.1",

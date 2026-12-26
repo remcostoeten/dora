@@ -23,6 +23,7 @@ export function SpoarAnalytics() {
                 project: 'doradb.app',
                 key: 'pk_live_a1722bdf0e888978',
                 endpoint: '/_ra',
+                release: process.env.NEXT_PUBLIC_SPOAR_RELEASE,
                 autostart: false,
                 plugins: [
                     botSignals(),
