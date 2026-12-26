@@ -55,7 +55,7 @@ function releaseName() {
 const nextConfig: NextConfig = {
     env: {
         NEXT_PUBLIC_SPOAR_RELEASE:
-            process.env.NEXT_PUBLIC_SPOAR_RELEASE ?? releaseName()
+            process.env.NEXT_PUBLIC_SPOAR_RELEASE || releaseName()
     },
     reactStrictMode: true,
     poweredByHeader: false,
