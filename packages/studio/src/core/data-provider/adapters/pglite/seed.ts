@@ -93,9 +93,10 @@ function foreignKeys(table: TableInfo): string[] {
 	return table.columns.flatMap(function (column) {
 		if (!column.foreign_key) return []
 		const target = column.foreign_key
+		const onDelete = column.is_nullable ? 'SET NULL' : 'CASCADE'
 		return [
 			skipOnError(
-				`ALTER TABLE ${quoteIdent(table.name)} ADD FOREIGN KEY (${quoteIdent(column.name)}) REFERENCES ${quoteIdent(target.referenced_table)} (${quoteIdent(target.referenced_column)});`
+				`ALTER TABLE ${quoteIdent(table.name)} ADD FOREIGN KEY (${quoteIdent(column.name)}) REFERENCES ${quoteIdent(target.referenced_table)} (${quoteIdent(target.referenced_column)}) ON DELETE ${onDelete};`
 			)
 		]
 	})

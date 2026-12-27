@@ -283,4 +283,22 @@ describe('PGlite demo adapter', { timeout: 30_000 }, () => {
 		expect(pgTimestamp('2026-06-01T12:34:56.780Z')).toBe('2026-06-01 12:34:56.78')
 		expect(pgTimestamp('2026-06-01T12:34:56.000Z')).toBe('2026-06-01 12:34:56')
 	})
+
+	it('deletes a row that other tables reference', async () => {
+		const deleted = await adapter.deleteRows('demo-hr-004', 'employees', 'id', [1])
+		expect(deleted).toMatchObject({ ok: true, data: { affected_rows: 1 } })
+
+		const orphans = await query(
+			'SELECT count(*)::int AS count FROM employees WHERE manager_id = 1',
+			'demo-hr-004'
+		)
+		expect(orphans.rows).toEqual([{ count: 0 }])
+
+		const customer = await adapter.deleteRows(SHOP, 'customers', 'id', [50])
+		expect(customer).toMatchObject({ ok: true, data: { affected_rows: 1 } })
+		const orders = await query(
+			'SELECT count(*)::int AS count FROM orders WHERE customer_id = 50'
+		)
+		expect(orders.rows).toEqual([{ count: 0 }])
+	})
 })
