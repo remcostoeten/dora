@@ -38,7 +38,7 @@ export async function readDeleteSideEffects(
 	for (const parent of queue) {
 		for (const child of schema.tables) {
 			const childKey = child.primary_key_columns?.[0]
-			if (!childKey) continue
+			if (!childKey || child.schema !== 'public') continue
 			for (const column of child.columns) {
 				const target = column.foreign_key
 				if (target?.referenced_table !== parent.table) continue

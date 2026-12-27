@@ -312,5 +312,10 @@ describe('PGlite demo adapter', { timeout: 30_000 }, () => {
 		const undone = await adapter.insertRows(SHOP, 'customers', [row as Record<string, never>])
 		expect(undone).toMatchObject({ ok: true })
 		expect((await query(counts)).rows[0]).toEqual(before)
+
+		await query('CREATE SCHEMA other; CREATE TABLE other.notes (id int PRIMARY KEY)')
+		await query('INSERT INTO other.notes VALUES (1)')
+		const note = await adapter.deleteRows(SHOP, 'other.notes', 'id', [1])
+		expect(note).toMatchObject({ ok: true, data: { affected_rows: 1 } })
 	})
 })

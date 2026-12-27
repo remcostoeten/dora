@@ -117,6 +117,12 @@ function deletionKey(databaseId: string, tableName: string, keys: unknown[]): st
 	return JSON.stringify([databaseId, tableName, keys.map(String).sort()])
 }
 
+// Neon connections are real databases, and the side effects are read by bare table name.
+function restoresDeletes(databaseId: string, tableName: string): boolean {
+	const { schemaName } = getTableRefParts(tableName)
+	return !isNeonConnectionId(databaseId) && (!schemaName || schemaName === 'public')
+}
+
 function errorMessage(error: unknown): string {
 	return error instanceof Error ? error.message : String(error)
 }
@@ -641,24 +647,27 @@ export function createPgliteAdapter(): DataAdapter {
 			}
 			if (primaryKeyValues.length === 0) return deletion(0)
 			return writeToDatabase(databaseId, async function (db) {
-				const schema = await liveSchema(databaseId, db)
-				const name = getTableRefParts(tableName).tableName
 				const keys = primaryKeyValues.map(toParam)
-				const { effects, affected } = await db.transaction(async function (tx) {
-					const effects = await readDeleteSideEffects(
-						tx,
-						schema,
-						name,
-						primaryKeyColumn,
-						keys
-					)
-					const result = await tx.query(
-						`DELETE FROM ${tableRef(tableName)} WHERE ${quoteIdent(primaryKeyColumn)} IN (${placeholders(keys.length)})`,
-						keys
-					)
-					return { effects, affected: result.affectedRows ?? 0 }
-				})
-				deleteSideEffects.set(deletionKey(databaseId, name, keys), effects)
+				const sql = `DELETE FROM ${tableRef(tableName)} WHERE ${quoteIdent(primaryKeyColumn)} IN (${placeholders(keys.length)})`
+				let affected = 0
+				if (restoresDeletes(databaseId, tableName)) {
+					const schema = await liveSchema(databaseId, db)
+					const name = getTableRefParts(tableName).tableName
+					const effects = await db.transaction(async function (tx) {
+						const found = await readDeleteSideEffects(
+							tx,
+							schema,
+							name,
+							primaryKeyColumn,
+							keys
+						)
+						affected = (await tx.query(sql, keys)).affectedRows ?? 0
+						return found
+					})
+					deleteSideEffects.set(deletionKey(databaseId, name, keys), effects)
+				} else {
+					affected = (await db.query(sql, keys)).affectedRows ?? 0
+				}
 				schemaChanged(databaseId)
 				return deletion(affected)
 			})
@@ -668,16 +677,19 @@ export function createPgliteAdapter(): DataAdapter {
 			const databaseId = resolveDatabaseId(connectionId)
 			if (!databaseId) return base.insertRows(connectionId, tableName, rows)
 			return writeToDatabase(databaseId, async function (db) {
-				const schema = await liveSchema(databaseId, db)
-				const name = getTableRefParts(tableName).tableName
-				const primaryKey = schema.tables.find(function (table) {
-					return table.name === name
-				})?.primary_key_columns?.[0]
-				const key = deletionKey(
-					databaseId,
-					name,
-					rows.map((row) => row[primaryKey ?? ''])
-				)
+				let key = ''
+				if (restoresDeletes(databaseId, tableName)) {
+					const schema = await liveSchema(databaseId, db)
+					const name = getTableRefParts(tableName).tableName
+					const primaryKey = schema.tables.find(function (table) {
+						return table.name === name
+					})?.primary_key_columns?.[0]
+					key = deletionKey(
+						databaseId,
+						name,
+						rows.map((row) => row[primaryKey ?? ''])
+					)
+				}
 				const effects = deleteSideEffects.get(key)
 				let isCommitting = false
 				try {
