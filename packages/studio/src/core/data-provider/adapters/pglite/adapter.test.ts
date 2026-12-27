@@ -294,11 +294,23 @@ describe('PGlite demo adapter', { timeout: 30_000 }, () => {
 		)
 		expect(orphans.rows).toEqual([{ count: 0 }])
 
-		const customer = await adapter.deleteRows(SHOP, 'customers', 'id', [50])
+		const counts = `SELECT
+			(SELECT count(*)::int FROM orders) AS orders,
+			(SELECT count(*)::int FROM order_items) AS items,
+			(SELECT count(*)::int FROM transactions WHERE customer_id IS NULL) AS unlinked`
+		const before = (await query(counts)).rows[0]
+		const [row] = (await query('SELECT * FROM customers WHERE id = 1')).rows
+
+		const customer = await adapter.deleteRows(SHOP, 'customers', 'id', [1])
 		expect(customer).toMatchObject({ ok: true, data: { affected_rows: 1 } })
 		const orders = await query(
-			'SELECT count(*)::int AS count FROM orders WHERE customer_id = 50'
+			'SELECT count(*)::int AS count FROM orders WHERE customer_id = 1'
 		)
 		expect(orders.rows).toEqual([{ count: 0 }])
+		expect((await query(counts)).rows[0]).not.toEqual(before)
+
+		const undone = await adapter.insertRows(SHOP, 'customers', [row as Record<string, never>])
+		expect(undone).toMatchObject({ ok: true })
+		expect((await query(counts)).rows[0]).toEqual(before)
 	})
 })
