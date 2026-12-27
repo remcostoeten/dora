@@ -206,7 +206,12 @@ export function DemoMain({
     const [aiOpen, setAiOpen] = useState(false)
 
     return (
-        <main className="flex-1 flex flex-col h-full overflow-hidden relative">
+        <main
+            id="hero-workbench"
+            tabIndex={-1}
+            aria-label={`Dora demo, ${table.name} table`}
+            className="relative flex h-full flex-1 scroll-mt-24 flex-col overflow-hidden outline-none"
+        >
             <div
                 className="hero-app-demo__fade hero-app-demo__fade--main"
                 aria-hidden="true"

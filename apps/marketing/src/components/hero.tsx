@@ -6,8 +6,6 @@ import { useEffect, useState } from 'react'
 import posthog from 'posthog-js'
 import { AnimatedFrame } from '@/components/animated-frame'
 import { AppDemo } from '@/components/hero-app-demo'
-import { InteractiveCube } from '@/components/interactive-cube-lite'
-import { ScrollReveal } from '@/components/scroll-reveal'
 import {
     findAsset,
     LATEST_RELEASE_URL,
@@ -15,12 +13,6 @@ import {
     type TDownload,
     type TLatest
 } from '@/core/github/release-downloads'
-
-// The hero frame is static (present from first paint), so the content no longer
-// waits on a border draw-in — it eases in almost immediately, lightly staggered.
-const HERO_FRAME_DELAY = 0
-const HERO_CONTENT_START = 80
-const HERO_STAGGER = 100
 
 type OsPlatform = 'mac-arm' | 'mac-x64' | 'windows' | 'linux'
 
@@ -223,6 +215,7 @@ function HeroDownload({ release }: { release: TLatest | null }) {
                         return (
                             <button
                                 key={g.os}
+                                aria-pressed={isActive}
                                 type="button"
                                 onClick={() => {
                                     setActiveOs(g.os)
@@ -347,22 +340,12 @@ function HeroText({
                 </span>
             </h1>
             <p className="mt-6 max-w-[440px] [font-family:system-ui,sans-serif] text-[15px] leading-relaxed text-muted-foreground">
-                A native, keyboard-first database workbench. Connect Postgres,
-                MySQL, SQLite, or Turso, or just drop in a CSV. Then query it in
-                SQL, type-safe Drizzle/Prisma, or plain English.
+                A native, keyboard-first database GUI. Browse tables, edit rows
+                and run queries across PostgreSQL, MySQL, SQLite and more. Write
+                SQL, Drizzle or Prisma, or ask in plain English.
             </p>
             <div className="mt-9">
                 <HeroDownload release={release} />
-            </div>
-        </div>
-    )
-}
-
-function HeroInteractive() {
-    return (
-        <div className="hero-cube-stage relative z-[1] flex min-h-[430px] items-center justify-center overflow-visible border-0 outline-none sm:min-h-[520px] lg:min-h-[580px] [&_*]:outline-none">
-            <div className="hero-cube-stage relative h-[430px] w-full overflow-visible border-0 outline-none sm:h-[520px] lg:h-[580px]">
-                <InteractiveCube className="absolute left-1/2 top-1/2 size-[min(92vw,640px)] -translate-x-1/2 -translate-y-1/2 sm:size-[min(88vw,720px)] lg:size-[clamp(580px,60vw,760px)] xl:size-[clamp(760px,48vw,920px)]" />
             </div>
         </div>
     )
@@ -382,32 +365,10 @@ export function Hero({
             id="hero"
             className={`hero-frame relative z-10 overflow-x-clip ${className}`}
         >
-            <AnimatedFrame
-                delay={HERO_FRAME_DELAY}
-                className="hero-frame overflow-visible px-6 sm:px-8"
-            >
-                <div className="hero-frame grid min-w-0 grid-cols-1 items-center gap-10 overflow-visible pt-[64px] lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-                    <ScrollReveal
-                        className="relative z-20"
-                        rootMargin="0px 0px"
-                        delay={HERO_CONTENT_START}
-                    >
-                        <HeroText release={release} downloads={downloads} />
-                    </ScrollReveal>
-                    <ScrollReveal
-                        className="relative z-0"
-                        rootMargin="0px 0px"
-                        delay={HERO_CONTENT_START + HERO_STAGGER}
-                    >
-                        <HeroInteractive />
-                    </ScrollReveal>
-                </div>
-                <ScrollReveal
-                    rootMargin="0px 0px"
-                    delay={HERO_CONTENT_START + HERO_STAGGER * 2}
-                >
-                    <AppDemo />
-                </ScrollReveal>
+            <AnimatedFrame className="hero-frame overflow-visible px-6 sm:px-8">
+                <AppDemo>
+                    <HeroText release={release} downloads={downloads} />
+                </AppDemo>
             </AnimatedFrame>
         </section>
     )
