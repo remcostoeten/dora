@@ -97,6 +97,15 @@ const nextConfig: NextConfig = {
     transpilePackages: ['@dora/studio'],
     turbopack: {
         root: rootDir,
+        // Turbopack's CSS parser does not know the valid ::highlight() that fumadocs-ui uses for search matches.
+        ignoreIssue: [
+            {
+                path: '**/src/app/globals.css',
+                title: 'Parsing CSS source code failed',
+                description:
+                    /^'highlight' is not recognized as a valid pseudo-element/
+            }
+        ],
         resolveAlias: {
             // The studio package's monaco-workers module uses Vite's `?worker`
             // import syntax, which Next/turbopack can't resolve. On the web,
