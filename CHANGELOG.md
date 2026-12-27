@@ -4,6 +4,23 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Features
+
+- The connection dialog shows the sources next to the details and keeps what you typed for each source
+- Press Ctrl or Cmd+V anywhere in the connection dialog to fill it from a URL, an env file, a config snippet or separate host and user variables
+- Enter tests the connection and then connects, and Ctrl or Cmd+Shift+Enter connects without a test. Both shortcuts can be changed
+- SSL is a list of the modes each engine supports instead of a switch
+- Connection URL fields color the scheme, user, password, host, port, database and options (#379)
+- Numbers in the data grid align by column type, so an edited decimal stays on its side of the column
+- Web version: connect your own Neon databases, which are saved encrypted in your browser
+- Web version: edits to the demo survive a refresh, and Reset demo brings the sample data back
+
+### Bug Fixes
+
+- Web version: menus and popovers stay in place at any UI zoom (#388)
+- Web version: deleting a demo row that other rows reference works, and Undo restores what went with it (#388)
+- Web version: databases it cannot open are no longer saved, and passwords that older versions stored in plain text are removed
+
 ## [v0.49.0] - 2026-12-21
 
 ### Features
