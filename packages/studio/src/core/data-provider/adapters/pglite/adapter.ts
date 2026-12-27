@@ -37,6 +37,11 @@ import {
 	openDemoDatabase
 } from './database'
 import { demoChangeOf, markDemoChanged } from '../../demo-state'
+import {
+	type DeleteSideEffects,
+	readDeleteSideEffects,
+	restoreDeleteSideEffects
+} from './cascade-restore'
 import { readLiveSchema } from './introspect'
 import { quoteIdent } from './seed'
 
@@ -76,6 +81,7 @@ export function allocateQueryId(): number {
 const pendingQueries = new Map<number, string>()
 const cancelledQueries = new Set<number>()
 const liveSchemas = new Map<string, Promise<DatabaseSchema>>()
+const deleteSideEffects = new Map<string, DeleteSideEffects>()
 
 function liveSchema(databaseId: string, db: PostgresDatabase): Promise<DatabaseSchema> {
 	let schema = liveSchemas.get(databaseId)
@@ -105,6 +111,16 @@ function ok<T>(data: T): AdapterResult<T> {
 
 function err<T>(error: string): AdapterResult<T> {
 	return { ok: false, error }
+}
+
+function deletionKey(databaseId: string, tableName: string, keys: unknown[]): string {
+	return JSON.stringify([databaseId, tableName, keys.map(String).sort()])
+}
+
+// Neon connections are real databases, and the side effects are read by bare table name.
+function restoresDeletes(databaseId: string, tableName: string): boolean {
+	const { schemaName } = getTableRefParts(tableName)
+	return !isNeonConnectionId(databaseId) && (!schemaName || schemaName === 'public')
 }
 
 function errorMessage(error: unknown): string {
@@ -631,12 +647,29 @@ export function createPgliteAdapter(): DataAdapter {
 			}
 			if (primaryKeyValues.length === 0) return deletion(0)
 			return writeToDatabase(databaseId, async function (db) {
-				const result = await db.query(
-					`DELETE FROM ${tableRef(tableName)} WHERE ${quoteIdent(primaryKeyColumn)} IN (${placeholders(primaryKeyValues.length)})`,
-					primaryKeyValues.map(toParam)
-				)
+				const keys = primaryKeyValues.map(toParam)
+				const sql = `DELETE FROM ${tableRef(tableName)} WHERE ${quoteIdent(primaryKeyColumn)} IN (${placeholders(keys.length)})`
+				let affected = 0
+				if (restoresDeletes(databaseId, tableName)) {
+					const schema = await liveSchema(databaseId, db)
+					const name = getTableRefParts(tableName).tableName
+					const effects = await db.transaction(async function (tx) {
+						const found = await readDeleteSideEffects(
+							tx,
+							schema,
+							name,
+							primaryKeyColumn,
+							keys
+						)
+						affected = (await tx.query(sql, keys)).affectedRows ?? 0
+						return found
+					})
+					deleteSideEffects.set(deletionKey(databaseId, name, keys), effects)
+				} else {
+					affected = (await db.query(sql, keys)).affectedRows ?? 0
+				}
 				schemaChanged(databaseId)
-				return deletion(result.affectedRows ?? 0)
+				return deletion(affected)
 			})
 		},
 
@@ -644,9 +677,23 @@ export function createPgliteAdapter(): DataAdapter {
 			const databaseId = resolveDatabaseId(connectionId)
 			if (!databaseId) return base.insertRows(connectionId, tableName, rows)
 			return writeToDatabase(databaseId, async function (db) {
+				let key = ''
+				if (restoresDeletes(databaseId, tableName)) {
+					const schema = await liveSchema(databaseId, db)
+					const name = getTableRefParts(tableName).tableName
+					const primaryKey = schema.tables.find(function (table) {
+						return table.name === name
+					})?.primary_key_columns?.[0]
+					key = deletionKey(
+						databaseId,
+						name,
+						rows.map((row) => row[primaryKey ?? ''])
+					)
+				}
+				const effects = deleteSideEffects.get(key)
 				let isCommitting = false
 				try {
-					return await db.transaction(async function (tx) {
+					const inserted = await db.transaction(async function (tx) {
 						let affected = 0
 						for (const row of rows) {
 							const columns = Object.keys(row)
@@ -660,10 +707,13 @@ export function createPgliteAdapter(): DataAdapter {
 							)
 							affected += result.affectedRows ?? 0
 						}
+						if (effects) await restoreDeleteSideEffects(tx, effects)
 						schemaChanged(databaseId)
 						isCommitting = true
 						return mutation(affected, rows.length, 'inserted')
 					})
+					deleteSideEffects.delete(key)
+					return inserted
 				} catch (error) {
 					return { ok: false, error: errorMessage(error), savedNothing: !isCommitting }
 				}

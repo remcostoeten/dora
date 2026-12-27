@@ -214,6 +214,14 @@
 	svg.lucide[stroke-width='2'] {
 		stroke-width: calc(2 / var(--ui-zoom, 1));
 	}
+
+	[data-radix-popper-content-wrapper] {
+		zoom: calc(1 / var(--css-zoom, 1));
+	}
+
+	[data-radix-popper-content-wrapper] > * {
+		zoom: var(--css-zoom, 1);
+	}
 }
 
 @layer base {
