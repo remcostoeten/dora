@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 
 import { ResourcesPageShell } from '@/components/resources-page-shell'
+import { RecordingChoice } from '@/core/analytics/recording-choice'
 
 const ISSUES_URL = 'https://github.com/remcostoeten/dora/issues'
 
@@ -75,6 +76,18 @@ export default function PrivacyView() {
                             as the desktop app's usage data, described below.
                         </Item>
                     </List>
+                    <p>
+                        On the website, but not in the browser demo, Spoar can
+                        also record your visits so they can be played back:
+                        clicks, scrolling, pointer movement and the layout. It
+                        only does so if you choose Allow recording. Page text
+                        and form fields are replaced with asterisks, and images
+                        keep their address. Recordings are stored with
+                        Cloudflare, only the people who run Dora can watch them
+                        and they are not deleted automatically. Your choice is
+                        remembered in your browser.
+                    </p>
+                    <RecordingChoice />
                     <p>
                         All three also record the page address, the page you
                         came from, and details such as your browser, language,
