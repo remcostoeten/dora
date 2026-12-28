@@ -63,11 +63,15 @@ export function recordingState(client: RecordingClient): RecordingState {
  * useSyncExternalStore(subscribeRecording, () => recordingState(client), () => 'off')
  */
 export function subscribeRecording(listener: () => void) {
+    // Spoar may handle the same storage event after this listener, so read it on the next task.
+    function onStorage() {
+        setTimeout(listener)
+    }
     listeners.add(listener)
-    window.addEventListener('storage', listener)
+    window.addEventListener('storage', onStorage)
     return () => {
         listeners.delete(listener)
-        window.removeEventListener('storage', listener)
+        window.removeEventListener('storage', onStorage)
     }
 }
 
