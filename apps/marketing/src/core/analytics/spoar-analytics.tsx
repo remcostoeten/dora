@@ -11,6 +11,10 @@ import { replay } from '@spoar/sdk/replay'
 import { useEffect } from 'react'
 
 import { startSpoar } from '@/core/analytics/opt-out'
+import {
+    recordingDeclined,
+    sendRecording
+} from '@/core/analytics/recording-consent'
 import { RecordingPrompt } from '@/core/analytics/recording-prompt'
 
 type Props = {
@@ -36,7 +40,9 @@ export function SpoarAnalytics({ record = false }: Props) {
                     errors(),
                     outboundLinks(),
                     speedInsights(),
-                    ...(record ? [replay()] : [])
+                    ...(record && !recordingDeclined()
+                        ? [replay({ fetch: sendRecording })]
+                        : [])
                 ]
             })
         )
