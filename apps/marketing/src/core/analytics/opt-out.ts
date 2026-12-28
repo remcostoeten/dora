@@ -3,9 +3,40 @@ import posthog from 'posthog-js'
 
 const OPT_OUT_KEY = '__analytics_opt_out'
 
-type SpoarClient = ReturnType<typeof createAnalytics>
+export type SpoarClient = ReturnType<typeof createAnalytics>
 
 let spoar: SpoarClient | null = null
+const listeners = new Set<() => void>()
+
+function setSpoar(client: SpoarClient | null) {
+    spoar = client
+    for (const listener of listeners) listener()
+}
+
+/**
+ * @name subscribeSpoar
+ * @description Calls the listener when the running Spoar client starts or stops.
+ *
+ * @example
+ * useSyncExternalStore(subscribeSpoar, getSpoar, () => null)
+ */
+export function subscribeSpoar(listener: () => void): () => void {
+    listeners.add(listener)
+    return () => {
+        listeners.delete(listener)
+    }
+}
+
+/**
+ * @name getSpoar
+ * @description The running Spoar client, or null before it starts.
+ *
+ * @example
+ * getSpoar()?.consent.status()
+ */
+export function getSpoar(): SpoarClient | null {
+    return spoar
+}
 
 /**
  * @name hasOptedOut
@@ -50,9 +81,9 @@ export function startSpoar(client: SpoarClient): () => void {
     // Spoar deletes every `__analytics_*` key on start unless it is opted out itself.
     if (hasOptedOut()) client.optOut()
     client.start()
-    spoar = client
+    setSpoar(client)
     return () => {
-        if (spoar === client) spoar = null
+        if (spoar === client) setSpoar(null)
         void client.shutdown()
     }
 }

@@ -60,7 +60,7 @@ export function SiteDocument({ children }: Props) {
                 <main className="min-h-screen bg-background text-foreground">
                     {children}
                 </main>
-                <SpoarAnalytics />
+                <SpoarAnalytics record />
             </body>
         </html>
     )

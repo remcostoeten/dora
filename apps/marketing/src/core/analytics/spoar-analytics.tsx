@@ -7,11 +7,21 @@ import {
     outboundLinks,
     speedInsights
 } from '@spoar/sdk/plugins'
+import { replay } from '@spoar/sdk/replay'
 import { useEffect } from 'react'
 
 import { startSpoar } from '@/core/analytics/opt-out'
+import {
+    recordingDeclined,
+    sendRecording
+} from '@/core/analytics/recording-consent'
+import { RecordingPrompt } from '@/core/analytics/recording-prompt'
 
-export function SpoarAnalytics() {
+type Props = {
+    record?: boolean
+}
+
+export function SpoarAnalytics({ record = false }: Props) {
     useEffect(() => {
         if (
             process.env.NODE_ENV !== 'production' ||
@@ -29,10 +39,13 @@ export function SpoarAnalytics() {
                     botSignals(),
                     errors(),
                     outboundLinks(),
-                    speedInsights()
+                    speedInsights(),
+                    ...(record && !recordingDeclined()
+                        ? [replay({ fetch: sendRecording })]
+                        : [])
                 ]
             })
         )
-    }, [])
-    return null
+    }, [record])
+    return record ? <RecordingPrompt /> : null
 }
